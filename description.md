@@ -196,11 +196,13 @@ Unbound by default (bind them if you use them): Redstone / Light / Slime Chunk /
 
 ### Tweaks module
 
-- **Particles**: hide own effect particles, disable block-breaking particles
-- **Rendering**: hide offhand item, hide entities
+- **Particles**: hide own effect particles, disable block-breaking particles, hide all particles
+- **Rendering**: hide offhand item, hide entities, block entities, beacon beams, dead mobs, armor stands and falling blocks
+- **Overlays**: hide fire, underwater and freeze overlays and nausea effects
 - **Environment**: disable nether fog, rain effects and render-distance fog
+- **Portals**: keep screens open in portals, mute the portal sound
 - **Audio**: disable sounds
-- **Movement**: disable wall-unsprint, angel block placement, permanent sneak and sprint
+- **Movement**: disable wall-unsprint, angel block placement, permanent sneak and sprint, creative no-clip (server opt-in)
 - **Camera**: disable hurt shake and view bobbing
 
 ## Scripting examples

@@ -58,7 +58,7 @@ M0-Dev Tools is a client-side toolbox for Minecraft modders, builders, and techn
 ## Installation
 1. Download the jar for your loader (`M0-DevTools-fabric-…` or `M0-DevTools-neoforge-…`) from GitHub Releases, or build
    from source.
-2. Install [MidnightLib](https://modrinth.com/mod/midnightlib) for the same loader (Fabric also needs Fabric API).
+2. Fabric also needs Fabric API. No config library is needed (MidnightLib is no longer used).
 3. For Kotlin (`.kts`) scripts, also download the add-on for your loader (`M0-DevTools-Kotlin-fabric-…` or
    `M0-DevTools-Kotlin-neoforge-…`). It is about 62 MB, so it is separate from the 11 MB mod.
 4. Put the jars in your Minecraft `mods` folder and launch.
@@ -81,8 +81,8 @@ per loader (`fabric/run`, `neoforge/run`).
 1. Set `mod_version` in `gradle.properties` and add a `changelog.md` section whose heading names it in backticks.
 2. Commit, then push a tag with exactly that name:
    ```bash
-   git tag j25-mc26.3-2.2.0-BETA
-   git push origin j25-mc26.3-2.2.0-BETA
+   git tag j25-mc26.3-2.3.0-BETA
+   git push origin j25-mc26.3-2.3.0-BETA
    ```
 
 The `release` workflow builds and tests, then publishes a GitHub release with the Fabric and NeoForge jars and both
@@ -249,7 +249,6 @@ Run the production tests before a release: they load the mod the way players do,
 ## Requirements
 - Minecraft `26.3`
 - Java `25+`
-- MidnightLib
 - Fabric Loader and Fabric API, or NeoForge `26.3.0.118+`
 ## Contributing
 Contributions, issues, and feature requests are welcome.
