@@ -23,13 +23,23 @@ final class ModuleSearch {
                              String query,
                              Predicate<Module> isFavorite,
                              Function<Module, String> categoryOf) {
+        return rank(modules, query, isFavorite, categoryOf, m -> List.of());
+    }
+
+    /** Same as above, but a word may also match one of the module's setting labels (lowest priority). */
+    static List<Module> rank(List<Module> modules,
+                             String query,
+                             Predicate<Module> isFavorite,
+                             Function<Module, String> categoryOf,
+                             Function<Module, List<String>> settingLabels) {
         String[] words = query == null ? new String[0] : query.trim().toLowerCase(Locale.ROOT).split("\\s+");
         List<Scored> scored = new ArrayList<>();
         for (Module module : modules) {
             if (module == null) {
                 continue;
             }
-            int score = score(module.getDisplayName(), module.getId(), categoryOf.apply(module), words);
+            int score = score(module.getDisplayName(), module.getId(), categoryOf.apply(module), words,
+                    settingLabels.apply(module));
             if (score >= 0) {
                 scored.add(new Scored(module, isFavorite.test(module), score));
             }
@@ -42,6 +52,34 @@ final class ModuleSearch {
 
     /** Lower is better; -1 means no match. */
     static int score(String displayName, String id, String category, String[] words) {
+        return score(displayName, id, category, words, List.of());
+    }
+
+    /** First setting label containing every non-empty word, or null. */
+    static String matchingSetting(List<String> labels, String[] words) {
+        for (String label : labels) {
+            String lower = label.toLowerCase(Locale.ROOT);
+            boolean all = true;
+            boolean any = false;
+            for (String word : words) {
+                if (word.isEmpty()) {
+                    continue;
+                }
+                any = true;
+                if (!lower.contains(word)) {
+                    all = false;
+                    break;
+                }
+            }
+            if (any && all) {
+                return label;
+            }
+        }
+        return null;
+    }
+
+    static int score(String displayName, String id, String category, String[] words, List<String> settings) {
+        String settingsText = String.join(" ", settings).toLowerCase(Locale.ROOT);
         String name = displayName == null ? "" : displayName.toLowerCase(Locale.ROOT);
         String haystack = name + " " + (id == null ? "" : id.toLowerCase(Locale.ROOT).replace('_', ' '))
                 + " " + (category == null ? "" : category.toLowerCase(Locale.ROOT));
@@ -58,6 +96,8 @@ final class ModuleSearch {
                 total += 1;
             } else if (haystack.contains(word)) {
                 total += 3;
+            } else if (settingsText.contains(word)) {
+                total += 5;
             } else {
                 return -1;
             }

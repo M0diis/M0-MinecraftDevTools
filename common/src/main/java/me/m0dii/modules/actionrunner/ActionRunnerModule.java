@@ -1,5 +1,6 @@
 package me.m0dii.modules.actionrunner;
 
+import me.m0dii.utils.ModText;
 import me.m0dii.platform.command.ClientCommandSource;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
@@ -44,7 +45,7 @@ public class ActionRunnerModule {
         }
         running = true;
         currentIndex = 0;
-        player.sendSystemMessage(Component.literal("[ActionRunner] Running queued actions..."));
+        player.sendSystemMessage(ModText.line("ActionRunner", "Running queued actions..."));
     }
 
     public void runClient(ClientCommandSource source) {
@@ -54,7 +55,7 @@ public class ActionRunnerModule {
         running = true;
         currentIndex = 0;
         globalTick = 0; // Reset global tick on run
-        source.sendFeedback(Component.literal("[ActionRunner] Running queued actions..."));
+        source.sendFeedback(ModText.line("ActionRunner", "Running queued actions..."));
     }
 
     public void onClientTick() {
@@ -87,7 +88,7 @@ public class ActionRunnerModule {
             }
         }
         if (currentIndex >= queue.size() && executedAny) {
-            player.sendSystemMessage(Component.literal("[ActionRunner] All actions executed."));
+            player.sendSystemMessage(ModText.line("ActionRunner", "All actions executed."));
             clear();
         }
     }
@@ -96,58 +97,58 @@ public class ActionRunnerModule {
         switch (action.type) {
             case ITEM_USE -> {
                 manager.useItem(player, InteractionHand.MAIN_HAND);
-                player.sendSystemMessage(Component.literal("[ActionRunner] Executed ITEM_USE at tick " + tick));
+                player.sendSystemMessage(ModText.line("ActionRunner", "Executed ITEM_USE at tick " + tick));
             }
             case ITEM_USE_OFFHAND -> {
                 manager.useItem(player, InteractionHand.OFF_HAND);
-                player.sendSystemMessage(Component.literal("[ActionRunner] Executed ITEM_USE_OFFHAND at tick " + tick));
+                player.sendSystemMessage(ModText.line("ActionRunner", "Executed ITEM_USE_OFFHAND at tick " + tick));
             }
             case LEFT_CLICK -> {
                 var crosshair = mc.hitResult;
                 if (crosshair != null && crosshair.getType() == HitResult.Type.BLOCK) {
                     var blockHit = (BlockHitResult) crosshair;
                     manager.startDestroyBlock(blockHit.getBlockPos(), blockHit.getDirection());
-                    player.sendSystemMessage(Component.literal("[ActionRunner] Executed LEFT_CLICK on block at tick " + tick));
+                    player.sendSystemMessage(ModText.line("ActionRunner", "Executed LEFT_CLICK on block at tick " + tick));
                 } else {
-                    player.sendSystemMessage(Component.literal("[ActionRunner] No block to LEFT_CLICK at tick " + tick));
+                    player.sendSystemMessage(ModText.line("ActionRunner", "No block to LEFT_CLICK at tick " + tick));
                 }
             }
             case SNEAK -> {
                 mc.options.keyShift.setDown(true);
-                player.sendSystemMessage(Component.literal("[ActionRunner] Executed SNEAK at tick " + tick));
+                player.sendSystemMessage(ModText.line("ActionRunner", "Executed SNEAK at tick " + tick));
             }
             case JUMP -> {
                 mc.options.keyJump.setDown(true);
-                player.sendSystemMessage(Component.literal("[ActionRunner] Executed JUMP at tick " + tick));
+                player.sendSystemMessage(ModText.line("ActionRunner", "Executed JUMP at tick " + tick));
             }
             case DROP -> {
                 mc.gameMode.dropItem(player, false);
-                player.sendSystemMessage(Component.literal("[ActionRunner] Executed DROP at tick " + tick));
+                player.sendSystemMessage(ModText.line("ActionRunner", "Executed DROP at tick " + tick));
             }
             case COMMAND -> {
                 player.connection.sendCommand(action.command);
-                player.sendSystemMessage(Component.literal("[ActionRunner] Executed COMMAND: /" + action.command + " at tick " + tick));
+                player.sendSystemMessage(ModText.line("ActionRunner", "Executed COMMAND: /" + action.command + " at tick " + tick));
             }
             case SWAP_OFFHAND -> {
                 player.connection.send(new ServerboundPlayerActionPacket(
                         ServerboundPlayerActionPacket.Action.SWAP_ITEM_WITH_OFFHAND, BlockPos.ZERO, Direction.DOWN));
-                player.sendSystemMessage(Component.literal("[ActionRunner] Executed SWAP_OFFHAND at tick " + tick));
+                player.sendSystemMessage(ModText.line("ActionRunner", "Executed SWAP_OFFHAND at tick " + tick));
             }
             case SELECT_HOTBAR_SLOT -> {
                 if (action.command == null) {
-                    player.sendSystemMessage(Component.literal("[ActionRunner] No slot provided for SELECT_HOTBAR_SLOT at tick " + tick));
+                    player.sendSystemMessage(ModText.line("ActionRunner", "No slot provided for SELECT_HOTBAR_SLOT at tick " + tick));
                     break;
                 }
                 try {
                     int slot = Integer.parseInt(action.command);
                     if (slot >= 0 && slot <= 8) {
                         mc.player.getInventory().setSelectedSlot(slot);
-                        player.sendSystemMessage(Component.literal("[ActionRunner] Selected hotbar slot " + slot + " at tick " + tick));
+                        player.sendSystemMessage(ModText.line("ActionRunner", "Selected hotbar slot " + slot + " at tick " + tick));
                     } else {
-                        player.sendSystemMessage(Component.literal("[ActionRunner] Invalid hotbar slot: " + slot + " at tick " + tick));
+                        player.sendSystemMessage(ModText.line("ActionRunner", "Invalid hotbar slot: " + slot + " at tick " + tick));
                     }
                 } catch (NumberFormatException e) {
-                    player.sendSystemMessage(Component.literal("[ActionRunner] Invalid hotbar slot command: " + action.command + " at tick " + tick));
+                    player.sendSystemMessage(ModText.line("ActionRunner", "Invalid hotbar slot command: " + action.command + " at tick " + tick));
                 }
             }
         }

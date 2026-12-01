@@ -1,5 +1,6 @@
 package me.m0dii.modules.camera;
 
+import me.m0dii.utils.ModText;
 import com.google.gson.*;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -583,7 +584,7 @@ public final class CameraPathManager {
         if (client.player == null || client.level == null || !recordingDimension.equals(currentDimensionIdOrEmpty())) {
             String message = finishRecording();
             if (client.player != null) {
-                client.player.sendSystemMessage(Component.literal("[Camera] Recording stopped (dimension changed). " + message));
+                client.player.sendSystemMessage(ModText.line("Camera", "Recording stopped (dimension changed). " + message));
             }
             return;
         }
@@ -603,7 +604,7 @@ public final class CameraPathManager {
         }
         if (points.size() >= MAX_RECORDED_POINTS) {
             String message = finishRecording();
-            client.player.sendSystemMessage(Component.literal("[Camera] Recording stopped at " + MAX_RECORDED_POINTS + " points. " + message));
+            client.player.sendSystemMessage(ModText.line("Camera", "Recording stopped at " + MAX_RECORDED_POINTS + " points. " + message));
         }
     }
 

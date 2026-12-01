@@ -15,7 +15,7 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-public final class XrayConfigScreen extends Screen implements ThemedScreen {
+public final class XrayConfigScreen extends Screen implements ThemedScreen, me.m0dii.gui.theme.MinGuiSize {
     private static final int[] COLOR_SWATCHES = {
             // Common X-Ray palette choices (ores/chests/structures)
             0x55FF55, 0x00FF66, 0x00FFFF, 0x55FFFF, 0x33CCFF, 0x4FA8FF,
@@ -56,6 +56,17 @@ public final class XrayConfigScreen extends Screen implements ThemedScreen {
 
     public static Screen create(Screen parent) {
         return new XrayConfigScreen(parent);
+    }
+
+    /** These pages are laid out for this much room; the GUI scale drops on a small window to give it. */
+    @Override
+    public int minGuiWidth() {
+        return 640;
+    }
+
+    @Override
+    public int minGuiHeight() {
+        return 360;
     }
 
     @Override

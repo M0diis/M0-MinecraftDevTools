@@ -1,5 +1,6 @@
 package me.m0dii.modules.macros.gui;
 
+import me.m0dii.utils.ModConfig;
 import com.mojang.blaze3d.platform.InputConstants;
 import me.m0dii.gui.GuiSystem;
 import me.m0dii.gui.local.FormPanels;
@@ -25,7 +26,6 @@ import me.m0dii.modules.macros.hud.MacroInventoryWidgetSupport;
 import me.m0dii.modules.messagehistory.MessageHistoryManager;
 import me.m0dii.modules.nbthud.NBTInfoHudModule;
 import me.m0dii.M0DevToolsClient;
-import eu.midnightdust.lib.config.MidnightConfig;
 import me.m0dii.modules.macros.gui.inspector.ElementInspectorModel;
 import me.m0dii.modules.macros.gui.inspector.InspectorPanel;
 import me.m0dii.modules.map.MapTracker;
@@ -64,19 +64,20 @@ import java.util.function.Consumer;
 import static me.m0dii.modules.macros.gui.MacroWorkbenchExternalProxies.*;
 import static me.m0dii.modules.macros.gui.MacroWorkbenchVanillaHud.*;
 
-public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
+public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0dii.gui.theme.MinGuiSize {
 
     public enum Tab {
-        CANVAS("✎", "Canvas", "Canvas", "Arrange HUD elements on screen"),
-        KEYBOARD("⌘", "Keyboard", "Keyboard", "Click a key to bind or edit its macro"),
-        MACROS("⚡", "Macros", "Macros", "Command macros and their key bindings"),
-        AUTOMATION("⚙", "Automation", "Automation", "Rules that react to game events"),
-        SCRIPTS("▶", "Scripts", "Scripts", "Groovy, Kotlin and JavaScript scripts: preview, run, bind a key, edit"),
-        PLACEHOLDERS("{}", "Placeholders", "Placeholders", "Every {token} you can use; click one to copy it"),
-        ENTITY_RADAR("◎", "Radar", "Entity Radar", "Entities currently tracked nearby"),
-        COMMAND_HISTORY("/", "Commands", "Command History", "Recently sent commands; click to reuse"),
-        MESSAGE_HISTORY("✉", "Messages", "Message History", "Recently received chat messages"),
-        CONFIGURATION("☰", "Settings", "Settings", "Modules, overlays and tweaks");
+        CANVAS("canvas", "Canvas", "Canvas", "Arrange HUD elements on screen"),
+        KEYBOARD("keyboard", "Keyboard", "Keyboard", "Click a key to bind or edit its macro"),
+        MACROS("bolt", "Macros", "Macros", "Command macros and their key bindings"),
+        AUTOMATION("gear", "Automation", "Automation", "Rules that react to game events"),
+        SCRIPTS("prompt", "Scripts", "Scripts", "Groovy, Kotlin and JavaScript scripts: preview, run, bind a key, edit"),
+        SCHEMATICS("cube", "Schematics", "Schematics", "Save, preview and paste .litematic files"),
+        PLACEHOLDERS("braces", "Placeholders", "Placeholders", "Every {token} you can use; click one to copy it"),
+        ENTITY_RADAR("radar", "Radar", "Entity Radar", "Entities currently tracked nearby"),
+        COMMAND_HISTORY("slash", "Commands", "Command History", "Recently sent commands; click to reuse"),
+        MESSAGE_HISTORY("chat", "Messages", "Message History", "Recently received chat messages"),
+        CONFIGURATION("sliders", "Settings", "Settings", "Modules, overlays and tweaks");
 
         final String icon;
         /** Short name shown in the sidebar. */
@@ -97,6 +98,8 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
     static final int HEADER_H = 34;
 
     private static final int CANVAS_CONTENT_TOP = 0;
+    private static final int PRESET_NAME_W = 84;
+    private static final int PRESET_NAME_MIN_W = 56;
     private static final int MODAL_W = 620;
     private static final int MODAL_H = 420;
     private static final Identifier HUD_HOTBAR_TEXTURE = Identifier.withDefaultNamespace("hud/hotbar");
@@ -187,6 +190,8 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
     private final List<AbstractWidget> configWidgets = new ArrayList<>();
     private final List<AbstractWidget> scriptsWidgets = new ArrayList<>();
     private MacroWorkbenchScriptsTab scriptsTabController;
+    private final List<AbstractWidget> schematicsWidgets = new ArrayList<>();
+    private MacroWorkbenchSchematicsTab schematicsTabController;
     private MacroWorkbenchMacrosTab macrosTabController;
     private MacroWorkbenchAutomationTab automationTabController;
     private MacroWorkbenchConfigurationTab configurationTabController;
@@ -289,8 +294,8 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
         }).bounds(doneX, headerButtonY, headerButtonW, Theme.CONTROL_H).build());
         this.headerDoneButton = doneButton;
 
-        int navX = Theme.GAP_M;
-        int navW = sidebarWidth() - Theme.GAP_M * 2;
+        int navX = railOnly() ? Theme.GAP_XS : Theme.GAP_M;
+        int navW = sidebarWidth() - navX * 2;
         int navH = navItemHeight();
         int navY = SIDEBAR_NAV_TOP;
         for (Tab tabDef : Tab.values()) {
@@ -500,9 +505,9 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
         addRenderableWidget(editButton);
 
         KbLayout kb = keyboardLayout();
-        Button gameToggle = Button.builder(Component.literal("Game binds: " + (showGameKeybinds ? "ON" : "OFF")), b -> {
+        Button gameToggle = Button.builder(Component.literal("Game: " + (showGameKeybinds ? "ON" : "OFF")), b -> {
             showGameKeybinds = !showGameKeybinds;
-            b.setMessage(Component.literal("Game binds: " + (showGameKeybinds ? "ON" : "OFF")));
+            b.setMessage(Component.literal("Game: " + (showGameKeybinds ? "ON" : "OFF")));
         }).bounds(kb.game().x(), kb.game().y(), kb.game().width(), kb.game().height()).build();
 
         this.kbNameField = new EditBox(this.font, kb.name().x(), kb.name().y(), kb.name().width(), kb.name().height(), Component.literal("Macro Name"));
@@ -569,6 +574,7 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
         initMacrosWidgets();
         initAutomationWidgets();
         initScriptsWidgets();
+        initSchematicsWidgets();
         initConfigurationWidgets();
 
         syncCanvasFields();
@@ -579,10 +585,31 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
     }
 
     private static final int SIDEBAR_NAV_TOP = 30;
+    private static final int RAIL_W = 30;
+    private static final int MIN_PAGE_WIDTH = 320;
+    private static final int MIN_PAGE_HEIGHT = 240;
+    private static final int RAIL_BELOW_WIDTH = 400;
 
     /** Width of the left navigation sidebar (hidden on the full-screen canvas). */
     int sidebarWidth() {
-        return Math.clamp(Math.round(this.width * 0.2f), 116, 140);
+        // On narrow screens (automatic GUI scale on a small window) the labels give way to icons.
+        return railOnly() ? RAIL_W : Math.clamp(Math.round(this.width * 0.2f), 116, 140);
+    }
+
+    /** Whether the sidebar shows icons only, which leaves the pages room to breathe. */
+    /** The canvas edits the real HUD, so it keeps the player's GUI scale; the pages need the baseline room. */
+    @Override
+    public int minGuiWidth() {
+        return this.tab == Tab.CANVAS ? 1 : this.tab == Tab.KEYBOARD ? 400 : MIN_PAGE_WIDTH;
+    }
+
+    @Override
+    public int minGuiHeight() {
+        return this.tab == Tab.CANVAS ? 1 : MIN_PAGE_HEIGHT;
+    }
+
+    boolean railOnly() {
+        return this.width < RAIL_BELOW_WIDTH;
     }
 
     private int navItemHeight() {
@@ -636,8 +663,12 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
         int sidebarW = sidebarWidth();
         context.fill(0, 0, sidebarW, this.height, Theme.SIDEBAR);
         ThemeDraw.vDivider(context, sidebarW, 0, this.height);
-        context.text(this.font, "M0", Theme.GAP_M + 8, 11, Theme.ACCENT, false);
-        context.text(this.font, "DevTools", Theme.GAP_M + 8 + this.font.width("M0 "), 11, Theme.TEXT, false);
+        if (railOnly()) {
+            context.text(this.font, "M0", (sidebarW - this.font.width("M0")) / 2, 11, Theme.ACCENT, false);
+        } else {
+            context.text(this.font, "M0", Theme.GAP_M + 8, 11, Theme.ACCENT, false);
+            context.text(this.font, "DevTools", Theme.GAP_M + 8 + this.font.width("M0 "), 11, Theme.TEXT, false);
+        }
 
         int left = contentLeft();
         int titleRight = this.width - Theme.GAP_L - 56 * 2 - Theme.GAP_S - Theme.GAP_M;
@@ -741,7 +772,17 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
             if (this.scriptsTabController != null) {
                 this.scriptsTabController.reload();
             }
+        } else if (next == Tab.SCHEMATICS) {
+            applyQuickEdit();
+            closeInspector();
+            closeKeyboardCommandsModal();
+            dragging = false;
+            if (this.schematicsTabController != null) {
+                this.schematicsTabController.reload();
+            }
         }
+        // The canvas keeps the real GUI scale, the other pages need room: follow the page.
+        me.m0dii.gui.theme.MinGuiSize.refresh();
     }
 
     private void refreshTabWidgetVisibility() {
@@ -769,6 +810,7 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
         setWidgetState(msgHistoryWidgets, msgHistoryTab);
         setWidgetState(configWidgets, configTab);
         setWidgetState(scriptsWidgets, this.tab == Tab.SCRIPTS);
+        setWidgetState(schematicsWidgets, this.tab == Tab.SCHEMATICS);
     }
 
     private static void setWidgetState(List<AbstractWidget> widgets, boolean visible) {
@@ -807,6 +849,10 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
         } else if (this.tab == Tab.SCRIPTS) {
             if (this.scriptsTabController != null) {
                 this.scriptsTabController.extractRenderState(context, mouseX, mouseY);
+            }
+        } else if (this.tab == Tab.SCHEMATICS) {
+            if (this.schematicsTabController != null) {
+                this.schematicsTabController.extractRenderState(context, mouseX, mouseY);
             }
         } else {
             renderPlaceholdersTab(context, mouseX, mouseY);
@@ -951,7 +997,7 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
                 case MACRO_KEYBINDS -> {
                     MacroKeybindHudModule.INSTANCE.setEnabled(true);
                     ModConfig.showMacroKeybindOverlay = true;
-                    MidnightConfig.write(M0DevToolsClient.MOD_ID);
+                    ModConfig.save();
                 }
                 case PICKUP_NOTIFIER -> ItemPickupNotifierModule.INSTANCE.setEnabled(true);
                 case MINIMAP -> MinimapModule.INSTANCE.setEnabled(true);
@@ -1021,12 +1067,26 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
                 ToolbarItem.of(gridColsMinusButton, 16), ToolbarItem.text(gridCols + " cols", this.font.width("88 cols") + 4), ToolbarItem.of(gridColsPlusButton, 16),
                 ToolbarItem.of(gridRowsMinusButton, 16), ToolbarItem.text(gridRows + " rows", this.font.width("88 rows") + 4), ToolbarItem.of(gridRowsPlusButton, 16),
                 ToolbarItem.of(centerLinesToggleButton, preferredWidth(centerLinesToggleButton))));
-        groups.add(List.of(ToolbarItem.text("Preset", this.font.width("Preset") + 8), ToolbarItem.of(presetPrevButton, 16),
-                ToolbarItem.of(presetNameField, 84), ToolbarItem.of(presetNextButton, 16),
+        groups.add(List.of(ToolbarItem.of(presetPrevButton, 16),
+                ToolbarItem.of(presetNameField, PRESET_NAME_W), ToolbarItem.of(presetNextButton, 16),
                 ToolbarItem.of(presetNewButton, preferredWidth(presetNewButton)), ToolbarItem.of(presetRenameButton, preferredWidth(presetRenameButton)),
                 ToolbarItem.of(presetDeleteButton, preferredWidth(presetDeleteButton))));
         List<ToolbarItem> right = List.of(ToolbarItem.of(headerSaveButton, 48), ToolbarItem.of(headerDoneButton, 48));
         int rightW = groupWidth(right, gap);
+
+        // Before wrapping, try to keep one row by tightening the group spacing and narrowing the preset name.
+        int groupGap = Theme.GAP_L;
+        int groupsW = groups.stream().mapToInt(group -> groupWidth(group, gap)).sum();
+        int overflow = groupsW + (groups.size() - 1) * groupGap + Theme.GAP_L + rightW - innerW;
+        if (overflow > 0) {
+            int shrink = Math.max(0, overflow - (groups.size() - 1) * (groupGap - gap));
+            if (shrink <= PRESET_NAME_W - PRESET_NAME_MIN_W) {
+                groupGap = gap;
+                List<ToolbarItem> presets = new ArrayList<>(groups.getLast());
+                presets.set(1, ToolbarItem.of(presetNameField, PRESET_NAME_W - shrink));
+                groups.set(groups.size() - 1, presets);
+            }
+        }
 
         int rowY = CANVAS_MARGIN + CANVAS_BAR_PAD;
         int cursor = innerX;
@@ -1035,7 +1095,7 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
         placeGroup(right, innerX + innerW - rightW, rowY, gap);
         for (List<ToolbarItem> group : groups) {
             int groupW = groupWidth(group, gap);
-            int start = cursor == innerX ? cursor : cursor + Theme.GAP_L;
+            int start = cursor == innerX ? cursor : cursor + groupGap;
             if (start + groupW > rowLimit && cursor != innerX) {
                 rows++;
                 rowY += h + gap;
@@ -1179,7 +1239,8 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
                 ThemeDraw.box(context, x + 2, rowY, NAV_MENU_W - 4, NAV_MENU_ROW_H, Theme.SURFACE_HOVER);
             }
             int textY = rowY + (NAV_MENU_ROW_H - 8) / 2;
-            context.text(this.font, tabDef.icon, x + 8, textY, current ? Theme.ACCENT_TEXT : Theme.TEXT_DIM, false);
+            me.m0dii.gui.theme.NavIcons.draw(context, tabDef.icon, x + 6, rowY + (NAV_MENU_ROW_H - me.m0dii.gui.theme.NavIcons.SIZE) / 2,
+                    current ? Theme.ACCENT_TEXT : Theme.TEXT_DIM);
             context.text(this.font, tabDef.label, x + 22, textY, current || hovered ? Theme.TEXT : Theme.TEXT_MUTED, false);
             rowY += NAV_MENU_ROW_H;
         }
@@ -1275,6 +1336,12 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
     private void initAutomationWidgets() {
         this.automationTabController = new MacroWorkbenchAutomationTab(this, this.automationWidgets);
         this.automationTabController.initWidgets();
+    }
+
+    private void initSchematicsWidgets() {
+        this.schematicsWidgets.clear();
+        this.schematicsTabController = new MacroWorkbenchSchematicsTab(this, this.schematicsWidgets);
+        this.schematicsTabController.initWidgets();
     }
 
     private void initScriptsWidgets() {
@@ -1679,6 +1746,9 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
         if (this.tab == Tab.SCRIPTS && this.scriptsTabController != null) {
             return this.scriptsTabController.handleMouseClick(click.x(), click.y(), click.button());
         }
+        if (this.tab == Tab.SCHEMATICS && this.schematicsTabController != null) {
+            return this.schematicsTabController.handleMouseClick(click.x(), click.y(), click.button());
+        }
 
         if (click.button() != InputConstants.MOUSE_BUTTON_LEFT) {
             return false;
@@ -1759,6 +1829,10 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
             }
         }
 
+        if (this.tab == Tab.SCHEMATICS && this.schematicsTabController != null
+                && this.schematicsTabController.handleMouseScroll(mouseX, mouseY, verticalAmount)) {
+            return true;
+        }
         if (this.tab == Tab.SCRIPTS && this.scriptsTabController != null
                 && this.scriptsTabController.handleMouseScroll(mouseX, mouseY, verticalAmount)) {
             return true;

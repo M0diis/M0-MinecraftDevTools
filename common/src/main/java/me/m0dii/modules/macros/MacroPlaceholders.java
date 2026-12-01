@@ -1,5 +1,6 @@
 package me.m0dii.modules.macros;
 
+import me.m0dii.modules.metrics.Metrics;
 import com.mojang.blaze3d.platform.InputConstants;
 import me.m0dii.utils.CpsTracker;
 import net.minecraft.client.Minecraft;
@@ -111,6 +112,11 @@ public final class MacroPlaceholders {
         String exact = REGISTRY.resolveExact(new PlaceholderRegistry.Context(client, p, dimId, lookBlock, lookEntity, canvasMode, token));
         if (exact != null) {
             return exact;
+        }
+
+        String metric = token.startsWith("server.") || token.startsWith("client.packets_") ? Metrics.resolve(token) : null;
+        if (metric != null) {
+            return metric;
         }
 
         String armor = resolveArmorToken(token, p);
@@ -878,6 +884,12 @@ public final class MacroPlaceholders {
             "",
             "[Clicks per second]",
             "{cps.left} {cps.right} {cps.total}",
+            "",
+            "[Server performance and packets]",
+            "{server.tps} {server.mspt} => ~ marks an estimate (no mod or no permission on the server)",
+            "{server.mobcap} => every category as count/cap (needs the mod on the server and operator rights)",
+            "{server.mobcap.monster} {server.mobcap.monster.count} {server.mobcap.monster.max}",
+            "{client.packets_in} {client.packets_out} => packets per second",
             "",
             "[World time]",
             "{world.time} {world.time.ticks} {world.time.day} {world.day}",

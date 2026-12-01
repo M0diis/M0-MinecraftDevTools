@@ -414,6 +414,16 @@ public final class ElementInspectorModel {
                 v -> change.accept(() -> PickupFeedSettings.get().maxLines = v), 1, 40));
         rows.add(slider("pickupIcon", "Icon size", () -> PickupFeedSettings.get().iconScale,
                 v -> change.accept(() -> PickupFeedSettings.get().iconScale = (float) v), 0.5, 2.5, 0.05, 2, "x"));
+        rows.add(choice("pickupStyle", "Style", List.of("Classic", "Card", "Compact", "Minimal"),
+                PickupFeedSettings.Style.values(), () -> PickupFeedSettings.get().style,
+                v -> change.accept(() -> PickupFeedSettings.get().style = v)));
+        rows.add(choice("pickupAnimation", "Animation", List.of("Slide", "Fade", "None"),
+                PickupFeedSettings.Animation.values(), () -> PickupFeedSettings.get().animation,
+                v -> change.accept(() -> PickupFeedSettings.get().animation = v)));
+        rows.add(toggle("pickupName", "Show names", () -> PickupFeedSettings.get().showName,
+                v -> change.accept(() -> PickupFeedSettings.get().showName = v)));
+        rows.add(toggle("pickupTotal", "Show inventory total", () -> PickupFeedSettings.get().showTotal,
+                v -> change.accept(() -> PickupFeedSettings.get().showTotal = v)));
         rows.add(choice("pickupDirection", "New entries go", List.of("Up", "Down"),
                 new PickupFeedSettings.Direction[]{PickupFeedSettings.Direction.UP, PickupFeedSettings.Direction.DOWN},
                 () -> PickupFeedSettings.get().direction,

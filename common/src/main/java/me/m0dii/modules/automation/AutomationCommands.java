@@ -1,5 +1,6 @@
 package me.m0dii.modules.automation;
 
+import me.m0dii.utils.ModText;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.FloatArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
@@ -155,12 +156,12 @@ public final class AutomationCommands {
         String folder = StringArgumentType.getString(context, "folder").trim();
         AutomationRule rule = module.engine().findRule(id);
         if (rule == null) {
-            context.getSource().sendError(Component.literal("[automation] no rule with id '" + id + "'"));
+            context.getSource().sendError(ModText.line("automation", "no rule with id '" + id + "'"));
             return 0;
         }
         rule.group = "-".equals(folder) || "none".equalsIgnoreCase(folder) ? "" : folder;
         module.engine().upsertRule(rule);
-        context.getSource().sendFeedback(Component.literal("[automation] '" + id + "' is now "
+        context.getSource().sendFeedback(ModText.line("automation", "'" + id + "' is now "
                 + (rule.group.isEmpty() ? "in no folder" : "in folder '" + rule.group + "'")));
         return 1;
     }
@@ -175,7 +176,7 @@ public final class AutomationCommands {
                 changed++;
             }
         }
-        context.getSource().sendFeedback(Component.literal("[automation] " + (enabled ? "enabled " : "disabled ")
+        context.getSource().sendFeedback(ModText.line("automation", (enabled ? "enabled " : "disabled ")
                 + changed + " rule(s) in folder '" + folder + "'"));
         return 1;
     }
@@ -192,12 +193,12 @@ public final class AutomationCommands {
             }
         }
         if (chosen.isEmpty()) {
-            context.getSource().sendError(Component.literal("[automation] nothing matches '" + selector + "' (use all, a rule id or folder:<name>)"));
+            context.getSource().sendError(ModText.line("automation", "nothing matches '" + selector + "' (use all, a rule id or folder:<name>)"));
             return 0;
         }
         context.getSource().getClient().keyboardHandler.setClipboard(AutomationTransfer.exportJson(chosen));
         long scripts = chosen.stream().flatMap(r -> r.actions.stream()).filter(a -> a.type == AutomationActionType.RUN_SCRIPT).count();
-        context.getSource().sendFeedback(Component.literal("[automation] copied " + chosen.size() + " rule(s) to the clipboard"
+        context.getSource().sendFeedback(ModText.line("automation", "copied " + chosen.size() + " rule(s) to the clipboard"
                 + (scripts > 0 ? ". They use " + scripts + " script action(s); share those script files too." : ".")));
         return 1;
     }
@@ -210,15 +211,15 @@ public final class AutomationCommands {
         try {
             result = AutomationTransfer.parse(clipboard, existing);
         } catch (IllegalArgumentException e) {
-            context.getSource().sendError(Component.literal("[automation] " + e.getMessage()));
+            context.getSource().sendError(ModText.line("automation", e.getMessage()));
             return 0;
         }
         for (AutomationRule rule : result.rules()) {
             module.engine().upsertRule(rule);
         }
-        context.getSource().sendFeedback(Component.literal("[automation] imported " + result.rules().size() + " rule(s)."));
+        context.getSource().sendFeedback(ModText.line("automation", "imported " + result.rules().size() + " rule(s)."));
         for (String note : result.notes()) {
-            context.getSource().sendFeedback(Component.literal("[automation]  - " + note));
+            context.getSource().sendFeedback(ModText.line("automation", " - " + note));
         }
         return 1;
     }
@@ -227,18 +228,18 @@ public final class AutomationCommands {
         String id = StringArgumentType.getString(context, "id");
         AutomationRule rule = module.engine().findRule(id);
         if (rule == null) {
-            context.getSource().sendError(Component.literal("[automation] no rule with id '" + id + "' (see /automation list)"));
+            context.getSource().sendError(ModText.line("automation", "no rule with id '" + id + "' (see /automation list)"));
             return 0;
         }
         AutomationEvent event = module.sampleEvent(rule.eventType, input);
         for (String line : module.engine().explain(rule, event)) {
-            context.getSource().sendFeedback(Component.literal("[test] " + line));
+            context.getSource().sendFeedback(ModText.line("test", line));
         }
         return 1;
     }
 
     private static int listTemplates(CommandContext<ClientCommandSource> context) {
-        context.getSource().sendFeedback(Component.literal("[automation] templates (add with /automation template <id>):"));
+        context.getSource().sendFeedback(ModText.line("automation", "templates (add with /automation template <id>):"));
         for (AutomationTemplates.Template template : AutomationTemplates.ALL) {
             context.getSource().sendFeedback(Component.literal(" - " + template.id() + ": " + template.title()));
         }
@@ -249,14 +250,14 @@ public final class AutomationCommands {
         String id = StringArgumentType.getString(context, "template");
         AutomationTemplates.Template template = AutomationTemplates.find(id);
         if (template == null) {
-            context.getSource().sendError(Component.literal("[automation] unknown template '" + id + "' (see /automation template)"));
+            context.getSource().sendError(ModText.line("automation", "unknown template '" + id + "' (see /automation template)"));
             return 0;
         }
         var player = context.getSource().getPlayer();
         String playerName = player == null ? null : player.getName().getString();
         AutomationRule rule = AutomationTemplates.create(template, new AutomationTemplates.Context(playerName), module.engine().getRules());
         module.engine().upsertRule(rule);
-        context.getSource().sendFeedback(Component.literal("[automation] added rule '" + rule.id + "' ("
+        context.getSource().sendFeedback(ModText.line("automation", "added rule '" + rule.id + "' ("
                 + (rule.enabled ? "on" : "OFF - check it in /automation ui, then /automation enable " + rule.id)
                 + "). Try it with /automation test " + rule.id));
         return 1;
@@ -265,30 +266,30 @@ public final class AutomationCommands {
     private static int openUi(CommandContext<ClientCommandSource> context, AutomationModule module) {
         var client = context.getSource().getClient();
         client.execute(() -> module.openScreen(client.gui.screen()));
-        context.getSource().sendFeedback(Component.literal("[automation] opened rule editor"));
+        context.getSource().sendFeedback(ModText.line("automation", "opened rule editor"));
         return 1;
     }
 
     private static int reload(CommandContext<ClientCommandSource> context, AutomationModule module) {
         module.engine().reload();
-        context.getSource().sendFeedback(Component.literal("[automation] reloaded rules from disk"));
+        context.getSource().sendFeedback(ModText.line("automation", "reloaded rules from disk"));
         return 1;
     }
 
     private static int save(CommandContext<ClientCommandSource> context, AutomationModule module) {
         module.engine().save();
-        context.getSource().sendFeedback(Component.literal("[automation] saved rules"));
+        context.getSource().sendFeedback(ModText.line("automation", "saved rules"));
         return 1;
     }
 
     private static int listRules(CommandContext<ClientCommandSource> context, AutomationModule module) {
         List<AutomationRule> rules = module.engine().getRules();
         if (rules.isEmpty()) {
-            context.getSource().sendFeedback(Component.literal("[automation] no rules configured"));
+            context.getSource().sendFeedback(ModText.line("automation", "no rules configured"));
             return 1;
         }
 
-        context.getSource().sendFeedback(Component.literal("[automation] rules:"));
+        context.getSource().sendFeedback(ModText.line("automation", "rules:"));
         java.util.Map<String, List<AutomationRule>> byFolder = new java.util.TreeMap<>();
         for (AutomationRule rule : rules) {
             String folder = rule.group == null || rule.group.isBlank() ? "" : rule.group;
@@ -317,7 +318,7 @@ public final class AutomationCommands {
 
     private static int printConfigPath(CommandContext<ClientCommandSource> context) {
         Path path = DataHandler.configPath();
-        context.getSource().sendFeedback(Component.literal("[automation] config: " + path.toAbsolutePath()));
+        context.getSource().sendFeedback(ModText.line("automation", "config: " + path.toAbsolutePath()));
         return 1;
     }
 
@@ -325,22 +326,22 @@ public final class AutomationCommands {
         String id = StringArgumentType.getString(context, "id");
         AutomationRule rule = module.engine().findRule(id);
         if (rule == null) {
-            context.getSource().sendError(Component.literal("[automation] unknown rule: " + id));
+            context.getSource().sendError(ModText.line("automation", "unknown rule: " + id));
             return 0;
         }
         rule.enabled = enabled;
         module.engine().upsertRule(rule);
-        context.getSource().sendFeedback(Component.literal("[automation] rule '" + id + "' " + (enabled ? "enabled" : "disabled")));
+        context.getSource().sendFeedback(ModText.line("automation", "rule '" + id + "' " + (enabled ? "enabled" : "disabled")));
         return 1;
     }
 
     private static int printLogs(CommandContext<ClientCommandSource> context, AutomationModule module, int count) {
         List<AutomationEngine.LogEntry> logs = module.engine().getDiagnostics(count);
         if (logs.isEmpty()) {
-            context.getSource().sendFeedback(Component.literal("[automation] no diagnostics yet"));
+            context.getSource().sendFeedback(ModText.line("automation", "no diagnostics yet"));
             return 1;
         }
-        context.getSource().sendFeedback(Component.literal("[automation] diagnostics:"));
+        context.getSource().sendFeedback(ModText.line("automation", "diagnostics:"));
         for (AutomationEngine.LogEntry log : logs) {
             String prefix = log.ruleId() == null ? "" : ("[" + log.ruleId() + "] ");
             context.getSource().sendFeedback(Component.literal(" - " + log.level() + " " + prefix + log.message()));
@@ -350,45 +351,45 @@ public final class AutomationCommands {
 
     private static int fireTick(CommandContext<ClientCommandSource> context, AutomationModule module) {
         module.fireTickTest();
-        context.getSource().sendFeedback(Component.literal("[automation] fired TICK_INTERVAL"));
+        context.getSource().sendFeedback(ModText.line("automation", "fired TICK_INTERVAL"));
         return 1;
     }
 
     private static int fireMove(CommandContext<ClientCommandSource> context, AutomationModule module) {
         module.firePlayerMoveTest();
-        context.getSource().sendFeedback(Component.literal("[automation] fired PLAYER_MOVE"));
+        context.getSource().sendFeedback(ModText.line("automation", "fired PLAYER_MOVE"));
         return 1;
     }
 
     private static int fireWorldJoin(CommandContext<ClientCommandSource> context, AutomationModule module) {
         module.fireWorldJoinTest();
-        context.getSource().sendFeedback(Component.literal("[automation] fired WORLD_JOIN"));
+        context.getSource().sendFeedback(ModText.line("automation", "fired WORLD_JOIN"));
         return 1;
     }
 
     private static int fireWorldLeave(CommandContext<ClientCommandSource> context, AutomationModule module) {
         module.fireWorldLeaveTest();
-        context.getSource().sendFeedback(Component.literal("[automation] fired WORLD_LEAVE"));
+        context.getSource().sendFeedback(ModText.line("automation", "fired WORLD_LEAVE"));
         return 1;
     }
 
     private static int fireDimensionChange(CommandContext<ClientCommandSource> context, AutomationModule module) {
         String dimension = StringArgumentType.getString(context, "dimension");
         module.fireDimensionChangeTest(dimension);
-        context.getSource().sendFeedback(Component.literal("[automation] fired DIMENSION_CHANGE -> " + dimension));
+        context.getSource().sendFeedback(ModText.line("automation", "fired DIMENSION_CHANGE -> " + dimension));
         return 1;
     }
 
     private static int fireChat(CommandContext<ClientCommandSource> context, AutomationModule module) {
         String message = StringArgumentType.getString(context, "message");
         module.fireChatTest(message);
-        context.getSource().sendFeedback(Component.literal("[automation] fired CHAT_RECEIVED_REGEX"));
+        context.getSource().sendFeedback(ModText.line("automation", "fired CHAT_RECEIVED_REGEX"));
         return 1;
     }
 
     private static int fireScreenChange(CommandContext<ClientCommandSource> context, AutomationModule module, String screen) {
         module.fireScreenChangeTest(screen);
-        context.getSource().sendFeedback(Component.literal("[automation] fired SCREEN_CHANGED -> " + screen));
+        context.getSource().sendFeedback(ModText.line("automation", "fired SCREEN_CHANGED -> " + screen));
         return 1;
     }
 
@@ -399,31 +400,31 @@ public final class AutomationCommands {
                                          boolean fromThundering,
                                          boolean toThundering) {
         module.fireWeatherChangeTest(fromRaining, toRaining, fromThundering, toThundering);
-        context.getSource().sendFeedback(Component.literal("[automation] fired WEATHER_CHANGED"));
+        context.getSource().sendFeedback(ModText.line("automation", "fired WEATHER_CHANGED"));
         return 1;
     }
 
     private static int fireHotbarChange(CommandContext<ClientCommandSource> context, AutomationModule module, int slot) {
         module.fireHotbarSlotChangeTest(slot);
-        context.getSource().sendFeedback(Component.literal("[automation] fired HOTBAR_SLOT_CHANGED -> " + slot));
+        context.getSource().sendFeedback(ModText.line("automation", "fired HOTBAR_SLOT_CHANGED -> " + slot));
         return 1;
     }
 
     private static int fireHeldItemChange(CommandContext<ClientCommandSource> context, AutomationModule module, String itemId) {
         module.fireHeldItemChangeTest(itemId);
-        context.getSource().sendFeedback(Component.literal("[automation] fired HELD_ITEM_CHANGED -> " + itemId));
+        context.getSource().sendFeedback(ModText.line("automation", "fired HELD_ITEM_CHANGED -> " + itemId));
         return 1;
     }
 
     private static int fireHealthChange(CommandContext<ClientCommandSource> context, AutomationModule module, float fromHealth, float toHealth) {
         module.firePlayerHealthChangeTest(fromHealth, toHealth);
-        context.getSource().sendFeedback(Component.literal("[automation] fired PLAYER_HEALTH_CHANGED -> " + toHealth));
+        context.getSource().sendFeedback(ModText.line("automation", "fired PLAYER_HEALTH_CHANGED -> " + toHealth));
         return 1;
     }
 
     private static int fireFoodChange(CommandContext<ClientCommandSource> context, AutomationModule module, int fromFood, int toFood) {
         module.firePlayerFoodChangeTest(fromFood, toFood);
-        context.getSource().sendFeedback(Component.literal("[automation] fired PLAYER_FOOD_CHANGED -> " + toFood));
+        context.getSource().sendFeedback(ModText.line("automation", "fired PLAYER_FOOD_CHANGED -> " + toFood));
         return 1;
     }
 
@@ -434,13 +435,13 @@ public final class AutomationCommands {
                                        float fromProgress,
                                        float toProgress) {
         module.firePlayerLevelChangeTest(fromLevel, toLevel, fromProgress, toProgress);
-        context.getSource().sendFeedback(Component.literal("[automation] fired PLAYER_LEVEL_CHANGED -> " + toLevel));
+        context.getSource().sendFeedback(ModText.line("automation", "fired PLAYER_LEVEL_CHANGED -> " + toLevel));
         return 1;
     }
 
     private static int fireDeath(CommandContext<ClientCommandSource> context, AutomationModule module, float health) {
         module.firePlayerDeathTest(health);
-        context.getSource().sendFeedback(Component.literal("[automation] fired PLAYER_DEATH"));
+        context.getSource().sendFeedback(ModText.line("automation", "fired PLAYER_DEATH"));
         return 1;
     }
 

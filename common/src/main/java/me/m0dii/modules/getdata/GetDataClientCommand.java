@@ -1,5 +1,6 @@
 package me.m0dii.modules.getdata;
 
+import me.m0dii.utils.ModText;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
@@ -92,18 +93,18 @@ public final class GetDataClientCommand {
                     openBlockScreenWithSync(client, pos, display, targetToken);
                     return 1;
                 } catch (Exception ignored) {
-                    client.player.sendSystemMessage(Component.literal("[GetData] Invalid block target. Use `block x y z` or `block ~ ~ ~`."));
+                    client.player.sendSystemMessage(ModText.line("GetData", "Invalid block target. Use `block x y z` or `block ~ ~ ~`."));
                     return 0;
                 }
             }
-            client.player.sendSystemMessage(Component.literal("[GetData] Invalid block target. Use `block x y z` or `block ~ ~ ~`."));
+            client.player.sendSystemMessage(ModText.line("GetData", "Invalid block target. Use `block x y z` or `block ~ ~ ~`."));
             return 0;
         }
 
         var lookedEntity = client.hitResult instanceof EntityHitResult entityHit ? entityHit.getEntity() : null;
         var resolved = NbtExtractors.resolveEntityTarget(client.level, client.player, target, lookedEntity);
         if (resolved == null) {
-            client.player.sendSystemMessage(Component.literal("[GetData] Could not resolve target: " + target));
+            client.player.sendSystemMessage(ModText.line("GetData", "Could not resolve target: " + target));
             return 0;
         }
 
@@ -137,7 +138,7 @@ public final class GetDataClientCommand {
 
         HitResult hit = client.hitResult;
         if (hit == null || hit.getType() == HitResult.Type.MISS) {
-            client.player.sendSystemMessage(Component.literal("[GetData] No target under crosshair."));
+            client.player.sendSystemMessage(ModText.line("GetData", "No target under crosshair."));
             return 0;
         }
 
@@ -198,7 +199,7 @@ public final class GetDataClientCommand {
                     "Entity " + entityHit.getEntity().getName().getString(), "entity " + uuid, payload)));
             return 1;
         }
-        client.player.sendSystemMessage(Component.literal("[GetData] Look at a block or entity first."));
+        client.player.sendSystemMessage(ModText.line("GetData", "Look at a block or entity first."));
         return 0;
     }
 

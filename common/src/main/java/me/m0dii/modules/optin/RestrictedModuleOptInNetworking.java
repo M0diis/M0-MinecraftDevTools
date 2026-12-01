@@ -14,6 +14,8 @@ public final class RestrictedModuleOptInNetworking {
     public static final Identifier FREECAM_CHANNEL_ID = Identifier.fromNamespaceAndPath(M0DevToolsClient.MOD_ID, "freecam/server_opt_in");
     public static final Identifier ENTITY_RADAR_CHANNEL_ID = Identifier.fromNamespaceAndPath(M0DevToolsClient.MOD_ID, "entity_radar/server_opt_in");
 
+    public static final Identifier PRINTER_CHANNEL_ID = Identifier.fromNamespaceAndPath(M0DevToolsClient.MOD_ID, "schematic_printer/server_opt_in");
+
     private static boolean receiversRegistered = false;
 
     private RestrictedModuleOptInNetworking() {
@@ -24,6 +26,7 @@ public final class RestrictedModuleOptInNetworking {
         PayloadTypeRegistry.serverboundPlay().register(ReachOptInProbePayload.ID, ReachOptInProbePayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(FreecamOptInProbePayload.ID, FreecamOptInProbePayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(EntityRadarOptInProbePayload.ID, EntityRadarOptInProbePayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(PrinterOptInProbePayload.ID, PrinterOptInProbePayload.CODEC);
     }
 
     public static void registerReceivers() {
@@ -40,6 +43,8 @@ public final class RestrictedModuleOptInNetworking {
         ServerPlayNetworking.registerGlobalReceiver(FreecamOptInProbePayload.ID, (payload, context) -> {
         });
         ServerPlayNetworking.registerGlobalReceiver(EntityRadarOptInProbePayload.ID, (payload, context) -> {
+        });
+        ServerPlayNetworking.registerGlobalReceiver(PrinterOptInProbePayload.ID, (payload, context) -> {
         });
     }
 
@@ -94,5 +99,17 @@ public final class RestrictedModuleOptInNetworking {
             return ID;
         }
     }
-}
 
+    public record PrinterOptInProbePayload(boolean probe) implements CustomPacketPayload {
+        public static final CustomPacketPayload.Type<PrinterOptInProbePayload> ID = new CustomPacketPayload.Type<>(PRINTER_CHANNEL_ID);
+        public static final StreamCodec<RegistryFriendlyByteBuf, PrinterOptInProbePayload> CODEC = StreamCodec.ofMember(
+                (value, buf) -> buf.writeBoolean(value.probe),
+                buf -> new PrinterOptInProbePayload(buf.readBoolean())
+        );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return ID;
+        }
+    }
+}

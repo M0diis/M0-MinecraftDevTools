@@ -40,10 +40,3 @@ type="optional"
 versionRange="[2.4,)"
 ordering="NONE"
 side="BOTH"
-
-[[dependencies.m0_dev_tools]]
-modId="midnightlib"
-type="required"
-versionRange="[1.10.0,)"
-ordering="AFTER"
-side="BOTH"

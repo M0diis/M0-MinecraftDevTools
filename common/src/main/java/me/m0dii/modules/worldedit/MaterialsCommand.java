@@ -1,5 +1,6 @@
 package me.m0dii.modules.worldedit;
 
+import me.m0dii.utils.ModText;
 import me.m0dii.platform.command.ClientCommandRegistrationCallback;
 import me.m0dii.platform.command.ClientCommands;
 import me.m0dii.platform.event.ClientTickEvents;
@@ -55,22 +56,22 @@ public final class MaterialsCommand {
                 ClientCommands.literal("/materials")
                         .requires(source -> WorldEditModule.INSTANCE.isEnabled())
                         .executes(ctx -> {
-                            ctx.getSource().sendFeedback(Component.literal("[WE] " + start()));
+                            ctx.getSource().sendFeedback(ModText.line("WE", start()));
                             return 1;
                         })
                         .then(ClientCommands.literal("copy").executes(ctx -> {
                             if (lastCsv == null) {
-                                ctx.getSource().sendError(Component.literal("[WE] Run //materials first."));
+                                ctx.getSource().sendError(ModText.line("WE", "Run //materials first."));
                                 return 0;
                             }
                             ctx.getSource().getClient().keyboardHandler.setClipboard(lastCsv);
-                            ctx.getSource().sendFeedback(Component.literal("[WE] Copied the materials list as CSV."));
+                            ctx.getSource().sendFeedback(ModText.line("WE", "Copied the materials list as CSV."));
                             return 1;
                         }))
                         .then(ClientCommands.literal("cancel").executes(ctx -> {
                             boolean wasRunning = running != null;
                             running = null;
-                            ctx.getSource().sendFeedback(Component.literal(wasRunning ? "[WE] Cancelled." : "[WE] Nothing to cancel."));
+                            ctx.getSource().sendFeedback(ModText.line("WE", wasRunning ? "Cancelled." : "Nothing to cancel."));
                             return 1;
                         }))));
         ClientTickEvents.END_CLIENT_TICK.register(MaterialsCommand::tick);
@@ -136,10 +137,9 @@ public final class MaterialsCommand {
         List<Map.Entry<Block, Long>> sorted = MaterialsMath.sorted(task.counts, MaterialsCommand::nameOf);
         lastCsv = MaterialsMath.csv(sorted, MaterialsCommand::idOf, MaterialsCommand::nameOf);
         long solid = task.counts.values().stream().mapToLong(Long::longValue).sum();
-        client.player.sendSystemMessage(Component.literal(String.format(Locale.ROOT,
-                "[WE] Materials: %,d blocks of %d types (%,d air%s)", solid, sorted.size(), task.air,
-                task.unloaded > 0 ? String.format(Locale.ROOT, ", %,d in unloaded chunks not counted", task.unloaded) : ""))
-                .withStyle(ChatFormatting.GOLD));
+        client.player.sendSystemMessage(ModText.line("WE", String.format(Locale.ROOT,
+                "Materials: %,d blocks of %d types (%,d air%s)", solid, sorted.size(), task.air,
+                task.unloaded > 0 ? String.format(Locale.ROOT, ", %,d in unloaded chunks not counted", task.unloaded) : "")));
         for (int i = 0; i < Math.min(SHOWN_ROWS, sorted.size()); i++) {
             Map.Entry<Block, Long> entry = sorted.get(i);
             client.player.sendSystemMessage(Component.literal(String.format(Locale.ROOT, "  %,7d  ", entry.getValue()))

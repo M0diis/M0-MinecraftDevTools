@@ -8,7 +8,6 @@ apply(from = rootProject.file("gradle/loader.gradle.kts"))
 evaluationDependsOn(":kotlin-fabric")
 
 val withKotlin = extra["withKotlin"] as Boolean
-val midnightlib = "maven.modrinth:midnightlib:${property("midnightlib_version")}-fabric"
 val fabricApiModule = "net.fabricmc.fabric-api:fabric-api:${property("fabric_version")}"
 
 dependencies {
@@ -16,12 +15,12 @@ dependencies {
     implementation("net.fabricmc:fabric-loader:${property("loader_version")}")
 
     implementation(fabricApiModule)
-    implementation(midnightlib)
+    // Only for the config button; Mod Menu itself stays optional.
+    compileOnly("maven.modrinth:modmenu:${property("modmenu_version")}")
 
     libraryClosure(scriptingDependencies()).forEach { "include"(it) }
 
     "productionRuntimeMods"(fabricApiModule)
-    "productionRuntimeMods"(midnightlib)
 }
 
 loom {
@@ -46,6 +45,16 @@ loom {
             sourceSet.set("selftest")
             runDirectory.set(layout.projectDirectory.dir("run-selftest"))
             systemProperties.put("m0dev.selftest.kotlin", withKotlin.toString())
+        }
+        // A fresh world with a test station for every module group; see DebugMap.
+        create("debugMap") {
+            inherit(getByName("client"))
+            displayName.set("Debug Map")
+            sourceSet.set("selftest")
+            runDirectory.set(layout.projectDirectory.dir("run-debugmap"))
+            systemProperties.put("m0dev.debugmap", "true")
+            systemProperties.put("m0dev.debugmap.exit", providers.gradleProperty("m0dev.debugmap.exit")
+                .map { "true" }.orElse("false"))
         }
         create("serverSelfTest") {
             server()

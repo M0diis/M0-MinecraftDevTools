@@ -87,6 +87,19 @@ tasks.register<Jar>("selftestJar") {
     destinationDirectory.set(layout.buildDirectory.dir("selftest"))
 }
 
+// `./gradlew :<loader>:runDebugMap` builds its playground in a new world every time; older ones are removed.
+tasks.configureEach {
+    if (name != "runDebugMap") return@configureEach
+    val saves = project.file("run-debugmap/saves")
+    val report = project.file("run-debugmap/debugmap-report.txt")
+    val mapData = project.file("run-debugmap/m0-dev-tools/map")
+    doFirst {
+        saves.deleteRecursively()
+        mapData.deleteRecursively()
+        report.delete()
+    }
+}
+
 val selfTestRunDirectories = mapOf(
     "runSelfTest" to "run-selftest",
     "runProductionSelfTest" to "run-prodtest",

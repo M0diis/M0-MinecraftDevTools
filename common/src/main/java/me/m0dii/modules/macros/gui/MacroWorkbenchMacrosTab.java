@@ -66,13 +66,14 @@ final class MacroWorkbenchMacrosTab {
                 .build()));
 
         int footerHalf = l.halfW();
-        this.hudOverlayToggle = new UiToggleButton("Keybind HUD", this.overlayHudVisible, l.fieldX(), l.footerY(), footerHalf, Theme.CONTROL_H)
+        boolean narrowFooter = footerHalf < 100;
+        this.hudOverlayToggle = new UiToggleButton(narrowFooter ? "HUD" : "Keybind HUD", this.overlayHudVisible, l.fieldX(), l.footerY(), footerHalf, Theme.CONTROL_H)
                 .setLabels("ON", "OFF")
                 .setSaveConsumer(value -> {
                     this.overlayHudVisible = value;
                     this.dirtyHudVisibility = true;
                 });
-        this.placeholdersButton = register(ThemedWidgets.ghost(Button.builder(Component.literal("Placeholders →"), button -> this.owner.openWorkbenchTab(MacroWorkbenchScreen.Tab.PLACEHOLDERS))
+        this.placeholdersButton = register(ThemedWidgets.ghost(Button.builder(Component.literal(narrowFooter ? "Tokens →" : "Placeholders →"), button -> this.owner.openWorkbenchTab(MacroWorkbenchScreen.Tab.PLACEHOLDERS))
                 .bounds(l.fieldX() + l.fieldW() - footerHalf, l.footerY(), footerHalf, Theme.CONTROL_H)
                 .build()));
         register(this.hudOverlayToggle.widget());

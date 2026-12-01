@@ -1,5 +1,6 @@
 package me.m0dii.modules.getdata;
 
+import me.m0dii.utils.ModText;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import me.m0dii.utils.NbtEditorUtils;
 import net.minecraft.client.Minecraft;
@@ -65,7 +66,7 @@ public final class GetDataTargetActions {
             return;
         }
         client.player.connection.sendCommand(command);
-        client.player.sendSystemMessage(Component.literal("[GetData] Sent: /" + command));
+        client.player.sendSystemMessage(ModText.line("GetData", "Sent: /" + command));
     }
 
     private static String toBlockStateSuffix(CompoundTag properties) {

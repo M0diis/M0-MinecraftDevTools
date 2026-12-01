@@ -12,7 +12,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
-public class MacroHudEditorScreen extends Screen implements ThemedScreen {
+public class MacroHudEditorScreen extends Screen implements ThemedScreen, me.m0dii.gui.theme.MinGuiSize {
     /** Left button state; MouseHandler#isLeftPressed only updates while no screen is open (26.x). */
     private boolean leftMouseDown = false;
 
@@ -46,11 +46,29 @@ public class MacroHudEditorScreen extends Screen implements ThemedScreen {
         return new MacroHudEditorScreen(parent);
     }
 
+    /** Laid out for this much room; the GUI scale drops on a small window to give it. */
+    @Override
+    public int minGuiWidth() {
+        return 480;
+    }
+
+    @Override
+    public int minGuiHeight() {
+        return 270;
+    }
+
     @Override
     protected void init() {
         super.init();
         this.working = MacroHudDataHandler.getConfigCopy();
 
+        // Compact header on a narrow screen, so that Delete and Save do not meet.
+        boolean compact = this.width < 420;
+        int addButtonW = compact ? 62 : 80;
+        int addTextW = compact ? 54 : 70;
+        int deleteW = compact ? 48 : 58;
+        int saveW = compact ? 54 : 66;
+        int deleteX = 8 + addButtonW + 4 + addTextW + 4;
         this.addRenderableWidget(Button.builder(Component.literal("Add Button"), b -> {
                     MacroHudDataHandler.HudElement element = MacroHudDataHandler.createElement(MacroHudDataHandler.ElementType.BUTTON);
                     element.x = 20;
@@ -59,7 +77,7 @@ public class MacroHudEditorScreen extends Screen implements ThemedScreen {
                     this.working.elements.add(element);
                     this.selected = element;
                     syncFieldsFromSelection();
-                }).bounds(8, 8, 80, 20)
+                }).bounds(8, 8, addButtonW, 20)
                 .build());
 
         this.addRenderableWidget(Button.builder(Component.literal("Add Text"), b -> {
@@ -70,7 +88,7 @@ public class MacroHudEditorScreen extends Screen implements ThemedScreen {
                     this.working.elements.add(element);
                     this.selected = element;
                     syncFieldsFromSelection();
-                }).bounds(92, 8, 70, 20)
+                }).bounds(8 + addButtonW + 4, 8, addTextW, 20)
                 .build());
 
         this.addRenderableWidget(Button.builder(Component.literal("Delete"), b -> {
@@ -79,20 +97,20 @@ public class MacroHudEditorScreen extends Screen implements ThemedScreen {
                         this.selected = null;
                         syncFieldsFromSelection();
                     }
-                }).bounds(166, 8, 58, 20)
+                }).bounds(deleteX, 8, deleteW, 20)
                 .build());
 
         this.addRenderableWidget(Button.builder(Component.literal("Save"), b -> {
                     applyFieldEdits();
                     MacroHudDataHandler.setConfig(this.working);
-                }).bounds(this.width - 152, 8, 66, 20)
+                }).bounds(this.width - 8 - saveW * 2 - 4, 8, saveW, 20)
                 .build());
 
         this.addRenderableWidget(Button.builder(Component.literal("Done"), b -> {
                     applyFieldEdits();
                     MacroHudDataHandler.setConfig(this.working);
                     onClose();
-                }).bounds(this.width - 82, 8, 66, 20)
+                }).bounds(this.width - 8 - saveW, 8, saveW, 20)
                 .build());
 
         this.primaryField = new EditBox(this.font, this.width - 220, 44, 200, 18, Component.literal("Label/Text"));

@@ -1,7 +1,10 @@
 package me.m0dii.modules.worldedit;
 
+import me.m0dii.utils.ModText;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import me.m0dii.modules.schematics.Schematic;
 import me.m0dii.platform.network.ServerPlayNetworking;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -38,7 +41,7 @@ public final class WorldEditSyncServer {
             return;
         }
         if (!Commands.hasPermission(Commands.LEVEL_GAMEMASTERS).test(player.createCommandSourceStack())) {
-            player.sendSystemMessage(Component.literal("[WE] You need permission level 2 to use mod WorldEdit."));
+            player.sendSystemMessage(ModText.line("WE", "You need permission level 2 to use mod WorldEdit."));
             return;
         }
 
@@ -64,8 +67,36 @@ public final class WorldEditSyncServer {
                 case HSPHERE -> executeSphere(player, payload.min(), payload.primaryArg(), payload.secondaryArg(), payload.masked(), true);
             }
         } catch (IllegalArgumentException | ArithmeticException e) {
-            player.sendSystemMessage(Component.literal("[WE] " + e.getMessage()));
+            player.sendSystemMessage(ModText.line("WE", e.getMessage()));
         }
+    }
+
+    public static final long MAX_PASTE_VOLUME = WorldEditLimits.MAX_VOLUME;
+
+    /**
+     * Builds a schematic with its minimum corner at {@code origin} as one undoable edit. Full blocks go first, so
+     * that torches, rails and the like find their support in place.
+     */
+    public static void paste(ServerPlayer player, Schematic schematic, BlockPos origin, boolean includeAir) {
+        if (WorldEditTasks.isBusy(player)) {
+            return;
+        }
+        WorldEditSelection bounds = new WorldEditSelection(origin,
+                origin.offset(schematic.sizeX() - 1, schematic.sizeY() - 1, schematic.sizeZ() - 1));
+        runTrackedEdit(player, "//litematic paste", List.of(bounds), (changes, task) -> {
+            ServerLevel world = player.level();
+            for (boolean fullBlocks : new boolean[]{true, false}) {
+                task.add(BlockPos.betweenClosed(BlockPos.ZERO, bounds.max().subtract(bounds.min())), at -> {
+                    BlockState state = schematic.get(at.getX(), at.getY(), at.getZ());
+                    if (state == null || (state.isAir() && !includeAir)
+                            || (state.isAir() || state.isSolidRender()) != fullBlocks) {
+                        return;
+                    }
+                    applyTarget(world, changes, bounds.min().offset(at),
+                            WorldEditBlockSnapshot.of(state, schematic.blockEntity(at.getX(), at.getY(), at.getZ())));
+                });
+            }
+        });
     }
 
     private static void executeSurfaceFill(ServerPlayer player,
@@ -106,7 +137,7 @@ public final class WorldEditSyncServer {
                                      boolean masked) {
         Direction direction = Direction.byName(directionName);
         if (direction == null || count < 1) {
-            player.sendSystemMessage(Component.literal("[WE] Invalid stack request."));
+            player.sendSystemMessage(ModText.line("WE", "Invalid stack request."));
             return;
         }
         WorldEditLimits.validateCopies(region.bounds(), count);
@@ -147,7 +178,7 @@ public final class WorldEditSyncServer {
                                     boolean masked) {
         Direction direction = Direction.byName(directionName);
         if (direction == null || distance == 0) {
-            player.sendSystemMessage(Component.literal("[WE] Invalid move request."));
+            player.sendSystemMessage(ModText.line("WE", "Invalid move request."));
             return;
         }
 
@@ -183,7 +214,7 @@ public final class WorldEditSyncServer {
                                         int height,
                                         boolean hollow) {
         if (height < 1) {
-            player.sendSystemMessage(Component.literal("[WE] Cylinder height must be >= 1."));
+            player.sendSystemMessage(ModText.line("WE", "Cylinder height must be >= 1."));
             return;
         }
 
@@ -191,7 +222,7 @@ public final class WorldEditSyncServer {
         try {
             radii = parseCylinderRadii(radiiSpec);
         } catch (IllegalArgumentException e) {
-            player.sendSystemMessage(Component.literal("[WE] " + e.getMessage()));
+            player.sendSystemMessage(ModText.line("WE", e.getMessage()));
             return;
         }
 
@@ -213,7 +244,7 @@ public final class WorldEditSyncServer {
         try {
             radii = parseSphereRadii(radiiSpec);
         } catch (IllegalArgumentException e) {
-            player.sendSystemMessage(Component.literal("[WE] " + e.getMessage()));
+            player.sendSystemMessage(ModText.line("WE", e.getMessage()));
             return;
         }
 
@@ -248,7 +279,7 @@ public final class WorldEditSyncServer {
         ServerLevel world = player.level();
         WorldEditLimits.validate(loadedSelections, world.getMinY(), world.getMaxY());
         if (!areChunksLoaded(world, loadedSelections)) {
-            player.sendSystemMessage(Component.literal("[WE] Load the affected chunks first."));
+            player.sendSystemMessage(ModText.line("WE", "Load the affected chunks first."));
             return;
         }
 
@@ -261,18 +292,18 @@ public final class WorldEditSyncServer {
                 }),
                 () -> {
                     WorldEditServerHistory.pushUndo(player, label, world.dimension(), new ArrayList<>(changes.values()));
-                    player.sendSystemMessage(Component.literal(changes.isEmpty() ? "[WE] Nothing changed."
-                            : "[WE] " + label + " changed " + changes.size() + " block(s)."));
+                    player.sendSystemMessage(ModText.line("WE", changes.isEmpty() ? "Nothing changed."
+                            : label + " changed " + changes.size() + " block(s)."));
                 },
                 error -> reportFailure(player, label, error));
         try {
             action.run(changes, task);
         } catch (CommandSyntaxException e) {
-            player.sendSystemMessage(Component.literal("[WE] " + e.getMessage()));
+            player.sendSystemMessage(ModText.line("WE", e.getMessage()));
             return;
         }
         WorldEditTasks.submit(player, task);
-        player.sendSystemMessage(Component.literal("[WE] Started " + label + "."));
+        player.sendSystemMessage(ModText.line("WE", "Started " + label + "."));
     }
 
     private static void applyTarget(ServerLevel world,
@@ -311,7 +342,7 @@ public final class WorldEditSyncServer {
 
     static void reportFailure(ServerPlayer player, String label, RuntimeException error) {
         String rollback = error.getSuppressed().length == 0 ? "" : " Rollback was incomplete; see the game log.";
-        player.sendSystemMessage(Component.literal("[WE] " + label + " failed: " + error.getMessage() + rollback));
+        player.sendSystemMessage(ModText.line("WE", label + " failed: " + error.getMessage() + rollback));
         M0DevTools.LOGGER.warn("WorldEdit {} failed", label, error);
     }
 
@@ -367,7 +398,7 @@ public final class WorldEditSyncServer {
     private static WorldEditRegionMask regionFromPayload(WorldEditSyncPayloads.EditRequestPayload payload) {
         return WorldEditRegionMask.fromSelection(
                 new WorldEditSelection(payload.min(), payload.max()),
-                WorldEditRegionShape.fromName(payload.selectionShape())
+                payload.selectionShape()
         );
     }
 

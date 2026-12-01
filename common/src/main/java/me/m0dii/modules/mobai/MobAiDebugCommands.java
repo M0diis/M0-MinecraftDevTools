@@ -1,5 +1,6 @@
 package me.m0dii.modules.mobai;
 
+import me.m0dii.utils.ModText;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -144,7 +145,7 @@ public final class MobAiDebugCommands {
 
     private static int showHelp(CommandSourceStack source) throws CommandSyntaxException {
         ServerPlayer player = requirePlayer(source);
-        player.sendSystemMessage(Component.literal("[MobAI] Commands:").withStyle(ChatFormatting.GOLD));
+        player.sendSystemMessage(ModText.line("MobAI", "Commands:").withStyle(ChatFormatting.GOLD));
         player.sendSystemMessage(Component.literal("/mobai toggle <display> [hostile]").withStyle(ChatFormatting.GRAY));
         player.sendSystemMessage(Component.literal("/mobai boxes | /mobai radius <blocks> | /mobai transparency <0-255> | /mobai status").withStyle(ChatFormatting.GRAY));
         player.sendSystemMessage(Component.literal("/mobai inspect <entity> | /mobai goals inspect <entity>").withStyle(ChatFormatting.GRAY));
@@ -158,7 +159,7 @@ public final class MobAiDebugCommands {
         clear(source, true, true);
         TRACKER_STATES.remove(player.getUUID());
         syncTrackerConfig(player, new TrackerConfigState());
-        player.sendSystemMessage(Component.literal("[MobAI] Cleared tracker displays, inspect overlay, and path preview")
+        player.sendSystemMessage(ModText.line("MobAI", "Cleared tracker displays, inspect overlay, and path preview")
                 .withStyle(ChatFormatting.GREEN));
         return 1;
     }
@@ -166,7 +167,7 @@ public final class MobAiDebugCommands {
     private static int clear(CommandSourceStack source, boolean clearInspect, boolean clearPath) throws CommandSyntaxException {
         ServerPlayer player = requirePlayer(source);
         ServerPlayNetworking.send(player, new MobAiDebugPayloads.ClearPayload(clearInspect, clearPath));
-        player.sendSystemMessage(Component.literal("[MobAI] Cleared " +
+        player.sendSystemMessage(ModText.line("MobAI", "Cleared " +
                 (clearInspect && clearPath ? "inspect and path preview" : clearPath ? "path preview" : "inspect overlay"))
                 .withStyle(ChatFormatting.GREEN));
         return 1;
@@ -175,7 +176,7 @@ public final class MobAiDebugCommands {
     private static int showTrackerStatus(CommandSourceStack source) throws CommandSyntaxException {
         ServerPlayer player = requirePlayer(source);
         TrackerConfigState state = trackerState(player);
-        player.sendSystemMessage(Component.literal("[MobAI] Tracker").withStyle(ChatFormatting.GOLD));
+        player.sendSystemMessage(ModText.line("MobAI", "Tracker").withStyle(ChatFormatting.GOLD));
         player.sendSystemMessage(Component.literal(" - Displays: " + (state.enabledDisplays.isEmpty() ? "none" : String.join(", ", state.enabledDisplays))));
         player.sendSystemMessage(Component.literal(" - Boxes: " + (state.showBoxes ? "on" : "off")
                 + " | Radius: " + state.radius
@@ -189,7 +190,7 @@ public final class MobAiDebugCommands {
         TrackerConfigState state = trackerState(player);
         state.showBoxes = !state.showBoxes;
         syncTrackerConfig(player, state);
-        player.sendSystemMessage(Component.literal("[MobAI] Tracker boxes " + (state.showBoxes ? "enabled" : "disabled"))
+        player.sendSystemMessage(ModText.line("MobAI", "Tracker boxes " + (state.showBoxes ? "enabled" : "disabled"))
                 .withStyle(ChatFormatting.GREEN));
         return 1;
     }
@@ -199,7 +200,7 @@ public final class MobAiDebugCommands {
         TrackerConfigState state = trackerState(player);
         state.radius = Math.clamp(radius, 8, 256);
         syncTrackerConfig(player, state);
-        player.sendSystemMessage(Component.literal("[MobAI] Tracker radius set to " + state.radius).withStyle(ChatFormatting.GREEN));
+        player.sendSystemMessage(ModText.line("MobAI", "Tracker radius set to " + state.radius).withStyle(ChatFormatting.GREEN));
         return 1;
     }
 
@@ -208,7 +209,7 @@ public final class MobAiDebugCommands {
         TrackerConfigState state = trackerState(player);
         state.alpha = Math.clamp(alpha, 0, 255);
         syncTrackerConfig(player, state);
-        player.sendSystemMessage(Component.literal("[MobAI] Tracker transparency set to " + state.alpha).withStyle(ChatFormatting.GREEN));
+        player.sendSystemMessage(ModText.line("MobAI", "Tracker transparency set to " + state.alpha).withStyle(ChatFormatting.GREEN));
         return 1;
     }
 
@@ -230,7 +231,7 @@ public final class MobAiDebugCommands {
                 state.hostileFocus = normalizedHostile;
             }
             syncTrackerConfig(player, state);
-            player.sendSystemMessage(Component.literal("[MobAI] " + normalizedDisplay + " "
+            player.sendSystemMessage(ModText.line("MobAI", normalizedDisplay + " "
                     + (disable ? "disabled" : "enabled")
                     + (disable ? "" : " (" + normalizedHostile + ")"))
                     .withStyle(disable ? ChatFormatting.YELLOW : ChatFormatting.GREEN));
@@ -248,7 +249,7 @@ public final class MobAiDebugCommands {
             state.enabledDisplays.remove(normalizedDisplay);
         }
         syncTrackerConfig(player, state);
-        player.sendSystemMessage(Component.literal("[MobAI] " + normalizedDisplay + " " + (enable ? "enabled" : "disabled"))
+        player.sendSystemMessage(ModText.line("MobAI", normalizedDisplay + " " + (enable ? "enabled" : "disabled"))
                 .withStyle(enable ? ChatFormatting.GREEN : ChatFormatting.YELLOW));
         return 1;
     }
@@ -531,7 +532,7 @@ public final class MobAiDebugCommands {
     }
 
     private static void sendLinesToChat(ServerPlayer player, String label, List<MobAiDebugPayloads.DebugLine> lines) {
-        player.sendSystemMessage(Component.literal("[MobAI] " + label).withStyle(ChatFormatting.GOLD));
+        player.sendSystemMessage(ModText.line("MobAI", label).withStyle(ChatFormatting.GOLD));
         for (MobAiDebugPayloads.DebugLine line : lines) {
             player.sendSystemMessage(Component.literal(" - " + line.text()));
         }

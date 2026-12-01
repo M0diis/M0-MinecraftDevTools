@@ -1,6 +1,7 @@
 package me.m0dii.modules.getdata;
 
 
+import me.m0dii.utils.ModText;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -315,7 +316,7 @@ public class GetDataScreen extends Screen implements GetDataTargetView, ThemedSc
                 List<String> changes = describeChanges();
                 if (changes != null) {
                     if (changes.isEmpty()) {
-                        this.minecraft.player.sendSystemMessage(Component.literal("[GetData] Nothing changed."));
+                        this.minecraft.player.sendSystemMessage(ModText.line("GetData", "Nothing changed."));
                         return;
                     }
                     this.reviewing = true;
@@ -330,7 +331,7 @@ public class GetDataScreen extends Screen implements GetDataTargetView, ThemedSc
                 onClose();
             }
         } catch (CommandSyntaxException e) {
-            this.minecraft.player.sendSystemMessage(Component.literal("[GetData] Invalid NBT/SNBT: " + e.getMessage()));
+            this.minecraft.player.sendSystemMessage(ModText.line("GetData", "Invalid NBT/SNBT: " + e.getMessage()));
         }
     }
 

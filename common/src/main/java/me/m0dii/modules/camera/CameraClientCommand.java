@@ -1,5 +1,6 @@
 package me.m0dii.modules.camera;
 
+import me.m0dii.utils.ModText;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
@@ -177,7 +178,7 @@ public final class CameraClientCommand {
     }
 
     private static void send(CommandContext<ClientCommandSource> context, String message) {
-        context.getSource().sendFeedback(Component.literal("[Camera] " + message));
+        context.getSource().sendFeedback(ModText.line("Camera", message));
     }
 
     private static CompletableFuture<Suggestions> suggestArgs(CommandContext<ClientCommandSource> context,

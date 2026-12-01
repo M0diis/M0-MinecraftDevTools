@@ -1,5 +1,6 @@
 package me.m0dii.modules.utilitycommands;
 
+import me.m0dii.utils.ModText;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import me.m0dii.platform.command.ClientCommandRegistrationCallback;
@@ -24,7 +25,7 @@ public final class MathClientCommand {
                         .then(ClientCommands.literal("vars").executes(MathClientCommand::showVariables))
                         .then(ClientCommands.literal("clear").executes(context -> {
                             SESSION.clear();
-                            context.getSource().sendFeedback(Component.literal("[Math] Variables cleared."));
+                            context.getSource().sendFeedback(ModText.line("Math", "Variables cleared."));
                             return 1;
                         }))
                         .then(ClientCommands.argument("expression", StringArgumentType.greedyString())
@@ -32,22 +33,22 @@ public final class MathClientCommand {
     }
 
     private static int showHelp(CommandContext<ClientCommandSource> context) {
-        context.getSource().sendFeedback(Component.literal("[Math] Usage: /math <expression>"));
-        context.getSource().sendFeedback(Component.literal("[Math] Examples: /math 5 + 5, /math sqrt(144), /math sin(90), /math 2^16"));
-        context.getSource().sendFeedback(Component.literal("[Math] Variables: /math x = 5*64, then /math x/2 · ans = last result · px py pz = your position"));
-        context.getSource().sendFeedback(Component.literal("[Math] Units: /math 3 stacks + 5 · /math 3000 in stacks · /math 1200 ticks in s · /math px in nether"));
-        context.getSource().sendFeedback(Component.literal("[Math] (items, stacks, sb, dc · t, rt, s, min, h, days · blocks, nether, chunks) · /math vars, /math clear"));
+        context.getSource().sendFeedback(ModText.line("Math", "Usage: /math <expression>"));
+        context.getSource().sendFeedback(ModText.line("Math", "Examples: /math 5 + 5, /math sqrt(144), /math sin(90), /math 2^16"));
+        context.getSource().sendFeedback(ModText.line("Math", "Variables: /math x = 5*64, then /math x/2 · ans = last result · px py pz = your position"));
+        context.getSource().sendFeedback(ModText.line("Math", "Units: /math 3 stacks + 5 · /math 3000 in stacks · /math 1200 ticks in s · /math px in nether"));
+        context.getSource().sendFeedback(ModText.line("Math", "(items, stacks, sb, dc · t, rt, s, min, h, days · blocks, nether, chunks) · /math vars, /math clear"));
         return 1;
     }
 
     private static int showVariables(CommandContext<ClientCommandSource> context) {
         Map<String, Double> variables = SESSION.variables();
         if (variables.isEmpty()) {
-            context.getSource().sendFeedback(Component.literal("[Math] No variables yet. Set one with /math name = expression"));
+            context.getSource().sendFeedback(ModText.line("Math", "No variables yet. Set one with /math name = expression"));
             return 1;
         }
         variables.forEach((name, value) -> context.getSource().sendFeedback(
-                Component.literal("[Math] " + name + " = " + MathExpressionEvaluator.formatResult(value))));
+                ModText.line("Math", name + " = " + MathExpressionEvaluator.formatResult(value))));
         return 1;
     }
 
@@ -69,10 +70,10 @@ public final class MathClientCommand {
         }
 
         try {
-            context.getSource().sendFeedback(Component.literal("[Math] " + SESSION.run(expression, playerValues(context.getSource()))));
+            context.getSource().sendFeedback(ModText.line("Math", SESSION.run(expression, playerValues(context.getSource()))));
             return 1;
         } catch (IllegalArgumentException exception) {
-            context.getSource().sendError(Component.literal("[Math] " + exception.getMessage()));
+            context.getSource().sendError(ModText.line("Math", exception.getMessage()));
             return 0;
         }
     }

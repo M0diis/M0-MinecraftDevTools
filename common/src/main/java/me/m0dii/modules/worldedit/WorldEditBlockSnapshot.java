@@ -28,6 +28,16 @@ final class WorldEditBlockSnapshot implements WorldEditBlockTarget {
         return new WorldEditBlockSnapshot(state, Set.copyOf(state.getProperties()), trimmedBlockEntityNbt(world, pos));
     }
 
+    /** A block that is not taken from the world; the block entity data must have no position. */
+    static WorldEditBlockSnapshot of(BlockState state, CompoundTag blockEntity) {
+        CompoundTag data = blockEntity == null ? null : blockEntity.copy();
+        if (data != null) {
+            data.remove("id");
+        }
+        return new WorldEditBlockSnapshot(state, Set.copyOf(state.getProperties()),
+                data == null || data.isEmpty() ? null : data);
+    }
+
     static WorldEditBlockSnapshot air() {
         BlockState state = Blocks.AIR.defaultBlockState();
         return new WorldEditBlockSnapshot(state, Set.copyOf(state.getProperties()), null);

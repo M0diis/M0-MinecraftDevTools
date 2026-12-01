@@ -1,5 +1,6 @@
 package me.m0dii.modules.actionrunner;
 
+import me.m0dii.utils.ModText;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -36,7 +37,7 @@ public class ActionRunnerClientCommand {
                                                     String actionType = StringArgumentType.getString(ctx, "action");
                                                     ActionRunnerModule.Action.Type type = parseActionType(actionType);
                                                     if (type == null) {
-                                                        ctx.getSource().sendError(Component.literal("[ActionRunner] Unknown action: " + actionType));
+                                                        ctx.getSource().sendError(ModText.line("ActionRunner", "Unknown action: " + actionType));
                                                         return 0;
                                                     }
 
@@ -46,7 +47,7 @@ public class ActionRunnerClientCommand {
                                                     ActionRunnerModule.getInstance().addAction(
                                                             new ActionRunnerModule.Action(delay, type, command)
                                                     );
-                                                    ctx.getSource().sendFeedback(Component.literal("[ActionRunner] Added " + type.name() + " with delay " + delay + (command != null ? ": " + command : "")));
+                                                    ctx.getSource().sendFeedback(ModText.line("ActionRunner", "Added " + type.name() + " with delay " + delay + (command != null ? ": " + command : "")));
                                                     return 1;
                                                 }))
                                         .executes(ctx -> {
@@ -54,18 +55,18 @@ public class ActionRunnerClientCommand {
                                             String actionType = StringArgumentType.getString(ctx, "action");
                                             ActionRunnerModule.Action.Type type = parseActionType(actionType);
                                             if (type == null) {
-                                                ctx.getSource().sendError(Component.literal("[ActionRunner] Unknown action: " + actionType));
+                                                ctx.getSource().sendError(ModText.line("ActionRunner", "Unknown action: " + actionType));
                                                 return 0;
                                             }
                                             if (type == ActionRunnerModule.Action.Type.COMMAND || type == ActionRunnerModule.Action.Type.SELECT_HOTBAR_SLOT) {
-                                                ctx.getSource().sendError(Component.literal("[ActionRunner] " + type.name() + " requires a parameter."));
+                                                ctx.getSource().sendError(ModText.line("ActionRunner", type.name() + " requires a parameter."));
                                                 return 0;
                                             }
 
                                             ActionRunnerModule.getInstance().addAction(
                                                     new ActionRunnerModule.Action(delay, type, null)
                                             );
-                                            ctx.getSource().sendFeedback(Component.literal("[ActionRunner] Added " + type.name() + " with delay " + delay));
+                                            ctx.getSource().sendFeedback(ModText.line("ActionRunner", "Added " + type.name() + " with delay " + delay));
                                             return 1;
                                         })
                                 )
@@ -80,13 +81,13 @@ public class ActionRunnerClientCommand {
                 .then(literal("clear")
                         .executes(ctx -> {
                             ActionRunnerModule.getInstance().clear();
-                            ctx.getSource().sendFeedback(Component.literal("[ActionRunner] Cleared all actions"));
+                            ctx.getSource().sendFeedback(ModText.line("ActionRunner", "Cleared all actions"));
                             return 1;
                         })
                 )
                 .then(literal("list")
                         .executes(ctx -> {
-                            ctx.getSource().sendFeedback(Component.literal("[ActionRunner] Listing actions:"));
+                            ctx.getSource().sendFeedback(ModText.line("ActionRunner", "Listing actions:"));
                             int index = 1;
                             for (ActionRunnerModule.Action action : ActionRunnerModule.getInstance().getActions()) {
                                 ctx.getSource().sendFeedback(Component.literal(index + ". " + action.getActionInfo()));

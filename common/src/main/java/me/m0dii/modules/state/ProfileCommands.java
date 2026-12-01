@@ -1,5 +1,6 @@
 package me.m0dii.modules.state;
 
+import me.m0dii.utils.ModText;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
@@ -67,7 +68,7 @@ public final class ProfileCommands {
     }
 
     private static int reply(CommandContext<ClientCommandSource> ctx, String message) {
-        ctx.getSource().sendFeedback(Component.literal("[Profiles] " + message));
+        ctx.getSource().sendFeedback(ModText.line("Profiles", message));
         return 1;
     }
 }

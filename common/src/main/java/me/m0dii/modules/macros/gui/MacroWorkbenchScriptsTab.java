@@ -157,7 +157,7 @@ final class MacroWorkbenchScriptsTab {
                 .bounds(x, y, runW, Theme.CONTROL_H).build()));
         this.editButton = register(Button.builder(Component.literal("Edit…"), b -> openEditor(selectedName))
                 .bounds(editX, y, editW, Theme.CONTROL_H).build());
-        this.stopButton = register(Button.builder(Component.literal("Stop all"), b -> {
+        this.stopButton = register(Button.builder(Component.literal(stopW < 48 ? "Stop" : "Stop all"), b -> {
                     int stopped = ScriptRunner.cancelAll();
                     this.status = stopped == 0 ? "Nothing is running." : "Stopped " + stopped + " script(s).";
                 })

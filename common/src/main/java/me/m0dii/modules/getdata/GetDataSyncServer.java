@@ -1,5 +1,6 @@
 package me.m0dii.modules.getdata;
 
+import me.m0dii.utils.ModText;
 import me.m0dii.utils.NbtExtractors;
 import me.m0dii.platform.event.ServerPlayConnectionEvents;
 import me.m0dii.platform.network.ServerPlayNetworking;
@@ -64,7 +65,7 @@ public final class GetDataSyncServer {
         }
 
         if (!world.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) {
-            deny(player, requestId, pos, "[GetData] That block is in an unloaded chunk.");
+            deny(player, requestId, pos, "That block is in an unloaded chunk.");
             return;
         }
 
@@ -83,7 +84,7 @@ public final class GetDataSyncServer {
 
     private static void deny(ServerPlayer player, long requestId, BlockPos pos, String message) {
         if (message != null) {
-            player.sendSystemMessage(Component.literal(message));
+            player.sendSystemMessage(ModText.line("GetData", message));
         }
         // Always answer so the client drops its pending callback.
         ServerPlayNetworking.send(player, new GetDataSyncPayloads.BlockNbtResponsePayload(requestId, pos, new CompoundTag()));

@@ -77,6 +77,12 @@ public final class MacroPlaceholderCatalog {
         tokens.add("armor.boots.max_damage");
         tokens.add("armor.boots.durability");
 
+        for (String token : new String[]{"server.tps", "server.mspt", "server.mobcap", "server.mobcap.monster",
+                "server.mobcap.creature", "server.mobcap.monster.count", "server.mobcap.monster.max",
+                "client.packets_in", "client.packets_out"}) {
+            tokens.add(token);
+        }
+
         tokens.add("inventory.count:<item>");
         tokens.add("container.count:<item>");
         tokens.add("rand.int(<min>,<max>)");

@@ -3,6 +3,10 @@ package me.m0dii.modules.debugdraw;
 import com.google.gson.*;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import me.m0dii.M0DevToolsClient;
+import java.util.EnumSet;
+import java.util.Arrays;
+import net.minecraft.client.Camera;
+import me.m0dii.modules.worldedit.RegionPoints;
 import me.m0dii.render.OverlayBufferSource;
 import me.m0dii.render.OverlayRenderEvents;
 import me.m0dii.utils.ConfigFileSafety;
@@ -48,7 +52,29 @@ public final class DebugDrawManager {
         BOX,
         CIRCLE,
         CYLINDER,
-        SPHERE
+        SPHERE,
+        POLY,
+        CONVEX
+    }
+
+    /** Parts of the selection outline that can be switched off. */
+    public enum Detail {
+        LABELS("labels", "Size labels"),
+        GRID("grid", "Block grid"),
+        CONNECTOR("connector", "Corner line"),
+        ANCHORS("anchors", "Corners");
+
+        private final String id;
+        private final String label;
+
+        Detail(String id, String label) {
+            this.id = id;
+            this.label = label;
+        }
+
+        public String label() {
+            return label;
+        }
     }
 
     public enum SelectionColorSlot {
@@ -62,8 +88,12 @@ public final class DebugDrawManager {
 
     private static boolean selectionEnabled = false;
     private static boolean selectionUseAnyClick = false;
-    private static BlockPos selectionPos1;
-    private static BlockPos selectionPos2;
+    private static final RegionSelection REGION = new RegionSelection();
+    private static final EnumSet<Detail> HIDDEN = EnumSet.noneOf(Detail.class);
+    /** Raised by every change of the selection. */
+    private static int selectionRevision;
+    private static String lastSelectionMessage = "";
+    /** The shape the player chose for cuboid and extend selections. */
     private static SelectionShape selectionShape = SelectionShape.BOX;
     private static String selectionWandItemId = DEFAULT_WAND_ITEM_ID;
     private static Item selectionWandItem;
@@ -177,7 +207,7 @@ public final class DebugDrawManager {
                 }
             }
 
-            renderSelectionPreview(visible, through, cameraX, cameraY, cameraZ);
+            renderSelectionPreview(visible, through, consumers, context.gameRenderer().mainCamera());
         });
     }
 
@@ -224,12 +254,73 @@ public final class DebugDrawManager {
         return true;
     }
 
+    /** The shape inside the selection bounds; fixed by the selection type unless it is cuboid or extend. */
     public static synchronized SelectionShape getSelectionShape() {
-        return selectionShape;
+        return switch (REGION.mode()) {
+            case CUBOID, EXTEND -> selectionShape;
+            case ELLIPSOID, SPHERE -> SelectionShape.SPHERE;
+            case CYLINDER -> SelectionShape.CYLINDER;
+            case POLY -> SelectionShape.POLY;
+            case CONVEX -> SelectionShape.CONVEX;
+        };
     }
 
+    /** Chooses the shape inside a cuboid selection; point and centre types switch back to cuboid. */
     public static synchronized void setSelectionShape(SelectionShape shape) {
+        if (shape == SelectionShape.POLY || shape == SelectionShape.CONVEX) {
+            setSelectionMode(shape == SelectionShape.POLY ? RegionSelection.Mode.POLY : RegionSelection.Mode.CONVEX);
+            return;
+        }
+        if (REGION.mode() != RegionSelection.Mode.CUBOID && REGION.mode() != RegionSelection.Mode.EXTEND) {
+            REGION.setMode(RegionSelection.Mode.CUBOID);
+        }
         selectionShape = shape == null ? SelectionShape.BOX : shape;
+        selectionRevision++;
+    }
+
+    public static synchronized RegionSelection.Mode getSelectionMode() {
+        return REGION.mode();
+    }
+
+    public static synchronized void setSelectionMode(RegionSelection.Mode mode) {
+        if (mode != REGION.mode()) {
+            REGION.setMode(mode);
+            selectionShape = SelectionShape.BOX;
+            selectionRevision++;
+        }
+    }
+
+    /** The shape as edits send it to the server, with the points of point selections. */
+    public static synchronized String getSelectionShapeSpec() {
+        SelectionShape shape = getSelectionShape();
+        return shape == SelectionShape.POLY || shape == SelectionShape.CONVEX
+                ? shape.name() + ":" + RegionPoints.format(REGION.points()) : shape.name();
+    }
+
+    public static synchronized boolean isDetailShown(Detail detail) {
+        return !HIDDEN.contains(detail);
+    }
+
+    public static synchronized void setDetailShown(Detail detail, boolean shown) {
+        if (shown) {
+            HIDDEN.remove(detail);
+        } else {
+            HIDDEN.add(detail);
+        }
+    }
+
+    public static synchronized void applySelectionTheme(SelectionStyle.Theme theme) {
+        for (SelectionColorSlot slot : SelectionColorSlot.values()) {
+            setSelectionColor(slot, theme.color(slot));
+        }
+    }
+
+    /** The theme matching the current colours, or null for a custom mix. */
+    public static synchronized SelectionStyle.Theme currentSelectionTheme() {
+        return SelectionStyle.THEMES.stream()
+                .filter(theme -> Arrays.stream(SelectionColorSlot.values())
+                        .allMatch(slot -> theme.color(slot) == getSelectionColor(slot)))
+                .findFirst().orElse(null);
     }
 
     public static synchronized int getSelectionColor(SelectionColorSlot slot) {
@@ -265,42 +356,58 @@ public final class DebugDrawManager {
     }
 
     public static synchronized void clearSelectionPositions() {
-        selectionPos1 = null;
-        selectionPos2 = null;
+        REGION.clear();
+        selectionRevision++;
     }
 
     public static synchronized BlockPos getSelectionPos1() {
-        return selectionPos1;
+        return REGION.corner1();
     }
 
     public static synchronized BlockPos getSelectionPos2() {
-        return selectionPos2;
+        return REGION.corner2();
+    }
+
+    public static synchronized List<BlockPos> getSelectionPoints() {
+        return REGION.points();
     }
 
     public static synchronized SelectionBounds getSelectionBounds() {
-        if (selectionPos1 == null || selectionPos2 == null) {
-            return null;
-        }
-        return new SelectionBounds(
-                new BlockPos(
-                        Math.min(selectionPos1.getX(), selectionPos2.getX()),
-                        Math.min(selectionPos1.getY(), selectionPos2.getY()),
-                        Math.min(selectionPos1.getZ(), selectionPos2.getZ())
-                ),
-                new BlockPos(
-                        Math.max(selectionPos1.getX(), selectionPos2.getX()),
-                        Math.max(selectionPos1.getY(), selectionPos2.getY()),
-                        Math.max(selectionPos1.getZ(), selectionPos2.getZ())
-                )
-        );
+        BlockPos min = REGION.min();
+        return min == null ? null : new SelectionBounds(min, REGION.max());
     }
 
+    /** A left ({@code false}) or right click on a block, meaning whatever the selection type says. */
     public static synchronized void setSelectionPos(boolean rightClick, BlockPos pos) {
-        if (rightClick) {
-            selectionPos2 = pos;
-        } else {
-            selectionPos1 = pos;
+        lastSelectionMessage = REGION.click(rightClick, pos);
+        selectionRevision++;
+    }
+
+    /** What the last {@link #setSelectionPos} did. */
+    public static synchronized String lastSelectionMessage() {
+        return lastSelectionMessage;
+    }
+
+    /** Selects a plain box between two corners. */
+    public static synchronized void setSelectionCorners(BlockPos first, BlockPos second) {
+        REGION.setCorners(first, second);
+        selectionRevision++;
+    }
+
+    /**
+     * Moves or resizes the selection to new bounds.
+     *
+     * @return false when its type could not express them and it became a cuboid
+     */
+    public static synchronized boolean setSelectionBounds(BlockPos min, BlockPos max) {
+        SelectionShape shape = getSelectionShape();
+        boolean kept = REGION.setBounds(min, max);
+        if (!kept) {
+            // A round selection stays round inside its new box.
+            selectionShape = shape == SelectionShape.POLY || shape == SelectionShape.CONVEX ? SelectionShape.BOX : shape;
         }
+        selectionRevision++;
+        return kept;
     }
 
     public static synchronized boolean shouldCaptureSelectionClick() {
@@ -343,49 +450,38 @@ public final class DebugDrawManager {
         return true;
     }
 
+    /** Keeps the current selection as a drawn shape; -1 without a complete selection. */
     public static synchronized int addSelectionShape(int rgb, double seconds) {
-        if (selectionPos1 == null || selectionPos2 == null) {
+        SelectionBounds bounds = getSelectionBounds();
+        if (bounds == null) {
             return -1;
         }
-        return switch (selectionShape) {
-            case CIRCLE -> {
-                double radius = selectionRadius(selectionPos1, selectionPos2, false);
-                yield addCircle(selectionPos1.getX() + 0.5, selectionPos1.getY() + 0.05, selectionPos1.getZ() + 0.5,
-                        radius, rgb, seconds, 36);
-            }
-            case CYLINDER -> {
-                double radius = selectionRadius(selectionPos1, selectionPos2, false);
-                double baseY = Math.min(selectionPos1.getY(), selectionPos2.getY());
-                double height = Math.max(1.0, Math.abs(selectionPos1.getY() - selectionPos2.getY()) + 1.0);
-                yield addCylinder(selectionPos1.getX() + 0.5, baseY, selectionPos1.getZ() + 0.5,
-                        radius, height, rgb, seconds, 36);
-            }
-            case SPHERE -> {
-                double radius = selectionRadius(selectionPos1, selectionPos2, true);
-                yield addSphere(selectionPos1.getX() + 0.5, selectionPos1.getY() + 0.5, selectionPos1.getZ() + 0.5,
-                        radius, rgb, seconds, 32);
-            }
-            case BOX -> addBox(
-                    selectionPos1.getX(), selectionPos1.getY(), selectionPos1.getZ(),
-                    selectionPos2.getX() + 1.0, selectionPos2.getY() + 1.0, selectionPos2.getZ() + 1.0,
-                    rgb,
-                    seconds
-            );
+        double radius = Math.max(0.5, Math.min(bounds.sizeX(), bounds.sizeZ()) * 0.5);
+        return switch (getSelectionShape()) {
+            case CIRCLE -> addCircle(bounds.centerX(), bounds.min().getY() + 0.05, bounds.centerZ(), radius, rgb,
+                    seconds, 36);
+            case CYLINDER -> addCylinder(bounds.centerX(), bounds.min().getY(), bounds.centerZ(), radius,
+                    bounds.sizeY(), rgb, seconds, 36);
+            case SPHERE -> addSphere(bounds.centerX(), bounds.centerY(), bounds.centerZ(),
+                    Math.max(0.5, Math.min(radius, bounds.sizeY() * 0.5)), rgb, seconds, 32);
+            case BOX, POLY, CONVEX -> addBox(bounds.min().getX(), bounds.min().getY(), bounds.min().getZ(),
+                    bounds.max().getX() + 1.0, bounds.max().getY() + 1.0, bounds.max().getZ() + 1.0, rgb, seconds);
         };
     }
 
     public static synchronized String selectionStatus() {
-        String left = selectionPos1 == null ? "-" : selectionPos1.getX() + " " + selectionPos1.getY() + " " + selectionPos1.getZ();
-        String right = selectionPos2 == null ? "-" : selectionPos2.getX() + " " + selectionPos2.getY() + " " + selectionPos2.getZ();
-        String mode = selectionUseAnyClick ? "any-click" : "wand";
+        BlockPos first = REGION.corner1();
+        BlockPos second = REGION.corner2();
         SelectionBounds bounds = getSelectionBounds();
         return "enabled=" + selectionEnabled
-                + " mode=" + mode
+                + " mode=" + (selectionUseAnyClick ? "any-click" : "wand")
                 + " wand=" + selectionWandItemId
-                + " shape=" + selectionShape.name().toLowerCase(Locale.ROOT)
-                + " pos1=" + left
-                + " pos2=" + right
-                + (bounds == null ? "" : " size=" + bounds.sizeX() + "x" + bounds.sizeY() + "x" + bounds.sizeZ() + " volume=" + bounds.volume());
+                + " type=" + REGION.mode().id()
+                + " shape=" + getSelectionShape().name().toLowerCase(Locale.ROOT)
+                + " pos1=" + (first == null ? "-" : first.getX() + " " + first.getY() + " " + first.getZ())
+                + " pos2=" + (second == null ? "-" : second.getX() + " " + second.getY() + " " + second.getZ())
+                + (bounds == null ? "" : " size=" + bounds.sizeX() + "x" + bounds.sizeY() + "x" + bounds.sizeZ()
+                + " volume=" + bounds.volume());
     }
 
     public static synchronized boolean saveSelection() {
@@ -400,15 +496,9 @@ public final class DebugDrawManager {
         json.addProperty("boxColor", selectionBoxColor);
         json.addProperty("gridColor", selectionGridColor);
         json.addProperty("shapeColor", selectionShapeColor);
-        if (selectionPos1 != null) {
-            json.addProperty("x1", selectionPos1.getX());
-            json.addProperty("y1", selectionPos1.getY());
-            json.addProperty("z1", selectionPos1.getZ());
-        }
-        if (selectionPos2 != null) {
-            json.addProperty("x2", selectionPos2.getX());
-            json.addProperty("y2", selectionPos2.getY());
-            json.addProperty("z2", selectionPos2.getZ());
+        json.addProperty("region", REGION.serialize());
+        for (Detail detail : Detail.values()) {
+            json.addProperty(detail.id, !HIDDEN.contains(detail));
         }
         try {
             Files.createDirectories(SELECTION_SAVE_PATH.getParent());
@@ -439,7 +529,7 @@ public final class DebugDrawManager {
             }
             if (json.has("shape")) {
                 try {
-                    selectionShape = SelectionShape.valueOf(json.get("shape").getAsString().toUpperCase());
+                    selectionShape = SelectionShape.valueOf(json.get("shape").getAsString().toUpperCase(Locale.ROOT));
                 } catch (Exception ignored) {
                     selectionShape = SelectionShape.BOX;
                 }
@@ -450,8 +540,20 @@ public final class DebugDrawManager {
             selectionBoxColor = readColor(json, "boxColor", DEFAULT_SELECTION_BOX_COLOR);
             selectionGridColor = readColor(json, "gridColor", DEFAULT_SELECTION_GRID_COLOR);
             selectionShapeColor = readColor(json, "shapeColor", DEFAULT_SELECTION_SHAPE_COLOR);
-            selectionPos1 = readPos(json, "x1", "y1", "z1");
-            selectionPos2 = readPos(json, "x2", "y2", "z2");
+            for (Detail detail : Detail.values()) {
+                setDetailShown(detail, !json.has(detail.id) || json.get(detail.id).getAsBoolean());
+            }
+            if (json.has("region")) {
+                try {
+                    REGION.deserialize(json.get("region").getAsString());
+                } catch (RuntimeException ignored) {
+                    REGION.clear();
+                }
+            } else {
+                // Saved by an older version, which only had two corners.
+                REGION.setCorners(readPos(json, "x1", "y1", "z1"), readPos(json, "x2", "y2", "z2"));
+            }
+            selectionRevision++;
             return true;
         } catch (Exception ignored) {
             return false;
@@ -837,56 +939,74 @@ public final class DebugDrawManager {
                 color[0], color[1], color[2], color[3], 1.5f);
     }
 
-    private static void renderSelectionPreview(VertexConsumer visible,
-                                               VertexConsumer through,
-                                               double cameraX,
-                                               double cameraY,
-                                               double cameraZ) {
-        if (selectionPos1 == null) {
-            return;
-        }
+    private static synchronized void renderSelectionPreview(VertexConsumer visible,
+                                                            VertexConsumer through,
+                                                            OverlayBufferSource consumers,
+                                                            Camera camera) {
+        Vec3 eye = camera.position();
+        double cameraX = eye.x;
+        double cameraY = eye.y;
+        double cameraZ = eye.z;
+        RegionSelection.Mode mode = REGION.mode();
+        boolean boxLike = mode == RegionSelection.Mode.CUBOID || mode == RegionSelection.Mode.EXTEND;
+        BlockPos first = boxLike ? REGION.corner1() : REGION.centre();
+        List<BlockPos> points = REGION.points();
 
-        drawSelectionAnchor(visible, through, selectionPos1, cameraX, cameraY, cameraZ, selectionPos1Color);
-        if (selectionPos2 == null) {
-            return;
+        if (isDetailShown(Detail.ANCHORS)) {
+            if (boxLike) {
+                if (first != null) {
+                    drawSelectionAnchor(visible, through, first, cameraX, cameraY, cameraZ, selectionPos1Color);
+                }
+                if (REGION.corner2() != null) {
+                    drawSelectionAnchor(visible, through, REGION.corner2(), cameraX, cameraY, cameraZ, selectionPos2Color);
+                }
+            } else if (mode.isRound() && first != null) {
+                drawSelectionAnchor(visible, through, first, cameraX, cameraY, cameraZ, selectionPos1Color);
+            }
+            for (int i = 0; i < points.size(); i++) {
+                drawSelectionAnchor(visible, through, points.get(i), cameraX, cameraY, cameraZ,
+                        i == 0 ? selectionPos1Color : selectionPos2Color);
+            }
         }
-
-        drawSelectionAnchor(visible, through, selectionPos2, cameraX, cameraY, cameraZ, selectionPos2Color);
-        drawSelectionConnector(visible, through, selectionPos1, selectionPos2, cameraX, cameraY, cameraZ, selectionConnectorColor);
+        if (boxLike && first != null && REGION.corner2() != null && isDetailShown(Detail.CONNECTOR)) {
+            drawSelectionConnector(visible, through, first, REGION.corner2(), cameraX, cameraY, cameraZ,
+                    selectionConnectorColor);
+        }
 
         SelectionBounds bounds = getSelectionBounds();
+        // Point selections are drawn while they are still being made.
+        if (mode == RegionSelection.Mode.POLY && !points.isEmpty()) {
+            double bottom = bounds != null ? bounds.min().getY() : points.getFirst().getY();
+            double top = bounds != null ? bounds.max().getY() + 1.0 : bottom + 1.0;
+            SelectionOverlay.polygon(visible, through, eye, points, bottom, top, selectionShapeColor);
+        }
+        if (mode == RegionSelection.Mode.CONVEX && !points.isEmpty()) {
+            SelectionOverlay.convex(visible, through, eye, points, selectionShapeColor);
+        }
         if (bounds == null) {
             return;
         }
 
-        drawSelectionBox(visible, through, bounds, cameraX, cameraY, cameraZ, selectionBoxColor, 1.0f, 0.40f);
+        drawSelectionBox(visible, through, bounds, cameraX, cameraY, cameraZ, selectionBoxColor,
+                boxLike ? 1.0f : 0.45f, boxLike ? 0.40f : 0.18f);
 
-        switch (selectionShape) {
-            case CIRCLE -> {
-                renderSelectionCirclePreview(visible, through, bounds, cameraX, cameraY, cameraZ);
-            }
-            case CYLINDER -> {
-                double radius = Math.max(0.5, Math.min(bounds.sizeX(), bounds.sizeZ()) * 0.5);
-                double baseY = bounds.min.getY();
-                double height = bounds.sizeY();
-                CylinderShape cylinder = new CylinderShape(-1, Long.MAX_VALUE, selectionShapeColor,
-                        bounds.centerX(), baseY, bounds.centerZ(),
-                        radius, height, 36);
-                drawCylinder(visible, cylinder, cameraX, cameraY, cameraZ, 0.95f);
-                drawCylinder(through, cylinder, cameraX, cameraY, cameraZ, 0.35f);
-            }
-            case SPHERE -> {
-                double radius = Math.max(0.5, Math.min(bounds.sizeX(), Math.min(bounds.sizeY(), bounds.sizeZ())) * 0.5);
-                SphereShape sphere = new SphereShape(-1, Long.MAX_VALUE, selectionShapeColor,
-                        bounds.centerX(), bounds.centerY(), bounds.centerZ(),
-                        radius, 32);
-                drawSphere(visible, sphere, cameraX, cameraY, cameraZ, 0.95f);
-                drawSphere(through, sphere, cameraX, cameraY, cameraZ, 0.35f);
-            }
+        SelectionShape shape = getSelectionShape();
+        switch (shape) {
+            case CIRCLE -> renderSelectionCirclePreview(visible, through, bounds, cameraX, cameraY, cameraZ);
+            case CYLINDER -> SelectionOverlay.cylinder(visible, through, eye, bounds, selectionShapeColor);
+            case SPHERE -> SelectionOverlay.ellipsoid(visible, through, eye, bounds, selectionShapeColor);
             case BOX -> {
                 drawSelectionBox(visible, through, bounds, cameraX, cameraY, cameraZ, selectionShapeColor, 0.98f, 0.45f);
-                drawSelectionGrid(visible, through, bounds, cameraX, cameraY, cameraZ, selectionGridColor, 0.72f, 0.34f);
+                if (isDetailShown(Detail.GRID)) {
+                    drawSelectionGrid(visible, through, bounds, cameraX, cameraY, cameraZ, selectionGridColor, 0.72f, 0.34f);
+                }
             }
+            case POLY, CONVEX -> {
+                // Drawn above.
+            }
+        }
+        if (isDetailShown(Detail.LABELS)) {
+            SelectionOverlay.labels(consumers, camera, bounds, REGION, getSelectionShapeSpec(), selectionRevision);
         }
     }
 
@@ -1030,10 +1150,11 @@ public final class DebugDrawManager {
         }
     }
 
-    private static int selectionGridStep(int size) {
-        if (size <= 1) {
-            return Integer.MAX_VALUE;
-        }
+    /**
+     * Blocks between grid lines. A one block thick axis gets step 1, so the first line would already be on the far
+     * face and none is drawn; a huge step here would overflow and repeat the grid far outside the selection.
+     */
+    static int selectionGridStep(int size) {
         return Math.max(1, Math.ceilDiv(size - 1, MAX_SELECTION_GRID_DIVISIONS));
     }
 

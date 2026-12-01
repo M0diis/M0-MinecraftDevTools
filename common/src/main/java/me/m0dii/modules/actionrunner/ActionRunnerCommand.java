@@ -1,5 +1,6 @@
 package me.m0dii.modules.actionrunner;
 
+import me.m0dii.utils.ModText;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -32,7 +33,7 @@ public class ActionRunnerCommand {
                                             ActionRunnerModule.getInstance().addAction(
                                                     new ActionRunnerModule.Action(delay, type, command)
                                             );
-                                            player.sendSystemMessage(Component.literal("[ActionRunner] Added " + actionType + " with delay " + delay + (command != null ? ": /" + command : "")));
+                                            player.sendSystemMessage(ModText.line("ActionRunner", "Added " + actionType + " with delay " + delay + (command != null ? ": /" + command : "")));
                                             return 1;
                                         }))
                                         .executes(ctx -> {
@@ -43,7 +44,7 @@ public class ActionRunnerCommand {
                                             ActionRunnerModule.getInstance().addAction(
                                                     new ActionRunnerModule.Action(delay, type, null)
                                             );
-                                            player.sendSystemMessage(Component.literal("[ActionRunner] Added " + actionType + " with delay " + delay));
+                                            player.sendSystemMessage(ModText.line("ActionRunner", "Added " + actionType + " with delay " + delay));
                                             return 1;
                                         })
                                 )
@@ -60,14 +61,14 @@ public class ActionRunnerCommand {
                         .executes(ctx -> {
                             ServerPlayer player = ctx.getSource().getPlayer();
                             ActionRunnerModule.getInstance().clear();
-                            player.sendSystemMessage(Component.literal("[ActionRunner] Cleared all actions"));
+                            player.sendSystemMessage(ModText.line("ActionRunner", "Cleared all actions"));
                             return 1;
                         })
                 )
                 .then(literal("list")
                         .executes(ctx -> {
                             ServerPlayer player = ctx.getSource().getPlayer();
-                            player.sendSystemMessage(Component.literal("[ActionRunner] Listing actions:"));
+                            player.sendSystemMessage(ModText.line("ActionRunner", "Listing actions:"));
                             int index = 1;
                             for (ActionRunnerModule.Action action : ActionRunnerModule.getInstance().getActions()) {
                                 player.sendSystemMessage(Component.literal(index + ". " + action.getActionInfo()));

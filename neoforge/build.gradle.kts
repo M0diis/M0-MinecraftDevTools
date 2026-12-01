@@ -7,7 +7,6 @@ apply(from = rootProject.file("gradle/sanitize-jarjar.gradle.kts"))
 evaluationDependsOn(":kotlin-neoforge")
 
 val withKotlin = extra["withKotlin"] as Boolean
-val midnightlib = "maven.modrinth:midnightlib:${property("midnightlib_version")}-neoforge"
 val selftest: SourceSet = sourceSets["selftest"]
 
 // Only Minecraft and NeoForge on the classpath: mods and the script libraries have to come from the jars.
@@ -47,6 +46,16 @@ neoForge {
             gameDirectory.set(file("run-selftest"))
             systemProperty("m0dev.selftest.kotlin", withKotlin.toString())
         }
+        // A fresh world with a test station for every module group; see DebugMap.
+        create("debugMap") {
+            client()
+            sourceSet.set(selftest)
+            gameDirectory.set(file("run-debugmap"))
+            programArguments.addAll("--username", "M0dii")
+            systemProperty("m0dev.debugmap", "true")
+            systemProperty("m0dev.debugmap.exit",
+                providers.gradleProperty("m0dev.debugmap.exit").isPresent.toString())
+        }
         create("serverSelfTest") {
             // The vanilla game test server needs no EULA and closes itself.
             type.set("gameTestServer")
@@ -68,10 +77,6 @@ val productionMods = configurations.create("productionMods") {
 }
 
 dependencies {
-    productionMods(midnightlib)
-
-    implementation(midnightlib)
-
     libraryClosure(scriptingDependencies()).forEach { "jarJar"(it) }
 }
 

@@ -1,485 +1,740 @@
 package me.m0dii.modules.debugdraw;
 
-
+import me.m0dii.gui.theme.Theme;
+import me.m0dii.gui.theme.ThemeDraw;
 import me.m0dii.gui.theme.ThemedScreen;
-import me.m0dii.gui.local.UiForms;
-import me.m0dii.gui.local.UiTheme;
+import me.m0dii.gui.theme.ThemedWidgets;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import org.jetbrains.annotations.NotNull;
+
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.function.Consumer;
 
+/**
+ * The Debug Draw editor: one tab to create and change drawn shapes, one for the selection type and its looks. Only the
+ * fields that the chosen shape uses are shown.
+ */
 public final class DebugDrawScreen extends Screen implements ThemedScreen {
-    private static String sType = "line";
-    private static String sPos1X = "~";
-    private static String sPos1Y = "~";
-    private static String sPos1Z = "~";
-    private static String sPos2X = "~1";
-    private static String sPos2Y = "~1";
-    private static String sPos2Z = "~1";
-    private static String sColor = "#00FFFF";
-    private static String sSeconds = "20";
-    private static String sRadius = "3";
-    private static String sHeight = "4";
-    private static String sSegments = "36";
+    private static final int MARGIN = 8;
+    private static final int PAD = 6;
+    private static final int HEADER_H = 28;
+    private static final int FOOTER_H = 16;
+    private static final int GAP = Theme.GAP_S;
+    private static final int LIST_ROW = 14;
+    private static final int SWATCH = 11;
+    private static final int[] PALETTE = {0xFF5555, 0xFF9E40, 0xFFF24D, 0x59FF59, 0x33FFAA, 0x40E0FF, 0x4C8BF5,
+            0xB070FF, 0xFF66CC, 0xFFFFFF, 0x9E9E9E};
+
+    enum Tab {
+        SHAPES, SELECTION
+    }
+
+    enum Kind {
+        LINE("From", true, false, false, false),
+        BOX("From", true, false, false, false),
+        CIRCLE("Centre", false, true, false, true),
+        SPHERE("Centre", false, true, false, true),
+        CYLINDER("Base", false, true, true, true),
+        CONE("Base", false, true, true, true),
+        PYRAMID("Base", false, true, true, false),
+        DIAMOND("Centre", false, true, false, false);
+
+        private final String first;
+        private final boolean second;
+        private final boolean radius;
+        private final boolean height;
+        private final boolean segments;
+
+        Kind(String first, boolean second, boolean radius, boolean height, boolean segments) {
+            this.first = first;
+            this.second = second;
+            this.radius = radius;
+            this.height = height;
+            this.segments = segments;
+        }
+
+        String id() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+
+        static Kind byId(String id) {
+            for (Kind kind : values()) {
+                if (kind.id().equals(id)) {
+                    return kind;
+                }
+            }
+            return LINE;
+        }
+    }
+
+    /** What is typed into the form; kept while the screen is closed. */
+    private static final class Form {
+        private Kind kind = Kind.BOX;
+        private final String[] from = {"~", "~", "~"};
+        private final String[] to = {"~3", "~2", "~3"};
+        private String radius = "3";
+        private String height = "4";
+        private String segments = "36";
+        private String color = "#33FFAA";
+        private String seconds = "60";
+    }
+
+    private static final Form FORM = new Form();
+    private static Tab lastTab = Tab.SHAPES;
+
+    /** A clickable colour square. */
+    private record Swatch(int x, int y, int rgb) {
+    }
+
+    /** A text drawn next to widgets. */
+    private record Label(String text, int x, int y, int width, int color) {
+    }
+
+    private record Card(int x, int y, int width, int height) {
+    }
 
     private final Screen parent;
-
-    private EditBox typeField;
-    private EditBox pos1XField;
-    private EditBox pos1YField;
-    private EditBox pos1ZField;
-    private EditBox pos2XField;
-    private EditBox pos2YField;
-    private EditBox pos2ZField;
-    private EditBox colorField;
-    private EditBox secondsField;
-    private EditBox radiusField;
-    private EditBox heightField;
-    private EditBox segmentsField;
-
     private final List<DebugDrawManager.ShapeDescriptor> shapes = new ArrayList<>();
-    private int selectedShapeIdx = -1;
+    private final List<Swatch> swatches = new ArrayList<>();
+    private final List<Label> labels = new ArrayList<>();
+    private final List<Card> cards = new ArrayList<>();
+    private final List<EditBox> colorFields = new ArrayList<>();
+    private Tab tab;
+    /** The shape being edited, or -1 while the form describes a new one. */
+    private int selectedId = -1;
+    private int listScroll;
+    private Card list;
+    private DebugDrawManager.SelectionColorSlot colorSlot = DebugDrawManager.SelectionColorSlot.BOX;
+    private int colorRowsY;
+    private int colorRowH;
     private String status = "";
+    /** Label column width; narrower on a small screen, together with shorter captions. */
+    private int labelW = 48;
+    private boolean narrow;
 
-    private DebugDrawScreen(Screen parent) {
+    private DebugDrawScreen(Screen parent, Tab tab) {
         super(Component.literal("Debug Draw"));
         this.parent = parent;
+        this.tab = tab;
     }
 
+    /** The editor on the tab used last. */
     public static Screen create(Screen parent) {
-        return new DebugDrawScreen(parent);
+        return new DebugDrawScreen(parent, lastTab);
     }
+
+    /** The editor on the selection tab. */
+    public static Screen selection(Screen parent) {
+        return new DebugDrawScreen(parent, Tab.SELECTION);
+    }
+
+    // ---- layout -------------------------------------------------------------------------------------------------
 
     @Override
     protected void init() {
-        int margin = 10;
-        int leftW = Math.max(310, (this.width - margin * 3) / 2);
-        int rightX = margin * 2 + leftW;
-        int rightW = Math.max(220, this.width - rightX - margin);
+        swatches.clear();
+        labels.clear();
+        cards.clear();
+        colorFields.clear();
+        list = null;
+        lastTab = tab;
+        narrow = width < 400;
+        labelW = narrow ? 36 : 48;
 
-        int top = 24;
-        int bottom = this.height - 34;
+        int tabX = MARGIN + font.width("Debug Draw") + Theme.GAP_L;
+        for (Tab each : Tab.values()) {
+            String name = each == Tab.SHAPES ? "Shapes" : "Selection";
+            int w = font.width(name) + 16;
+            ThemedWidgets.selected(button(name, tabX, 6, w, () -> {
+                tab = each;
+                rebuildWidgets();
+            }), each == tab);
+            tabX += w + GAP;
+        }
+        button("Done", width - MARGIN - 48, 6, 48, this::onClose);
 
-        this.typeField = addField(margin + 86, top + 10, 110, sType);
-        this.pos1XField = addField(margin + 86, top + 36, 58, sPos1X);
-        this.pos1YField = addField(margin + 148, top + 36, 58, sPos1Y);
-        this.pos1ZField = addField(margin + 210, top + 36, 58, sPos1Z);
-
-        this.pos2XField = addField(margin + 86, top + 60, 58, sPos2X);
-        this.pos2YField = addField(margin + 148, top + 60, 58, sPos2Y);
-        this.pos2ZField = addField(margin + 210, top + 60, 58, sPos2Z);
-
-        this.colorField = addField(margin + 86, top + 86, 86, sColor);
-        this.secondsField = addField(margin + 176, top + 86, 54, sSeconds);
-        this.radiusField = addField(margin + 86, top + 110, 48, sRadius);
-        this.heightField = addField(margin + 138, top + 110, 48, sHeight);
-        this.segmentsField = addField(margin + 190, top + 110, 78, sSegments);
-
-        this.addRenderableWidget(Button.builder(Component.literal("Type +"), b -> stepType(1)).bounds(margin + 200, top + 10, 68, 20).build());
-        this.addRenderableWidget(Button.builder(Component.literal("Pos1 Here"), b -> setPosFromPlayer(true)).bounds(margin + 272, top + 36, 76, 20).build());
-        this.addRenderableWidget(Button.builder(Component.literal("Pos2 Here"), b -> setPosFromPlayer(false)).bounds(margin + 272, top + 60, 76, 20).build());
-        this.addRenderableWidget(Button.builder(Component.literal("Pos2 Look"), b -> setPos2FromLook()).bounds(margin + 352, top + 60, 76, 20).build());
-
-        int actionY = top + 138;
-        this.addRenderableWidget(Button.builder(Component.literal("Add/Draw"), b -> addShapeFromFields()).bounds(margin, actionY, 88, 20).build());
-        this.addRenderableWidget(Button.builder(Component.literal("Update"), b -> updateSelectedShape()).bounds(margin + 92, actionY, 70, 20).build());
-        this.addRenderableWidget(Button.builder(Component.literal("Remove"), b -> removeSelectedShape()).bounds(margin + 166, actionY, 70, 20).build());
-        this.addRenderableWidget(Button.builder(Component.literal("Save"), b -> saveShapes()).bounds(margin + 240, actionY, 58, 20).build());
-        this.addRenderableWidget(Button.builder(Component.literal("Load"), b -> loadShapes()).bounds(margin + 302, actionY, 58, 20).build());
-        this.addRenderableWidget(Button.builder(Component.literal("Clear"), b -> clearShapes()).bounds(margin + 364, actionY, 58, 20).build());
-
-        int selectY = actionY + 24;
-        this.addRenderableWidget(Button.builder(Component.literal("Sel On/Off"), b -> toggleSelectionEnabled()).bounds(margin, selectY, 84, 20).build());
-        this.addRenderableWidget(Button.builder(Component.literal("Sel Pos1"), b -> setSelectionPosFromLook(false)).bounds(margin + 88, selectY, 68, 20).build());
-        this.addRenderableWidget(Button.builder(Component.literal("Sel Pos2"), b -> setSelectionPosFromLook(true)).bounds(margin + 160, selectY, 68, 20).build());
-        this.addRenderableWidget(Button.builder(Component.literal("Sel->Form"), b -> loadFormFromSelection()).bounds(margin + 232, selectY, 70, 20).build());
-        this.addRenderableWidget(Button.builder(Component.literal("Sel Add"), b -> addShapeFromSelection()).bounds(margin + 306, selectY, 60, 20).build());
-        this.addRenderableWidget(Button.builder(Component.literal("Sel Clear"), b -> clearSelection()).bounds(margin + 370, selectY, 60, 20).build());
-
-        this.addRenderableWidget(Button.builder(Component.literal("Prev"), b -> moveSelection(-1)).bounds(rightX + 8, top + 10, 56, 20).build());
-        this.addRenderableWidget(Button.builder(Component.literal("Next"), b -> moveSelection(1)).bounds(rightX + 68, top + 10, 56, 20).build());
-        this.addRenderableWidget(Button.builder(Component.literal("Use Sel"), b -> loadSelectionIntoFields()).bounds(rightX + 128, top + 10, 64, 20).build());
-
-        this.addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose())
-                .bounds(this.width - 76, this.height - 24, 64, 20)
-                .build());
-
-        refreshShapeList(false);
-        this.selectedShapeIdx = Math.clamp(this.selectedShapeIdx, -1, this.shapes.size() - 1);
-    }
-
-    private EditBox addField(int x, int y, int width, String value) {
-        EditBox field = new EditBox(this.font, x, y, width, 20, Component.empty());
-        field.setMaxLength(96);
-        field.setValue(value == null ? "" : value);
-        this.addRenderableWidget(field);
-        return field;
-    }
-
-    private void refreshShapeList(boolean keepStatus) {
-        this.shapes.clear();
-        this.shapes.addAll(DebugDrawManager.getActiveShapeDescriptors());
-        if (!keepStatus) {
-            this.status = "Loaded " + this.shapes.size() + " shape(s).";
+        int top = HEADER_H;
+        int bottom = height - FOOTER_H;
+        if (tab == Tab.SHAPES) {
+            initShapes(top, bottom);
+        } else {
+            initSelection(top, bottom);
         }
     }
 
-    private void moveSelection(int delta) {
-        if (this.shapes.isEmpty()) {
-            this.selectedShapeIdx = -1;
-            this.status = "No shapes.";
-            return;
-        }
-        int current = Math.max(this.selectedShapeIdx, 0);
-        this.selectedShapeIdx = Math.clamp(current + delta, 0, this.shapes.size() - 1);
-        this.status = "Selected #" + this.shapes.get(this.selectedShapeIdx).id();
+    private Button button(String text, int x, int y, int w, Runnable action) {
+        return button(text, x, y, w, Theme.CONTROL_H, action);
     }
 
-    private void loadSelectionIntoFields() {
-        if (this.selectedShapeIdx < 0 || this.selectedShapeIdx >= this.shapes.size()) {
-            this.status = "No selected shape.";
-            return;
-        }
-        DebugDrawManager.ShapeDescriptor d = this.shapes.get(this.selectedShapeIdx);
-        this.typeField.setValue(d.type());
-        this.pos1XField.setValue(fmt(d.x1()));
-        this.pos1YField.setValue(fmt(d.y1()));
-        this.pos1ZField.setValue(fmt(d.z1()));
-        this.pos2XField.setValue(fmt(d.x2()));
-        this.pos2YField.setValue(fmt(d.y2()));
-        this.pos2ZField.setValue(fmt(d.z2()));
-        this.colorField.setValue(DebugDrawManager.formatColor(d.rgb()));
-        this.secondsField.setValue(fmt(d.secondsRemaining()));
-        this.radiusField.setValue(fmt(d.radius()));
-        this.heightField.setValue(fmt(d.height()));
-        this.segmentsField.setValue(Integer.toString(Math.max(8, d.segments())));
-        this.status = "Loaded shape #" + d.id() + " into form.";
-        persistForm();
+    private Button button(String text, int x, int y, int w, int h, Runnable action) {
+        return addRenderableWidget(Button.builder(Component.literal(text), b -> action.run())
+                .bounds(x, y, Math.max(1, w), h).build());
     }
 
-    private void addShapeFromFields() {
-        persistForm();
-        ShapeData d = parseForm();
-        if (d == null) {
-            return;
-        }
-        int id;
-        id = switch (d.type) {
-            case "line" -> DebugDrawManager.addLine(d.x1, d.y1, d.z1, d.x2, d.y2, d.z2, d.rgb, d.seconds);
-            case "box" -> DebugDrawManager.addBox(d.x1, d.y1, d.z1, d.x2, d.y2, d.z2, d.rgb, d.seconds);
-            case "circle" -> DebugDrawManager.addCircle(d.x1, d.y1, d.z1, d.radius, d.rgb, d.seconds, d.segments);
-            case "cylinder" ->
-                    DebugDrawManager.addCylinder(d.x1, d.y1, d.z1, d.radius, d.height, d.rgb, d.seconds, d.segments);
-            case "sphere" -> DebugDrawManager.addSphere(d.x1, d.y1, d.z1, d.radius, d.rgb, d.seconds, d.segments);
-            case "diamond" -> DebugDrawManager.addDiamond(d.x1, d.y1, d.z1, d.radius, d.rgb, d.seconds);
-            case "pyramid" -> DebugDrawManager.addPyramid(d.x1, d.y1, d.z1, d.radius, d.height, d.rgb, d.seconds);
-            case "cone" -> DebugDrawManager.addCone(d.x1, d.y1, d.z1, d.radius, d.height, d.rgb, d.seconds, d.segments);
-            default -> -1;
-        };
-        if (id < 0) {
-            this.status = "Unknown type: " + d.type;
-            return;
-        }
-        refreshShapeList(true);
-        this.selectedShapeIdx = findShapeIndexById(id);
-        this.status = "Added shape #" + id;
+    private EditBox field(int x, int y, int w, int h, String value, Consumer<String> save) {
+        EditBox box = new EditBox(font, x, y, Math.max(1, w), h, Component.empty());
+        box.setMaxLength(32);
+        box.setValue(value);
+        box.setResponder(save);
+        return addRenderableWidget(box);
     }
 
-    private void updateSelectedShape() {
-        if (this.selectedShapeIdx < 0 || this.selectedShapeIdx >= this.shapes.size()) {
-            this.status = "Select a shape first.";
-            return;
-        }
-        persistForm();
-        ShapeData d = parseForm();
-        if (d == null) {
-            return;
-        }
-        int id = this.shapes.get(this.selectedShapeIdx).id();
-        DebugDrawManager.ShapeDescriptor descriptor = new DebugDrawManager.ShapeDescriptor(
-                id, d.type, d.rgb, d.seconds, d.segments,
-                d.x1, d.y1, d.z1, d.x2, d.y2, d.z2, d.radius, d.height
-        );
-        boolean ok = DebugDrawManager.updateShape(descriptor);
-        refreshShapeList(true);
-        this.selectedShapeIdx = findShapeIndexById(id);
-        this.status = ok ? "Updated shape #" + id : "Update failed.";
+    private void label(String text, int x, int y, int w, int color) {
+        labels.add(new Label(text, x, y, w, color));
     }
 
-    private void removeSelectedShape() {
-        if (this.selectedShapeIdx < 0 || this.selectedShapeIdx >= this.shapes.size()) {
-            this.status = "Select a shape first.";
-            return;
-        }
-        int id = this.shapes.get(this.selectedShapeIdx).id();
-        DebugDrawManager.remove(id);
-        refreshShapeList(true);
-        this.selectedShapeIdx = Math.min(this.selectedShapeIdx, this.shapes.size() - 1);
-        this.status = "Removed shape #" + id;
-    }
+    // ---- shapes tab ----------------------------------------------------------------------------------------------
 
-    private int findShapeIndexById(int id) {
-        for (int i = 0; i < this.shapes.size(); i++) {
-            if (this.shapes.get(i).id() == id) {
-                return i;
+    private void initShapes(int top, int bottom) {
+        int listW = Math.clamp(width * 3 / 10, narrow ? 104 : 112, 190);
+        int buttonRows = 2 * (Theme.CONTROL_H + GAP);
+        list = new Card(MARGIN, top, listW, bottom - top - buttonRows);
+        int y = list.y() + list.height() + GAP;
+        int half = (listW - GAP) / 2;
+        button("New", MARGIN, y, half, this::newShape);
+        ThemedWidgets.danger(button("Delete", MARGIN + half + GAP, y, listW - half - GAP, this::deleteShape)).active =
+                selectedId >= 0;
+        y += Theme.CONTROL_H + GAP;
+        int third = (listW - GAP * 2) / 3;
+        button("Save", MARGIN, y, third, this::saveShapes);
+        button("Load", MARGIN + third + GAP, y, third, this::loadShapes);
+        ThemedWidgets.danger(button("Clear", MARGIN + (third + GAP) * 2, y, listW - (third + GAP) * 2,
+                this::clearShapes));
+
+        int x = MARGIN + listW + MARGIN;
+        Card form = new Card(x, top, width - x - MARGIN, bottom - top);
+        cards.add(form);
+        int inner = form.width() - PAD * 2;
+        int left = x + PAD;
+        int fieldX = left + labelW;
+        int fieldW = inner - labelW;
+        int rowH = Math.clamp((form.height() - PAD * 2) / 8, Theme.CONTROL_H + 1, Theme.CONTROL_H + GAP);
+        int row = top + PAD;
+        Kind kind = FORM.kind;
+
+        label("Shape", left, row, labelW, Theme.TEXT_MUTED);
+        button("◀", fieldX, row, 18, () -> stepKind(-1));
+        ThemedWidgets.ghost(button(capital(kind.id()), fieldX + 18 + GAP, row, Math.min(90, fieldW - 36 - GAP * 2),
+                () -> stepKind(1)));
+        button("▶", fieldX + 18 + GAP * 2 + Math.min(90, fieldW - 36 - GAP * 2), row, 18, () -> stepKind(1));
+        row += rowH;
+
+        positionRow(kind.first, FORM.from, left, fieldX, fieldW, row);
+        row += rowH;
+        if (kind.second) {
+            positionRow("To", FORM.to, left, fieldX, fieldW, row);
+            row += rowH;
+        }
+        if (kind.radius) {
+            int each = Math.min(64, (fieldW - labelW - GAP) / 2);
+            label("Radius", left, row, labelW, Theme.TEXT_MUTED);
+            field(fieldX, row, each, Theme.CONTROL_H, FORM.radius, v -> FORM.radius = v);
+            if (kind.height) {
+                int heightX = fieldX + each + Theme.GAP_M;
+                label("Height", heightX, row, labelW, Theme.TEXT_MUTED);
+                field(heightX + labelW - GAP, row, each, Theme.CONTROL_H, FORM.height, v -> FORM.height = v);
+            }
+            row += rowH;
+        }
+        if (kind.segments) {
+            label(narrow ? "Seg." : "Segments", left, row, labelW, Theme.TEXT_MUTED);
+            field(fieldX, row, Math.min(64, fieldW), Theme.CONTROL_H, FORM.segments, v -> FORM.segments = v);
+            row += rowH;
+        }
+
+        label("Colour", left, row, labelW, Theme.TEXT_MUTED);
+        EditBox color = field(fieldX, row, 56, Theme.CONTROL_H, FORM.color, v -> FORM.color = v);
+        colorFields.add(color);
+        addPalette(fieldX + 56 + Theme.GAP_M, row + 3, fieldW - 56 - Theme.GAP_M);
+        row += rowH;
+
+        label(narrow ? "Lasts" : "Lasts (s)", left, row, labelW, Theme.TEXT_MUTED);
+        EditBox seconds = field(fieldX, row, 48, Theme.CONTROL_H, FORM.seconds, v -> FORM.seconds = v);
+        int quickX = fieldX + 48 + GAP;
+        for (String[] quick : new String[][]{{"20s", "20"}, {"5m", "300"}, {"1h", "3600"}}) {
+            if (quickX + 28 <= left + inner) {
+                button(quick[0], quickX, row, 28, () -> seconds.setValue(quick[1]));
+                quickX += 28 + GAP;
             }
         }
-        return -1;
+
+        int actionY = form.y() + form.height() - PAD - Theme.CONTROL_H;
+        int primaryW = Math.min(110, (inner - GAP) / 2);
+        ThemedWidgets.primary(button(selectedId < 0 ? "Draw" : "Apply to #" + selectedId, left, actionY, primaryW,
+                this::apply));
+        button("Use selection", left + primaryW + GAP, actionY, Math.min(110, inner - primaryW - GAP),
+                this::useSelection);
+        refreshShapes();
+    }
+
+    private void positionRow(String name, String[] values, int left, int fieldX, int fieldW, int y) {
+        label(name, left, y, labelW, Theme.TEXT_MUTED);
+        int buttonW = narrow ? 24 : 30;
+        int each = Math.min(60, (fieldW - (buttonW + GAP) * 2 - GAP * 2) / 3);
+        EditBox[] boxes = new EditBox[3];
+        for (int i = 0; i < 3; i++) {
+            int axis = i;
+            boxes[i] = field(fieldX + i * (each + GAP), y, each, Theme.CONTROL_H, values[i], v -> values[axis] = v);
+        }
+        int x = fieldX + 3 * (each + GAP);
+        button(narrow ? "Me" : "Here", x, y, buttonW, () -> fill(boxes, minecraft.player == null ? null
+                : minecraft.player.blockPosition()));
+        button(narrow ? "Aim" : "Look", x + buttonW + GAP, y, buttonW, () -> fill(boxes, lookedAt()));
+    }
+
+    private BlockPos lookedAt() {
+        return minecraft.hitResult instanceof BlockHitResult hit && hit.getType() != HitResult.Type.MISS
+                ? hit.getBlockPos() : null;
+    }
+
+    private void fill(EditBox[] boxes, BlockPos pos) {
+        if (pos == null) {
+            status = "No block under the crosshair.";
+            return;
+        }
+        boxes[0].setValue(String.valueOf(pos.getX()));
+        boxes[1].setValue(String.valueOf(pos.getY()));
+        boxes[2].setValue(String.valueOf(pos.getZ()));
+    }
+
+    private void addPalette(int x, int y, int room) {
+        for (int i = 0; i < PALETTE.length && (i + 1) * (SWATCH + 2) <= room; i++) {
+            swatches.add(new Swatch(x + i * (SWATCH + 2), y, PALETTE[i]));
+        }
+    }
+
+    private void stepKind(int step) {
+        Kind[] kinds = Kind.values();
+        FORM.kind = kinds[Math.floorMod(FORM.kind.ordinal() + step, kinds.length)];
+        rebuildWidgets();
+    }
+
+    private void refreshShapes() {
+        shapes.clear();
+        shapes.addAll(DebugDrawManager.getActiveShapeDescriptors());
+    }
+
+    private void newShape() {
+        selectedId = -1;
+        status = "New shape.";
+        rebuildWidgets();
+    }
+
+    private void select(DebugDrawManager.ShapeDescriptor shape) {
+        selectedId = shape.id();
+        FORM.kind = Kind.byId(shape.type());
+        set(FORM.from, shape.x1(), shape.y1(), shape.z1());
+        if (FORM.kind.second) {
+            set(FORM.to, shape.x2(), shape.y2(), shape.z2());
+        }
+        if (FORM.kind.radius) {
+            FORM.radius = number(shape.radius());
+        }
+        if (FORM.kind.height) {
+            FORM.height = number(shape.height());
+        }
+        if (FORM.kind.segments) {
+            FORM.segments = String.valueOf(Math.max(8, shape.segments()));
+        }
+        FORM.color = DebugDrawManager.formatColor(shape.rgb());
+        FORM.seconds = String.valueOf(Math.round(Math.ceil(shape.secondsRemaining())));
+        status = "Editing #" + shape.id() + ". Change values and press Apply.";
+        rebuildWidgets();
+    }
+
+    private static void set(String[] target, double x, double y, double z) {
+        target[0] = number(x);
+        target[1] = number(y);
+        target[2] = number(z);
+    }
+
+    /** At most three decimals, and none for whole numbers. */
+    static String number(double value) {
+        String text = String.format(Locale.ROOT, "%.3f", value);
+        return text.replaceAll("0+$", "").replaceAll("\\.$", "");
+    }
+
+    /** Draws a new shape, or applies the form to the selected one. */
+    private void apply() {
+        Minecraft client = Minecraft.getInstance();
+        if (client.player == null) {
+            status = "Join a world first.";
+            return;
+        }
+        DebugDrawManager.ShapeDescriptor shape;
+        try {
+            Kind kind = FORM.kind;
+            shape = new DebugDrawManager.ShapeDescriptor(selectedId, kind.id(),
+                    DrawClientCommand.parseColorToken(FORM.color), Math.max(0.5, Double.parseDouble(FORM.seconds.trim())),
+                    kind.segments ? Math.max(8, Integer.parseInt(FORM.segments.trim())) : 36,
+                    coordinate(FORM.from[0], client.player.getX()), coordinate(FORM.from[1], client.player.getY()),
+                    coordinate(FORM.from[2], client.player.getZ()),
+                    kind.second ? coordinate(FORM.to[0], client.player.getX()) : 0,
+                    kind.second ? coordinate(FORM.to[1], client.player.getY()) : 0,
+                    kind.second ? coordinate(FORM.to[2], client.player.getZ()) : 0,
+                    kind.radius ? Math.max(0.05, Double.parseDouble(FORM.radius.trim())) : 0,
+                    kind.height ? Math.max(0.05, Double.parseDouble(FORM.height.trim())) : 0);
+        } catch (RuntimeException e) {
+            status = "Check the values: " + e.getMessage();
+            return;
+        }
+        if (selectedId >= 0 && DebugDrawManager.updateShape(shape)) {
+            status = "Updated #" + selectedId + ".";
+        } else {
+            selectedId = add(shape);
+            status = "Drew " + shape.type() + " #" + selectedId + ".";
+        }
+        rebuildWidgets();
+    }
+
+    private static int add(DebugDrawManager.ShapeDescriptor d) {
+        return switch (Kind.byId(d.type())) {
+            case LINE -> DebugDrawManager.addLine(d.x1(), d.y1(), d.z1(), d.x2(), d.y2(), d.z2(), d.rgb(),
+                    d.secondsRemaining());
+            case BOX -> DebugDrawManager.addBox(d.x1(), d.y1(), d.z1(), d.x2(), d.y2(), d.z2(), d.rgb(),
+                    d.secondsRemaining());
+            case CIRCLE -> DebugDrawManager.addCircle(d.x1(), d.y1(), d.z1(), d.radius(), d.rgb(),
+                    d.secondsRemaining(), d.segments());
+            case SPHERE -> DebugDrawManager.addSphere(d.x1(), d.y1(), d.z1(), d.radius(), d.rgb(),
+                    d.secondsRemaining(), d.segments());
+            case CYLINDER -> DebugDrawManager.addCylinder(d.x1(), d.y1(), d.z1(), d.radius(), d.height(), d.rgb(),
+                    d.secondsRemaining(), d.segments());
+            case CONE -> DebugDrawManager.addCone(d.x1(), d.y1(), d.z1(), d.radius(), d.height(), d.rgb(),
+                    d.secondsRemaining(), d.segments());
+            case PYRAMID -> DebugDrawManager.addPyramid(d.x1(), d.y1(), d.z1(), d.radius(), d.height(), d.rgb(),
+                    d.secondsRemaining());
+            case DIAMOND -> DebugDrawManager.addDiamond(d.x1(), d.y1(), d.z1(), d.radius(), d.rgb(),
+                    d.secondsRemaining());
+        };
+    }
+
+    /** A number, or {@code ~} / {@code ~n} relative to the player. */
+    static double coordinate(String token, double base) {
+        String text = token.trim();
+        if (text.startsWith("~")) {
+            return base + (text.length() == 1 ? 0 : Double.parseDouble(text.substring(1)));
+        }
+        return Double.parseDouble(text);
+    }
+
+    private void useSelection() {
+        DebugDrawManager.SelectionBounds bounds = DebugDrawManager.getSelectionBounds();
+        if (bounds == null) {
+            status = "Make a selection first.";
+            return;
+        }
+        Kind kind = FORM.kind;
+        if (kind.second) {
+            set(FORM.from, bounds.min().getX(), bounds.min().getY(), bounds.min().getZ());
+            set(FORM.to, bounds.max().getX() + 1, bounds.max().getY() + 1, bounds.max().getZ() + 1);
+        } else {
+            boolean fromBase = kind.height;
+            set(FORM.from, bounds.centerX(), fromBase ? bounds.min().getY() : bounds.centerY(), bounds.centerZ());
+            FORM.radius = number(Math.min(bounds.sizeX(), bounds.sizeZ()) / 2.0);
+            FORM.height = number(bounds.sizeY());
+        }
+        status = "Filled in from the selection.";
+        rebuildWidgets();
+    }
+
+    private void deleteShape() {
+        if (selectedId >= 0 && DebugDrawManager.remove(selectedId)) {
+            status = "Deleted #" + selectedId + ".";
+        }
+        selectedId = -1;
+        rebuildWidgets();
     }
 
     private void saveShapes() {
         int saved = DebugDrawManager.saveToDisk();
-        this.status = saved >= 0 ? "Saved " + saved + " shapes." : "Save failed.";
+        status = saved >= 0 ? "Saved " + saved + " shapes." : "Could not save.";
     }
 
     private void loadShapes() {
         int loaded = DebugDrawManager.loadFromDisk();
-        refreshShapeList(true);
-        this.selectedShapeIdx = Math.min(this.selectedShapeIdx, this.shapes.size() - 1);
-        this.status = loaded >= 0 ? "Loaded " + loaded + " shapes." : "Load failed.";
+        status = loaded >= 0 ? "Loaded " + loaded + " shapes." : "Could not load.";
+        selectedId = -1;
+        rebuildWidgets();
     }
 
     private void clearShapes() {
-        int removed = DebugDrawManager.clear();
-        refreshShapeList(true);
-        this.selectedShapeIdx = -1;
-        this.status = "Cleared " + removed + " shapes.";
+        status = "Removed " + DebugDrawManager.clear() + " shapes.";
+        selectedId = -1;
+        rebuildWidgets();
     }
 
-    private void setPosFromPlayer(boolean first) {
-        Minecraft client = Minecraft.getInstance();
-        if (client.player == null) {
-            return;
+    // ---- selection tab --------------------------------------------------------------------------------------------
+
+    private void initSelection(int top, int bottom) {
+        int leftW = narrow ? (width - MARGIN * 3) * 52 / 100 : (width - MARGIN * 3) / 2;
+        Card types = new Card(MARGIN, top, leftW, bottom - top);
+        Card colors = new Card(MARGIN * 2 + leftW, top, width - MARGIN * 3 - leftW, bottom - top);
+        cards.add(types);
+        cards.add(colors);
+        int rowH = Math.clamp((bottom - top - 36) / 9, 16, Theme.CONTROL_H + GAP);
+        int h = rowH - 2;
+
+        int x = types.x() + PAD;
+        int inner = types.width() - PAD * 2;
+        int y = top + PAD;
+        label("SELECTION TYPE", x, y - 4, inner, Theme.TEXT_DIM);
+        y += 10;
+        RegionSelection.Mode[] modes = RegionSelection.Mode.values();
+        int columns = narrow ? 3 : 4;
+        int each = (inner - GAP * (columns - 1)) / columns;
+        for (int i = 0; i < modes.length; i++) {
+            RegionSelection.Mode mode = modes[i];
+            ThemedWidgets.selected(button(capital(mode.id()), x + (i % columns) * (each + GAP),
+                    y + (i / columns) * rowH, each, h, () -> change(() -> DebugDrawManager.setSelectionMode(mode))),
+                    mode == DebugDrawManager.getSelectionMode());
         }
-        if (first) {
-            this.pos1XField.setValue(Integer.toString(client.player.getBlockX()));
-            this.pos1YField.setValue(Integer.toString(client.player.getBlockY()));
-            this.pos1ZField.setValue(Integer.toString(client.player.getBlockZ()));
-        } else {
-            this.pos2XField.setValue(Integer.toString(client.player.getBlockX()));
-            this.pos2YField.setValue(Integer.toString(client.player.getBlockY()));
-            this.pos2ZField.setValue(Integer.toString(client.player.getBlockZ()));
+        y += rowH * Math.ceilDiv(modes.length, columns);
+        // Two lines of help for the chosen type.
+        label(DebugDrawManager.getSelectionMode().help(), x, y, inner, Theme.TEXT_MUTED);
+        y += 24;
+
+        int half = (inner - GAP) / 2;
+        boolean enabled = DebugDrawManager.isSelectionEnabled();
+        ThemedWidgets.selected(button("Clicks: " + (enabled ? "on" : "off"), x, y, half, h,
+                () -> change(() -> DebugDrawManager.setSelectionEnabled(!enabled))), enabled);
+        boolean any = DebugDrawManager.isSelectionUseAnyClick();
+        button(any ? "Any item" : "Wand only", x + half + GAP, y, inner - half - GAP, h,
+                () -> change(() -> DebugDrawManager.setSelectionUseAnyClick(!any)));
+        y += rowH;
+        DebugDrawManager.Detail[] details = DebugDrawManager.Detail.values();
+        for (int i = 0; i < details.length; i++) {
+            DebugDrawManager.Detail detail = details[i];
+            boolean shown = DebugDrawManager.isDetailShown(detail);
+            ThemedWidgets.selected(button(detail.label(), x + (i % 2) * (half + GAP), y + (i / 2) * rowH,
+                    i % 2 == 0 ? half : inner - half - GAP, h,
+                    () -> change(() -> DebugDrawManager.setDetailShown(detail, !shown))), shown);
+        }
+        y += rowH * 2;
+        ThemedWidgets.danger(button("Clear selection", x, y, inner, h,
+                () -> change(DebugDrawManager::clearSelectionPositions)));
+
+        int cx = colors.x() + PAD;
+        int cw = colors.width() - PAD * 2;
+        int cy = top + PAD;
+        label("COLOURS", cx, cy - 4, cw, Theme.TEXT_DIM);
+        cy += 10;
+        colorRowsY = cy;
+        colorRowH = rowH;
+        for (DebugDrawManager.SelectionColorSlot slot : DebugDrawManager.SelectionColorSlot.values()) {
+            label(slotName(slot), cx + SWATCH + 6, cy - 1, cw - SWATCH - 70, slot == colorSlot ? Theme.TEXT : Theme.TEXT_MUTED);
+            EditBox box = field(cx + cw - 58, cy, 58, h,
+                    DebugDrawManager.formatColor(DebugDrawManager.getSelectionColor(slot)), v -> typedColor(slot, v));
+            colorFields.add(box);
+            cy += rowH;
+        }
+        addPalette(cx, cy + 2, cw);
+        cy += rowH;
+        List<SelectionStyle.Theme> themes = SelectionStyle.THEMES;
+        SelectionStyle.Theme current = DebugDrawManager.currentSelectionTheme();
+        int perRow = narrow ? 2 : 3;
+        int themeW = (cw - GAP * (perRow - 1)) / perRow;
+        for (int i = 0; i < themes.size(); i++) {
+            SelectionStyle.Theme theme = themes.get(i);
+            ThemedWidgets.selected(button(theme.name(), cx + (i % perRow) * (themeW + GAP), cy + (i / perRow) * rowH, themeW, h,
+                    () -> change(() -> DebugDrawManager.applySelectionTheme(theme))), theme == current);
         }
     }
 
-    private void setPos2FromLook() {
-        Minecraft client = Minecraft.getInstance();
-        if (!(client.hitResult instanceof BlockHitResult hit)) {
-            this.status = "No block under crosshair.";
-            return;
+    private String slotName(DebugDrawManager.SelectionColorSlot slot) {
+        // Short names where the card is narrow.
+        return switch (slot) {
+            case POS1 -> narrow ? "First" : "First corner";
+            case POS2 -> narrow ? "Others" : "Other corners";
+            case CONNECTOR -> narrow ? "Line" : "Corner line";
+            case BOX -> narrow ? "Box" : "Bounding box";
+            case GRID -> "Grid";
+            case SHAPE -> narrow ? "Shape" : "Shape outline";
+        };
+    }
+
+    private void typedColor(DebugDrawManager.SelectionColorSlot slot, String value) {
+        if (value.trim().matches("#?[0-9a-fA-F]{6}")) {
+            colorSlot = slot;
+            DebugDrawManager.setSelectionColor(slot, Integer.parseInt(value.trim().replace("#", ""), 16));
+            DebugDrawManager.saveSelection();
         }
-        this.pos2XField.setValue(Integer.toString(hit.getBlockPos().getX()));
-        this.pos2YField.setValue(Integer.toString(hit.getBlockPos().getY()));
-        this.pos2ZField.setValue(Integer.toString(hit.getBlockPos().getZ()));
     }
 
-    private void toggleSelectionEnabled() {
-        boolean next = !DebugDrawManager.isSelectionEnabled();
-        DebugDrawManager.setSelectionEnabled(next);
-        this.status = "Selection " + (next ? "enabled" : "disabled") + ".";
+    /** Applies a selection setting, stores it and redraws the buttons. */
+    private void change(Runnable change) {
+        change.run();
+        DebugDrawManager.saveSelection();
+        rebuildWidgets();
     }
 
-    private void setSelectionPosFromLook(boolean rightClick) {
-        boolean ok = DebugDrawManager.pickSelectionPos(rightClick);
-        this.status = ok ? "Set " + (rightClick ? "pos2" : "pos1") + " from crosshair." : "No block under crosshair.";
+    // ---- drawing and input ----------------------------------------------------------------------------------------
+
+    @Override
+    public void extractBackground(@NotNull GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        context.fill(0, 0, width, height, Theme.SCRIM);
     }
 
-    private void loadFormFromSelection() {
-        BlockPos pos1 = DebugDrawManager.getSelectionPos1();
-        BlockPos pos2 = DebugDrawManager.getSelectionPos2();
-        if (pos1 == null) {
-            this.status = "Selection pos1 not set.";
-            return;
+    @Override
+    public void extractRenderState(@NotNull GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        context.text(font, "Debug Draw", MARGIN, 11, Theme.TEXT, false);
+        cards.forEach(card -> ThemeDraw.card(context, card.x(), card.y(), card.width(), card.height()));
+        if (list != null) {
+            drawList(context, mouseX, mouseY);
         }
-        this.pos1XField.setValue(Integer.toString(pos1.getX()));
-        this.pos1YField.setValue(Integer.toString(pos1.getY()));
-        this.pos1ZField.setValue(Integer.toString(pos1.getZ()));
-        if (pos2 != null) {
-            this.pos2XField.setValue(Integer.toString(pos2.getX()));
-            this.pos2YField.setValue(Integer.toString(pos2.getY()));
-            this.pos2ZField.setValue(Integer.toString(pos2.getZ()));
-        }
-        this.typeField.setValue(DebugDrawManager.getSelectionShape().name().toLowerCase());
-        persistForm();
-        this.status = pos2 == null ? "Loaded pos1 from selection." : "Loaded selection into form.";
-    }
-
-    private void addShapeFromSelection() {
-        persistForm();
-        try {
-            int rgb = DrawClientCommand.parseColorToken(this.colorField.getValue());
-            double seconds = Math.max(0.2, parseDouble(this.secondsField.getValue(), 20.0));
-            int id = DebugDrawManager.addSelectionShape(rgb, seconds);
-            if (id < 0) {
-                this.status = "Set selection pos1 and pos2 first.";
-                return;
+        for (Label label : labels) {
+            if (tab == Tab.SELECTION && label.color() == Theme.TEXT_MUTED && label.width() > labelW * 2
+                    && font.width(label.text()) > label.width()) {
+                // The type's help text may take two lines.
+                int y = label.y();
+                for (var line : font.split(Component.literal(label.text()), label.width()).stream().limit(2).toList()) {
+                    context.text(font, line, label.x(), y, label.color(), false);
+                    y += 10;
+                }
+            } else {
+                context.text(font, ThemeDraw.fit(font, label.text(), label.width()), label.x(), label.y() + 5,
+                        label.color(), false);
             }
-            refreshShapeList(true);
-            this.selectedShapeIdx = findShapeIndexById(id);
-            this.status = "Added selection shape #" + id;
-        } catch (Exception e) {
-            this.status = "Invalid color/TTL: " + e.getMessage();
+        }
+        if (tab == Tab.SELECTION) {
+            drawColorRows(context);
+        }
+        for (Swatch swatch : swatches) {
+            boolean hovered = over(mouseX, mouseY, swatch);
+            context.fill(swatch.x() - 1, swatch.y() - 1, swatch.x() + SWATCH + 1, swatch.y() + SWATCH + 1,
+                    hovered ? Theme.TEXT : Theme.BORDER);
+            context.fill(swatch.x(), swatch.y(), swatch.x() + SWATCH, swatch.y() + SWATCH, 0xFF000000 | swatch.rgb());
+        }
+        String footer = status.isEmpty() && tab == Tab.SELECTION ? selectionSummary() : status;
+        context.text(font, ThemeDraw.fit(font, footer, width - MARGIN * 2), MARGIN, height - 11, Theme.ACCENT_TEXT, false);
+        super.extractRenderState(context, mouseX, mouseY, delta);
+    }
+
+    private void drawColorRows(GuiGraphicsExtractor context) {
+        Card colors = cards.getLast();
+        int x = colors.x() + PAD;
+        int y = colorRowsY;
+        for (DebugDrawManager.SelectionColorSlot slot : DebugDrawManager.SelectionColorSlot.values()) {
+            if (slot == colorSlot) {
+                ThemeDraw.box(context, colors.x() + 2, y - 1, colors.width() - 4, colorRowH, Theme.ACCENT_SOFT);
+            }
+            int sy = y + (colorRowH - 2 - SWATCH) / 2;
+            context.fill(x - 1, sy - 1, x + SWATCH + 1, sy + SWATCH + 1, Theme.BORDER_STRONG);
+            context.fill(x, sy, x + SWATCH, sy + SWATCH, 0xFF000000 | DebugDrawManager.getSelectionColor(slot));
+            y += colorRowH;
         }
     }
 
-    private void clearSelection() {
-        DebugDrawManager.clearSelectionPositions();
-        this.status = "Cleared selection positions.";
+    private static String selectionSummary() {
+        DebugDrawManager.SelectionBounds bounds = DebugDrawManager.getSelectionBounds();
+        if (bounds == null) {
+            return "Nothing selected. Pick a colour row, then a swatch or type a hex value.";
+        }
+        return String.format(Locale.ROOT, "%d × %d × %d  ·  from %s to %s", bounds.sizeX(), bounds.sizeY(),
+                bounds.sizeZ(), bounds.min().toShortString(), bounds.max().toShortString());
     }
 
-    private void stepType(int delta) {
-        String[] types = {"line", "box", "circle", "cylinder", "sphere", "diamond", "pyramid", "cone"};
-        String current = this.typeField.getValue().trim().toLowerCase();
-        int idx = 0;
-        for (int i = 0; i < types.length; i++) {
-            if (types[i].equals(current)) {
-                idx = i;
-                break;
+    private void drawList(GuiGraphicsExtractor context, int mouseX, int mouseY) {
+        refreshShapes();
+        ThemeDraw.card(context, list.x(), list.y(), list.width(), list.height());
+        if (shapes.isEmpty()) {
+            context.text(font, ThemeDraw.fit(font, "No shapes yet.", list.width() - 12), list.x() + 6, list.y() + 7,
+                    Theme.TEXT_DIM, false);
+            return;
+        }
+        listScroll = Math.clamp(listScroll, 0, Math.max(0, shapes.size() - visibleRows()));
+        int end = Math.min(shapes.size(), listScroll + visibleRows());
+        for (int i = listScroll; i < end; i++) {
+            DebugDrawManager.ShapeDescriptor shape = shapes.get(i);
+            int y = list.y() + 3 + (i - listScroll) * LIST_ROW;
+            boolean selected = shape.id() == selectedId;
+            boolean hovered = mouseX >= list.x() && mouseX < list.x() + list.width() && mouseY >= y
+                    && mouseY < y + LIST_ROW;
+            if (selected || hovered) {
+                ThemeDraw.box(context, list.x() + 2, y, list.width() - 4, LIST_ROW,
+                        selected ? Theme.ACCENT_SOFT : Theme.SURFACE_HOVER);
+            }
+            context.fill(list.x() + 6, y + 3, list.x() + 14, y + 11, 0xFF000000 | shape.rgb());
+            String left = Math.round(Math.ceil(shape.secondsRemaining())) + "s";
+            int leftW = font.width(left);
+            context.text(font, left, list.x() + list.width() - leftW - 6, y + 3, Theme.TEXT_DIM, false);
+            context.text(font, ThemeDraw.fit(font, "#" + shape.id() + " " + capital(shape.type()),
+                    list.width() - leftW - 28), list.x() + 18, y + 3, selected ? Theme.TEXT : Theme.TEXT_MUTED, false);
+        }
+    }
+
+    private int visibleRows() {
+        return Math.max(1, (list.height() - 6) / LIST_ROW);
+    }
+
+    private static boolean over(double x, double y, Swatch swatch) {
+        return x >= swatch.x() && x < swatch.x() + SWATCH && y >= swatch.y() && y < swatch.y() + SWATCH;
+    }
+
+    @Override
+    public boolean mouseClicked(@NotNull MouseButtonEvent click, boolean doubled) {
+        for (Swatch swatch : swatches) {
+            if (over(click.x(), click.y(), swatch)) {
+                int index = tab == Tab.SELECTION ? colorSlot.ordinal() : 0;
+                colorFields.get(index).setValue(DebugDrawManager.formatColor(swatch.rgb()));
+                return true;
             }
         }
-        int next = Math.floorMod(idx + delta, types.length);
-        this.typeField.setValue(types[next]);
+        if (list != null && click.x() >= list.x() && click.x() < list.x() + list.width() && click.y() >= list.y() + 3
+                && click.y() < list.y() + list.height()) {
+            int index = listScroll + (int) (click.y() - list.y() - 3) / LIST_ROW;
+            if (index >= 0 && index < shapes.size()) {
+                select(shapes.get(index));
+            }
+            return true;
+        }
+        if (tab == Tab.SELECTION && !cards.isEmpty()) {
+            Card colors = cards.getLast();
+            int row = (int) Math.floor((click.y() - colorRowsY + 1) / colorRowH);
+            DebugDrawManager.SelectionColorSlot[] slots = DebugDrawManager.SelectionColorSlot.values();
+            if (click.x() >= colors.x() && click.x() < colors.x() + colors.width() && row >= 0 && row < slots.length) {
+                colorSlot = slots[row];
+                // The hex field still gets the click.
+                boolean handled = super.mouseClicked(click, doubled);
+                if (!handled) {
+                    rebuildWidgets();
+                }
+                return true;
+            }
+        }
+        return super.mouseClicked(click, doubled);
     }
 
-    private void persistForm() {
-        sType = this.typeField.getValue();
-        sPos1X = this.pos1XField.getValue();
-        sPos1Y = this.pos1YField.getValue();
-        sPos1Z = this.pos1ZField.getValue();
-        sPos2X = this.pos2XField.getValue();
-        sPos2Y = this.pos2YField.getValue();
-        sPos2Z = this.pos2ZField.getValue();
-        sColor = this.colorField.getValue();
-        sSeconds = this.secondsField.getValue();
-        sRadius = this.radiusField.getValue();
-        sHeight = this.heightField.getValue();
-        sSegments = this.segmentsField.getValue();
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (list != null && mouseX >= list.x() && mouseX < list.x() + list.width() && scrollY != 0) {
+            listScroll = Math.max(0, listScroll - (int) Math.signum(scrollY));
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
-    private ShapeData parseForm() {
-        Minecraft client = Minecraft.getInstance();
-        if (client.player == null) {
-            this.status = "No player context.";
-            return null;
-        }
-        try {
-            String type = this.typeField.getValue().trim().toLowerCase();
-            double x1 = parseCoord(this.pos1XField.getValue(), client.player.getX());
-            double y1 = parseCoord(this.pos1YField.getValue(), client.player.getY());
-            double z1 = parseCoord(this.pos1ZField.getValue(), client.player.getZ());
-            double x2 = parseCoord(this.pos2XField.getValue(), client.player.getX());
-            double y2 = parseCoord(this.pos2YField.getValue(), client.player.getY());
-            double z2 = parseCoord(this.pos2ZField.getValue(), client.player.getZ());
-            int rgb = DrawClientCommand.parseColorToken(this.colorField.getValue());
-            double seconds = Math.max(0.2, parseDouble(this.secondsField.getValue(), 20.0));
-            double radius = Math.max(0.05, parseDouble(this.radiusField.getValue(), 2.0));
-            double height = Math.max(0.05, parseDouble(this.heightField.getValue(), 4.0));
-            int segments = Math.max(8, (int) parseDouble(this.segmentsField.getValue(), 36));
-            return new ShapeData(type, x1, y1, z1, x2, y2, z2, rgb, seconds, radius, height, segments);
-        } catch (Exception e) {
-            this.status = "Invalid input: " + e.getMessage();
-            return null;
-        }
-    }
-
-    private static double parseCoord(String token, double base) {
-        String t = token == null ? "" : token.trim();
-        if (t.isEmpty() || "~".equals(t)) {
-            return base;
-        }
-        if (t.startsWith("~")) {
-            return base + Double.parseDouble(t.substring(1));
-        }
-        return Double.parseDouble(t);
-    }
-
-    private static double parseDouble(String token, double fallback) {
-        try {
-            return Double.parseDouble(token == null ? "" : token.trim());
-        } catch (Exception ignored) {
-            return fallback;
-        }
-    }
-
-    private static String fmt(double value) {
-        return String.format("%.3f", value);
+    private static String capital(String text) {
+        return text.isEmpty() ? text : Character.toUpperCase(text.charAt(0)) + text.substring(1);
     }
 
     @Override
     public void onClose() {
-        persistForm();
-        if (this.minecraft != null) {
-            this.minecraft.gui.setScreen(this.parent);
-        }
+        minecraft.gui.setScreen(parent);
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
-        context.fill(0, 0, this.width, this.height, UiTheme.BG);
-
-        int margin = 10;
-        int leftW = Math.max(310, (this.width - margin * 3) / 2);
-        int rightX = margin * 2 + leftW;
-        int rightW = Math.max(220, this.width - rightX - margin);
-        int top = 24;
-        int bottom = this.height - 34;
-
-        UiForms.drawPanel(context, margin, top, leftW, bottom - top);
-        UiForms.drawPanel(context, rightX, top, rightW, bottom - top);
-
-        context.text(this.font, "Debug Draw Editor", margin, 10, UiTheme.TEXT);
-
-        context.text(this.font, "Type", margin + 8, top + 16, UiTheme.TEXT_MUTED);
-        context.text(this.font, "Pos1", margin + 8, top + 42, UiTheme.TEXT_MUTED);
-        context.text(this.font, "Pos2", margin + 8, top + 66, UiTheme.TEXT_MUTED);
-        context.text(this.font, "Color", margin + 8, top + 92, UiTheme.TEXT_MUTED);
-        context.text(this.font, "TTL", margin + 176, top + 92, UiTheme.TEXT_MUTED);
-        context.text(this.font, "R", margin + 8, top + 116, UiTheme.TEXT_MUTED);
-        context.text(this.font, "H", margin + 138, top + 116, UiTheme.TEXT_MUTED);
-        context.text(this.font, "Seg", margin + 190, top + 116, UiTheme.TEXT_MUTED);
-
-        context.text(this.font, "Shapes", rightX + 8, top + 38, UiTheme.TEXT);
-        int y = top + 52;
-        int max = Math.min(this.shapes.size(), 16);
-        for (int i = 0; i < max; i++) {
-            DebugDrawManager.ShapeDescriptor d = this.shapes.get(i);
-            int color = (i == this.selectedShapeIdx) ? 0xFFB7E3FF : UiTheme.TEXT_MUTED;
-            context.text(this.font,
-                    String.format("#%d %s %s", d.id(), d.type(), DebugDrawManager.formatColor(d.rgb())),
-                    rightX + 8, y, color);
-            y += 10;
-        }
-
-        context.text(this.font,
-                "Use 'Use Sel' then edit fields, click Update.",
-                margin, this.height - 44, UiTheme.TEXT_MUTED);
-        context.text(this.font,
-                "Selection: " + DebugDrawManager.selectionStatus(),
-                margin, this.height - 56, UiTheme.TEXT_MUTED);
-        context.text(this.font, this.status, margin, this.height - 30, UiTheme.TEXT_ACCENT);
-
-        super.extractRenderState(context, mouseX, mouseY, delta);
-    }
-
-    private record ShapeData(String type,
-                             double x1,
-                             double y1,
-                             double z1,
-                             double x2,
-                             double y2,
-                             double z2,
-                             int rgb,
-                             double seconds,
-                             double radius,
-                             double height,
-                             int segments) {
+    public boolean isPauseScreen() {
+        return false;
     }
 }
-

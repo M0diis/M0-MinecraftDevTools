@@ -55,16 +55,20 @@ public class BiomeBorderOverlayModule extends Module implements PersistentSettin
         Vec3 cameraPos = context.gameRenderer().mainCamera().position();
 
         BlockPos center = getClient().player.blockPosition();
-        int sampleY = Mth.clamp(center.getY(), getClient().level.getMinY(), getClient().level.getMaxY());
-        int minY = Math.max(getClient().level.getMinY(), center.getY() - wallHalfHeight);
-        int maxY = Math.min(getClient().level.getMaxY() + 1, center.getY() + wallHalfHeight + 1);
+        int step = Math.max(1, cellSize);
+        // Everything snaps to a fixed grid; a grid that starts at the player would slide along as they walk.
+        // Biomes are stored in 4 block cells, so the sampled height only changes every 4 blocks too.
+        int sampleY = Mth.clamp(Math.floorDiv(center.getY(), 4) * 4, getClient().level.getMinY(), getClient().level.getMaxY());
+        int minY = Math.max(getClient().level.getMinY(), Math.floorDiv(center.getY() - wallHalfHeight, step) * step);
+        int maxY = Math.min(getClient().level.getMaxY() + 1, minY + wallHalfHeight * 2 + step);
+        int startX = Math.floorDiv(center.getX() - radius, step) * step;
+        int startZ = Math.floorDiv(center.getZ() - radius, step) * step;
 
         BlockPos.MutableBlockPos a = new BlockPos.MutableBlockPos();
         BlockPos.MutableBlockPos b = new BlockPos.MutableBlockPos();
 
-        int step = Math.max(1, cellSize);
-        for (int x = center.getX() - radius; x <= center.getX() + radius; x += step) {
-            for (int z = center.getZ() - radius; z <= center.getZ() + radius; z += step) {
+        for (int x = startX; x <= center.getX() + radius; x += step) {
+            for (int z = startZ; z <= center.getZ() + radius; z += step) {
                 a.set(x, sampleY, z);
 
                 b.set(x + step, sampleY, z);
@@ -178,12 +182,12 @@ public class BiomeBorderOverlayModule extends Module implements PersistentSettin
     public void onSettingSelected(int settingIndex) {
         switch (settingIndex) {
             case 0 -> toggleEnabled();
-            case 3 -> radius = Math.min(160, radius + 16);
-            case 4 -> radius = Math.max(16, radius - 16);
-            case 5 -> wallHalfHeight = Math.min(96, wallHalfHeight + 8);
-            case 6 -> wallHalfHeight = Math.max(4, wallHalfHeight - 8);
-            case 7 -> cellSize = Math.min(16, cellSize + 1);
-            case 8 -> cellSize = Math.max(1, cellSize - 1);
+            case 1, 4 -> radius = Math.min(160, radius + 16);
+            case 5 -> radius = Math.max(16, radius - 16);
+            case 2, 6 -> wallHalfHeight = Math.min(96, wallHalfHeight + 8);
+            case 7 -> wallHalfHeight = Math.max(4, wallHalfHeight - 8);
+            case 3, 8 -> cellSize = Math.min(16, cellSize + 1);
+            case 9 -> cellSize = Math.max(1, cellSize - 1);
             default -> {
                 // no-op
             }

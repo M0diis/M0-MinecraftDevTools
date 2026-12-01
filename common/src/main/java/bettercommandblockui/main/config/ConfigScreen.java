@@ -15,7 +15,7 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import com.mojang.blaze3d.platform.InputConstants;
 
-public class ConfigScreen extends Screen {
+public class ConfigScreen extends Screen implements me.m0dii.gui.theme.MinGuiSize {
 
     private final Screen parent;
     private final String sampleText = "setblock ~ ~1 ~ oak_hanging_sign{front_text:{messages:['[\"[Brackets within a String]\"]','[\"Some more text\"]','[\"A really long example text to demonstrate text wraparound. Remember to stay hydrated and take care of yourself, I hope you have a lovely day :)\"]','[\"\"]']}}";
@@ -140,6 +140,16 @@ public class ConfigScreen extends Screen {
     }
 
     @Override
+    public int minGuiWidth() {
+        return 360;
+    }
+
+    @Override
+    public int minGuiHeight() {
+        return 250;
+    }
+
+    @Override
     protected void init() {
         if (minecraft != null && font == null) {
             super.init(width, height);
@@ -163,7 +173,8 @@ public class ConfigScreen extends Screen {
         autosave.setPosition(newLinePreOpen.getX() + 80, newLinePostComma.getY() + checkboxDistY);
         avoidDoubleNewline.setPosition(formatStrings.getX(), formatStrings.getY() + checkboxDistY);
         //bracketAutocomplete.setPosition(newLinePostLastClose.getX(), avoidDoubleNewline.getY() + checkboxDistY*2);
-        indentationFac.setPosition(formatStrings.getX() + 130, newLinePreOpen.getY() + 2);
+        // 140: the longest checkbox label ("Ignore Enter presses") is 133 wide and must not run into the fields.
+        indentationFac.setPosition(formatStrings.getX() + 140, newLinePreOpen.getY() + 2);
         wraparound.setPosition(indentationFac.getX(), indentationFac.getY() + 12);
         scrollSpeedX.setPosition(wraparound.getX(), wraparound.getY() + 12);
         scrollSpeedY.setPosition(scrollSpeedX.getX(), scrollSpeedX.getY() + 12);

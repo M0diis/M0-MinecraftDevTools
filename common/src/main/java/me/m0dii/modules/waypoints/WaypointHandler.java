@@ -1,12 +1,12 @@
 package me.m0dii.modules.waypoints;
 
+import me.m0dii.utils.ModText;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
 import me.m0dii.M0DevTools;
 import me.m0dii.utils.ConfigFileSafety;
 import me.m0dii.platform.Platform;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.*;
 import net.minecraft.world.phys.Vec3;
@@ -183,14 +183,8 @@ public class WaypointHandler {
         waypoints.add(waypoint);
         saveWaypoints();
 
-        Component message = Component.literal("")
-                .append(Component.literal("✓ ").withStyle(ChatFormatting.GREEN))
-                .append(Component.literal("Waypoint added: ").withStyle(ChatFormatting.GRAY))
-                .append(Component.literal(name).withStyle(ChatFormatting.AQUA))
-                .append(Component.literal(" at ").withStyle(ChatFormatting.GRAY))
-                .append(Component.literal(String.format("%.0f, %.0f, %.0f", pos.x, pos.y, pos.z)).withStyle(ChatFormatting.WHITE));
-
-        client.player.sendSystemMessage(message);
+        client.player.sendSystemMessage(ModText.line("Waypoints", String.format(Locale.ROOT,
+                "Added %s at %.0f %.0f %.0f", name, pos.x, pos.y, pos.z)));
     }
 
     /** Adds a waypoint at a chosen place in the current world (world map). Returns {@code null} outside a world. */
@@ -245,103 +239,86 @@ public class WaypointHandler {
         if (claimed > 0) {
             saveWaypoints();
         }
-        client.player.sendSystemMessage(Component.literal(claimed == 0
-                        ? "No unassigned waypoints."
-                        : "Moved " + claimed + " older waypoint(s) to this world.")
-                .withStyle(claimed == 0 ? ChatFormatting.GRAY : ChatFormatting.GREEN));
+        client.player.sendSystemMessage(ModText.line("Waypoints", claimed == 0
+                ? "No unassigned waypoints."
+                : "Moved " + claimed + " older waypoint(s) to this world."));
     }
+
+    private static final int LIST_PAGE = 6;
 
     public static void listWaypoints() {
-        Minecraft client = Minecraft.getInstance();
-        if (client.player == null) {
-            return;
-        }
-
-        List<Waypoint> visible = getWaypoints();
-        if (visible.isEmpty()) {
-            Component message = Component.literal("No waypoints saved for this world").withStyle(ChatFormatting.GRAY);
-            client.player.sendSystemMessage(message);
-            return;
-        }
-
-        Component header = Component.literal("")
-                .append(Component.literal("════════════").withStyle(ChatFormatting.GOLD))
-                .append(Component.literal("\n"))
-                .append(Component.literal("WAYPOINTS").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD))
-                .append(Component.literal("\n"))
-                .append(Component.literal("════════════").withStyle(ChatFormatting.GOLD));
-
-        client.player.sendSystemMessage(header);
-
-        boolean anyUnassigned = false;
-        for (int i = 0; i < visible.size(); i++) {
-            Waypoint wp = visible.get(i);
-            anyUnassigned |= wp.isUnassigned();
-            String dimName = wp.dimension.substring(wp.dimension.lastIndexOf(":") + 1);
-            double distance = new Vec3(client.player.getX(), client.player.getY(), client.player.getZ()).distanceTo(wp.position);
-
-            Component teleportButton = actionButton("TP", ChatFormatting.GREEN,
-                    new ClickEvent.RunCommand("/waypoint tp " + wp.id),
-                    "Teleport to " + wp.name + " (needs /tp permission, or creative in singleplayer)");
-
-            Component deleteButton = actionButton("DEL", ChatFormatting.RED,
-                    new ClickEvent.SuggestCommand("/waypoint delete " + wp.id),
-                    "Puts the delete command in the chat box; press Enter to confirm");
-
-            Component trackButton = actionButton("TRACK", ChatFormatting.AQUA,
-                    new ClickEvent.RunCommand("/waypoint track " + wp.id),
-                    "Show an arrow to this waypoint on the HUD");
-
-            Component renameButton = actionButton("RENAME", ChatFormatting.YELLOW,
-                    new ClickEvent.SuggestCommand("/waypoint rename " + wp.id + " "),
-                    "Type the new name after the command");
-
-            Component waypointInfo = Component.literal("")
-                    .append(Component.literal((i + 1) + ". ").withStyle(ChatFormatting.GRAY))
-                    .append(Component.literal(wp.name).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD))
-                    .append(Component.literal(" [" + dimName + "]").withStyle(ChatFormatting.DARK_GRAY))
-                    .append(Component.literal(wp.isUnassigned() ? " [any world]" : "").withStyle(ChatFormatting.DARK_GRAY))
-                    .append(Component.literal(" • ").withStyle(ChatFormatting.YELLOW))
-                    .append(Component.literal(String.format("%.0f, %.0f, %.0f", wp.position.x, wp.position.y, wp.position.z)).withStyle(ChatFormatting.WHITE))
-                    .append(Component.literal(" (").withStyle(ChatFormatting.GRAY))
-                    .append(Component.literal(String.format("%.0fm", distance)).withStyle(ChatFormatting.GOLD))
-                    .append(Component.literal(")").withStyle(ChatFormatting.GRAY))
-                    .append(Component.literal("\n   "))
-                    .append(teleportButton)
-                    .append(Component.literal("  "))
-                    .append(trackButton)
-                    .append(Component.literal("  "))
-                    .append(renameButton)
-                    .append(Component.literal("  "))
-                    .append(deleteButton);
-
-            client.player.sendSystemMessage(waypointInfo);
-
-            if (i < visible.size() - 1) {
-                client.player.sendSystemMessage(Component.literal("------------").withStyle(ChatFormatting.DARK_GRAY));
-            }
-        }
-
-        if (anyUnassigned) {
-            client.player.sendSystemMessage(Component.literal("Waypoints marked [any world] were saved by an older version. ")
-                    .withStyle(ChatFormatting.GRAY)
-                    .append(actionButton("[Move them to this world]", ChatFormatting.AQUA,
-                            new ClickEvent.SuggestCommand("/waypoint claim"),
-                            "Assigns every [any world] waypoint to the world you are in")));
-        }
-
-        Component footer = Component.literal("════════════").withStyle(ChatFormatting.GOLD);
-
-        client.player.sendSystemMessage(footer);
+        listWaypoints(1);
     }
 
-    private static Component actionButton(String label, ChatFormatting color, ClickEvent click, String hover) {
-        MutableComponent button = Component.literal(label);
-        return button.setStyle(Style.EMPTY
-                .withColor(color)
-                .withBold(true)
-                .withClickEvent(click)
-                .withHoverEvent(new HoverEvent.ShowText(Component.literal(hover))));
+    /** One page of the current world's waypoints, nearest first. */
+    public static void listWaypoints(int requestedPage) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.player == null || client.level == null) {
+            return;
+        }
+
+        String dimension = client.level.dimension().identifier().toString();
+        Vec3 here = client.player.position();
+        List<Waypoint> visible = new ArrayList<>(getWaypoints());
+        if (visible.isEmpty()) {
+            client.player.sendSystemMessage(ModText.line("Waypoints", "None saved for this world yet. /waypoint add"));
+            return;
+        }
+        // Waypoints of this dimension first, each group by distance.
+        visible.sort(java.util.Comparator.<Waypoint, Boolean>comparing(w -> !w.dimension.equals(dimension))
+                .thenComparingDouble(w -> here.distanceToSqr(w.position)));
+        int pages = Math.ceilDiv(visible.size(), LIST_PAGE);
+        int page = Math.clamp(requestedPage, 1, pages);
+
+        MutableComponent message = Component.empty().append(ModText.heading("Waypoints", visible.size() + " saved"));
+        boolean anyUnassigned = false;
+        for (Waypoint wp : visible.subList((page - 1) * LIST_PAGE, Math.min(visible.size(), page * LIST_PAGE))) {
+            anyUnassigned |= wp.isUnassigned();
+            boolean sameDimension = wp.dimension.equals(dimension);
+            String where = sameDimension ? String.format(Locale.ROOT, "%.0fm", here.distanceTo(wp.position))
+                    : wp.dimension.substring(wp.dimension.lastIndexOf(':') + 1).replace('_', ' ');
+            message.append("\n")
+                    .append(ModText.colored("■ ", WaypointMath.colorFor(wp.id) & 0xFFFFFF))
+                    .append(ModText.colored(wp.name, ModText.TEXT))
+                    .append(ModText.colored("  " + where, ModText.ACCENT))
+                    .append(ModText.colored(wp.isUnassigned() ? "  any world" : "", ModText.DIM))
+                    .append("\n   ")
+                    .append(ModText.colored(String.format(Locale.ROOT, "%.0f %.0f %.0f  ", wp.position.x, wp.position.y,
+                            wp.position.z), ModText.MUTED))
+                    .append(ModText.button("tp", ModText.SUCCESS, new ClickEvent.RunCommand("/waypoint tp " + wp.id),
+                            "Teleport to " + wp.name + " (needs /tp permission, or creative in singleplayer)"))
+                    .append(" ")
+                    .append(ModText.button("track", ModText.ACCENT, new ClickEvent.RunCommand("/waypoint track " + wp.id),
+                            "Show an arrow to this waypoint on the HUD"))
+                    .append(" ")
+                    .append(ModText.button("rename", ModText.ARGUMENT,
+                            new ClickEvent.SuggestCommand("/waypoint rename " + wp.id + " "),
+                            "Type the new name after the command"))
+                    .append(" ")
+                    .append(ModText.button("✕", ModText.DANGER,
+                            new ClickEvent.SuggestCommand("/waypoint delete " + wp.id),
+                            "Puts the delete command in the chat box; press Enter to confirm"));
+        }
+
+        if (pages > 1) {
+            message.append("\n")
+                    .append(pageButton("◀ previous", page - 1, page > 1))
+                    .append(ModText.colored("  page " + page + "/" + pages + "  ", ModText.MUTED))
+                    .append(pageButton("next ▶", page + 1, page < pages));
+        }
+        if (anyUnassigned) {
+            message.append("\n")
+                    .append(ModText.colored("\"any world\" ones come from an older version ", ModText.MUTED))
+                    .append(ModText.button("move them here", ModText.ACCENT,
+                            new ClickEvent.SuggestCommand("/waypoint claim"),
+                            "Assigns every \"any world\" waypoint to the world you are in"));
+        }
+        client.player.sendSystemMessage(message);
+    }
+
+    private static Component pageButton(String label, int page, boolean active) {
+        return active ? ModText.button(label, ModText.ACCENT, new ClickEvent.RunCommand("/waypoint list " + page),
+                "Page " + page) : ModText.colored("[" + label + "]", ModText.DIM);
     }
 
     public static void teleportToWaypoint(String waypointId) {
@@ -352,7 +329,7 @@ public class WaypointHandler {
 
         Waypoint waypoint = findWaypointById(waypointId);
         if (waypoint == null) {
-            client.player.sendSystemMessage(Component.literal("❌ Waypoint not found!").withStyle(ChatFormatting.RED));
+            client.player.sendSystemMessage(ModText.line("Waypoints", "Unknown waypoint."));
             return;
         }
 
@@ -366,29 +343,25 @@ public class WaypointHandler {
                     ? "tp @s " + coords
                     : "execute in " + waypoint.dimension + " run tp @s " + coords;
             client.player.connection.sendCommand(command);
-            client.player.sendOverlayMessage(Component.literal("🚀 Teleporting to ").withStyle(ChatFormatting.GRAY)
-                    .append(Component.literal(waypoint.name).withStyle(ChatFormatting.AQUA)));
+            client.player.sendOverlayMessage(ModText.line("Waypoints", "Teleporting to " + waypoint.name));
             return;
         }
 
         if (!sameDimension) {
-            client.player.sendSystemMessage(Component.literal("❌ That waypoint is in " + waypoint.dimension
-                    + " and you don't have /tp here.").withStyle(ChatFormatting.RED));
+            client.player.sendSystemMessage(ModText.line("Waypoints", "Cannot teleport: it is in " + waypoint.dimension
+                    + " and you don't have /tp here."));
             return;
         }
 
         // Singleplayer without cheats: moving the client is accepted by the integrated server.
         if (client.getSingleplayerServer() != null && client.player.getAbilities().instabuild) {
             client.player.setPos(waypoint.position.x, waypoint.position.y, waypoint.position.z);
-            client.player.sendOverlayMessage(Component.literal("🚀 Teleported to ").withStyle(ChatFormatting.GRAY)
-                    .append(Component.literal(waypoint.name).withStyle(ChatFormatting.AQUA)));
+            client.player.sendOverlayMessage(ModText.line("Waypoints", "Teleported to " + waypoint.name));
             return;
         }
 
-        client.player.sendSystemMessage(Component.literal("❌ You don't have permission to use /tp here. Use ")
-                .withStyle(ChatFormatting.RED)
-                .append(Component.literal("/waypoint track " + waypoint.id).withStyle(ChatFormatting.YELLOW))
-                .append(Component.literal(" to follow it instead.").withStyle(ChatFormatting.RED)));
+        client.player.sendSystemMessage(ModText.line("Waypoints", "Cannot use /tp here. Follow it with /waypoint track "
+                + waypoint.id));
     }
 
     /** True when the server sent this player a command tree containing {@code name}, i.e. they may run it. */
@@ -426,12 +399,11 @@ public class WaypointHandler {
         }
         Waypoint target = "nearest".equalsIgnoreCase(idOrNearest) ? nearestVisible() : findWaypointById(idOrNearest);
         if (target == null) {
-            client.player.sendSystemMessage(Component.literal("❌ No such waypoint here.").withStyle(ChatFormatting.RED));
+            client.player.sendSystemMessage(ModText.line("Waypoints", "Unknown waypoint here."));
             return;
         }
         trackedId = target.id;
-        client.player.sendOverlayMessage(Component.literal("Tracking ").withStyle(ChatFormatting.GRAY)
-                .append(Component.literal(target.name).withStyle(ChatFormatting.AQUA)));
+        client.player.sendOverlayMessage(ModText.line("Waypoints", "Tracking " + target.name));
     }
 
     private static Waypoint nearestVisible() {
@@ -477,7 +449,7 @@ public class WaypointHandler {
 
         Waypoint waypoint = findWaypointById(waypointId);
         if (waypoint == null) {
-            client.player.sendSystemMessage(Component.literal("❌ Waypoint not found!").withStyle(ChatFormatting.RED));
+            client.player.sendSystemMessage(ModText.line("Waypoints", "Unknown waypoint."));
             return;
         }
 
@@ -485,10 +457,7 @@ public class WaypointHandler {
         saveWaypoints();
 
         // Success message
-        Component message = Component.literal("Deleted waypoint ").withStyle(ChatFormatting.GRAY)
-                .append(Component.literal(waypoint.name).withStyle(ChatFormatting.AQUA));
-
-        client.player.sendSystemMessage(message);
+        client.player.sendSystemMessage(ModText.line("Waypoints", "Deleted " + waypoint.name));
     }
 
     public static void renameWaypoint(String waypointId, String newName) {
@@ -499,13 +468,13 @@ public class WaypointHandler {
 
         Waypoint waypoint = findWaypointById(waypointId);
         if (waypoint == null) {
-            client.player.sendSystemMessage(Component.literal("Waypoint not found!").withStyle(ChatFormatting.RED));
+            client.player.sendSystemMessage(ModText.line("Waypoints", "Unknown waypoint."));
             return;
         }
 
         String trimmed = newName == null ? "" : newName.trim();
         if (trimmed.isEmpty()) {
-            client.player.sendSystemMessage(Component.literal("Type a name after the command.").withStyle(ChatFormatting.RED));
+            client.player.sendSystemMessage(ModText.line("Waypoints", "Type a name after the command."));
             return;
         }
 
@@ -514,14 +483,8 @@ public class WaypointHandler {
         saveWaypoints();
 
         // Success message
-        Component message = Component.literal("")
-                .append(Component.literal("✏️ ").withStyle(ChatFormatting.YELLOW))
-                .append(Component.literal("Renamed ").withStyle(ChatFormatting.GRAY))
-                .append(Component.literal(oldName).withStyle(ChatFormatting.DARK_AQUA))
-                .append(Component.literal(" to ").withStyle(ChatFormatting.GRAY))
-                .append(Component.literal(waypoint.name).withStyle(ChatFormatting.AQUA));
-
-        client.player.sendSystemMessage(message);
+        client.player.sendSystemMessage(ModText.line("Waypoints",
+                "Renamed " + oldName + " to " + waypoint.name));
     }
 
     /** Looks a waypoint up among the ones visible in the current world, so ids from other worlds can't be touched. */

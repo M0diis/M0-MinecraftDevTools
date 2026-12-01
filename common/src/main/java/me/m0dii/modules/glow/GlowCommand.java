@@ -1,5 +1,6 @@
 package me.m0dii.modules.glow;
 
+import me.m0dii.utils.ModText;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import me.m0dii.platform.command.ClientCommandRegistrationCallback;
@@ -36,7 +37,7 @@ public final class GlowCommand {
                         .executes(GlowCommand::list)
                         .then(ClientCommands.literal("clear").executes(ctx -> {
                             TARGETS.clear();
-                            ctx.getSource().sendFeedback(Component.literal("[Glow] Cleared."));
+                            ctx.getSource().sendFeedback(ModText.line("Glow", "Cleared."));
                             return 1;
                         }))
                         .then(ClientCommands.argument("target", StringArgumentType.string())
@@ -65,7 +66,7 @@ public final class GlowCommand {
                                             String raw = StringArgumentType.getString(ctx, "color");
                                             Integer color = GlowTargets.parseColor(raw);
                                             if (color == null) {
-                                                ctx.getSource().sendError(Component.literal("[Glow] Unknown colour '" + raw
+                                                ctx.getSource().sendError(ModText.line("Glow", "Unknown colour '" + raw
                                                         + "'. Use a name (" + String.join(", ", GlowTargets.colors().keySet()) + ") or #rrggbb."));
                                                 return 0;
                                             }
@@ -79,22 +80,22 @@ public final class GlowCommand {
         boolean group = java.util.Arrays.asList(GlowTargets.GROUPS).contains(key);
         Identifier id = group ? null : Identifier.tryParse(key);
         if (!group && (id == null || !BuiltInRegistries.ENTITY_TYPE.containsKey(id))) {
-            ctx.getSource().sendError(Component.literal("[Glow] Unknown entity type '" + target + "'."));
+            ctx.getSource().sendError(ModText.line("Glow", "Unknown entity type '" + target + "'."));
             return 0;
         }
         boolean on = TARGETS.toggle(key, color);
-        ctx.getSource().sendFeedback(Component.literal("[Glow] " + key + (on ? " now glows (only you see it)." : " no longer glows.")));
+        ctx.getSource().sendFeedback(ModText.line("Glow", key + (on ? " now glows (only you see it)." : " no longer glows.")));
         return 1;
     }
 
     private static int list(CommandContext<ClientCommandSource> ctx) {
         Map<String, Integer> snapshot = TARGETS.snapshot();
         if (snapshot.isEmpty()) {
-            ctx.getSource().sendFeedback(Component.literal("[Glow] Nothing glows. /glow <type|hostile|passive|items|players|all> [color]"));
+            ctx.getSource().sendFeedback(ModText.line("Glow", "Nothing glows. /glow <type|hostile|passive|items|players|all> [color]"));
             return 1;
         }
         snapshot.forEach((key, color) -> ctx.getSource().sendFeedback(
-                Component.literal("[Glow] " + key + " · #" + String.format(Locale.ROOT, "%06x", color))
+                ModText.line("Glow", key + " · #" + String.format(Locale.ROOT, "%06x", color))
                         .setStyle(net.minecraft.network.chat.Style.EMPTY.withColor(net.minecraft.network.chat.TextColor.fromRgb(color)))));
         return 1;
     }

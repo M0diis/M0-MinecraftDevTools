@@ -2,15 +2,23 @@
 
 M0-Dev Tools is a client-side toolbox for Minecraft modders, builders, and technical players, on Fabric and NeoForge. It bundles overlays, HUDs, movement helpers, macros, scripting, automation, and debugging tools into one mod.
 
-**Version 2.2.0-BETA for Minecraft 26.3 (Java 25). Needs MidnightLib, plus either Fabric Loader and Fabric API, or NeoForge.**
+**Version 2.3.0-BETA for Minecraft 26.3 (Java 25). Needs either Fabric Loader and Fabric API, or NeoForge.**
 
-**Some modules (X-Ray, Freecam, Reach, Instant Break, Entity Radar) only work when the server also has the mod installed and opts in.**
+**Some modules (X-Ray, Freecam, Reach, Instant Break, Entity Radar, schematic Easy Place and Printer, creative no-clip) only work when the server also has the mod installed and opts in.**
 
 ## Disclaimer
 
 This started as a personal project and I decided to release it publicly. It may contain bugs and unfinished features, and some features may not work with certain servers or other mods. Use at your own risk.
 
 Things can change with any update, and I may not be able to provide support for every issue.
+
+## What's new in 2.3.0-BETA
+
+- **Schematics**: load `.litematic` and `.schem` files, adjust them in the world, and build them with paste, easy place or the printer.
+- **WorldEdit clipboard** with a ghost preview, creative no-clip, more Tweaks and server placeholders.
+- **Pickup feed** rebuilt with new styles, and the map zooms out much further.
+- **WorldEdit selection types** with size labels and colour themes, a new Debug Draw editor, spawner ranges and cleaner chat.
+- **MidnightLib is no longer needed.**
 
 ## What's new in 2.2.0-BETA
 
@@ -126,7 +134,8 @@ Unbound by default (bind them if you use them): Redstone / Light / Slime Chunk /
 - **Waypoints** - beams, `/waypoint track <id|nearest|off>` HUD arrow, overworld waypoints shown in the nether (÷8) and back, saved per server or world
 - **Quick teleport** - keybinds to hop up/down/forward/sideways; `/top`, `/up`, `/asc`, `/desc`, `/thru`, `/jumpto`
 - **Hunger tweaks**, **HUD tweaks**, **Dynamic FPS** (lower frame rate when the window isn't focused)
-- **WorldEdit helpers** - client selection commands (`//pos1`, `//set`, `//replace`, `//stack`, ...), and `//materials` counts every block type in the selection (with stacks and shulkers; `//materials copy` for CSV)
+- **Schematics** - save selections as `.litematic` files, load them (also ones made with Litematica), preview them as ghost blocks with mistakes outlined, view layer by layer, list materials and paste with undo (pasting needs the mod on the server and operator rights); `.schem` files too; easy place and printer (server opt-in on multiplayer); `//litematic` or the workbench tab
+- **WorldEdit helpers** - client selection commands (`//pos1`, `//set`, `//replace`, `//stack`, ...), a clipboard with ghost preview (`//copy`, `//paste`, `//rotate`, `//flip`), and `//materials` counts every block type in the selection (with stacks and shulkers; `//materials copy` for CSV)
 
 ### Chat & workflow helpers
 

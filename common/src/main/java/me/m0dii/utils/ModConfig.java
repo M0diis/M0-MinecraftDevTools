@@ -1,8 +1,6 @@
 package me.m0dii.utils;
 
-
-import eu.midnightdust.lib.config.MidnightConfig;
-import me.m0dii.M0DevToolsClient;
+import me.m0dii.platform.Platform;
 import me.m0dii.modules.bridging.BridgingAdjacency;
 import me.m0dii.modules.bridging.BridgingAxisMode;
 import me.m0dii.modules.bridging.BridgingAxisModeOverride;
@@ -11,11 +9,22 @@ import me.m0dii.modules.mousetweaks.MouseTweaksScrollItemScaling;
 import me.m0dii.modules.mousetweaks.MouseTweaksWheelScrollDirection;
 import me.m0dii.modules.mousetweaks.MouseTweaksWheelSearchOrder;
 
+import java.nio.file.Path;
+
 @SuppressWarnings({"CanBeFinal", "java:S1444"})
-public class ModConfig extends MidnightConfig {
+public final class ModConfig {
+    private static final String FILE_NAME = "m0-dev-tools.json";
+
+    private ModConfig() {
+    }
+
+    /** Reads the settings file, creating it when missing. Settings it lacks keep their current value. */
+    public static void load() {
+        ConfigFile.load(ModConfig.class, file());
+    }
 
     public static void save() {
-        MidnightConfig.write(M0DevToolsClient.MOD_ID);
+        ConfigFile.save(ModConfig.class, file());
     }
 
     public static void updateAndSave(Runnable change) {
@@ -26,237 +35,222 @@ public class ModConfig extends MidnightConfig {
         save();
     }
 
-    public static final String CATEGORY_GENERAL = "General";
+    private static Path file() {
+        return Platform.configDir().resolve(FILE_NAME);
+    }
 
-    @MidnightConfig.Entry(name = "Fullbright Gamma", category = CATEGORY_GENERAL, isSlider = true, min = 1, max = 100)
+    @Setting(name = "Fullbright Gamma", min = 0, max = 100, step = 5)
     public static double fullbrightGamma = 100;
 
-    @MidnightConfig.Entry(name = "Command History Limit", category = CATEGORY_GENERAL, isSlider = true, min = 10, max = 100)
+    @Setting(name = "Command History Limit", min = 10, max = 10000, step = 50)
     public static int commandHistoryLimit = 500;
 
-    @MidnightConfig.Entry(name = "Message Box History Limit", category = CATEGORY_GENERAL, min = 10, max = 50000)
+    @Setting(name = "Message Box History Limit", min = 10, max = 50000, step = 100)
     public static int messageBoxHistoryLimit = 500;
 
-    @MidnightConfig.Entry(name = "Message History Limit", category = CATEGORY_GENERAL, min = 10, max = 1000)
+    @Setting(name = "Message History Limit", min = 10, max = 1000, step = 50)
     public static int messageHistoryLimit = 500;
 
-    public static final String CATEGORY_PERFORMANCE = "Performance";
-
-    @MidnightConfig.Entry(name = "Dynamic FPS Enabled", category = CATEGORY_PERFORMANCE)
+    @Setting(name = "Dynamic FPS Enabled")
     public static boolean dynamicFpsEnabled = true;
 
-    @MidnightConfig.Entry(name = "Dynamic FPS Unfocused Cap", category = CATEGORY_PERFORMANCE, isSlider = true, min = 5, max = 260)
+    @Setting(name = "Dynamic FPS Unfocused Cap", min = 5, max = 260, step = 5)
     public static int dynamicFpsUnfocusedFps = 30;
 
-    public static final String CATEGORY_TWEAKS = "Tweaks";
-
-    @MidnightConfig.Entry(name = "Tweaks Module Enabled", category = CATEGORY_TWEAKS)
+    @Setting(name = "Tweaks Module Enabled")
     public static boolean tweaksModuleEnabled = true;
 
-    @MidnightConfig.Entry(name = "Hide Own Effect Particles", category = CATEGORY_TWEAKS)
+    @Setting(name = "Hide Own Effect Particles")
     public static boolean tweaksHideOwnEffectParticles = false;
 
-    @MidnightConfig.Entry(name = "Hide Offhand Item", category = CATEGORY_TWEAKS)
+    @Setting(name = "Hide Offhand Item")
     public static boolean tweaksHideOffhandItem = false;
 
-    @MidnightConfig.Entry(name = "Disable Block Breaking Particles", category = CATEGORY_TWEAKS)
+    @Setting(name = "Disable Block Breaking Particles")
     public static boolean tweaksDisableBlockBreakingParticles = false;
 
-    @MidnightConfig.Entry(name = "Disable Entity Rendering", category = CATEGORY_TWEAKS)
+    @Setting(name = "Disable Entity Rendering")
     public static boolean tweaksDisableEntityRendering = false;
 
-    @MidnightConfig.Entry(name = "Disable Nether Fog", category = CATEGORY_TWEAKS)
+    @Setting(name = "Disable Nether Fog")
     public static boolean tweaksDisableNetherFog = false;
 
-    @MidnightConfig.Entry(name = "Disable Rain Effects", category = CATEGORY_TWEAKS)
+    @Setting(name = "Disable Rain Effects")
     public static boolean tweaksDisableRainEffects = false;
 
-    @MidnightConfig.Entry(name = "Disable Sounds", category = CATEGORY_TWEAKS)
+    @Setting(name = "Disable Sounds")
     public static boolean tweaksDisableSounds = false;
 
-    @MidnightConfig.Entry(name = "Disable Wall Unsprint", category = CATEGORY_TWEAKS)
+    @Setting(name = "Disable Wall Unsprint")
     public static boolean tweaksDisableWallUnsprint = false;
 
-    @MidnightConfig.Entry(name = "Fast Block Placement", category = CATEGORY_TWEAKS)
+    @Setting(name = "Fast Block Placement")
     public static boolean tweaksFastBlockPlacement = false;
 
-    @MidnightConfig.Entry(name = "Fast Block Placement Enabled", category = CATEGORY_TWEAKS)
+    @Setting(name = "Fast Block Placement Enabled")
     public static boolean fastBlockPlacementEnabled = false;
 
-    @MidnightConfig.Entry(name = "Angel Block", category = CATEGORY_TWEAKS)
+    @Setting(name = "Angel Block")
     public static boolean tweaksAngelBlock = false;
 
-    @MidnightConfig.Entry(name = "Permanent Sneak", category = CATEGORY_TWEAKS)
+    @Setting(name = "Permanent Sneak")
     public static boolean tweaksPermanentSneak = false;
 
-    @MidnightConfig.Entry(name = "Permanent Sprint", category = CATEGORY_TWEAKS)
+    @Setting(name = "Permanent Sprint")
     public static boolean tweaksPermanentSprint = false;
 
-    @MidnightConfig.Entry(name = "Disable Hurt Camera", category = CATEGORY_TWEAKS)
+    @Setting(name = "Disable Hurt Camera")
     public static boolean tweaksDisableHurtCamera = false;
 
-    @MidnightConfig.Entry(name = "Disable View Bobbing", category = CATEGORY_TWEAKS)
+    @Setting(name = "Disable View Bobbing")
     public static boolean tweaksDisableViewBobbing = false;
 
-    @MidnightConfig.Entry(name = "Disable Render Distance Fog", category = CATEGORY_TWEAKS)
+    @Setting(name = "Disable Render Distance Fog")
     public static boolean tweaksDisableRenderDistanceFog = false;
 
-    public static final String CATEGORY_BRIDGING_TWEAKS = "Bridging Tweaks";
-
-    @MidnightConfig.Entry(name = "Bridging Tweaks Module Enabled", category = CATEGORY_BRIDGING_TWEAKS)
+    @Setting(name = "Bridging Tweaks Module Enabled")
     public static boolean bridgingTweaksEnabled = true;
 
-    @MidnightConfig.Entry(name = "Minimum Bridge Distance (%)", category = CATEGORY_BRIDGING_TWEAKS, isSlider = true, min = 0, max = 100)
+    @Setting(name = "Minimum Bridge Distance (%)", min = 0, max = 100)
     public static float bridgingMinBridgeDistance = 20.0f;
 
-    @MidnightConfig.Entry(name = "Only Bridge When Crouched", category = CATEGORY_BRIDGING_TWEAKS)
+    @Setting(name = "Only Bridge When Crouched")
     public static boolean bridgingOnlyWhenCrouched = false;
 
-    @MidnightConfig.Entry(name = "Supported Bridge Axes", category = CATEGORY_BRIDGING_TWEAKS)
+    @Setting(name = "Supported Bridge Axes")
     public static BridgingAxisMode bridgingSupportedAxes = BridgingAxisMode.BOTH;
 
-    @MidnightConfig.Entry(name = "Supported Bridge Axes When Crouched", category = CATEGORY_BRIDGING_TWEAKS)
+    @Setting(name = "Supported Bridge Axes When Crouched")
     public static BridgingAxisModeOverride bridgingSupportedAxesWhenCrouched = BridgingAxisModeOverride.FALLBACK;
 
-    @MidnightConfig.Entry(name = "Delay Post Bridging", category = CATEGORY_BRIDGING_TWEAKS, isSlider = true, min = 0, max = 20)
+    @Setting(name = "Delay Post Bridging", min = 0, max = 20)
     public static int bridgingDelayPostBridging = 4;
 
-    @MidnightConfig.Entry(name = "Show Crosshair Indicator", category = CATEGORY_BRIDGING_TWEAKS)
+    @Setting(name = "Show Crosshair Indicator")
     public static boolean bridgingShowCrosshair = true;
 
-    @MidnightConfig.Entry(name = "Show Bridging Outline", category = CATEGORY_BRIDGING_TWEAKS)
+    @Setting(name = "Show Bridging Outline")
     public static boolean bridgingShowOutline = false;
 
-    @MidnightConfig.Entry(name = "Show Outline When Not Bridging", category = CATEGORY_BRIDGING_TWEAKS)
+    @Setting(name = "Show Outline When Not Bridging")
     public static boolean bridgingShowOutlineWhenNotBridging = false;
+    public static boolean bridgingShowPlacementPreview = false;
 
-    @MidnightConfig.Entry(name = "Non-Bridge Outline Respects Crouch Rules", category = CATEGORY_BRIDGING_TWEAKS)
+    @Setting(name = "Non-Bridge Outline Respects Crouch Rules")
     public static boolean bridgingNonBridgeRespectsCrouchRules = true;
 
-    @MidnightConfig.Entry(name = "Outline Color (ARGB)", category = CATEGORY_BRIDGING_TWEAKS)
+    @Setting(name = "Outline Color (ARGB)")
     public static int bridgingOutlineColor = 0x66000000;
 
-    @MidnightConfig.Entry(name = "Skip Torch Bridging", category = CATEGORY_BRIDGING_TWEAKS)
+    @Setting(name = "Skip Torch Bridging")
     public static boolean bridgingSkipTorchBridging = true;
 
-    @MidnightConfig.Entry(name = "Enable Slab Assist", category = CATEGORY_BRIDGING_TWEAKS)
+    @Setting(name = "Enable Slab Assist")
     public static boolean bridgingEnableSlabAssist = true;
 
-    @MidnightConfig.Entry(name = "Enable Non-Solid Replace", category = CATEGORY_BRIDGING_TWEAKS)
+    @Setting(name = "Enable Non-Solid Replace")
     public static boolean bridgingEnableNonSolidReplace = true;
 
-    @MidnightConfig.Entry(name = "Bridging Snap Strength", category = CATEGORY_BRIDGING_TWEAKS, isSlider = true, min = 0, max = 1)
+    @Setting(name = "Bridging Snap Strength", min = 0, max = 1)
     public static float bridgingSnapStrength = 1.0f;
 
-    @MidnightConfig.Entry(name = "Bridging Adjacency", category = CATEGORY_BRIDGING_TWEAKS)
+    @Setting(name = "Bridging Adjacency")
     public static BridgingAdjacency bridgingAdjacency = BridgingAdjacency.CORNERS;
 
-    @MidnightConfig.Entry(name = "Perspective Lock", category = CATEGORY_BRIDGING_TWEAKS)
+    @Setting(name = "Perspective Lock")
     public static BridgingPerspectiveLock bridgingPerspectiveLock = BridgingPerspectiveLock.LET_BRIDGING_DECIDE;
 
-    @MidnightConfig.Entry(name = "Show Debug Highlight", category = CATEGORY_BRIDGING_TWEAKS)
+    @Setting(name = "Show Debug Highlight")
     public static boolean bridgingShowDebugHighlight = true;
 
-    @MidnightConfig.Entry(name = "Show Debug Non-Bridging Highlight", category = CATEGORY_BRIDGING_TWEAKS)
+    @Setting(name = "Show Debug Non-Bridging Highlight")
     public static boolean bridgingShowDebugNonBridgingHighlight = false;
 
-    @MidnightConfig.Entry(name = "Show Debug Trace", category = CATEGORY_BRIDGING_TWEAKS)
+    @Setting(name = "Show Debug Trace")
     public static boolean bridgingShowDebugTrace = false;
 
-    public static final String CATEGORY_MOUSE_TWEAKS = "Mouse Tweaks";
-
-    @MidnightConfig.Entry(name = "Mouse Tweaks Module Enabled", category = CATEGORY_MOUSE_TWEAKS)
+    @Setting(name = "Mouse Tweaks Module Enabled")
     public static boolean mouseTweaksModuleEnabled = true;
 
-    @MidnightConfig.Entry(name = "RMB Tweak", category = CATEGORY_MOUSE_TWEAKS)
+    @Setting(name = "RMB Tweak")
     public static boolean mouseTweaksRmbTweak = true;
 
-    @MidnightConfig.Entry(name = "LMB Tweak With Item", category = CATEGORY_MOUSE_TWEAKS)
+    @Setting(name = "LMB Tweak With Item")
     public static boolean mouseTweaksLmbTweakWithItem = true;
 
-    @MidnightConfig.Entry(name = "LMB Tweak Without Item", category = CATEGORY_MOUSE_TWEAKS)
+    @Setting(name = "LMB Tweak Without Item")
     public static boolean mouseTweaksLmbTweakWithoutItem = true;
 
-    @MidnightConfig.Entry(name = "Wheel Tweak", category = CATEGORY_MOUSE_TWEAKS)
+    @Setting(name = "Wheel Tweak")
     public static boolean mouseTweaksWheelTweak = true;
 
-    @MidnightConfig.Entry(name = "Wheel Search Order", category = CATEGORY_MOUSE_TWEAKS)
+    @Setting(name = "Wheel Search Order")
     public static MouseTweaksWheelSearchOrder mouseTweaksWheelSearchOrder = MouseTweaksWheelSearchOrder.LAST_TO_FIRST;
 
-    @MidnightConfig.Entry(name = "Wheel Scroll Direction", category = CATEGORY_MOUSE_TWEAKS)
+    @Setting(name = "Wheel Scroll Direction")
     public static MouseTweaksWheelScrollDirection mouseTweaksWheelScrollDirection = MouseTweaksWheelScrollDirection.NORMAL;
 
-    @MidnightConfig.Entry(name = "Scroll Item Scaling", category = CATEGORY_MOUSE_TWEAKS)
+    @Setting(name = "Scroll Item Scaling")
     public static MouseTweaksScrollItemScaling mouseTweaksScrollItemScaling = MouseTweaksScrollItemScaling.PROPORTIONAL;
 
-    public static final String CATEGORY_HUNGER_TWEAKS = "Hunger Tweaks";
-
-    @MidnightConfig.Entry(name = "Hunger Tweaks Module Enabled", category = CATEGORY_HUNGER_TWEAKS)
+    @Setting(name = "Hunger Tweaks Module Enabled")
     public static boolean hungerTweaksModuleEnabled = true;
 
-    @MidnightConfig.Entry(name = "Show Food Values In Tooltip", category = CATEGORY_HUNGER_TWEAKS)
+    @Setting(name = "Show Food Values In Tooltip")
     public static boolean hungerTweaksShowFoodValuesInTooltip = true;
 
-    @MidnightConfig.Entry(name = "Always Show Food Values In Tooltip", category = CATEGORY_HUNGER_TWEAKS)
+    @Setting(name = "Always Show Food Values In Tooltip")
     public static boolean hungerTweaksShowFoodValuesInTooltipAlways = true;
 
-    @MidnightConfig.Entry(name = "Show Saturation HUD Overlay", category = CATEGORY_HUNGER_TWEAKS)
+    @Setting(name = "Show Saturation HUD Overlay")
     public static boolean hungerTweaksShowSaturationHudOverlay = true;
 
-    @MidnightConfig.Entry(name = "Show Food Values HUD Overlay", category = CATEGORY_HUNGER_TWEAKS)
+    @Setting(name = "Show Food Values HUD Overlay")
     public static boolean hungerTweaksShowFoodValuesHudOverlay = true;
 
-    @MidnightConfig.Entry(name = "Show Food Values HUD Overlay When Offhand", category = CATEGORY_HUNGER_TWEAKS)
+    @Setting(name = "Show Food Values HUD Overlay When Offhand")
     public static boolean hungerTweaksShowFoodValuesHudOverlayWhenOffhand = true;
 
-    @MidnightConfig.Entry(name = "Show Food Exhaustion HUD Underlay", category = CATEGORY_HUNGER_TWEAKS)
+    @Setting(name = "Show Food Exhaustion HUD Underlay")
     public static boolean hungerTweaksShowFoodExhaustionHudUnderlay = true;
 
-    @MidnightConfig.Entry(name = "Show Food Health HUD Overlay", category = CATEGORY_HUNGER_TWEAKS)
+    @Setting(name = "Show Food Health HUD Overlay")
     public static boolean hungerTweaksShowFoodHealthHudOverlay = true;
 
-    @MidnightConfig.Entry(name = "Show Food Debug Info", category = CATEGORY_HUNGER_TWEAKS)
+    @Setting(name = "Show Food Debug Info")
     public static boolean hungerTweaksShowFoodDebugInfo = true;
 
-    @MidnightConfig.Entry(name = "Show Vanilla Animations Overlay", category = CATEGORY_HUNGER_TWEAKS)
+    @Setting(name = "Show Vanilla Animations Overlay")
     public static boolean hungerTweaksShowVanillaAnimationsOverlay = true;
 
-    @MidnightConfig.Entry(name = "Max HUD Overlay Flash Alpha", category = CATEGORY_HUNGER_TWEAKS, isSlider = true, min = 0, max = 1)
+    @Setting(name = "Max HUD Overlay Flash Alpha", min = 0, max = 1)
     public static float hungerTweaksMaxHudOverlayFlashAlpha = 0.65f;
 
-    public static final String CATEGORY_REACH = "Reach";
-
-    @MidnightConfig.Entry(name = "Reach Module Enabled", category = CATEGORY_REACH)
+    @Setting(name = "Reach Module Enabled")
     public static boolean reachModuleEnabled = false;
 
-    @MidnightConfig.Entry(name = "Block Reach Distance", category = CATEGORY_REACH, isSlider = true, min = 1, max = 16)
+    @Setting(name = "Block Reach Distance", min = 1, max = 16)
     public static double reachBlockDistance = 4.5;
 
-    @MidnightConfig.Entry(name = "Entity Reach Distance", category = CATEGORY_REACH, isSlider = true, min = 1, max = 16)
+    @Setting(name = "Entity Reach Distance", min = 1, max = 16)
     public static double reachEntityDistance = 3.0;
 
-    @MidnightConfig.Entry(name = "Safe Multiplayer Clamp", category = CATEGORY_REACH)
+    @Setting(name = "Safe Multiplayer Clamp")
     public static boolean reachSafeMultiplayerClamp = true;
 
-    @MidnightConfig.Entry(name = "Multiplayer Block Reach Extra", category = CATEGORY_REACH, isSlider = true, min = 0, max = 4)
+    @Setting(name = "Multiplayer Block Reach Extra", min = 0, max = 4)
     public static double reachMultiplayerBlockExtra = 1.0;
 
-    @MidnightConfig.Entry(name = "Multiplayer Entity Reach Extra", category = CATEGORY_REACH, isSlider = true, min = 0, max = 4)
+    @Setting(name = "Multiplayer Entity Reach Extra", min = 0, max = 4)
     public static double reachMultiplayerEntityExtra = 1.0;
 
-    public static final String CATEGORY_WORLD_EDIT = "WorldEdit";
-
-    @MidnightConfig.Entry(name = "WorldEdit Module Enabled", category = CATEGORY_WORLD_EDIT)
+    @Setting(name = "WorldEdit Module Enabled")
     public static boolean worldEditModuleEnabled = true;
 
-    public static final String CATEGORY_OVERLAY = "Overlay";
-
-    @MidnightConfig.Entry(name = "Entity Radar Radius", category = CATEGORY_OVERLAY, isSlider = true, min = 16, max = 256)
+    @Setting(name = "Entity Radar Radius", min = 16, max = 256, step = 8)
     public static int entityRadarRadius = 64;
 
     // --- Inspector-specific HUD overlay settings ---
-    public static final String CATEGORY_HUD_OVERLAY = "Hud";
-
     public enum OverlayAnchor {
         TOP_LEFT,
         TOP_RIGHT,
@@ -265,46 +259,100 @@ public class ModConfig extends MidnightConfig {
     }
 
     // --- Macro overlay-specific settings (for HUD overlays like keybinds/pending macros) ---
-    @MidnightConfig.Entry(name = "Macro Overlay Text Scale", category = CATEGORY_HUD_OVERLAY)
+    @Setting(name = "Overlay Text Scale", min = 0.5, max = 2, step = 0.05)
     public static double macroOverlayTextScale = 0.85;
 
-    @MidnightConfig.Entry(name = "Macro Overlay Line Height", category = CATEGORY_HUD_OVERLAY)
+    @Setting(name = "Overlay Line Height", min = 6, max = 24)
     public static int macroOverlayLineHeight = 9;
 
-    @MidnightConfig.Entry(name = "Macro Overlay Padding", category = CATEGORY_HUD_OVERLAY)
+    @Setting(name = "Overlay Padding", min = 0, max = 20)
     public static int macroOverlayPadding = 4;
 
-    @MidnightConfig.Entry(name = "Macro Overlay Margin X", category = CATEGORY_HUD_OVERLAY)
+    @Setting(name = "Overlay Margin X", min = 0, max = 200, step = 2)
     public static int macroOverlayMarginX = 6;
 
-    @MidnightConfig.Entry(name = "Macro Overlay Margin Y", category = CATEGORY_HUD_OVERLAY)
+    @Setting(name = "Overlay Margin Y", min = 0, max = 200, step = 2)
     public static int macroOverlayMarginY = 6;
 
-    @MidnightConfig.Entry(name = "Show Macro Keybind Overlay", category = CATEGORY_HUD_OVERLAY)
+    @Setting(name = "Show Macro Keybind Overlay")
     public static boolean showMacroKeybindOverlay = true;
 
-    public static final String CATEGORY_BLOCK_ATTRIBUTES = "Block Attributes";
-
-    @MidnightConfig.Entry(name = "Show Collision Mesh", category = CATEGORY_BLOCK_ATTRIBUTES)
+    @Setting(name = "Show Collision Mesh")
     public static boolean blockAttributesShowCollisionMesh = false;
 
-    @MidnightConfig.Entry(name = "Show Light Blocks", category = CATEGORY_BLOCK_ATTRIBUTES)
+    @Setting(name = "Show Light Blocks")
     public static boolean blockAttributesShowLightBlocks = false;
 
-    @MidnightConfig.Entry(name = "Prevent Interactions", category = CATEGORY_BLOCK_ATTRIBUTES)
+    @Setting(name = "Prevent Interactions")
     public static boolean blockAttributesPreventInteractions = false;
 
-    @MidnightConfig.Entry(name = "Solid Fluid Hitboxes", category = CATEGORY_BLOCK_ATTRIBUTES)
+    @Setting(name = "Solid Fluid Hitboxes")
     public static boolean blockAttributesSolidFluidHitboxes = false;
 
-    @MidnightConfig.Entry(name = "Show Barrier Blocks", category = CATEGORY_BLOCK_ATTRIBUTES)
+    @Setting(name = "Show Barrier Blocks")
     public static boolean blockAttributesShowBarrierBlocks = false;
 
-    @MidnightConfig.Entry(name = "Pending Macros Anchor", category = CATEGORY_HUD_OVERLAY)
+    @Setting(name = "Pending Macros Anchor")
     public static OverlayAnchor pendingMacrosAnchor = OverlayAnchor.TOP_LEFT;
 
     // --- ClickGUI specific settings ---
-    @MidnightConfig.Entry(name = "ClickGUI Text Scale", category = CATEGORY_HUD_OVERLAY)
+    @Setting(name = "ClickGUI Text Scale", min = 0.5, max = 5, step = 0.05)
     public static double clickGuiTextScale = 0.85;
 
+    @Setting(name = "Schematics Module Enabled")
+    public static boolean schematicsModuleEnabled = true;
+
+    @Setting(name = "Ghost Blocks")
+    public static boolean schematicShowGhost = true;
+
+    @Setting(name = "Highlight Mistakes")
+    public static boolean schematicShowErrors = true;
+
+    @Setting(name = "Ghost Opacity", min = 0.2, max = 1, step = 0.05)
+    public static float schematicGhostOpacity = 0.6f;
+
+    @Setting(name = "Render Distance", min = 8, max = 64, step = 4)
+    public static int schematicRenderDistance = 32;
+
+    @Setting(name = "Printer Blocks per Tick", min = 1, max = 4)
+    public static int printerBlocksPerTick = 1;
+
+    @Setting(name = "Disable Fire Overlay")
+    public static boolean tweaksDisableFireOverlay = false;
+
+    @Setting(name = "Disable Underwater Overlay")
+    public static boolean tweaksDisableWaterOverlay = false;
+
+    @Setting(name = "Disable Freeze Overlay")
+    public static boolean tweaksDisableFreezeOverlay = false;
+
+    @Setting(name = "Disable Nausea Effects")
+    public static boolean tweaksDisableNausea = false;
+
+    @Setting(name = "Keep Screens Open in Portals")
+    public static boolean tweaksDisablePortalScreenClosing = false;
+
+    @Setting(name = "Disable Nether Portal Sound")
+    public static boolean tweaksDisablePortalSound = false;
+
+    @Setting(name = "Disable All Particles")
+    public static boolean tweaksDisableParticles = false;
+
+    @Setting(name = "Disable Block Entity Rendering")
+    public static boolean tweaksDisableBlockEntityRendering = false;
+
+    @Setting(name = "Disable Beacon Beams")
+    public static boolean tweaksDisableBeaconBeams = false;
+
+    @Setting(name = "Hide Dead Mobs")
+    public static boolean tweaksDisableDeadMobRendering = false;
+
+    @Setting(name = "Hide Armor Stands")
+    public static boolean tweaksDisableArmorStandRendering = false;
+
+    @Setting(name = "Hide Falling Blocks")
+    public static boolean tweaksDisableFallingBlockRendering = false;
+
+    @Setting(name = "Creative No-Clip")
+    public static boolean tweaksCreativeNoClip = false;
 }

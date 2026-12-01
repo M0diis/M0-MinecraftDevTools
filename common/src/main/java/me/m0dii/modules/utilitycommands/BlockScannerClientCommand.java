@@ -1,5 +1,6 @@
 package me.m0dii.modules.utilitycommands;
 
+import me.m0dii.utils.ModText;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
@@ -38,7 +39,7 @@ public final class BlockScannerClientCommand {
         dispatcher.register(ClientCommands.literal(literal)
                 .then(ClientCommands.literal("clear").executes(context -> {
                     boolean had = BlockHighlights.clear(HIGHLIGHT_KEY);
-                    context.getSource().sendFeedback(Component.literal(had ? "[ScanBlocks] Highlights cleared." : "[ScanBlocks] Nothing highlighted."));
+                    context.getSource().sendFeedback(ModText.line("ScanBlocks", had ? "Highlights cleared." : "Nothing highlighted."));
                     return 1;
                 }))
                 .then(ClientCommands.argument("radius", IntegerArgumentType.integer(1, MAX_RADIUS))
@@ -58,7 +59,7 @@ public final class BlockScannerClientCommand {
         if (blockFilterRaw != null && !blockFilterRaw.isBlank()) {
             filter = resolveBlock(blockFilterRaw);
             if (filter == null) {
-                context.getSource().sendError(Component.literal("[ScanBlocks] Unknown block '" + blockFilterRaw + "'"));
+                context.getSource().sendError(ModText.line("ScanBlocks", "Unknown block '" + blockFilterRaw + "'"));
                 return 0;
             }
         }
@@ -108,23 +109,23 @@ public final class BlockScannerClientCommand {
             int count = counts.getOrDefault(filter, 0);
             String blockName = filter.getName().getString();
             double percent = totalCounted <= 0 ? 0.0 : (count * 100.0) / totalCounted;
-            context.getSource().sendFeedback(Component.literal("[ScanBlocks] " + blockName + " x " + count
+            context.getSource().sendFeedback(ModText.line("ScanBlocks", blockName + " x " + count
                     + " (" + formatPercent(percent) + "% of matched non-air blocks)"));
             if (skippedUnloaded > 0) {
-                context.getSource().sendFeedback(Component.literal("[ScanBlocks] Skipped " + skippedUnloaded + " unloaded positions."));
+                context.getSource().sendFeedback(ModText.line("ScanBlocks", "Skipped " + skippedUnloaded + " unloaded positions."));
             }
             Block wanted = filter;
             BlockHighlights.show(HIGHLIGHT_KEY, blockName, 0x55FFAA, found,
                     (level, pos) -> level.getBlockState(pos).getBlock() == wanted, 10 * 60_000L);
             if (!found.isEmpty()) {
-                context.getSource().sendFeedback(Component.literal("[ScanBlocks] Highlighted " + found.size()
+                context.getSource().sendFeedback(ModText.line("ScanBlocks", "Highlighted " + found.size()
                         + (found.size() >= MAX_HIGHLIGHTS ? "+" : "") + " blocks for 10 minutes; mined ones disappear. /" + "scanblocks clear to hide."));
             }
             return 1;
         }
 
         if (counts.isEmpty()) {
-            context.getSource().sendFeedback(Component.literal("[ScanBlocks] No non-air blocks found in radius " + radius + "."));
+            context.getSource().sendFeedback(ModText.line("ScanBlocks", "No non-air blocks found in radius " + radius + "."));
             return 1;
         }
 
@@ -133,7 +134,7 @@ public final class BlockScannerClientCommand {
                         .thenComparing(entry -> entry.getKey().getName().getString(), String.CASE_INSENSITIVE_ORDER))
                 .toList();
 
-        context.getSource().sendFeedback(Component.literal("[ScanBlocks] Radius " + radius + " found "
+        context.getSource().sendFeedback(ModText.line("ScanBlocks", "Radius " + radius + " found "
                 + totalCounted + " non-air blocks across " + counts.size() + " block types."));
 
         int lines = Math.min(MAX_LINES, sorted.size());
@@ -144,10 +145,10 @@ public final class BlockScannerClientCommand {
                     + " x " + entry.getValue() + " (" + formatPercent(percent) + "%)"));
         }
         if (sorted.size() > lines) {
-            context.getSource().sendFeedback(Component.literal("[ScanBlocks] " + (sorted.size() - lines) + " more block types omitted."));
+            context.getSource().sendFeedback(ModText.line("ScanBlocks", (sorted.size() - lines) + " more block types omitted."));
         }
         if (skippedUnloaded > 0) {
-            context.getSource().sendFeedback(Component.literal("[ScanBlocks] Skipped " + skippedUnloaded + " unloaded positions."));
+            context.getSource().sendFeedback(ModText.line("ScanBlocks", "Skipped " + skippedUnloaded + " unloaded positions."));
         }
         return 1;
     }

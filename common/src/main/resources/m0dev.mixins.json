@@ -6,11 +6,28 @@
     "defaultRequire": 1
   },
   "mixins": [
+    "tweaks.PlayerNoClipMixin",
     "EntityMobDropTrackerMixin",
     "LivingEntityMobDropTrackerMixin",
     "MobEntityAccessor"
   ],
   "client": [
+    "ClientPacketListenerTimeMixin",
+    "tweaks.BeaconBeamTweaksMixin",
+    "tweaks.BlockEntityRenderTweaksMixin",
+    "tweaks.CameraNoClipMixin",
+    "tweaks.HudOverlayTweaksMixin",
+    "tweaks.NauseaSpinTweaksMixin",
+    "tweaks.ParticleTweaksMixin",
+    "tweaks.PortalScreenTweaksMixin",
+    "tweaks.PortalSoundTweaksMixin",
+    "tweaks.ScreenEffectTweaksMixin",
+    "MinecraftEasyPlaceMixin",
+    "KeyMappingPlacementMoveMixin",
+    "BaseSpawnerAccessor",
+    "WindowMinGuiSizeMixin",
+    "GuiMinGuiSizeMixin",
+    "ClientPacketListenerPickupMixin",
     "AbstractBlockStateMixin",
     "AbstractClientPlayerMixin",
     "BlockPlacementMixin",

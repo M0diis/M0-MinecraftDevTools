@@ -1,11 +1,32 @@
 package me.m0dii.selftest;
 
+import me.m0dii.modules.ranges.RangeOverlaysModule;
+import me.m0dii.modules.debugdraw.RegionSelection;
+import java.util.Set;
+import net.minecraft.client.input.MouseButtonEvent;
+import me.m0dii.modules.schematics.SchematicModule;
+import me.m0dii.modules.tweaks.CreativeNoClip;
+import me.m0dii.modules.tweaks.TweaksModule;
+import me.m0dii.modules.macros.MacroPlaceholders;
+import me.m0dii.modules.worldedit.WorldEditClipboard;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.commands.arguments.EntityAnchorArgument;
+import net.minecraft.world.level.block.state.properties.Half;
+import net.minecraft.world.level.block.StairBlock;
+import me.m0dii.modules.schematics.PrinterModule;
+import me.m0dii.modules.schematics.EasyPlaceModule;
+import me.m0dii.modules.pickup.PickupFeedSettings;
+import me.m0dii.modules.pickup.ItemPickupNotifierModule;
+import me.m0dii.modules.map.WorldMapScreen;
+import net.minecraft.core.Direction;
+import me.m0dii.modules.schematics.SchematicSession;
+import me.m0dii.modules.schematics.SchematicFiles;
+import me.m0dii.modules.debugdraw.DebugDrawManager;
 import bettercommandblockui.main.config.ConfigScreen;
 import bettercommandblockui.main.ui.screen.BetterCommandBlockScreen;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.tree.CommandNode;
-import eu.midnightdust.lib.config.MidnightConfig;
 import me.m0dii.M0DevToolsClient;
 import me.m0dii.modules.Module;
 import me.m0dii.modules.chat.SecondaryChatConfigScreen;
@@ -111,6 +132,8 @@ public final class SelfTest {
             Boolean.parseBoolean(System.getProperty("m0dev.selftest.kotlin", "true"));
     private static final List<String> SCRIPT_SUCCESS_PREFIXES = List.of("Spawned", "Gave", "Player ", "Placed");
     private static final String BLOCKED_CHAT = "m0dev-selftest-blocked";
+    /** Set M0DEV_UIAUDIT=1 to check every screen's layout at small sizes instead of the usual map and screen steps. */
+    private static final boolean UI_AUDIT = System.getenv("M0DEV_UIAUDIT") != null;
     private static final int WORLD_TIMEOUT = 20 * 180;
     private static final int DEFAULT_TIMEOUT = 20 * 30;
 
@@ -268,6 +291,12 @@ public final class SelfTest {
         server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), command));
     }
 
+    private static void summonItem(String item, int count) {
+        BlockPos at = mc().player.blockPosition();
+        server("summon minecraft:item %d %d %d {Item:{id:\"minecraft:%s\",count:%d},PickupDelay:0}"
+                .formatted(at.getX(), at.getY(), at.getZ(), item, count));
+    }
+
     private static void screenshot(String name) {
         Screenshot.grab(mc().gameDirectory, "selftest-" + name + ".png",
                 mc().gameRenderer.mainRenderTarget(), 1, message -> {
@@ -331,6 +360,10 @@ public final class SelfTest {
         planEventsAndHud();
         planCommands();
         planNetworking();
+        planClipboard();
+        planTweaks();
+        planClickGui();
+        planSelectionTypes();
         planFreecam();
         planEntityRadar();
         planInput();
@@ -477,6 +510,379 @@ public final class SelfTest {
         pause(10);
     }
 
+    private static void planClipboard() {
+        AtomicReference<BlockPos> base = new AtomicReference<>();
+        run("~clipboard setup", () -> {
+            BlockPos pos = mc().player.blockPosition().offset(3, 6, 0);
+            base.set(pos);
+            // A stone block with upright stairs to its east.
+            server("setblock %d %d %d minecraft:stone".formatted(pos.getX(), pos.getY(), pos.getZ()));
+            server("setblock %d %d %d minecraft:oak_stairs[facing=east]".formatted(pos.getX() + 1, pos.getY(), pos.getZ()));
+        });
+        pause(20);
+        run("~copy", () -> {
+            DebugDrawManager.setSelectionPos(false, base.get());
+            DebugDrawManager.setSelectionPos(true, base.get().east());
+            mc().player.connection.sendCommand("/copy");
+        });
+        await("//copy fills the clipboard", () -> WorldEditClipboard.content() != null);
+        run("~rotate", () -> mc().player.connection.sendCommand("/rotate 90"));
+        pause(5);
+        run("//rotate turns the clipboard around the player", () -> {
+            var content = WorldEditClipboard.content();
+            require(content.schematic().sizeZ() == 2 && WorldEditClipboard.previewShown(), "not rotated");
+            BlockPos at = mc().player.blockPosition().offset(content.offset()).south();
+            mc().player.lookAt(EntityAnchorArgument.Anchor.EYES, Vec3.atCenterOf(at));
+        });
+        pause(20);
+        run("~clipboard shot", () -> screenshot("clipboard-preview"));
+        AtomicReference<BlockPos> pasted = new AtomicReference<>();
+        run("~paste", () -> {
+            pasted.set(mc().player.blockPosition().offset(WorldEditClipboard.content().offset()));
+            mc().player.connection.sendCommand("/paste -a");
+        });
+        await("//paste builds the rotated clipboard", () -> {
+            var stairs = mc().level.getBlockState(pasted.get().south());
+            return mc().level.getBlockState(pasted.get()).is(Blocks.STONE) && stairs.is(Blocks.OAK_STAIRS)
+                    && stairs.getValue(StairBlock.FACING) == Direction.SOUTH;
+        });
+        run("~clipboard undo", () -> mc().player.connection.sendCommand("/undo"));
+        await("//undo removes the paste", () -> mc().level.getBlockState(pasted.get()).isAir());
+        run("~clipboard clear", () -> mc().player.connection.sendCommand("/clearclipboard"));
+        pause(5);
+    }
+
+    private static void planTweaks() {
+        run("server placeholders are requested",
+                () -> MacroPlaceholders.expand(mc(), "{server.tps}{server.mobcap}"));
+        await("the server reports tick rate and mob caps", () -> {
+            String text = MacroPlaceholders.expand(mc(), "{server.mspt}|{server.mobcap.monster}");
+            return !text.contains("?") && text.contains("/");
+        });
+        check("packet rates are counted",
+                () -> !"0".equals(MacroPlaceholders.expand(mc(), "{client.packets_in}")));
+
+        List<Field> disables = java.util.Arrays.stream(ModConfig.class.getFields())
+                .filter(field -> field.getName().startsWith("tweaksDisable")).toList();
+        AtomicReference<List<Boolean>> before = new AtomicReference<>();
+        run("~disables on", () -> {
+            before.set(disables.stream().map(field -> (boolean) flag(field, null)).toList());
+            TweaksModule.INSTANCE.setEnabled(true);
+            disables.forEach(field -> flag(field, true));
+            BlockPos at = mc().player.blockPosition().offset(3, 0, 3);
+            server("setblock %d %d %d minecraft:beacon".formatted(at.getX(), at.getY(), at.getZ()));
+            server("setblock %d %d %d minecraft:chest".formatted(at.getX() + 1, at.getY(), at.getZ()));
+            server("summon minecraft:armor_stand %d %d %d".formatted(at.getX(), at.getY() + 1, at.getZ()));
+            server("effect give @a minecraft:nausea 5");
+        });
+        pause(40);
+        run("~disables off", () -> {
+            for (int i = 0; i < disables.size(); i++) {
+                flag(disables.get(i), before.get().get(i));
+            }
+            server("effect clear @a");
+            server("kill @e[type=minecraft:armor_stand]");
+        });
+        pause(5);
+
+        AtomicReference<BlockPos> wall = new AtomicReference<>();
+        run("~noclip setup", () -> {
+            server("gamemode creative @a");
+            BlockPos at = mc().player.blockPosition().offset(0, 20, 0);
+            wall.set(at);
+            server("fill %d %d %d %d %d %d minecraft:stone".formatted(at.getX() + 2, at.getY() - 2, at.getZ() - 2,
+                    at.getX() + 2, at.getY() + 3, at.getZ() + 2));
+            server("tp @a %d %d %d".formatted(at.getX(), at.getY(), at.getZ()));
+        });
+        pause(10);
+        run("~noclip on", () -> {
+            mc().player.getAbilities().flying = true;
+            mc().player.onUpdateAbilities();
+            ModConfig.tweaksCreativeNoClip = true;
+        });
+        pause(10);
+        run("~noclip fly through", () -> mc().player.setDeltaMovement(1.0, 0.0, 0.0));
+        for (int i = 0; i < 6; i++) {
+            run("~noclip push", () -> mc().player.setDeltaMovement(0.8, 0.0, 0.0));
+            pause(1);
+        }
+        pause(20);
+        check("creative no-clip passes through a wall and the server agrees",
+                () -> mc().player.getX() > wall.get().getX() + 3.5 && CreativeNoClip.isActive(mc().player));
+        run("~noclip off", () -> {
+            ModConfig.tweaksCreativeNoClip = false;
+            server("tp @a %d %d %d".formatted(wall.get().getX(), wall.get().getY() - 20, wall.get().getZ()));
+            server("gamemode survival @a");
+        });
+        pause(20);
+    }
+
+    /** The ClickGUI lists, the movement entry and the flat selection grid. */
+    private static void planClickGui() {
+        check("every tweak setting has a ClickGUI row", () -> {
+            List<Field> tweaks = java.util.Arrays.stream(ModConfig.class.getFields())
+                    .filter(field -> field.getName().startsWith("tweaks") && field.getType() == boolean.class)
+                    .filter(field -> !field.getName().equals("tweaksModuleEnabled")
+                            && !field.getName().equals("tweaksFastBlockPlacement"))
+                    .toList();
+            Set<String> reached = new java.util.HashSet<>();
+            for (int row = 1; row < TweaksModule.INSTANCE.getSettingsDisplay().size(); row++) {
+                List<Object> before = tweaks.stream().map(field -> flag(field, null)).toList();
+                TweaksModule.INSTANCE.onSettingSelected(row);
+                for (int i = 0; i < tweaks.size(); i++) {
+                    if (!before.get(i).equals(flag(tweaks.get(i), null))) {
+                        reached.add(tweaks.get(i).getName());
+                    }
+                }
+                TweaksModule.INSTANCE.onSettingSelected(row);
+            }
+            List<String> missing = tweaks.stream().map(Field::getName).filter(name -> !reached.contains(name)).toList();
+            require(missing.isEmpty(), "no row for " + missing);
+            return true;
+        });
+        check("creative no-clip is a movement module that follows its setting", () -> {
+            Module module = ModuleRegistry.findModuleById("creative_noclip");
+            boolean listed = java.util.Arrays.stream(ModuleRegistry.getCategories())
+                    .anyMatch(c -> c.getName().equals("Movement") && c.getModules().contains(module));
+            boolean was = ModConfig.tweaksCreativeNoClip;
+            module.setEnabled(!was);
+            boolean followed = ModConfig.tweaksCreativeNoClip != was && module.isEnabled() != was;
+            module.setEnabled(was);
+            return listed && followed;
+        });
+        check("a one block thick selection gets no runaway grid", () -> {
+            try {
+                Method method = DebugDrawManager.class.getDeclaredMethod("selectionGridStep", int.class);
+                method.setAccessible(true);
+                return (int) method.invoke(null, 1) == 1;
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+        });
+        run("~flat selection", () -> {
+            BlockPos at = mc().player.blockPosition().offset(-1, 0, 3);
+            DebugDrawManager.setSelectionPos(false, at);
+            DebugDrawManager.setSelectionPos(true, at.offset(2, 0, 0));
+            mc().player.lookAt(EntityAnchorArgument.Anchor.EYES, Vec3.atCenterOf(at.east()));
+        });
+        pause(10);
+        run("~flat selection shot", () -> screenshot("selection-flat"));
+        pause(2);
+        run("~clear selection", DebugDrawManager::clearSelectionPositions);
+    }
+
+    /** Selection types in game and on the server, the editor, the chat layouts and the spawner overlay. */
+    private static void planSelectionTypes() {
+        AtomicReference<BlockPos> base = new AtomicReference<>();
+        run("~selection area", () -> {
+            server("gamemode creative @a");
+            BlockPos at = mc().player.blockPosition().offset(-3, 12, 4);
+            base.set(at);
+            mc().player.getAbilities().flying = true;
+            mc().player.onUpdateAbilities();
+            server("tp @a %d %d %d".formatted(at.getX() + 3, at.getY() + 5, at.getZ() - 6));
+            server("fill %d %d %d %d %d %d minecraft:air".formatted(at.getX(), at.getY(), at.getZ(),
+                    at.getX() + 8, at.getY() + 4, at.getZ() + 8));
+        });
+        pause(20);
+        run("//sel switches the selection type", () -> {
+            mc().player.connection.sendCommand("/sel poly");
+            require(DebugDrawManager.getSelectionMode() == RegionSelection.Mode.POLY, "still "
+                    + DebugDrawManager.getSelectionMode());
+            BlockPos at = base.get();
+            DebugDrawManager.setSelectionPos(false, at);
+            DebugDrawManager.setSelectionPos(true, at.offset(6, 0, 0));
+            DebugDrawManager.setSelectionPos(true, at.offset(0, 1, 6));
+            mc().player.lookAt(EntityAnchorArgument.Anchor.EYES, Vec3.atCenterOf(at.offset(3, 0, 3)));
+        });
+        pause(15);
+        run("~poly shot", () -> screenshot("selection-poly"));
+        pause(2);
+        run("~poly set", () -> mc().player.connection.sendCommand("/set minecraft:glass"));
+        await("the server edits only inside a polygon selection", () -> {
+            BlockPos at = base.get();
+            return mc().level.getBlockState(at.offset(1, 1, 1)).is(Blocks.GLASS)
+                    && mc().level.getBlockState(at.offset(6, 0, 0)).is(Blocks.GLASS)
+                    && mc().level.getBlockState(at.offset(5, 0, 5)).isAir();
+        });
+        run("~undo poly", () -> mc().player.connection.sendCommand("/undo"));
+        await("the polygon edit is undone", () -> mc().level.getBlockState(base.get().offset(1, 1, 1)).isAir());
+        run("~convex", () -> {
+            mc().player.connection.sendCommand("/sel convex");
+            BlockPos at = base.get();
+            DebugDrawManager.setSelectionPos(false, at);
+            DebugDrawManager.setSelectionPos(true, at.offset(6, 0, 0));
+            DebugDrawManager.setSelectionPos(true, at.offset(0, 4, 0));
+            DebugDrawManager.setSelectionPos(true, at.offset(0, 0, 6));
+        });
+        pause(10);
+        run("~convex shot", () -> screenshot("selection-convex"));
+        pause(2);
+        run("~convex set", () -> mc().player.connection.sendCommand("/set minecraft:glass"));
+        await("the server edits only inside a convex selection", () -> {
+            BlockPos at = base.get();
+            return mc().level.getBlockState(at.offset(1, 1, 1)).is(Blocks.GLASS)
+                    && mc().level.getBlockState(at.offset(4, 3, 4)).isAir();
+        });
+        run("~undo convex", () -> mc().player.connection.sendCommand("/undo"));
+        pause(10);
+        run("~ellipsoid", () -> {
+            mc().player.connection.sendCommand("/sel ellipsoid");
+            BlockPos centre = base.get().offset(4, 2, 4);
+            DebugDrawManager.setSelectionPos(false, centre);
+            DebugDrawManager.setSelectionPos(true, centre.offset(4, 2, 3));
+        });
+        pause(10);
+        run("~ellipsoid shot", () -> screenshot("selection-ellipsoid"));
+        pause(2);
+        run("selection editor opens on the selection tab", () -> setScreen(DebugDrawScreen.selection(null)));
+        pause(5);
+        run("~selection tab shot", () -> screenshot("debug-selection-tab"));
+        pause(2);
+        run("~shapes tab", () -> {
+            setScreen(null);
+            mc().player.connection.sendCommand("/sel cuboid");
+            BlockPos at = base.get();
+            DebugDrawManager.addBox(at.getX(), at.getY(), at.getZ(), at.getX() + 2, at.getY() + 2, at.getZ() + 2,
+                    0x33FFAA, 120);
+            DebugDrawManager.addSphere(at.getX(), at.getY(), at.getZ(), 3, 0xFF66CC, 120, 24);
+            setScreen(DebugDrawScreen.create(null));
+        });
+        run("~shapes tab open", () -> {
+            Screen screen = mc().gui.screen();
+            screen.children().stream().filter(child -> child instanceof net.minecraft.client.gui.components.Button b
+                            && b.getMessage().getString().equals("Shapes")).findFirst()
+                    .ifPresent(child -> ((net.minecraft.client.gui.components.Button) child)
+                            .onPress(new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0)));
+        });
+        pause(3);
+        run("a drawn shape is picked from the editor list", () -> {
+            Screen screen = mc().gui.screen();
+            MouseButtonEvent click = new MouseButtonEvent(30, 36,
+                    new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
+            require(screen.mouseClicked(click, false), "the list did not take the click");
+        });
+        pause(5);
+        run("~shapes tab shot", () -> screenshot("debug-shapes-tab"));
+        pause(2);
+        run("~clear shapes", () -> {
+            setScreen(null);
+            DebugDrawManager.clear();
+            DebugDrawManager.clearSelectionPositions();
+            mc().gui.hud.getChat().clearMessages(false);
+            mc().player.connection.sendCommand("draw help shapes");
+            mc().player.connection.sendCommand("waypoint add");
+            mc().player.connection.sendCommand("waypoint list");
+        });
+        pause(5);
+        check("help and waypoint lists are single styled messages", () -> chatLines().stream()
+                .anyMatch(line -> line.contains("Debug Draw") && line.contains("/draw sphere"))
+                && chatLines().stream().anyMatch(line -> line.contains("Waypoints") && line.contains("[track]")));
+        run("~open chat", () -> setScreen(new net.minecraft.client.gui.screens.ChatScreen("", false)));
+        pause(5);
+        run("~chat shot", () -> screenshot("chat-layout"));
+        pause(2);
+        run("~forget waypoint", () -> me.m0dii.modules.waypoints.WaypointHandler.removeWaypoints(waypoint -> true));
+        run("~spawner", () -> {
+            setScreen(null);
+            BlockPos at = base.get().offset(3, 0, 3);
+            server("setblock %d %d %d minecraft:spawner".formatted(at.getX(), at.getY(), at.getZ()));
+            RangeOverlaysModule.INSTANCE.setEnabled(true);
+            mc().player.lookAt(EntityAnchorArgument.Anchor.EYES, Vec3.atCenterOf(at));
+        });
+        pause(60);
+        run("spawner activation range reaches the client", () -> {
+            var entity = mc().level.getBlockEntity(base.get().offset(3, 0, 3));
+            require(entity instanceof net.minecraft.world.level.block.entity.SpawnerBlockEntity, "no spawner");
+            var ranges = (me.m0dii.mixin.BaseSpawnerAccessor)
+                    ((net.minecraft.world.level.block.entity.SpawnerBlockEntity) entity).getSpawner();
+            require(ranges.m0dev$requiredPlayerRange() == 16, "range " + ranges.m0dev$requiredPlayerRange());
+        });
+        run("~spawner shot", () -> screenshot("spawner-range"));
+        pause(2);
+        run("~spawner off", () -> {
+            RangeOverlaysModule.INSTANCE.setEnabled(false);
+            mc().player.getAbilities().flying = false;
+            mc().player.onUpdateAbilities();
+            BlockPos at = base.get();
+            server("tp @a %d %d %d".formatted(at.getX() + 3, at.getY() - 12, at.getZ() - 4));
+            server("gamemode survival @a");
+        });
+        pause(30);
+    }
+
+    /** The in-world adjust screen, driven through its keys and the mouse. */
+    private static void planSchematicAdjust() {
+        AtomicReference<BlockPos> start = new AtomicReference<>();
+        AtomicReference<Float> yaw = new AtomicReference<>();
+        run("adjust screen opens on a loaded schematic", () -> {
+            String message = SchematicSession.load("m0dev-selftest.schem");
+            require(SchematicSession.placement() != null, message);
+            mc().player.setXRot(20);
+            require(SchematicModule.INSTANCE.openAdjustScreen().isEmpty(), "the screen did not open");
+        });
+        pause(8);
+        run("~adjust shot", () -> screenshot("schematic-adjust"));
+        pause(2);
+        run("arrow and page keys nudge the placement", () -> {
+            start.set(SchematicSession.placement().origin());
+            Direction facing = SchematicSession.facing();
+            Screen screen = mc().gui.screen();
+            screen.keyPressed(new KeyEvent(InputConstants.KEY_UP, 0, 0));
+            screen.keyPressed(new KeyEvent(InputConstants.KEY_PAGEUP, 0, 0));
+            BlockPos expected = start.get().relative(facing).above();
+            require(SchematicSession.placement().origin().equals(expected),
+                    SchematicSession.placement().origin() + " instead of " + expected);
+        });
+        run("four turns bring the placement back", () -> {
+            BlockPos before = SchematicSession.placement().origin();
+            for (int i = 0; i < 4; i++) {
+                mc().gui.screen().keyPressed(new KeyEvent(InputConstants.KEY_R, 0, 0));
+            }
+            require(SchematicSession.placement().origin().equals(before), "moved while turning");
+        });
+        run("dragging turns the view", () -> {
+            yaw.set(mc().player.getYRot());
+            Screen screen = mc().gui.screen();
+            MouseButtonEvent click = new MouseButtonEvent(screen.width - 20, screen.height - 40,
+                    new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
+            screen.mouseClicked(click, false);
+            screen.mouseDragged(click, 20, 0);
+            screen.mouseReleased(click);
+            require(mc().player.getYRot() != yaw.get(), "the view did not turn");
+        });
+        run("movement keys reach the player", () -> {
+            Screen screen = mc().gui.screen();
+            screen.keyPressed(new KeyEvent(InputConstants.KEY_W, 0, 0));
+            require(mc().options.keyUp.isDown(), "forward is not held");
+            screen.keyReleased(new KeyEvent(InputConstants.KEY_W, 0, 0));
+            require(!mc().options.keyUp.isDown(), "forward is stuck");
+        });
+        run("the ClickGUI rows nudge too", () -> {
+            BlockPos before = SchematicSession.placement().origin();
+            int row = SchematicModule.INSTANCE.getSettingsDisplay().indexOf("Nudge Up");
+            require(row >= 0, "no nudge row");
+            SchematicModule.INSTANCE.onSettingSelected(row);
+            require(SchematicSession.placement().origin().equals(before.above()), "did not move up");
+        });
+        run("~close adjust", () -> {
+            mc().gui.screen().keyPressed(new KeyEvent(InputConstants.KEY_RETURN, 0, 0));
+            SchematicSession.unload();
+        });
+        check("enter closes the adjust screen", () -> mc().gui.screen() == null);
+    }
+
+    private static Object flag(Field field, Boolean value) {
+        try {
+            if (value != null) {
+                field.setBoolean(null, value);
+            }
+            return field.getBoolean(null);
+        } catch (IllegalAccessException e) {
+            throw new AssertionError(e);
+        }
+    }
+
     private static void planNetworking() {
         AtomicReference<String> blockData = new AtomicReference<>();
         AtomicReference<String> itemData = new AtomicReference<>();
@@ -512,6 +918,132 @@ public final class SelfTest {
         run("~undo", () -> mc().player.connection.sendCommand("/undo"));
         await("world edit undo command restores blocks",
                 () -> mc().level.getBlockState(edit.get().offset(1, 1, 1)).isAir());
+
+        AtomicReference<String> saved = new AtomicReference<>("");
+        AtomicReference<BlockPos> copy = new AtomicReference<>();
+        run("~schematic source", () -> {
+            BlockPos stone = chest.get().south();
+            server("setblock %d %d %d minecraft:oak_stairs".formatted(stone.getX(), stone.getY(), stone.getZ()));
+        });
+        pause(20);
+        run("~schematic save", () -> {
+            DebugDrawManager.setSelectionPos(false, chest.get());
+            DebugDrawManager.setSelectionPos(true, chest.get().south());
+            SchematicSession.saveSelection("m0dev-selftest", true, saved::set);
+        });
+        await("selection is saved as a schematic", () -> saved.get().startsWith("Saved"));
+        run("schematic is loaded and placed", () -> {
+            String message = SchematicSession.load("m0dev-selftest");
+            require(SchematicSession.placement() != null, message);
+            BlockPos target = chest.get().above(4);
+            copy.set(target);
+            BlockPos origin = SchematicSession.placement().origin();
+            SchematicSession.move(Direction.EAST, target.getX() - origin.getX());
+            SchematicSession.move(Direction.UP, target.getY() - origin.getY());
+            SchematicSession.move(Direction.SOUTH, target.getZ() - origin.getZ());
+            require(SchematicSession.materials().size() == 2, "materials " + SchematicSession.materials());
+        });
+        run("~look at schematic", () -> {
+            BlockPos at = copy.get();
+            server("tp @a %d %d %d facing %d %d %d".formatted(at.getX() - 3, at.getY() - 1, at.getZ() - 2,
+                    at.getX(), at.getY(), at.getZ()));
+            mc().gui.hud.getChat().clearMessages(false);
+        });
+        pause(40);
+        run("~schematic shot", () -> screenshot("schematic-ghost"));
+        run("~schematic tab shot setup", () -> setScreen(new MacroWorkbenchScreen(null, MacroWorkbenchScreen.Tab.SCHEMATICS)));
+        pause(5);
+        run("~schematic tab shot", () -> screenshot("schematic-tab"));
+        run("~close schematic tab", () -> setScreen(null));
+        run("~schematic paste", () -> SchematicSession.paste(false));
+        await("server pastes the schematic", () -> mc().level.getBlockState(copy.get()).is(Blocks.CHEST)
+                && mc().level.getBlockState(copy.get().south()).is(Blocks.OAK_STAIRS));
+        AtomicReference<String> pasted = new AtomicReference<>();
+        pause(10);
+        run("~pasted chest data", () -> GetDataSyncClient.requestBlockNbt(copy.get(), tag -> pasted.set(tag.toString())));
+        await("pasted chest keeps its contents", () -> pasted.get() != null && pasted.get().contains("emerald"));
+        run("~schematic undo", () -> mc().player.connection.sendCommand("/undo"));
+        await("undo removes the pasted schematic", () -> mc().level.getBlockState(copy.get()).isAir());
+        run("~printer setup", () -> {
+            // Upside down stairs facing west on a stone block: needs a support, a half and a turned head.
+            BlockPos base = mc().player.blockPosition().offset(2, 0, 2);
+            copy.set(base);
+            server("fill %d %d %d %d %d %d minecraft:air".formatted(base.getX() - 1, base.getY(), base.getZ() - 1,
+                    base.getX() + 1, base.getY() + 2, base.getZ() + 1));
+            server("setblock %d %d %d minecraft:stone".formatted(base.getX() + 4, base.getY(), base.getZ()));
+            server("setblock %d %d %d minecraft:oak_stairs[facing=west,half=top]".formatted(base.getX() + 4,
+                    base.getY() + 1, base.getZ()));
+            server("give @a minecraft:stone 4");
+            server("give @a minecraft:oak_stairs 4");
+        });
+        pause(30);
+        run("~printer source", () -> {
+            saved.set("");
+            BlockPos source = copy.get().offset(4, 0, 0);
+            DebugDrawManager.setSelectionPos(false, source);
+            DebugDrawManager.setSelectionPos(true, source.above());
+            SchematicSession.saveSelection("m0dev-selftest.schem", true, saved::set);
+        });
+        await("selection is saved as a .schem file", () -> saved.get().startsWith("Saved"));
+        run(".schem file is loaded and placed", () -> {
+            String message = SchematicSession.load("m0dev-selftest.schem");
+            require(SchematicSession.placement() != null, message);
+            BlockPos origin = SchematicSession.placement().origin();
+            SchematicSession.move(Direction.EAST, copy.get().getX() - origin.getX());
+            SchematicSession.move(Direction.UP, copy.get().getY() - origin.getY());
+            SchematicSession.move(Direction.SOUTH, copy.get().getZ() - origin.getZ());
+            // An upper half can only be clicked onto the side of a neighbour.
+            BlockPos support = copy.get().above().south();
+            server("setblock %d %d %d minecraft:stone".formatted(support.getX(), support.getY(), support.getZ()));
+            PrinterModule.INSTANCE.setEnabled(true);
+        });
+        await("printer builds the schematic with the right directions", () -> {
+            var stairs = mc().level.getBlockState(copy.get().above());
+            return mc().level.getBlockState(copy.get()).is(Blocks.STONE) && stairs.is(Blocks.OAK_STAIRS)
+                    && stairs.getValue(StairBlock.FACING) == Direction.WEST
+                    && stairs.getValue(StairBlock.HALF) == Half.TOP;
+        });
+        run("~easy place setup", () -> {
+            PrinterModule.INSTANCE.setEnabled(false);
+            BlockPos at = copy.get().above();
+            server("setblock %d %d %d minecraft:air".formatted(at.getX(), at.getY(), at.getZ()));
+        });
+        pause(20);
+        run("easy place takes a click on a ghost block", () -> {
+            mc().player.lookAt(EntityAnchorArgument.Anchor.EYES, Vec3.atCenterOf(copy.get().above()));
+            EasyPlaceModule.INSTANCE.setEnabled(true);
+            require(EasyPlaceModule.INSTANCE.handleUse(), "the click was not taken");
+        });
+        await("easy placed block arrives", () -> mc().level.getBlockState(copy.get().above()).is(Blocks.OAK_STAIRS));
+        run("~easy place off", () -> EasyPlaceModule.INSTANCE.setEnabled(false));
+        run("~pickup setup", () -> {
+            ItemPickupNotifierModule.INSTANCE.setEnabled(true);
+            summonItem("gold_ingot", 3);
+        });
+        await("picking up an item shows it in the pickup feed",
+                () -> ItemPickupNotifierModule.INSTANCE.shownAmounts().contains(3));
+        for (PickupFeedSettings.Style style : PickupFeedSettings.Style.values()) {
+            run("~pickup style " + style, () -> {
+                PickupFeedSettings.get().style = style;
+                summonItem("diamond", 2);
+            });
+            pause(15);
+            run("~pickup shot " + style, () -> screenshot("pickup-" + style.name().toLowerCase(java.util.Locale.ROOT)));
+            pause(2);
+        }
+        run("~pickup restore", () -> PickupFeedSettings.get().style = PickupFeedSettings.Style.CLASSIC);
+
+        planSchematicAdjust();
+
+        run("~schematic cleanup", () -> {
+            SchematicSession.unload();
+            try {
+                Files.deleteIfExists(SchematicFiles.folder().resolve("m0dev-selftest.litematic"));
+                Files.deleteIfExists(SchematicFiles.folder().resolve("m0dev-selftest.schem"));
+            } catch (IOException e) {
+                throw new AssertionError(e);
+            }
+        });
     }
 
     private static void planInput() {
@@ -586,11 +1118,28 @@ public final class SelfTest {
             screens.put("workbench-" + tab.name().toLowerCase(java.util.Locale.ROOT),
                     () -> new MacroWorkbenchScreen(null, tab));
         }
-        screens.put("midnight-config", () -> MidnightConfig.getScreen(null, M0DevToolsClient.MOD_ID));
         screens.put("message-history", () -> new MessageHistoryScreen(null));
         screens.put("script-editor", ScriptEditorScreen::new);
         screens.put("waypoints", () -> new WaypointScreen(null));
         screens.put("xray-config", () -> XrayConfigScreen.create(null));
+
+        screens.put("module-browser", () -> new ModuleBrowserScreen(null));
+        screens.put("chest-finder", () -> new me.m0dii.modules.chestfinder.ChestFinderScreen(null, ""));
+        screens.put("redstone-timeline", () -> new me.m0dii.modules.redstonetimeline.RedstoneTimelineScreen(null));
+        screens.put("packet-inspector", () -> new me.m0dii.modules.packets.PacketInspectorScreen(null));
+        screens.put("debug-draw-selection", () -> DebugDrawScreen.selection(null));
+        screens.put("schematic-adjust", () -> new me.m0dii.modules.schematics.SchematicPlacementScreen());
+        if (UI_AUDIT) {
+            planUiAudit(screens);
+            return;
+        }
+
+        run("~world map", () -> setScreen(new WorldMapScreen(null)));
+        pause(40);
+        run("world map zooms far out", () -> mc().gui.screen().mouseScrolled(400, 200, 0, -40));
+        pause(60);
+        run("~far map shot", () -> screenshot("map-far"));
+        pause(2);
 
         screens.forEach((name, factory) -> {
             run("screen " + name, () -> setScreen(factory.get()));
@@ -600,6 +1149,60 @@ public final class SelfTest {
         });
         run("~close", () -> setScreen(null));
         pause(5);
+    }
+
+    /** Every screen at the smallest sizes players get: widget checks for all, screenshots for the two tightest. */
+    private static void planUiAudit(Map<String, Supplier<Screen>> screens) {
+        List<String> report = new ArrayList<>();
+        screens.forEach((name, factory) -> {
+            run("~audit open " + name, () -> setScreen(factory.get()));
+            pause(3);
+            for (int[] size : UiAudit.SIZES) {
+                int width = size[0];
+                int height = size[1];
+                run("~audit resize " + name + " " + width + "x" + height, () -> {
+                    Screen screen = mc().gui.screen();
+                    if (screen == null) {
+                        report.add(name + " @" + width + "x" + height + ": the screen closed itself");
+                        return;
+                    }
+                    screen.resize(width, height);
+                });
+                // Several screens place their widgets while drawing, so let a few frames pass first.
+                pause(4);
+                run("~audit " + name + " " + width + "x" + height, () -> {
+                    Screen screen = mc().gui.screen();
+                    if (screen == null) {
+                        return;
+                    }
+                    if (UiAudit.belowMinimum(screen, width, height)) {
+                        return;
+                    }
+                    List<String> problems = UiAudit.check(screen);
+                    for (String problem : problems) {
+                        report.add(name + " @" + width + "x" + height + ": " + problem);
+                    }
+                    if (problems.isEmpty()) {
+                        report.add(name + " @" + width + "x" + height + ": CLEAN");
+                    }
+                });
+                // The screen as the game would really show it: at least as large as it asks for.
+                if (width == 320 && height == 240 || width == 640 && height == 360) {
+                    run("~audit shot", () -> screenshot("ui-" + name + "-" + width + "x" + height));
+                    pause(2);
+                }
+            }
+            run("~audit close", () -> setScreen(null));
+            pause(2);
+        });
+        run("~audit report", () -> {
+            report.add("SUMMARY problems=" + report.size());
+            try {
+                Files.write(Platform.gameDir().resolve("ui-audit.txt"), report);
+            } catch (IOException e) {
+                throw new AssertionError(e);
+            }
+        });
     }
 
     /** The world map with every overlay, and world generation built from a seed as used on servers. */

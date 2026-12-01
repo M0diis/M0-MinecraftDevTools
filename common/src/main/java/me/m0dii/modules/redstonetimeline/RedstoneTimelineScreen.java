@@ -1,5 +1,6 @@
 package me.m0dii.modules.redstonetimeline;
 
+import me.m0dii.gui.local.ToolbarFlow;
 import com.mojang.blaze3d.platform.InputConstants;
 import me.m0dii.gui.theme.Theme;
 import me.m0dii.gui.theme.ThemeDraw;
@@ -25,8 +26,9 @@ public class RedstoneTimelineScreen extends Screen implements ThemedScreen {
 
     private static final int ROW_H = 13;
     private static final int LABEL_W = 156;
-    private static final int RULER_Y = 48;
-    private static final int ROWS_TOP = 60;
+    private int rulerY = 48;
+    private int rowsTop = 60;
+    private ToolbarFlow flow;
     private static final int[] ZOOMS = {1, 2, 3, 4, 6, 8, 12, 16, 24};
     /** A mark placed within this many pixels of a signal edge snaps onto it. */
     private static final int SNAP_PX = 4;
@@ -65,8 +67,8 @@ public class RedstoneTimelineScreen extends Screen implements ThemedScreen {
     @Override
     protected void init() {
         super.init();
-        int x = 8;
-        recordButton = button(x, 92, () -> {
+        flow = new ToolbarFlow(8, this.width - 8, 24, 18, 4);
+        recordButton = button(92, () -> {
             RedstoneTimelineModule module = RedstoneTimelineModule.INSTANCE;
             if (module.isEnabled()) {
                 module.setEnabled(false);
@@ -75,37 +77,33 @@ public class RedstoneTimelineScreen extends Screen implements ThemedScreen {
                 follow = true;
             }
         });
-        followButton = button(x += 96, 70, () -> follow = !follow);
-        showButton = button(x += 74, 92, () -> showAll = !showAll);
-        button(x += 96, 44, () -> {
+        followButton = button(70, () -> follow = !follow);
+        showButton = button(92, () -> showAll = !showAll);
+        button(44, () -> {
             timeline.clear();
             markTick = Long.MIN_VALUE;
             follow = true;
         }).setMessage(Component.literal("Clear"));
-        button(x += 48, 44, this::copyToClipboard).setMessage(Component.literal("Copy"));
-        button(x += 48, 20, () -> zoom(-1)).setMessage(Component.literal("-"));
-        button(x + 24, 20, () -> zoom(1)).setMessage(Component.literal("+"));
+        button(44, this::copyToClipboard).setMessage(Component.literal("Copy"));
+        button(20, () -> zoom(-1)).setMessage(Component.literal("-"));
+        button(20, () -> zoom(1)).setMessage(Component.literal("+"));
         // Vanilla /tick controls (needs permission): freeze, step and freeze-on-first-change.
         me.m0dii.modules.tickcontrol.TickControlModule ticks = me.m0dii.modules.tickcontrol.TickControlModule.INSTANCE;
-        int right = this.width - 8;
-        armButton = button(right -= 86, 86, () -> ticks.setFreezeOnChange(!ticks.isFreezeOnChangeArmed()));
-        stepButton = button(right -= 58, 54, () -> ticks.step(ticks.stepSize()));
-        freezeButton = button(right - 66, 62, ticks::toggleFreeze);
-        if (right - 66 < x + 50) {
-            // Narrow window: the tick buttons would overlap the toolbar.
-            armButton.visible = false;
-            stepButton.visible = false;
-            freezeButton.visible = false;
-        }
+        freezeButton = button(62, ticks::toggleFreeze);
+        stepButton = button(54, () -> ticks.step(ticks.stepSize()));
+        armButton = button(86, () -> ticks.setFreezeOnChange(!ticks.isFreezeOnChangeArmed()));
+        // The ruler and rows sit under the last toolbar row, which is lower on a narrow window.
+        rulerY = flow.bottom() + 6;
+        rowsTop = rulerY + 12;
         updateLabels();
     }
 
-    private Button button(int x, int width, Runnable action) {
+    private Button button(int width, Runnable action) {
         Button button = Button.builder(Component.literal(""), b -> {
             action.run();
             updateLabels();
-        }).bounds(x, 24, width, 18).build();
-        this.addRenderableWidget(button);
+        }).bounds(0, 0, width, 18).build();
+        this.addRenderableWidget(flow.place(button, width));
         return button;
     }
 
@@ -138,7 +136,7 @@ public class RedstoneTimelineScreen extends Screen implements ThemedScreen {
     }
 
     private int visibleRows() {
-        return Math.max(1, (this.height - ROWS_TOP - 30) / ROW_H);
+        return Math.max(1, (this.height - rowsTop - 30) / ROW_H);
     }
 
     private long viewStart() {
@@ -178,7 +176,7 @@ public class RedstoneTimelineScreen extends Screen implements ThemedScreen {
     }
 
     private int rowsBottom() {
-        return ROWS_TOP + Math.min(visibleRows(), Math.max(1, rows.size() - rowScroll)) * ROW_H;
+        return rowsTop + Math.min(visibleRows(), Math.max(1, rows.size() - rowScroll)) * ROW_H;
     }
 
     @Override
@@ -193,24 +191,37 @@ public class RedstoneTimelineScreen extends Screen implements ThemedScreen {
         renderHeader(context);
 
         if (timeline.isEmpty()) {
-            context.text(this.font, "Stand next to your contraption and press '○ Record here' (or /rstimeline start [radius]).",
-                    8, ROWS_TOP, Theme.TEXT_MUTED, false);
-            context.text(this.font, "Every redstone component in range is sampled each game tick. Tip: add a 'Redstone Timeline'",
-                    8, ROWS_TOP + 14, Theme.TEXT_DIM, false);
-            context.text(this.font, "widget on the HUD canvas to watch it live while you play.", 8, ROWS_TOP + 26, Theme.TEXT_DIM, false);
+            // Wrapped to the screen, so that nothing runs off the edge on a narrow window.
+            int y = rowsTop;
+            for (String paragraph : new String[]{
+                    "Stand next to your contraption and press '○ Record here' (or /rstimeline start [radius]).",
+                    "Every redstone component in range is sampled each game tick. Tip: add a 'Redstone Timeline' "
+                            + "widget on the HUD canvas to watch it live while you play."}) {
+                int color = y == rowsTop ? Theme.TEXT_MUTED : Theme.TEXT_DIM;
+                for (var line : this.font.split(net.minecraft.network.chat.Component.literal(paragraph), this.width - 16)) {
+                    context.text(this.font, line, 8, y, color, false);
+                    y += 11;
+                }
+                y += 4;
+            }
             super.extractRenderState(context, mouseX, mouseY, delta);
             return;
         }
         if (rows.isEmpty()) {
-            context.text(this.font, "Nothing has switched yet. Trigger your circuit, or press 'Show: changed' to see all "
-                    + timeline.tracks().size() + " components.", 8, ROWS_TOP, Theme.TEXT_MUTED, false);
+            int y = rowsTop;
+            for (var line : this.font.split(net.minecraft.network.chat.Component.literal(
+                    "Nothing has switched yet. Trigger your circuit, or press 'Show: changed' to see all "
+                            + timeline.tracks().size() + " components."), this.width - 16)) {
+                context.text(this.font, line, 8, y, Theme.TEXT_MUTED, false);
+                y += 11;
+            }
         }
 
-        ThemeDraw.card(context, 4, RULER_Y - 4, this.width - 8, rowsBottom() - RULER_Y + 8);
+        ThemeDraw.card(context, 4, rulerY - 4, this.width - 8, rowsBottom() - rulerY + 8);
         renderRuler(context);
         int hoveredRow = hoveredRow(mouseX, mouseY);
         for (int i = 0; i < visibleRows() && rowScroll + i < rows.size(); i++) {
-            renderRow(context, rows.get(rowScroll + i), ROWS_TOP + i * ROW_H, i, i == hoveredRow);
+            renderRow(context, rows.get(rowScroll + i), rowsTop + i * ROW_H, i, i == hoveredRow);
         }
         renderMeasurement(context, mouseX, mouseY);
         renderScrollbar(context);
@@ -244,10 +255,10 @@ public class RedstoneTimelineScreen extends Screen implements ThemedScreen {
             long rel = tick - timeline.firstTick();
             int x = xOf(tick);
             if (rel % labelEvery == 0) {
-                context.fill(x, RULER_Y + 8, x + 1, bottom, 0x30FFFFFF);
-                context.text(this.font, Long.toString(rel), x + 2, RULER_Y, Theme.TEXT_MUTED, false);
+                context.fill(x, rulerY + 8, x + 1, bottom, 0x30FFFFFF);
+                context.text(this.font, Long.toString(rel), x + 2, rulerY, Theme.TEXT_MUTED, false);
             } else if (px() >= 4 && rel % 2 == 0) {
-                context.fill(x, ROWS_TOP, x + 1, bottom, 0x12FFFFFF);
+                context.fill(x, rowsTop, x + 1, bottom, 0x12FFFFFF);
             }
         }
     }
@@ -305,16 +316,16 @@ public class RedstoneTimelineScreen extends Screen implements ThemedScreen {
         if (inPlot(mouseX, mouseY)) {
             long cursorTick = snapTick(tickAt(mouseX), hoveredRow(mouseX, mouseY));
             int cx = Math.clamp(xOf(cursorTick), plotLeft(), plotRight());
-            context.fill(Math.min(mx, cx), RULER_Y + 9, Math.max(mx, cx), bottom, 0x1A4C8BF5);
-            context.fill(cx, RULER_Y + 9, cx + 1, bottom, 0x804C8BF5);
+            context.fill(Math.min(mx, cx), rulerY + 9, Math.max(mx, cx), bottom, 0x1A4C8BF5);
+            context.fill(cx, rulerY + 9, cx + 1, bottom, 0x804C8BF5);
             String length = RedstoneTimeline.describeTicks(Math.abs(cursorTick - markTick));
             int w = this.font.width(length) + 6;
             int lx = Math.clamp((mx + cx) / 2 - w / 2, plotLeft(), plotRight() - w);
-            ThemeDraw.box(context, lx, RULER_Y - 2, w, 11, Theme.ACCENT_PRESSED);
-            context.text(this.font, length, lx + 3, RULER_Y, Theme.TEXT, false);
+            ThemeDraw.box(context, lx, rulerY - 2, w, 11, Theme.ACCENT_PRESSED);
+            context.text(this.font, length, lx + 3, rulerY, Theme.TEXT, false);
         }
         if (markVisible) {
-            context.fill(mx, RULER_Y, mx + 1, bottom, Theme.ACCENT);
+            context.fill(mx, rulerY, mx + 1, bottom, Theme.ACCENT);
         }
     }
 
@@ -324,7 +335,7 @@ public class RedstoneTimelineScreen extends Screen implements ThemedScreen {
         if (total <= visible) {
             return;
         }
-        int trackTop = ROWS_TOP;
+        int trackTop = rowsTop;
         int trackH = visible * ROW_H;
         int thumbH = Math.max(10, trackH * visible / total);
         int thumbY = trackTop + (trackH - thumbH) * rowScroll / Math.max(1, total - visible);
@@ -333,15 +344,15 @@ public class RedstoneTimelineScreen extends Screen implements ThemedScreen {
     }
 
     private int hoveredRow(double mouseX, double mouseY) {
-        if (mouseY < ROWS_TOP || mouseX < 4 || mouseX >= this.width - 4) {
+        if (mouseY < rowsTop || mouseX < 4 || mouseX >= this.width - 4) {
             return -1;
         }
-        int row = (int) ((mouseY - ROWS_TOP) / ROW_H);
+        int row = (int) ((mouseY - rowsTop) / ROW_H);
         return row < visibleRows() && rowScroll + row < rows.size() ? row : -1;
     }
 
     private boolean inPlot(double mouseX, double mouseY) {
-        return mouseX >= plotLeft() && mouseX < plotRight() && mouseY >= RULER_Y && mouseY < rowsBottom();
+        return mouseX >= plotLeft() && mouseX < plotRight() && mouseY >= rulerY && mouseY < rowsBottom();
     }
 
     /** {@code tick}, moved onto the nearest edge of the hovered track when one is within {@link #SNAP_PX}. */

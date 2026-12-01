@@ -42,6 +42,12 @@ public final class OverlayBufferSource {
         text.clear();
     }
 
+    /** Adds geometry that the vertex buffers cannot record, such as textured quads. Must not read live state. */
+    public void addSubmission(Consumer<SubmitNodeCollector> submission) {
+        if (submissions != null) throw new IllegalStateException("Overlay frame already frozen");
+        text.add(submission);
+    }
+
     public void submit(SubmitNodeCollector collector) {
         for (Consumer<SubmitNodeCollector> submission : submissions) submission.accept(collector);
     }

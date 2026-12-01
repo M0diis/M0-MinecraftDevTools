@@ -1,5 +1,6 @@
 package me.m0dii.modules.chathighlight;
 
+import me.m0dii.utils.ModText;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
@@ -74,7 +75,7 @@ public class ChatHighlightModule extends Module {
                                 .then(ClientCommands.argument("text", StringArgumentType.greedyString())
                                         .executes(ctx -> {
                                             String text = StringArgumentType.getString(ctx, "text");
-                                            ctx.getSource().sendFeedback(highlight(Component.literal("[test] " + text), false));
+                                            ctx.getSource().sendFeedback(highlight(ModText.line("test", text), false));
                                             return 1;
                                         })))));
     }
@@ -140,7 +141,7 @@ public class ChatHighlightModule extends Module {
 
     private int list(ClientCommandSource source) {
         if (rules.isEmpty()) {
-            source.sendFeedback(Component.literal("[Highlight] No rules. /highlight add <color> <word> (use {me} for your name)"));
+            source.sendFeedback(ModText.line("Highlight", "No rules. /highlight add <color> <word> (use {me} for your name)"));
             return 1;
         }
         for (int i = 0; i < rules.size(); i++) {
@@ -155,7 +156,7 @@ public class ChatHighlightModule extends Module {
 
     private int add(ClientCommandSource source, String color, String text, boolean regex) {
         if (HighlightRules.parseColor(color) < 0) {
-            source.sendError(Component.literal("[Highlight] Unknown colour. Use a name like gold/aqua/red or #RRGGBB."));
+            source.sendError(ModText.line("Highlight", "Unknown colour. Use a name like gold/aqua/red or #RRGGBB."));
             return 0;
         }
         HighlightRules.Rule rule = new HighlightRules.Rule();
@@ -163,35 +164,35 @@ public class ChatHighlightModule extends Module {
         rule.color = color;
         rule.regex = regex;
         if (HighlightRules.compile(rule, playerName()) == null) {
-            source.sendError(Component.literal("[Highlight] That pattern is not valid."));
+            source.sendError(ModText.line("Highlight", "That pattern is not valid."));
             return 0;
         }
         rules.add(rule);
         save();
-        source.sendFeedback(Component.literal("[Highlight] Added #" + rules.size() + ". Toggle a sound with /highlight sound " + rules.size()));
+        source.sendFeedback(ModText.line("Highlight", "Added #" + rules.size() + ". Toggle a sound with /highlight sound " + rules.size()));
         return 1;
     }
 
     private int remove(ClientCommandSource source, int number) {
         if (number > rules.size()) {
-            source.sendError(Component.literal("[Highlight] No rule #" + number));
+            source.sendError(ModText.line("Highlight", "No rule #" + number));
             return 0;
         }
         HighlightRules.Rule removed = rules.remove(number - 1);
         save();
-        source.sendFeedback(Component.literal("[Highlight] Removed '" + removed.pattern + "'."));
+        source.sendFeedback(ModText.line("Highlight", "Removed '" + removed.pattern + "'."));
         return 1;
     }
 
     private int toggleSound(ClientCommandSource source, int number) {
         if (number > rules.size()) {
-            source.sendError(Component.literal("[Highlight] No rule #" + number));
+            source.sendError(ModText.line("Highlight", "No rule #" + number));
             return 0;
         }
         HighlightRules.Rule rule = rules.get(number - 1);
         rule.sound = !rule.sound;
         save();
-        source.sendFeedback(Component.literal("[Highlight] Sound " + (rule.sound ? "on" : "off") + " for '" + rule.pattern + "'."));
+        source.sendFeedback(ModText.line("Highlight", "Sound " + (rule.sound ? "on" : "off") + " for '" + rule.pattern + "'."));
         return 1;
     }
 

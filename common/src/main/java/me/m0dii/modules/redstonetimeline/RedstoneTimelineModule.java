@@ -1,5 +1,6 @@
 package me.m0dii.modules.redstonetimeline;
 
+import me.m0dii.utils.ModText;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
@@ -71,22 +72,22 @@ public class RedstoneTimelineModule extends Module implements PersistentSettings
                         })
                         .then(ClientCommands.literal("start")
                                 .executes(ctx -> {
-                                    ctx.getSource().sendFeedback(Component.literal("[Timeline] " + start(radius)));
+                                    ctx.getSource().sendFeedback(ModText.line("Timeline", start(radius)));
                                     return 1;
                                 })
                                 .then(ClientCommands.argument("radius", IntegerArgumentType.integer(1, 32)).executes(ctx -> {
                                     int r = IntegerArgumentType.getInteger(ctx, "radius");
-                                    ctx.getSource().sendFeedback(Component.literal("[Timeline] " + start(r)));
+                                    ctx.getSource().sendFeedback(ModText.line("Timeline", start(r)));
                                     return 1;
                                 })))
                         .then(ClientCommands.literal("stop").executes(ctx -> {
                             setEnabled(false);
-                            ctx.getSource().sendFeedback(Component.literal("[Timeline] Stopped. " + summary()));
+                            ctx.getSource().sendFeedback(ModText.line("Timeline", "Stopped. " + summary()));
                             return 1;
                         }))
                         .then(ClientCommands.literal("clear").executes(ctx -> {
                             timeline.clear();
-                            ctx.getSource().sendFeedback(Component.literal("[Timeline] Cleared."));
+                            ctx.getSource().sendFeedback(ModText.line("Timeline", "Cleared."));
                             return 1;
                         }))
                         .then(ClientCommands.literal("open").executes(ctx -> {
@@ -161,7 +162,7 @@ public class RedstoneTimelineModule extends Module implements PersistentSettings
             // Changed dimension: the old positions mean nothing here.
             setEnabled(false);
             if (client.player != null) {
-                client.player.sendSystemMessage(Component.literal("[Timeline] Stopped (changed world). " + summary()));
+                client.player.sendSystemMessage(ModText.line("Timeline", "Stopped (changed world). " + summary()));
             }
             return;
         }

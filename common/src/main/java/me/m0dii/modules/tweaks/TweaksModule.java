@@ -5,10 +5,73 @@ import me.m0dii.utils.ModConfig;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 public class TweaksModule extends Module {
 
     public static final TweaksModule INSTANCE = new TweaksModule();
+
+    /** One on/off row of the ClickGUI list. */
+    private record Tweak(String label, BooleanSupplier value, Runnable toggle) {
+    }
+
+    /** Every tweak, in the order the ClickGUI lists them. */
+    private static final List<Tweak> TWEAKS = List.of(
+            new Tweak("Hide Own Effect Particles", () -> ModConfig.tweaksHideOwnEffectParticles,
+                    () -> ModConfig.tweaksHideOwnEffectParticles = !ModConfig.tweaksHideOwnEffectParticles),
+            new Tweak("Hide Offhand Item", () -> ModConfig.tweaksHideOffhandItem,
+                    () -> ModConfig.tweaksHideOffhandItem = !ModConfig.tweaksHideOffhandItem),
+            new Tweak("Disable Block Breaking Particles", () -> ModConfig.tweaksDisableBlockBreakingParticles,
+                    () -> ModConfig.tweaksDisableBlockBreakingParticles = !ModConfig.tweaksDisableBlockBreakingParticles),
+            new Tweak("Disable All Particles", () -> ModConfig.tweaksDisableParticles,
+                    () -> ModConfig.tweaksDisableParticles = !ModConfig.tweaksDisableParticles),
+            new Tweak("Disable Entity Rendering", () -> ModConfig.tweaksDisableEntityRendering,
+                    () -> ModConfig.tweaksDisableEntityRendering = !ModConfig.tweaksDisableEntityRendering),
+            new Tweak("Disable Block Entity Rendering", () -> ModConfig.tweaksDisableBlockEntityRendering,
+                    () -> ModConfig.tweaksDisableBlockEntityRendering = !ModConfig.tweaksDisableBlockEntityRendering),
+            new Tweak("Disable Dead Mob Rendering", () -> ModConfig.tweaksDisableDeadMobRendering,
+                    () -> ModConfig.tweaksDisableDeadMobRendering = !ModConfig.tweaksDisableDeadMobRendering),
+            new Tweak("Disable Armor Stand Rendering", () -> ModConfig.tweaksDisableArmorStandRendering,
+                    () -> ModConfig.tweaksDisableArmorStandRendering = !ModConfig.tweaksDisableArmorStandRendering),
+            new Tweak("Disable Falling Block Rendering", () -> ModConfig.tweaksDisableFallingBlockRendering,
+                    () -> ModConfig.tweaksDisableFallingBlockRendering = !ModConfig.tweaksDisableFallingBlockRendering),
+            new Tweak("Disable Beacon Beams", () -> ModConfig.tweaksDisableBeaconBeams,
+                    () -> ModConfig.tweaksDisableBeaconBeams = !ModConfig.tweaksDisableBeaconBeams),
+            new Tweak("Disable Nether Fog", () -> ModConfig.tweaksDisableNetherFog,
+                    () -> ModConfig.tweaksDisableNetherFog = !ModConfig.tweaksDisableNetherFog),
+            new Tweak("Disable Render Distance Fog", () -> ModConfig.tweaksDisableRenderDistanceFog,
+                    () -> ModConfig.tweaksDisableRenderDistanceFog = !ModConfig.tweaksDisableRenderDistanceFog),
+            new Tweak("Disable Rain Effects", () -> ModConfig.tweaksDisableRainEffects,
+                    () -> ModConfig.tweaksDisableRainEffects = !ModConfig.tweaksDisableRainEffects),
+            new Tweak("Disable Fire Overlay", () -> ModConfig.tweaksDisableFireOverlay,
+                    () -> ModConfig.tweaksDisableFireOverlay = !ModConfig.tweaksDisableFireOverlay),
+            new Tweak("Disable Underwater Overlay", () -> ModConfig.tweaksDisableWaterOverlay,
+                    () -> ModConfig.tweaksDisableWaterOverlay = !ModConfig.tweaksDisableWaterOverlay),
+            new Tweak("Disable Freeze Overlay", () -> ModConfig.tweaksDisableFreezeOverlay,
+                    () -> ModConfig.tweaksDisableFreezeOverlay = !ModConfig.tweaksDisableFreezeOverlay),
+            new Tweak("Disable Nausea", () -> ModConfig.tweaksDisableNausea,
+                    () -> ModConfig.tweaksDisableNausea = !ModConfig.tweaksDisableNausea),
+            new Tweak("Keep Screens In Portals", () -> ModConfig.tweaksDisablePortalScreenClosing,
+                    () -> ModConfig.tweaksDisablePortalScreenClosing = !ModConfig.tweaksDisablePortalScreenClosing),
+            new Tweak("Disable Portal Sound", () -> ModConfig.tweaksDisablePortalSound,
+                    () -> ModConfig.tweaksDisablePortalSound = !ModConfig.tweaksDisablePortalSound),
+            new Tweak("Disable Sounds", () -> ModConfig.tweaksDisableSounds,
+                    () -> ModConfig.tweaksDisableSounds = !ModConfig.tweaksDisableSounds),
+            new Tweak("Disable Hurt Camera", () -> ModConfig.tweaksDisableHurtCamera,
+                    () -> ModConfig.tweaksDisableHurtCamera = !ModConfig.tweaksDisableHurtCamera),
+            new Tweak("Disable View Bobbing", () -> ModConfig.tweaksDisableViewBobbing,
+                    () -> ModConfig.tweaksDisableViewBobbing = !ModConfig.tweaksDisableViewBobbing),
+            new Tweak("Disable Wall Unsprint", () -> ModConfig.tweaksDisableWallUnsprint,
+                    () -> ModConfig.tweaksDisableWallUnsprint = !ModConfig.tweaksDisableWallUnsprint),
+            new Tweak("Angel Block", () -> ModConfig.tweaksAngelBlock,
+                    () -> ModConfig.tweaksAngelBlock = !ModConfig.tweaksAngelBlock),
+            new Tweak("Permanent Sneak", () -> ModConfig.tweaksPermanentSneak,
+                    () -> ModConfig.tweaksPermanentSneak = !ModConfig.tweaksPermanentSneak),
+            new Tweak("Permanent Sprint", () -> ModConfig.tweaksPermanentSprint,
+                    () -> ModConfig.tweaksPermanentSprint = !ModConfig.tweaksPermanentSprint),
+            // Works on its own, also while the Tweaks module is off; it has its own module under Movement.
+            new Tweak("Creative No-Clip", CreativeNoClipModule.INSTANCE::isEnabled,
+                    CreativeNoClipModule.INSTANCE::toggleEnabled));
 
     private TweaksModule() {
         super("tweaks", "Tweaks", ModConfig.tweaksModuleEnabled);
@@ -80,47 +143,70 @@ public class TweaksModule extends Module {
         return isEnabled() && ModConfig.tweaksDisableRenderDistanceFog;
     }
 
+    public boolean disableFireOverlay() {
+        return isEnabled() && ModConfig.tweaksDisableFireOverlay;
+    }
+
+    public boolean disableWaterOverlay() {
+        return isEnabled() && ModConfig.tweaksDisableWaterOverlay;
+    }
+
+    public boolean disableFreezeOverlay() {
+        return isEnabled() && ModConfig.tweaksDisableFreezeOverlay;
+    }
+
+    public boolean disableNausea() {
+        return isEnabled() && ModConfig.tweaksDisableNausea;
+    }
+
+    public boolean disablePortalScreenClosing() {
+        return isEnabled() && ModConfig.tweaksDisablePortalScreenClosing;
+    }
+
+    public boolean disablePortalSound() {
+        return isEnabled() && ModConfig.tweaksDisablePortalSound;
+    }
+
+    public boolean disableParticles() {
+        return isEnabled() && ModConfig.tweaksDisableParticles;
+    }
+
+    public boolean disableBlockEntityRendering() {
+        return isEnabled() && ModConfig.tweaksDisableBlockEntityRendering;
+    }
+
+    public boolean disableBeaconBeams() {
+        return isEnabled() && ModConfig.tweaksDisableBeaconBeams;
+    }
+
+    public boolean disableDeadMobRendering() {
+        return isEnabled() && ModConfig.tweaksDisableDeadMobRendering;
+    }
+
+    public boolean disableArmorStandRendering() {
+        return isEnabled() && ModConfig.tweaksDisableArmorStandRendering;
+    }
+
+    public boolean disableFallingBlockRendering() {
+        return isEnabled() && ModConfig.tweaksDisableFallingBlockRendering;
+    }
+
     @Override
     public List<String> getSettingsDisplay() {
         List<String> settings = new ArrayList<>();
         settings.add("Toggle: " + onOff(isEnabled()));
-        settings.add("Hide Own Effect Particles: " + onOff(ModConfig.tweaksHideOwnEffectParticles));
-        settings.add("Hide Offhand Item: " + onOff(ModConfig.tweaksHideOffhandItem));
-        settings.add("Disable Block Breaking Particles: " + onOff(ModConfig.tweaksDisableBlockBreakingParticles));
-        settings.add("Disable Entity Rendering: " + onOff(ModConfig.tweaksDisableEntityRendering));
-        settings.add("Disable Nether Fog: " + onOff(ModConfig.tweaksDisableNetherFog));
-        settings.add("Disable Rain Effects: " + onOff(ModConfig.tweaksDisableRainEffects));
-        settings.add("Disable Sounds: " + onOff(ModConfig.tweaksDisableSounds));
-        settings.add("Disable Wall Unsprint: " + onOff(ModConfig.tweaksDisableWallUnsprint));
-        settings.add("Angel Block: " + onOff(ModConfig.tweaksAngelBlock));
-        settings.add("PermanentSneak: " + onOff(ModConfig.tweaksPermanentSneak));
-        settings.add("PermanentSprint: " + onOff(ModConfig.tweaksPermanentSprint));
-        settings.add("Disable Hurt Camera: " + onOff(ModConfig.tweaksDisableHurtCamera));
-        settings.add("Disable View Bobbing: " + onOff(ModConfig.tweaksDisableViewBobbing));
-        settings.add("Disable Render Distance Fog: " + onOff(ModConfig.tweaksDisableRenderDistanceFog));
+        for (Tweak tweak : TWEAKS) {
+            settings.add(tweak.label() + ": " + onOff(tweak.value().getAsBoolean()));
+        }
         return settings;
     }
 
     @Override
     public void onSettingSelected(int settingIndex) {
-        switch (settingIndex) {
-            case 0 -> toggleEnabled();
-            case 1 -> ModConfig.updateAndSave(() -> ModConfig.tweaksHideOwnEffectParticles = !ModConfig.tweaksHideOwnEffectParticles);
-            case 2 -> ModConfig.updateAndSave(() -> ModConfig.tweaksHideOffhandItem = !ModConfig.tweaksHideOffhandItem);
-            case 3 -> ModConfig.updateAndSave(() -> ModConfig.tweaksDisableBlockBreakingParticles = !ModConfig.tweaksDisableBlockBreakingParticles);
-            case 4 -> ModConfig.updateAndSave(() -> ModConfig.tweaksDisableEntityRendering = !ModConfig.tweaksDisableEntityRendering);
-            case 5 -> ModConfig.updateAndSave(() -> ModConfig.tweaksDisableNetherFog = !ModConfig.tweaksDisableNetherFog);
-            case 6 -> ModConfig.updateAndSave(() -> ModConfig.tweaksDisableRainEffects = !ModConfig.tweaksDisableRainEffects);
-            case 7 -> ModConfig.updateAndSave(() -> ModConfig.tweaksDisableSounds = !ModConfig.tweaksDisableSounds);
-            case 8 -> ModConfig.updateAndSave(() -> ModConfig.tweaksDisableWallUnsprint = !ModConfig.tweaksDisableWallUnsprint);
-            case 9 -> ModConfig.updateAndSave(() -> ModConfig.tweaksAngelBlock = !ModConfig.tweaksAngelBlock);
-            case 10 -> ModConfig.updateAndSave(() -> ModConfig.tweaksPermanentSneak = !ModConfig.tweaksPermanentSneak);
-            case 11 -> ModConfig.updateAndSave(() -> ModConfig.tweaksPermanentSprint = !ModConfig.tweaksPermanentSprint);
-            case 12 -> ModConfig.updateAndSave(() -> ModConfig.tweaksDisableHurtCamera = !ModConfig.tweaksDisableHurtCamera);
-            case 13 -> ModConfig.updateAndSave(() -> ModConfig.tweaksDisableViewBobbing = !ModConfig.tweaksDisableViewBobbing);
-            case 14 -> ModConfig.updateAndSave(() -> ModConfig.tweaksDisableRenderDistanceFog = !ModConfig.tweaksDisableRenderDistanceFog);
-            default -> {
-            }
+        if (settingIndex == 0) {
+            toggleEnabled();
+        } else if (settingIndex > 0 && settingIndex <= TWEAKS.size()) {
+            ModConfig.updateAndSave(TWEAKS.get(settingIndex - 1).toggle());
         }
     }
 

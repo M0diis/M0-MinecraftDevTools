@@ -19,7 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-public class SecondaryChatConfigScreen extends Screen implements ThemedScreen {
+public class SecondaryChatConfigScreen extends Screen implements ThemedScreen, me.m0dii.gui.theme.MinGuiSize {
     private static final int MARGIN = 12;
     private static final int TOP = 32;
     private static final int BOTTOM = 34;
@@ -77,6 +77,17 @@ public class SecondaryChatConfigScreen extends Screen implements ThemedScreen {
     public SecondaryChatConfigScreen(Screen parent) {
         super(Component.literal("Secondary Chat"));
         this.parent = parent;
+    }
+
+    /** These pages are laid out for this much room; the GUI scale drops on a small window to give it. */
+    @Override
+    public int minGuiWidth() {
+        return 800;
+    }
+
+    @Override
+    public int minGuiHeight() {
+        return 450;
     }
 
     @Override

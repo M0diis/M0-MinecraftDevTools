@@ -1,5 +1,6 @@
 package me.m0dii.modules.scripting;
 
+import me.m0dii.utils.ModText;
 import me.m0dii.utils.ConfigFileSafety;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -88,7 +89,7 @@ public final class ScriptStorage {
             Files.writeString(heartbeat, """
                     // Example automation script. Available bindings: event, client, player, world
                     def eventType = event.type().name()
-                    player?.sendSystemMessage(net.minecraft.network.chat.Component.literal("[automation] " + eventType))
+                    player?.sendSystemMessage(net.minecraft.network.chat.ModText.line("automation", eventType))
                     "ok"
                     """);
         }

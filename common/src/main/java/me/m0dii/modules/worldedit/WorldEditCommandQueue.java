@@ -1,5 +1,6 @@
 package me.m0dii.modules.worldedit;
 
+import me.m0dii.utils.ModText;
 import me.m0dii.platform.event.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -41,7 +42,7 @@ public final class WorldEditCommandQueue {
         activeLabel = label;
         totalCommands = commands.size();
         sentCommands = 0;
-        client.player.sendSystemMessage(Component.literal("[WE] Queued " + totalCommands + " command(s) for " + label + "."));
+        client.player.sendSystemMessage(ModText.line("WE", "Queued " + totalCommands + " command(s) for " + label + "."));
         return true;
     }
 
@@ -56,7 +57,7 @@ public final class WorldEditCommandQueue {
 
         String command = PENDING.pollFirst();
         if (command == null) {
-            client.player.sendSystemMessage(Component.literal("[WE] Finished " + activeLabel + " (" + sentCommands + " command(s))."));
+            client.player.sendSystemMessage(ModText.line("WE", "Finished " + activeLabel + " (" + sentCommands + " command(s))."));
             if (pendingCompletion != null) {
                 pendingCompletion.run();
             }
@@ -68,7 +69,7 @@ public final class WorldEditCommandQueue {
         sentCommands++;
 
         if (PENDING.isEmpty()) {
-            client.player.sendSystemMessage(Component.literal("[WE] Finished " + activeLabel + " (" + sentCommands + " command(s))."));
+            client.player.sendSystemMessage(ModText.line("WE", "Finished " + activeLabel + " (" + sentCommands + " command(s))."));
             if (pendingCompletion != null) {
                 pendingCompletion.run();
             }

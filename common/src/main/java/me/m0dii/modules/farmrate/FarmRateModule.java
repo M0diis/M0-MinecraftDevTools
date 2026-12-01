@@ -1,5 +1,6 @@
 package me.m0dii.modules.farmrate;
 
+import me.m0dii.utils.ModText;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import me.m0dii.M0DevToolsClient;
@@ -106,7 +107,7 @@ public class FarmRateModule extends Module {
     }
 
     private static int reply(ClientCommandSource source, String text) {
-        source.sendFeedback(Component.literal("[FarmRate] " + text));
+        source.sendFeedback(ModText.line("FarmRate", text));
         return 1;
     }
 
@@ -179,7 +180,7 @@ public class FarmRateModule extends Module {
         }
         if (client.level != zoneLevel) {
             setEnabled(false);
-            client.player.sendSystemMessage(Component.literal("[FarmRate] Stopped (changed world). " + summary()));
+            client.player.sendSystemMessage(ModText.line("FarmRate", "Stopped (changed world). " + summary()));
             return;
         }
         long now = System.currentTimeMillis();
@@ -290,7 +291,7 @@ public class FarmRateModule extends Module {
             default -> null;
         };
         if (message != null && client.player != null) {
-            client.player.sendOverlayMessage(Component.literal("[FarmRate] " + message));
+            client.player.sendOverlayMessage(ModText.line("FarmRate", message));
         }
     }
 }

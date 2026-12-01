@@ -1,4 +1,8 @@
 {
+  "key.m0-dev-tools.toggle_creative_noclip": "Toggle Creative No-Clip",
+  "key.m0-dev-tools.adjust_schematic": "Adjust Schematic Placement",
+  "key.m0-dev-tools.toggle_easy_place": "Toggle Schematic Easy Place",
+  "key.m0-dev-tools.toggle_printer": "Toggle Schematic Printer",
   "key.m0-dev-tools.openscripteditor": "Open Script Editor",
   "key.category.m0-dev-tools.scripting": "M0-Dev Tools Scripting",
 
@@ -60,20 +64,7 @@
   "key.m0-dev-tools.freecam_next_spot": "Freecam: go to next saved spot",
   "key.m0-dev-tools.placement_restriction_cycle": "Cycle placement restriction",
 
-  "m0-dev-tools.nbt_tooltip": "NBT: ",
+  "m0-dev-tools.nbt_tooltip": "NBT: "
 
-  "m0-dev-tools.midnightconfig.title": "M0-Dev Tools Config",
-  "m0-dev-tools.midnightconfig.category.Server": "Server",
-  "m0-dev-tools.midnightconfig.category.General": "General",
-  "m0-dev-tools.midnightconfig.category.Performance": "Performance",
-  "m0-dev-tools.midnightconfig.category.Tweaks": "Tweaks",
-  "m0-dev-tools.midnightconfig.category.Bridging Tweaks": "Bridging Tweaks",
-  "m0-dev-tools.midnightconfig.category.Mouse Tweaks": "Mouse Tweaks",
-  "m0-dev-tools.midnightconfig.category.Overlay": "Overlay",
-  "m0-dev-tools.midnightconfig.category.Hud": "Hud",
-  "m0-dev-tools.midnightconfig.category.Hunger Tweaks": "Hunger Tweaks",
-  "m0-dev-tools.midnightconfig.category.Reach": "Reach",
-  "m0-dev-tools.midnightconfig.category.Block Attributes": "Block Attributes",
-  "m0-dev-tools.midnightconfig.category.Secondary Chat": "Secondary Chat"
 }
 

@@ -15,6 +15,11 @@ public final class KeybindCatalog {
     // C/X = hotbar toolbars) and each other. Mod hotkeys are ignored while F3 is held, so vanilla's F3+letter debug
     // keys (N, B, H, ...) never trigger them.
 
+    public static final KeybindSpec EASY_PLACE_TOGGLE = new KeybindSpec("key.m0-dev-tools.toggle_easy_place", InputConstants.UNKNOWN.getValue());
+    public static final KeybindSpec NOCLIP_TOGGLE = new KeybindSpec("key.m0-dev-tools.toggle_creative_noclip", InputConstants.UNKNOWN.getValue());
+    public static final KeybindSpec PRINTER_TOGGLE = new KeybindSpec("key.m0-dev-tools.toggle_printer", InputConstants.UNKNOWN.getValue());
+    public static final KeybindSpec SCHEMATIC_ADJUST = new KeybindSpec("key.m0-dev-tools.adjust_schematic", InputConstants.UNKNOWN.getValue());
+
     public static final KeybindSpec OPEN_MODULES_SCREEN = new KeybindSpec("key.m0-dev-tools.open_modules_screen", InputConstants.KEY_N);
     public static final KeybindSpec CLICKGUI_TOGGLE = new KeybindSpec("key.m0-dev-tools.clickgui", InputConstants.KEY_GRAVE);
     public static final KeybindSpec COMMAND_HISTORY = new KeybindSpec("key.m0-dev-tools.command_history", InputConstants.KEY_SEMICOLON);

@@ -1,8 +1,8 @@
 package me.m0dii.neoforge;
 
 import bettercommandblockui.main.BetterCommandBlockUI;
-import eu.midnightdust.lib.config.MidnightConfig;
 import me.m0dii.M0DevToolsClient;
+import me.m0dii.modules.macros.gui.MacroWorkbenchScreen;
 import me.m0dii.neoforge.platform.NeoForgeClientNetworkService;
 import me.m0dii.neoforge.platform.NeoForgeClientService;
 import net.neoforged.bus.api.IEventBus;
@@ -29,7 +29,7 @@ final class M0DevToolsNeoForgeClient {
         modBus.addListener(NeoForgeClientNetworkService::onRegisterClientPayloadHandlers);
 
         container.registerExtensionPoint(IConfigScreenFactory.class,
-                (mod, parent) -> MidnightConfig.getScreen(parent, M0DevToolsClient.MOD_ID));
+                (mod, parent) -> MacroWorkbenchScreen.create(parent, MacroWorkbenchScreen.Tab.CONFIGURATION));
     }
 
     /**

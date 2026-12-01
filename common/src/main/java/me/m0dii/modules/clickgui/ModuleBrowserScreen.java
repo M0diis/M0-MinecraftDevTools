@@ -39,6 +39,8 @@ public class ModuleBrowserScreen extends Screen implements ThemedScreen {
     private final Map<Module, String> categoryOf = new HashMap<>();
     private EditBox searchBox;
     private List<Module> shown = List.of();
+    /** Modules listed only because one of their settings matched the query, with that setting's label. */
+    private final Map<Module, String> matchedSetting = new HashMap<>();
     private String lastQuery = null;
     private int selected = 0;
     private int scroll = 0;
@@ -105,11 +107,34 @@ public class ModuleBrowserScreen extends Screen implements ThemedScreen {
         lastQuery = query;
         shown = ModuleSearch.rank(ModuleRegistry.allModules(), query,
                 module -> ModuleStateStore.isFavorite(module),
-                module -> categoryOf.getOrDefault(module, ""));
+                module -> categoryOf.getOrDefault(module, ""),
+                this::settingLabels);
+        matchedSetting.clear();
+        String[] words = query.trim().toLowerCase(Locale.ROOT).split("\\s+");
+        for (Module module : shown) {
+            if (ModuleSearch.score(module.getDisplayName(), module.getId(), categoryOf.getOrDefault(module, ""), words) >= 0) {
+                continue; // matched by the module itself
+            }
+            String label = ModuleSearch.matchingSetting(settingLabels(module), words);
+            if (label != null) {
+                matchedSetting.put(module, label);
+            }
+        }
         int keep = previous == null ? -1 : shown.indexOf(previous);
         selected = keep >= 0 ? keep : 0;
         scroll = 0;
         settingsScroll = 0;
+    }
+
+    private List<String> settingLabels(Module module) {
+        if (!module.hasSettings()) {
+            return List.of();
+        }
+        List<String> labels = new ArrayList<>();
+        for (SettingRow row : settingRows(module)) {
+            labels.add(row.line().label());
+        }
+        return labels;
     }
 
     private @Nullable Module selectedModule() {
@@ -194,6 +219,10 @@ public class ModuleBrowserScreen extends Screen implements ThemedScreen {
             String name = module.getDisplayName();
             String category = categoryOf.getOrDefault(module, "");
             String detail = category + (module.requiresServerSideOptIn() ? " · server opt-in" : "");
+            String viaSetting = matchedSetting.get(module);
+            if (viaSetting != null) {
+                detail = category + " › " + viaSetting;
+            }
             int room = switchX - 8 - textX;
             String shownName = ThemeDraw.fit(this.font, name, room);
             context.text(this.font, shownName, textX, y + 5, module.isEnabled() ? Theme.TEXT : Theme.TEXT_MUTED, false);

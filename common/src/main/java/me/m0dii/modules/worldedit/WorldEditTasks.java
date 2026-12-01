@@ -1,5 +1,6 @@
 package me.m0dii.modules.worldedit;
 
+import me.m0dii.utils.ModText;
 import me.m0dii.platform.event.ServerLifecycleEvents;
 import me.m0dii.platform.event.ServerTickEvents;
 import net.minecraft.network.chat.Component;
@@ -44,7 +45,7 @@ final class WorldEditTasks {
 
     static boolean isBusy(ServerPlayer player) {
         if (ACTIVE.containsKey(player.level().getServer())) {
-            player.sendSystemMessage(Component.literal("[WE] Another edit is still running. Wait for it to finish."));
+            player.sendSystemMessage(ModText.line("WE", "Another edit is still running. Wait for it to finish."));
             return true;
         }
         return false;

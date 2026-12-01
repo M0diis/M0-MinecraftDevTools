@@ -1,5 +1,6 @@
 package me.m0dii.modules.worldedit;
 
+import me.m0dii.utils.ModText;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
@@ -38,12 +39,12 @@ final class WorldEditServerHistory {
         MinecraftServer server = player.level().getServer();
         HistoryEntry entry = HISTORIES.peek(server, player.getUUID(), undo);
         if (entry == null) {
-            player.sendSystemMessage(Component.literal("[WE] Nothing to " + (undo ? "undo" : "redo") + "."));
+            player.sendSystemMessage(ModText.line("WE", "Nothing to " + (undo ? "undo" : "redo") + "."));
             return false;
         }
         ServerLevel world = server.getLevel(entry.worldKey());
         if (world == null) {
-            player.sendSystemMessage(Component.literal("[WE] The world for that history entry is no longer available."));
+            player.sendSystemMessage(ModText.line("WE", "The world for that history entry is no longer available."));
             return false;
         }
 
@@ -59,7 +60,7 @@ final class WorldEditServerHistory {
                 }),
                 () -> {
                     HISTORIES.complete(server, player.getUUID(), undo);
-                    player.sendSystemMessage(Component.literal("[WE] " + (undo ? "Undid " : "Redid ") + entry.label()
+                    player.sendSystemMessage(ModText.line("WE", (undo ? "Undid " : "Redid ") + entry.label()
                             + " (" + entry.changes().size() + " block change(s))."));
                 },
                 error -> WorldEditSyncServer.reportFailure(player, undo ? "Undo" : "Redo", error));

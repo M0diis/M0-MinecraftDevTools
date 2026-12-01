@@ -1,5 +1,8 @@
 package me.m0dii.modules.debugdraw;
 
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.ClickEvent;
+import me.m0dii.utils.ModText;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
@@ -46,28 +49,68 @@ public final class DrawClientCommand {
                                 .executes(DrawClientCommand::handleArgs))));
     }
 
+    private record HelpPage(String title, List<ModText.Command> commands) {
+    }
+
+    private static ModText.Command help(String syntax, String description) {
+        return new ModText.Command(syntax, description);
+    }
+
+    private static final List<HelpPage> HELP = List.of(
+            new HelpPage("shapes", List.of(
+                    help("/draw line <from> <to> [color] [seconds]", "A line between two points"),
+                    help("/draw box <from> <to> [color] [seconds]", "A box between two corners"),
+                    help("/draw boxlook [color] [seconds]", "A box around the block you look at"),
+                    help("/draw circle <pos> <radius> [color] [seconds]", "A flat circle"),
+                    help("/draw sphere <pos> <radius> [color] [seconds]", "A sphere"),
+                    help("/draw diamond <pos> <radius> [color] [seconds]", "An octahedron"),
+                    help("/draw cylinder <pos> <radius> <height> [color]", "An upright cylinder"),
+                    help("/draw cone <pos> <radius> <height> [color]", "A cone"),
+                    help("/draw pyramid <pos> <radius> <height> [color]", "A square pyramid"),
+                    help("/draw cuboid <pos> <radius> <height> [color]", "A box around a centre"))),
+            new HelpPage("select", List.of(
+                    help("/draw select on|off|toggle|status", "Selecting with clicks"),
+                    help("/draw select pos1|pos2 [look|here|<pos>]", "Set a corner"),
+                    help("/draw select set <from> <to>", "Set both corners"),
+                    help("/draw select mode <wand|any>", "Which clicks select"),
+                    help("/draw select wand [item|hand|default]", "The wand item"),
+                    help("/draw select shape [box|circle|cylinder|sphere]", "Shape inside the corners"),
+                    help("/draw select color [slot] [color]", "Selection colours"),
+                    help("/draw select add [color] [seconds]", "Keep the selection as a shape"),
+                    help("/draw select save|load|clear", "Store or drop the selection"))),
+            new HelpPage("manage", List.of(
+                    help("/draw ui", "Open the editor"),
+                    help("/draw list", "Show active shapes"),
+                    help("/draw remove <id>", "Remove one shape"),
+                    help("/draw clear", "Remove all shapes"),
+                    help("/draw save", "Write shapes to disk"),
+                    help("/draw load", "Read shapes from disk"))));
+
     private static int showHelp(CommandContext<ClientCommandSource> context) {
-        send(context, "Usage:");
-        send(context, "/draw line <x1> <y1> <z1> <x2> <y2> <z2> [color] [seconds]");
-        send(context, "/draw box <x1> <y1> <z1> <x2> <y2> <z2> [color] [seconds]");
-        send(context, "/draw circle <x> <y> <z> <radius> [color] [seconds] [segments]");
-        send(context, "/draw cylinder <x> <y> <z> <radius> <height> [color] [seconds] [segments]");
-        send(context, "/draw sphere <x> <y> <z> <radius> [color] [seconds] [segments]");
-        send(context, "/draw diamond <x> <y> <z> <radius> [color] [seconds]");
-        send(context, "/draw pyramid <x> <y> <z> <radius> <height> [color] [seconds]");
-        send(context, "/draw cone <x> <y> <z> <radius> <height> [color] [seconds] [segments]");
-        send(context, "/draw cuboid <x> <y> <z> <radius> <height> [color] [seconds]");
-        send(context, "/draw boxlook [color] [seconds]");
-        send(context, "/draw select on|off|toggle|status|save|load|clear");
-        send(context, "/draw select mode <wand|any>");
-        send(context, "/draw select wand [item_id|hand|default]");
-        send(context, "/draw select shape [box|circle|cylinder|sphere]");
-        send(context, "/draw select color [slot] [color] | /draw select color reset");
-        send(context, "/draw select pos1|pos2 [look|here|<x> <y> <z>]");
-        send(context, "/draw select set <x1> <y1> <z1> <x2> <y2> <z2>");
-        send(context, "/draw select add [color] [seconds]");
-        send(context, "/draw list | /draw remove <id> | /draw clear");
-        send(context, "/draw save | /draw load | /draw ui");
+        return showHelpPage(context, HELP.getFirst().title());
+    }
+
+    /** One chat message per page, with tabs to the others. */
+    private static int showHelpPage(CommandContext<ClientCommandSource> context, String title) {
+        var player = context.getSource().getPlayer();
+        if (player == null) {
+            return 0;
+        }
+        HelpPage page = HELP.stream().filter(p -> p.title().equalsIgnoreCase(title)).findFirst().orElse(HELP.getFirst());
+        MutableComponent message = Component.empty().append(ModText.heading("Debug Draw", page.title()));
+        message.append("\n");
+        for (HelpPage other : HELP) {
+            boolean current = other == page;
+            message.append(ModText.button(other.title(), current ? ModText.TEXT : ModText.ACCENT,
+                    new ClickEvent.RunCommand("/draw help " + other.title()), "Show " + other.title() + " commands"));
+            message.append(" ");
+        }
+        message.append(ModText.button("open editor", ModText.SUCCESS, new ClickEvent.RunCommand("/draw ui"),
+                "Open the Debug Draw editor"));
+        for (ModText.Command command : page.commands()) {
+            message.append("\n ").append(ModText.command(command));
+        }
+        player.sendSystemMessage(message);
         return 1;
     }
 
@@ -95,6 +138,7 @@ public final class DrawClientCommand {
             case "save" -> save(context);
             case "load" -> load(context);
             case "ui" -> openUi(context);
+            case "help" -> showHelpPage(context, tokens.length > 1 ? tokens[1] : "");
             default -> showHelp(context);
         };
     }
@@ -490,8 +534,7 @@ public final class DrawClientCommand {
                             (int) Math.floor(parseCoord(t[5], client.player.getX())),
                             (int) Math.floor(parseCoord(t[6], client.player.getY())),
                             (int) Math.floor(parseCoord(t[7], client.player.getZ())));
-                    DebugDrawManager.setSelectionPos(false, pos1);
-                    DebugDrawManager.setSelectionPos(true, pos2);
+                    DebugDrawManager.setSelectionCorners(pos1, pos2);
                     send(context, "Set both positions: pos1=" + pos1.toShortString() + " pos2=" + pos2.toShortString());
                     yield 1;
                 } catch (Exception e) {
@@ -757,7 +800,7 @@ public final class DrawClientCommand {
     private static void send(CommandContext<ClientCommandSource> context, String message) {
         var player = context.getSource().getPlayer();
         if (player != null) {
-            player.sendSystemMessage(Component.literal("[Draw] " + message));
+            player.sendSystemMessage(ModText.line("Draw", message));
         }
     }
 
@@ -767,7 +810,7 @@ public final class DrawClientCommand {
         String prefix = suggestionTokenPrefix(builder.getRemaining());
 
         if (tokens.length == 0 || index == 0) {
-            return suggestToken(builder, prefix, List.of("line", "box", "circle", "cylinder", "sphere", "diamond", "pyramid", "cone", "cuboid", "boxlook", "select", "sel", "list", "remove", "clear", "save", "load", "ui"));
+            return suggestToken(builder, prefix, List.of("line", "box", "circle", "cylinder", "sphere", "diamond", "pyramid", "cone", "cuboid", "boxlook", "select", "sel", "list", "remove", "clear", "save", "load", "ui", "help"));
         }
 
         String sub = tokens[0].toLowerCase(Locale.ROOT);

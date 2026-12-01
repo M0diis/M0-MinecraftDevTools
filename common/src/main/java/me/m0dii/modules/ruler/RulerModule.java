@@ -1,5 +1,6 @@
 package me.m0dii.modules.ruler;
 
+import me.m0dii.utils.ModText;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import me.m0dii.M0DevToolsClient;
@@ -200,7 +201,7 @@ public class RulerModule extends Module {
     }
 
     private static int reply(me.m0dii.platform.command.ClientCommandSource source, String text) {
-        source.sendFeedback(Component.literal("[Ruler] " + text));
+        source.sendFeedback(ModText.line("Ruler", text));
         return 1;
     }
 

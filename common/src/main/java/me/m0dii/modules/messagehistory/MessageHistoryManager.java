@@ -19,7 +19,6 @@ public class MessageHistoryManager {
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path HISTORY_FILE = Platform.configDir().resolve("m0-dev-tools-message-history.json");
-    private static final int MAX_HISTORY_SIZE = ModConfig.messageHistoryLimit;
 
     private static final LinkedList<String> messageHistory = new LinkedList<>();
     private static boolean loaded = false;
@@ -48,7 +47,7 @@ public class MessageHistoryManager {
 
         messageHistory.addFirst(messageStr);
 
-        while (messageHistory.size() > MAX_HISTORY_SIZE) {
+        while (messageHistory.size() > ModConfig.messageHistoryLimit) {
             messageHistory.removeLast();
         }
 

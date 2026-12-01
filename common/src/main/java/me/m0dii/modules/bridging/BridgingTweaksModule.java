@@ -110,6 +110,7 @@ public final class BridgingTweaksModule extends Module {
         settings.add("Debug Highlight: " + onOff(ModConfig.bridgingShowDebugHighlight));
         settings.add("Debug Non-Bridge: " + onOff(ModConfig.bridgingShowDebugNonBridgingHighlight));
         settings.add("Debug Trace: " + onOff(ModConfig.bridgingShowDebugTrace));
+        settings.add("Placement Preview: " + onOff(ModConfig.bridgingShowPlacementPreview));
         return settings;
     }
 
@@ -136,9 +137,14 @@ public final class BridgingTweaksModule extends Module {
             case 17 -> ModConfig.updateAndSave(() -> ModConfig.bridgingShowDebugHighlight = !ModConfig.bridgingShowDebugHighlight);
             case 18 -> ModConfig.updateAndSave(() -> ModConfig.bridgingShowDebugNonBridgingHighlight = !ModConfig.bridgingShowDebugNonBridgingHighlight);
             case 19 -> ModConfig.updateAndSave(() -> ModConfig.bridgingShowDebugTrace = !ModConfig.bridgingShowDebugTrace);
+            case 20 -> ModConfig.updateAndSave(() -> ModConfig.bridgingShowPlacementPreview = !ModConfig.bridgingShowPlacementPreview);
             default -> {
             }
         }
+    }
+
+    public boolean showPlacementPreview() {
+        return ModConfig.bridgingShowPlacementPreview;
     }
 
     static String onOff(boolean value) {

@@ -19,7 +19,6 @@ public class CommandHistoryManager {
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path HISTORY_FILE = Platform.configDir().resolve("m0-dev-tools-command-history.json");
-    private static final int MAX_HISTORY_SIZE = ModConfig.commandHistoryLimit;
 
     private static final LinkedList<String> commandHistory = new LinkedList<>();
     private static boolean loaded = false;
@@ -39,7 +38,7 @@ public class CommandHistoryManager {
         commandHistory.remove(command);
         commandHistory.addFirst(command);
 
-        while (commandHistory.size() > MAX_HISTORY_SIZE) {
+        while (commandHistory.size() > ModConfig.commandHistoryLimit) {
             commandHistory.removeLast();
         }
 

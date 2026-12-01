@@ -1,5 +1,9 @@
 package me.m0dii.modules.worldedit;
 
+import me.m0dii.modules.schematics.SchematicPayloads;
+import me.m0dii.modules.debugdraw.DebugDrawScreen;
+import me.m0dii.modules.debugdraw.RegionSelection;
+import me.m0dii.utils.ModText;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
@@ -33,7 +37,9 @@ public final class WorldEditClientCommands {
             List.of("/set", "set"),
             List.of("/pos1", "pos1"),
             List.of("/copy", "copy"),
-            List.of("/paste", "paste")
+            List.of("/paste", "paste"),
+            // The mod has all of the above itself, so one command it lacks is needed to tell WorldEdit apart.
+            List.of("/cut", "cut", "/schem", "schem", "/schematic", "schematic")
     );
     private static final List<String> WORLD_EDIT_SERVER_ROOT_ALIASES = List.of("worldedit", "we");
 
@@ -222,103 +228,111 @@ public final class WorldEditClientCommands {
                     .requires(WorldEditClientCommands::canUseLocalSelectionCommands)
                     .executes(WorldEditClientCommands::showSelectionSize));
 
-            dispatcher.register(ClientCommands.literal("/sel")
+            var sel = ClientCommands.literal("/sel")
                     .requires(WorldEditClientCommands::canUseLocalSelectionCommands)
-                    .executes(WorldEditClientCommands::showSelectionSize));
+                    .executes(WorldEditClientCommands::showSelectionSize);
+            for (RegionSelection.Mode mode : RegionSelection.Mode.values()) {
+                sel.then(ClientCommands.literal(mode.id()).executes(context -> selectType(context, mode)));
+            }
+            dispatcher.register(sel);
+
+            dispatcher.register(ClientCommands.literal("/cui")
+                    .requires(WorldEditClientCommands::canUseLocalSelectionCommands)
+                    .executes(WorldEditClientCommands::openSelectionStyle));
         });
     }
 
     private static int showSetUsage(CommandContext<ClientCommandSource> context) {
-        context.getSource().sendFeedback(Component.literal("[WE] Usage: //set <block>"));
+        context.getSource().sendFeedback(ModText.line("WE", "Usage: //set <block>"));
         return 1;
     }
 
     private static int showExpandUsage(CommandContext<ClientCommandSource> context) {
-        context.getSource().sendFeedback(Component.literal("[WE] Usage: //expand <amount|vert> [reverseAmount] [direction]"));
-        context.getSource().sendFeedback(Component.literal("[WE] Directions: north south east west up down forward back left right"));
+        context.getSource().sendFeedback(ModText.line("WE", "Usage: //expand <amount|vert> [reverseAmount] [direction]"));
+        context.getSource().sendFeedback(ModText.line("WE", "Directions: north south east west up down forward back left right"));
         return 1;
     }
 
     private static int showContractUsage(CommandContext<ClientCommandSource> context) {
-        context.getSource().sendFeedback(Component.literal("[WE] Usage: //contract <amount> [reverseAmount] [direction]"));
-        context.getSource().sendFeedback(Component.literal("[WE] Directions: north south east west up down forward back left right"));
+        context.getSource().sendFeedback(ModText.line("WE", "Usage: //contract <amount> [reverseAmount] [direction]"));
+        context.getSource().sendFeedback(ModText.line("WE", "Directions: north south east west up down forward back left right"));
         return 1;
     }
 
     private static int showShiftUsage(CommandContext<ClientCommandSource> context) {
-        context.getSource().sendFeedback(Component.literal("[WE] Usage: //shift <amount> [direction]"));
-        context.getSource().sendFeedback(Component.literal("[WE] Directions: north south east west up down forward back left right"));
+        context.getSource().sendFeedback(ModText.line("WE", "Usage: //shift <amount> [direction]"));
+        context.getSource().sendFeedback(ModText.line("WE", "Directions: north south east west up down forward back left right"));
         return 1;
     }
 
     private static int showOutsetUsage(CommandContext<ClientCommandSource> context) {
-        context.getSource().sendFeedback(Component.literal("[WE] Usage: //outset <amount> [-h] [-v]"));
+        context.getSource().sendFeedback(ModText.line("WE", "Usage: //outset <amount> [-h] [-v]"));
         return 1;
     }
 
     private static int showInsetUsage(CommandContext<ClientCommandSource> context) {
-        context.getSource().sendFeedback(Component.literal("[WE] Usage: //inset <amount> [-h] [-v]"));
+        context.getSource().sendFeedback(ModText.line("WE", "Usage: //inset <amount> [-h] [-v]"));
         return 1;
     }
 
     private static int showReplaceUsage(CommandContext<ClientCommandSource> context) {
-        context.getSource().sendFeedback(Component.literal("[WE] Usage: //replace <from> <to>"));
+        context.getSource().sendFeedback(ModText.line("WE", "Usage: //replace <from> <to>"));
         return 1;
     }
 
     private static int showWallsUsage(CommandContext<ClientCommandSource> context) {
-        context.getSource().sendFeedback(Component.literal("[WE] Usage: //walls <block>"));
+        context.getSource().sendFeedback(ModText.line("WE", "Usage: //walls <block>"));
         return 1;
     }
 
     private static int showFloorUsage(CommandContext<ClientCommandSource> context) {
-        context.getSource().sendFeedback(Component.literal("[WE] Usage: //floor <block>"));
+        context.getSource().sendFeedback(ModText.line("WE", "Usage: //floor <block>"));
         return 1;
     }
 
     private static int showRoofUsage(CommandContext<ClientCommandSource> context) {
-        context.getSource().sendFeedback(Component.literal("[WE] Usage: //roof <block>"));
+        context.getSource().sendFeedback(ModText.line("WE", "Usage: //roof <block>"));
         return 1;
     }
 
     private static int showEncloseUsage(CommandContext<ClientCommandSource> context) {
-        context.getSource().sendFeedback(Component.literal("[WE] Usage: //enclose <block>"));
+        context.getSource().sendFeedback(ModText.line("WE", "Usage: //enclose <block>"));
         return 1;
     }
 
     private static int showStackUsage(CommandContext<ClientCommandSource> context) {
-        context.getSource().sendFeedback(Component.literal("[WE] Usage: //stack <count> [direction] [-a]"));
-        context.getSource().sendFeedback(Component.literal("[WE] Directions: north south east west up down forward back left right"));
+        context.getSource().sendFeedback(ModText.line("WE", "Usage: //stack <count> [direction] [-a]"));
+        context.getSource().sendFeedback(ModText.line("WE", "Directions: north south east west up down forward back left right"));
         return 1;
     }
 
     private static int showMoveUsage(CommandContext<ClientCommandSource> context) {
-        context.getSource().sendFeedback(Component.literal("[WE] Usage: //move <distance> [direction] [-a]"));
-        context.getSource().sendFeedback(Component.literal("[WE] Directions: north south east west up down forward back left right"));
+        context.getSource().sendFeedback(ModText.line("WE", "Usage: //move <distance> [direction] [-a]"));
+        context.getSource().sendFeedback(ModText.line("WE", "Directions: north south east west up down forward back left right"));
         return 1;
     }
 
     private static int showCylUsage(CommandContext<ClientCommandSource> context) {
-        context.getSource().sendFeedback(Component.literal("[WE] Usage: //cyl <block> <radius> [height]"));
-        context.getSource().sendFeedback(Component.literal("[WE]        //cyl <block> <radiusX> <radiusZ> <height>"));
+        context.getSource().sendFeedback(ModText.line("WE", "Usage: //cyl <block> <radius> [height]"));
+        context.getSource().sendFeedback(ModText.line("WE", "       //cyl <block> <radiusX> <radiusZ> <height>"));
         return 1;
     }
 
     private static int showHCylUsage(CommandContext<ClientCommandSource> context) {
-        context.getSource().sendFeedback(Component.literal("[WE] Usage: //hcyl <block> <radius> [height]"));
-        context.getSource().sendFeedback(Component.literal("[WE]        //hcyl <block> <radiusX> <radiusZ> <height>"));
+        context.getSource().sendFeedback(ModText.line("WE", "Usage: //hcyl <block> <radius> [height]"));
+        context.getSource().sendFeedback(ModText.line("WE", "       //hcyl <block> <radiusX> <radiusZ> <height>"));
         return 1;
     }
 
     private static int showSphereUsage(CommandContext<ClientCommandSource> context) {
-        context.getSource().sendFeedback(Component.literal("[WE] Usage: //sphere <block> <radius> [-r]"));
-        context.getSource().sendFeedback(Component.literal("[WE]        //sphere <block> <radiusX> <radiusY> <radiusZ> [-r]"));
+        context.getSource().sendFeedback(ModText.line("WE", "Usage: //sphere <block> <radius> [-r]"));
+        context.getSource().sendFeedback(ModText.line("WE", "       //sphere <block> <radiusX> <radiusY> <radiusZ> [-r]"));
         return 1;
     }
 
     private static int showHSphereUsage(CommandContext<ClientCommandSource> context) {
-        context.getSource().sendFeedback(Component.literal("[WE] Usage: //hsphere <block> <radius> [-r]"));
-        context.getSource().sendFeedback(Component.literal("[WE]        //hsphere <block> <radiusX> <radiusY> <radiusZ> [-r]"));
+        context.getSource().sendFeedback(ModText.line("WE", "Usage: //hsphere <block> <radius> [-r]"));
+        context.getSource().sendFeedback(ModText.line("WE", "       //hsphere <block> <radiusX> <radiusY> <radiusZ> [-r]"));
         return 1;
     }
 
@@ -353,7 +367,7 @@ public final class WorldEditClientCommands {
             return showExpandUsage(context);
         }
         if (amount < 0) {
-            context.getSource().sendFeedback(Component.literal("[WE] Expand amount must be >= 0."));
+            context.getSource().sendFeedback(ModText.line("WE", "Expand amount must be >= 0."));
             return 0;
         }
 
@@ -363,7 +377,7 @@ public final class WorldEditClientCommands {
             Integer parsedReverseAmount = tryParseInt(tokens[1]);
             if (parsedReverseAmount != null) {
                 if (parsedReverseAmount < 0) {
-                    context.getSource().sendFeedback(Component.literal("[WE] Reverse amount must be >= 0."));
+                    context.getSource().sendFeedback(ModText.line("WE", "Reverse amount must be >= 0."));
                     return 0;
                 }
                 reverseAmount = parsedReverseAmount;
@@ -383,7 +397,7 @@ public final class WorldEditClientCommands {
         try {
             return applySelectionUpdate(context, "Expanded", selection.expand(direction, amount, reverseAmount));
         } catch (IllegalArgumentException e) {
-            context.getSource().sendFeedback(Component.literal("[WE] " + e.getMessage()));
+            context.getSource().sendFeedback(ModText.line("WE", e.getMessage()));
             return 0;
         }
     }
@@ -399,7 +413,7 @@ public final class WorldEditClientCommands {
             return showContractUsage(context);
         }
         if (amount < 0) {
-            context.getSource().sendFeedback(Component.literal("[WE] Contract amount must be >= 0."));
+            context.getSource().sendFeedback(ModText.line("WE", "Contract amount must be >= 0."));
             return 0;
         }
 
@@ -409,7 +423,7 @@ public final class WorldEditClientCommands {
             Integer parsedReverseAmount = tryParseInt(tokens[1]);
             if (parsedReverseAmount != null) {
                 if (parsedReverseAmount < 0) {
-                    context.getSource().sendFeedback(Component.literal("[WE] Reverse amount must be >= 0."));
+                    context.getSource().sendFeedback(ModText.line("WE", "Reverse amount must be >= 0."));
                     return 0;
                 }
                 reverseAmount = parsedReverseAmount;
@@ -434,7 +448,7 @@ public final class WorldEditClientCommands {
         try {
             return applySelectionUpdate(context, "Contracted", selection.contract(direction, amount, reverseAmount));
         } catch (IllegalArgumentException e) {
-            context.getSource().sendFeedback(Component.literal("[WE] " + e.getMessage()));
+            context.getSource().sendFeedback(ModText.line("WE", e.getMessage()));
             return 0;
         }
     }
@@ -477,7 +491,7 @@ public final class WorldEditClientCommands {
             return showOutsetUsage(context);
         }
         if (amount < 0) {
-            context.getSource().sendFeedback(Component.literal("[WE] Outset amount must be >= 0."));
+            context.getSource().sendFeedback(ModText.line("WE", "Outset amount must be >= 0."));
             return 0;
         }
 
@@ -494,7 +508,7 @@ public final class WorldEditClientCommands {
         try {
             return applySelectionUpdate(context, "Outset", selection.outset(amount, options.onlyHorizontal(), options.onlyVertical()));
         } catch (IllegalArgumentException e) {
-            context.getSource().sendFeedback(Component.literal("[WE] " + e.getMessage()));
+            context.getSource().sendFeedback(ModText.line("WE", e.getMessage()));
             return 0;
         }
     }
@@ -510,7 +524,7 @@ public final class WorldEditClientCommands {
             return showInsetUsage(context);
         }
         if (amount < 0) {
-            context.getSource().sendFeedback(Component.literal("[WE] Inset amount must be >= 0."));
+            context.getSource().sendFeedback(ModText.line("WE", "Inset amount must be >= 0."));
             return 0;
         }
 
@@ -527,7 +541,7 @@ public final class WorldEditClientCommands {
         try {
             return applySelectionUpdate(context, "Inset", selection.inset(amount, options.onlyHorizontal(), options.onlyVertical()));
         } catch (IllegalArgumentException e) {
-            context.getSource().sendFeedback(Component.literal("[WE] " + e.getMessage()));
+            context.getSource().sendFeedback(ModText.line("WE", e.getMessage()));
             return 0;
         }
     }
@@ -637,7 +651,7 @@ public final class WorldEditClientCommands {
             return showStackUsage(context);
         }
         if (count < 1) {
-            context.getSource().sendFeedback(Component.literal("[WE] Count must be >= 1."));
+            context.getSource().sendFeedback(ModText.line("WE", "Count must be >= 1."));
             return 0;
         }
 
@@ -650,14 +664,14 @@ public final class WorldEditClientCommands {
         }
         Direction direction = resolveDirection(client.player, directionToken);
         if (direction == null) {
-            context.getSource().sendFeedback(Component.literal("[WE] Unknown direction."));
+            context.getSource().sendFeedback(ModText.line("WE", "Unknown direction."));
             return 0;
         }
 
         boolean masked = hasMaskedFlag(tokens, optionStart);
         String invalidStackOption = firstNonMaskedFlag(tokens, optionStart);
         if (invalidStackOption != null) {
-            context.getSource().sendFeedback(Component.literal("[WE] Unknown stack option: " + invalidStackOption));
+            context.getSource().sendFeedback(ModText.line("WE", "Unknown stack option: " + invalidStackOption));
             return 0;
         }
 
@@ -692,7 +706,7 @@ public final class WorldEditClientCommands {
             return showMoveUsage(context);
         }
         if (distance == 0) {
-            context.getSource().sendFeedback(Component.literal("[WE] Distance must not be 0."));
+            context.getSource().sendFeedback(ModText.line("WE", "Distance must not be 0."));
             return 0;
         }
 
@@ -705,14 +719,14 @@ public final class WorldEditClientCommands {
         }
         Direction direction = resolveDirection(client.player, directionToken);
         if (direction == null) {
-            context.getSource().sendFeedback(Component.literal("[WE] Unknown direction."));
+            context.getSource().sendFeedback(ModText.line("WE", "Unknown direction."));
             return 0;
         }
 
         boolean masked = hasMaskedFlag(tokens, optionStart);
         String invalidMoveOption = firstNonMaskedFlag(tokens, optionStart);
         if (invalidMoveOption != null) {
-            context.getSource().sendFeedback(Component.literal("[WE] Unknown move option: " + invalidMoveOption));
+            context.getSource().sendFeedback(ModText.line("WE", "Unknown move option: " + invalidMoveOption));
             return 0;
         }
 
@@ -736,7 +750,7 @@ public final class WorldEditClientCommands {
 
     private static int handleUndo(CommandContext<ClientCommandSource> context) {
         if (!supportsServerBackedWorldEdit(context.getSource().getClient())) {
-            context.getSource().sendFeedback(Component.literal("[WE] Server-side WorldEdit support is not available on this server."));
+            context.getSource().sendFeedback(ModText.line("WE", "Server-side WorldEdit support is not available on this server."));
             return 0;
         }
 
@@ -756,7 +770,7 @@ public final class WorldEditClientCommands {
 
     private static int handleRedo(CommandContext<ClientCommandSource> context) {
         if (!supportsServerBackedWorldEdit(context.getSource().getClient())) {
-            context.getSource().sendFeedback(Component.literal("[WE] Server-side WorldEdit support is not available on this server."));
+            context.getSource().sendFeedback(ModText.line("WE", "Server-side WorldEdit support is not available on this server."));
             return 0;
         }
 
@@ -870,14 +884,14 @@ public final class WorldEditClientCommands {
 
         if ("hand".equalsIgnoreCase(wandValue)) {
             if (client.player == null || client.player.getMainHandItem().isEmpty()) {
-                context.getSource().sendFeedback(Component.literal("[WE] Hold an item in your main hand first."));
+                context.getSource().sendFeedback(ModText.line("WE", "Hold an item in your main hand first."));
                 return 0;
             }
             wandValue = BuiltInRegistries.ITEM.getKey(client.player.getMainHandItem().getItem()).toString();
         }
 
         if (!DebugDrawManager.setSelectionWandItem(wandValue)) {
-            context.getSource().sendFeedback(Component.literal("[WE] Invalid wand item: " + rawArgs));
+            context.getSource().sendFeedback(ModText.line("WE", "Invalid wand item: " + rawArgs));
             return 0;
         }
 
@@ -885,11 +899,11 @@ public final class WorldEditClientCommands {
         DebugDrawManager.setSelectionUseAnyClick(false);
 
         boolean given = giveSelectionWand(client);
-        context.getSource().sendFeedback(Component.literal("[WE] Selection wand enabled with " + DebugDrawManager.getSelectionWandItemId() + "."));
+        context.getSource().sendFeedback(ModText.line("WE", "Selection wand enabled with " + DebugDrawManager.getSelectionWandItemId() + "."));
         if (given) {
-            context.getSource().sendFeedback(Component.literal("[WE] Placed the wand into your selected hotbar slot."));
+            context.getSource().sendFeedback(ModText.line("WE", "Placed the wand into your selected hotbar slot."));
         } else {
-            context.getSource().sendFeedback(Component.literal("[WE] Hold " + DebugDrawManager.getSelectionWandItemId() + " to use the wand mode."));
+            context.getSource().sendFeedback(ModText.line("WE", "Hold " + DebugDrawManager.getSelectionWandItemId() + " to use the wand mode."));
         }
         return 1;
     }
@@ -903,53 +917,49 @@ public final class WorldEditClientCommands {
         String[] tokens = tokenize(rawArgs);
         if (tokens.length == 0 || "look".equalsIgnoreCase(tokens[0])) {
             boolean ok = DebugDrawManager.pickSelectionPos(pos2);
-            context.getSource().sendFeedback(Component.literal(ok
-                    ? "[WE] Set " + (pos2 ? "pos2" : "pos1") + " from crosshair."
-                    : "[WE] No block under crosshair."));
+            context.getSource().sendFeedback(ModText.line("WE", ok
+                    ? DebugDrawManager.lastSelectionMessage() + "."
+                    : "No block under crosshair."));
             return ok ? 1 : 0;
         }
 
+        BlockPos pos;
         if ("here".equalsIgnoreCase(tokens[0])) {
-            BlockPos pos = client.player.blockPosition();
-            DebugDrawManager.setSelectionPos(pos2, pos);
-            context.getSource().sendFeedback(Component.literal("[WE] Set " + (pos2 ? "pos2" : "pos1") + " to " + pos.toShortString() + "."));
-            return 1;
-        }
-
-        if (tokens.length < 3) {
-            context.getSource().sendFeedback(Component.literal("[WE] Usage: //" + (pos2 ? "pos2" : "pos1") + " [look|here|<x> <y> <z>]"));
+            pos = client.player.blockPosition();
+        } else if (tokens.length < 3) {
+            context.getSource().sendFeedback(ModText.line("WE", "Usage: //" + (pos2 ? "pos2" : "pos1") + " [look|here|<x> <y> <z>]"));
             return 0;
+        } else {
+            try {
+                pos = new BlockPos(
+                        (int) Math.floor(parseCoord(tokens[0], client.player.getX())),
+                        (int) Math.floor(parseCoord(tokens[1], client.player.getY())),
+                        (int) Math.floor(parseCoord(tokens[2], client.player.getZ()))
+                );
+            } catch (RuntimeException e) {
+                context.getSource().sendFeedback(ModText.line("WE", "Invalid coordinates: " + e.getMessage()));
+                return 0;
+            }
         }
-
-        try {
-            BlockPos pos = new BlockPos(
-                    (int) Math.floor(parseCoord(tokens[0], client.player.getX())),
-                    (int) Math.floor(parseCoord(tokens[1], client.player.getY())),
-                    (int) Math.floor(parseCoord(tokens[2], client.player.getZ()))
-            );
-            DebugDrawManager.setSelectionPos(pos2, pos);
-            context.getSource().sendFeedback(Component.literal("[WE] Set " + (pos2 ? "pos2" : "pos1") + " to " + pos.toShortString() + "."));
-            return 1;
-        } catch (RuntimeException e) {
-            context.getSource().sendFeedback(Component.literal("[WE] Invalid coordinates: " + e.getMessage()));
-            return 0;
-        }
+        DebugDrawManager.setSelectionPos(pos2, pos);
+        context.getSource().sendFeedback(ModText.line("WE", DebugDrawManager.lastSelectionMessage() + "."));
+        return 1;
     }
 
     private static int clearSelection(CommandContext<ClientCommandSource> context) {
         DebugDrawManager.clearSelectionPositions();
-        context.getSource().sendFeedback(Component.literal("[WE] Selection cleared."));
+        context.getSource().sendFeedback(ModText.line("WE", "Selection cleared."));
         return 1;
     }
 
     private static int showSelectionSize(CommandContext<ClientCommandSource> context) {
         WorldEditSelection selection = WorldEditSelection.fromDebugDrawSelection();
         if (selection == null) {
-            context.getSource().sendFeedback(Component.literal("[WE] Selection: " + DebugDrawManager.selectionStatus()));
+            context.getSource().sendFeedback(ModText.line("WE", "Selection: " + DebugDrawManager.selectionStatus()));
             return 1;
         }
 
-        context.getSource().sendFeedback(Component.literal("[WE] Selection: " + DebugDrawManager.selectionStatus()));
+        context.getSource().sendFeedback(ModText.line("WE", "Selection: " + DebugDrawManager.selectionStatus()));
         sendSelectionSize(context.getSource(), selection);
         return 1;
     }
@@ -957,7 +967,7 @@ public final class WorldEditClientCommands {
     private static WorldEditSelection requireSelection(CommandContext<ClientCommandSource> context) {
         WorldEditSelection selection = WorldEditSelection.fromDebugDrawSelection();
         if (selection == null) {
-            context.getSource().sendFeedback(Component.literal("[WE] Set pos1 and pos2 first with //pos1 and //pos2 or /draw select."));
+            context.getSource().sendFeedback(ModText.line("WE", "Set pos1 and pos2 first with //pos1 and //pos2 or /draw select."));
             return null;
         }
         return selection;
@@ -966,9 +976,10 @@ public final class WorldEditClientCommands {
     private static int applySelectionUpdate(CommandContext<ClientCommandSource> context,
                                             String action,
                                             WorldEditSelection selection) {
-        DebugDrawManager.setSelectionPos(false, selection.min());
-        DebugDrawManager.setSelectionPos(true, selection.max());
-        context.getSource().sendFeedback(Component.literal("[WE] " + action + " selection to "
+        if (!DebugDrawManager.setSelectionBounds(selection.min(), selection.max())) {
+            context.getSource().sendFeedback(ModText.line("WE", "This selection type cannot take that size; it is a cuboid now."));
+        }
+        context.getSource().sendFeedback(ModText.line("WE", action + " selection to "
                 + selection.min().toShortString() + " -> " + selection.max().toShortString() + "."));
         sendSelectionSize(context.getSource(), selection);
         return 1;
@@ -980,12 +991,20 @@ public final class WorldEditClientCommands {
                                   WorldEditSyncPayloads.EditRequestPayload payload) {
         Minecraft client = context.getSource().getClient();
         if (!supportsServerBackedWorldEdit(client)) {
-            context.getSource().sendFeedback(Component.literal("[WE] Server-side WorldEdit support is not available on this server."));
+            context.getSource().sendFeedback(ModText.line("WE", "Server-side WorldEdit support is not available on this server."));
+            return 0;
+        }
+
+        // Older servers do not know point shapes and would edit the whole bounding box instead.
+        if (payload.selectionShape().indexOf(':') >= 0
+                && !ClientPlayNetworking.canSend(SchematicPayloads.PastePartPayload.ID)) {
+            context.getSource().sendFeedback(ModText.line("WE",
+                    "Cannot edit a poly or convex selection: the server needs M0 Dev Tools 2.3.0 or newer."));
             return 0;
         }
 
         ClientPlayNetworking.send(payload);
-        context.getSource().sendFeedback(Component.literal("[WE] Sent " + label + " for "
+        context.getSource().sendFeedback(ModText.line("WE", "Sent " + label + " for "
                 + selection.sizeX() + "x" + selection.sizeY() + "x" + selection.sizeZ()
                 + " (" + selection.volume() + " blocks)."));
         return 1;
@@ -996,12 +1015,12 @@ public final class WorldEditClientCommands {
                                            WorldEditSyncPayloads.EditRequestPayload payload) {
         Minecraft client = context.getSource().getClient();
         if (!supportsServerBackedWorldEdit(client)) {
-            context.getSource().sendFeedback(Component.literal("[WE] Server-side WorldEdit support is not available on this server."));
+            context.getSource().sendFeedback(ModText.line("WE", "Server-side WorldEdit support is not available on this server."));
             return 0;
         }
 
         ClientPlayNetworking.send(payload);
-        context.getSource().sendFeedback(Component.literal("[WE] Sent " + label + " at " + payload.min().toShortString() + "."));
+        context.getSource().sendFeedback(ModText.line("WE", "Sent " + label + " at " + payload.min().toShortString() + "."));
         return 1;
     }
 
@@ -1199,17 +1218,24 @@ public final class WorldEditClientCommands {
     }
 
     private static void sendSelectionSize(ClientCommandSource source, WorldEditSelection selection) {
-        source.sendFeedback(Component.literal("[WE] Size: " + selection.sizeX() + " x " + selection.sizeY() + " x " + selection.sizeZ()
+        source.sendFeedback(ModText.line("WE", "Size: " + selection.sizeX() + " x " + selection.sizeY() + " x " + selection.sizeZ()
                 + " (" + selection.volume() + " blocks)"));
     }
 
     private static String currentSelectionShapeName() {
-        return switch (DebugDrawManager.getSelectionShape()) {
-            case CIRCLE -> WorldEditRegionShape.CIRCLE.name();
-            case CYLINDER -> WorldEditRegionShape.CYLINDER.name();
-            case SPHERE -> WorldEditRegionShape.SPHERE.name();
-            case BOX -> WorldEditRegionShape.BOX.name();
-        };
+        return DebugDrawManager.getSelectionShapeSpec();
+    }
+
+    private static int selectType(CommandContext<ClientCommandSource> context, RegionSelection.Mode mode) {
+        DebugDrawManager.setSelectionMode(mode);
+        context.getSource().sendFeedback(ModText.line("WE", "Selection type " + mode.id() + ". " + mode.help()));
+        return 1;
+    }
+
+    private static int openSelectionStyle(CommandContext<ClientCommandSource> context) {
+        Minecraft client = context.getSource().getClient();
+        client.execute(() -> client.gui.setScreen(DebugDrawScreen.selection(client.gui.screen())));
+        return 1;
     }
 
     private static BlockPos resolvePlacementAnchor(Minecraft client) {
@@ -1365,7 +1391,7 @@ public final class WorldEditClientCommands {
 
         Direction direction = resolveDirection(client.player, tokens[tokenIndex]);
         if (direction == null) {
-            context.getSource().sendFeedback(Component.literal("[WE] Unknown direction."));
+            context.getSource().sendFeedback(ModText.line("WE", "Unknown direction."));
         }
         return direction;
     }
@@ -1382,7 +1408,7 @@ public final class WorldEditClientCommands {
                 case "-h" -> onlyHorizontal = true;
                 case "-v" -> onlyVertical = true;
                 default -> {
-                    context.getSource().sendFeedback(Component.literal("[WE] Unknown " + label + " option: " + tokens[i]));
+                    context.getSource().sendFeedback(ModText.line("WE", "Unknown " + label + " option: " + tokens[i]));
                     return null;
                 }
             }
@@ -1414,7 +1440,7 @@ public final class WorldEditClientCommands {
         return List.of("north", "south", "east", "west", "up", "down", "forward", "back", "left", "right", "-a");
     }
 
-    private static boolean canUseEditCommands(ClientCommandSource source) {
+    static boolean canUseEditCommands(ClientCommandSource source) {
         return isClientWorldEditActive(source.getClient());
     }
 

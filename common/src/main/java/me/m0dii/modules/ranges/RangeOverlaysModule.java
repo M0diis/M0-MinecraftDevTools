@@ -1,5 +1,10 @@
 package me.m0dii.modules.ranges;
 
+import net.minecraft.world.level.block.entity.SpawnerBlockEntity;
+import net.minecraft.client.Camera;
+import me.m0dii.render.WorldText;
+import me.m0dii.mixin.BaseSpawnerAccessor;
+import me.m0dii.utils.ModText;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
@@ -31,9 +36,9 @@ import org.jetbrains.annotations.Nullable;
 import java.util.*;
 
 /**
- * Range overlays: beacon and conduit reach, the spawn chunk area, the random-tick distance and the mob
- * spawn/despawn spheres. The sphere and random-tick rings follow you, or a point pinned with {@code /ranges pin}
- * (your AFK spot).
+ * Range overlays: beacon and conduit reach, spawner activation, the spawn chunk area, the random-tick distance and
+ * the natural mob spawn/despawn spheres. The spheres and random-tick ring follow you, or a point pinned with
+ * {@code /ranges pin} (your AFK spot). Vanilla measures all of these from the player's feet.
  */
 public class RangeOverlaysModule extends Module implements PersistentSettings {
     public static final RangeOverlaysModule INSTANCE = new RangeOverlaysModule();
@@ -43,7 +48,8 @@ public class RangeOverlaysModule extends Module implements PersistentSettings {
         CONDUITS("conduits", "Conduit ranges"),
         SPAWN_CHUNKS("spawnchunks", "Spawn chunks"),
         RANDOM_TICK("randomtick", "Random tick range (128)"),
-        SPAWN_SPHERES("spawnspheres", "Mob spawn spheres (24/32/128)");
+        SPAWN_SPHERES("spawnspheres", "Mob spawn spheres (24/32/128)"),
+        SPAWNERS("spawners", "Spawner activation range");
 
         final String id;
         final String label;
@@ -57,12 +63,16 @@ public class RangeOverlaysModule extends Module implements PersistentSettings {
     private record Found(BlockPos pos, int range, String label) {
     }
 
+    private record Spawner(BlockPos pos, int playerRange, int spawnRange) {
+    }
+
     private static final int SCAN_CHUNK_RADIUS = 10;
     private static final int SCAN_INTERVAL_TICKS = 40;
 
     private final Map<Layer, Boolean> layers = new LinkedHashMap<>();
     private final List<Found> beacons = new ArrayList<>();
     private final List<Found> conduits = new ArrayList<>();
+    private final List<Spawner> spawners = new ArrayList<>();
     private @Nullable Vec3 pinned;
     private int spawnChunkRadius = 2;
     private int scanTicker;
@@ -70,7 +80,8 @@ public class RangeOverlaysModule extends Module implements PersistentSettings {
     private RangeOverlaysModule() {
         super("range_overlays", "Range Overlays", false);
         for (Layer layer : Layer.values()) {
-            layers.put(layer, layer == Layer.BEACONS || layer == Layer.CONDUITS || layer == Layer.SPAWN_SPHERES);
+            layers.put(layer, layer == Layer.BEACONS || layer == Layer.CONDUITS || layer == Layer.SPAWN_SPHERES
+                    || layer == Layer.SPAWNERS);
         }
     }
 
@@ -80,6 +91,7 @@ public class RangeOverlaysModule extends Module implements PersistentSettings {
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             beacons.clear();
             conduits.clear();
+            spawners.clear();
             pinned = null;
         });
         OverlayRenderEvents.AFTER_ENTITIES.register(context -> {
@@ -93,7 +105,9 @@ public class RangeOverlaysModule extends Module implements PersistentSettings {
             if (consumers == null || context.gameRenderer() == null) {
                 return;
             }
-            render(consumers.getBuffer(RenderTypes.LINES), context.gameRenderer().mainCamera().position());
+            Camera camera = context.gameRenderer().mainCamera();
+            render(consumers.getBuffer(RenderTypes.LINES), camera.position());
+            renderLabels(consumers, camera);
         });
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
             var root = ClientCommands.literal("ranges").executes(ctx -> reply(ctx.getSource(), status()));
@@ -127,7 +141,7 @@ public class RangeOverlaysModule extends Module implements PersistentSettings {
     }
 
     private static int reply(ClientCommandSource source, String text) {
-        source.sendFeedback(Component.literal("[Ranges] " + text));
+        source.sendFeedback(ModText.line("Ranges", text));
         return 1;
     }
 
@@ -145,7 +159,8 @@ public class RangeOverlaysModule extends Module implements PersistentSettings {
         for (Layer layer : Layer.values()) {
             out.append(" ").append(layer.id).append('=').append(layers.get(layer) ? "on" : "off");
         }
-        out.append(". Found ").append(beacons.size()).append(" beacon(s), ").append(conduits.size()).append(" conduit(s).");
+        out.append(". Found ").append(beacons.size()).append(" beacon(s), ").append(conduits.size())
+                .append(" conduit(s), ").append(spawners.size()).append(" spawner(s).");
         return out.toString();
     }
 
@@ -161,7 +176,8 @@ public class RangeOverlaysModule extends Module implements PersistentSettings {
         scanTicker = 1;
         beacons.clear();
         conduits.clear();
-        if (!layers.get(Layer.BEACONS) && !layers.get(Layer.CONDUITS)) {
+        spawners.clear();
+        if (!layers.get(Layer.BEACONS) && !layers.get(Layer.CONDUITS) && !layers.get(Layer.SPAWNERS)) {
             return;
         }
         ClientLevel level = client.level;
@@ -177,6 +193,10 @@ public class RangeOverlaysModule extends Module implements PersistentSettings {
                         addBeacon(level, blockEntity.getBlockPos());
                     } else if (blockEntity instanceof ConduitBlockEntity && layers.get(Layer.CONDUITS)) {
                         addConduit(level, blockEntity.getBlockPos());
+                    } else if (blockEntity instanceof SpawnerBlockEntity spawner && layers.get(Layer.SPAWNERS)) {
+                        BaseSpawnerAccessor ranges = (BaseSpawnerAccessor) spawner.getSpawner();
+                        spawners.add(new Spawner(blockEntity.getBlockPos(), ranges.m0dev$requiredPlayerRange(),
+                                ranges.m0dev$spawnRange()));
                     }
                 }
             }
@@ -214,7 +234,7 @@ public class RangeOverlaysModule extends Module implements PersistentSettings {
         if (client.player == null || client.level == null) {
             return;
         }
-        double eyeY = client.player.getY();
+        double feetY = client.player.getY();
         int minY = client.level.getMinY();
         int maxY = client.level.getMaxY() + 1;
 
@@ -229,7 +249,7 @@ public class RangeOverlaysModule extends Module implements PersistentSettings {
                 double y1 = Math.max(minY, p.getY() - r);
                 double y2 = maxY;
                 verticalCorners(lines, camera, x1, z1, x2, z2, y1, y2, 1.0f, 0.85f, 0.2f);
-                rectangle(lines, camera, x1, z1, x2, z2, Math.clamp(eyeY, y1, y2), 1.0f, 0.85f, 0.2f);
+                rectangle(lines, camera, x1, z1, x2, z2, Math.clamp(feetY, y1, y2), 1.0f, 0.85f, 0.2f);
             }
         }
         if (layers.get(Layer.CONDUITS)) {
@@ -248,7 +268,12 @@ public class RangeOverlaysModule extends Module implements PersistentSettings {
                 double x2 = (cx + spawnChunkRadius + 1) * 16.0;
                 double z2 = (cz + spawnChunkRadius + 1) * 16.0;
                 verticalCorners(lines, camera, x1, z1, x2, z2, minY, maxY, 0.4f, 1.0f, 0.4f);
-                rectangle(lines, camera, x1, z1, x2, z2, eyeY, 0.4f, 1.0f, 0.4f);
+                rectangle(lines, camera, x1, z1, x2, z2, feetY, 0.4f, 1.0f, 0.4f);
+            }
+        }
+        if (layers.get(Layer.SPAWNERS)) {
+            for (Spawner spawner : spawners) {
+                renderSpawner(lines, camera, client.level, spawner);
             }
         }
         Vec3 anchor = pinned != null ? pinned : client.player.position();
@@ -256,15 +281,77 @@ public class RangeOverlaysModule extends Module implements PersistentSettings {
             ring(lines, camera, anchor.x, anchor.y + 0.05, anchor.z, RangeMath.INSTANT_DESPAWN_DISTANCE, 0.8f, 0.5f, 1.0f);
         }
         if (layers.get(Layer.SPAWN_SPHERES)) {
-            Vec3 eye = pinned != null ? pinned.add(0, client.player.getEyeHeight(), 0) : client.player.getEyePosition();
-            sphere(lines, camera, eye, RangeMath.SPAWN_MIN_DISTANCE, 0.3f, 1.0f, 0.3f);
-            sphere(lines, camera, eye, RangeMath.RANDOM_DESPAWN_DISTANCE, 1.0f, 0.75f, 0.2f);
-            sphere(lines, camera, eye, RangeMath.INSTANT_DESPAWN_DISTANCE, 1.0f, 0.3f, 0.3f);
+            sphere(lines, camera, anchor, RangeMath.SPAWN_MIN_DISTANCE, 0.3f, 1.0f, 0.3f);
+            sphere(lines, camera, anchor, RangeMath.RANDOM_DESPAWN_DISTANCE, 1.0f, 0.75f, 0.2f);
+            sphere(lines, camera, anchor, RangeMath.INSTANT_DESPAWN_DISTANCE, 1.0f, 0.3f, 0.3f);
             if (pinned != null) {
                 DrawUtil.drawOutlinedBoxSafe(lines, pinned.x - 0.3 - camera.x, pinned.y - camera.y, pinned.z - 0.3 - camera.z,
                         pinned.x + 0.3 - camera.x, pinned.y + 1.8 - camera.y, pinned.z + 0.3 - camera.z, 1f, 1f, 1f, 0.9f, 2f);
             }
         }
+    }
+
+    /** Whether a player stands close enough, as the spawner itself checks it. Spectators do not count. */
+    private static boolean isActive(ClientLevel level, Spawner spawner) {
+        BlockPos pos = spawner.pos();
+        return level.hasNearbyAlivePlayer(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, spawner.playerRange());
+    }
+
+    /** The activation sphere, green while active, and the box mobs appear in. */
+    private static void renderSpawner(VertexConsumer lines, Vec3 camera, ClientLevel level, Spawner spawner) {
+        Vec3 centre = Vec3.atCenterOf(spawner.pos());
+        if (isActive(level, spawner)) {
+            sphere(lines, camera, centre, spawner.playerRange(), 0.35f, 1.0f, 0.55f);
+        } else {
+            sphere(lines, camera, centre, spawner.playerRange(), 0.75f, 0.75f, 0.8f);
+        }
+        BlockPos pos = spawner.pos();
+        double reach = spawner.spawnRange();
+        DrawUtil.drawOutlinedBoxSafe(lines,
+                pos.getX() + 0.5 - reach - camera.x, pos.getY() - 1 - camera.y, pos.getZ() + 0.5 - reach - camera.z,
+                pos.getX() + 0.5 + reach - camera.x, pos.getY() + 2 - camera.y, pos.getZ() + 0.5 + reach - camera.z,
+                0.8f, 0.5f, 1.0f, 0.7f, 1.5f);
+    }
+
+    /** Says what each sphere means, where the player looks. */
+    private void renderLabels(OverlayBufferSource consumers, Camera camera) {
+        Minecraft client = getClient();
+        if (client.player == null || client.level == null) {
+            return;
+        }
+        if (layers.get(Layer.SPAWNERS)) {
+            for (Spawner spawner : spawners) {
+                Vec3 centre = Vec3.atCenterOf(spawner.pos());
+                if (client.player.position().distanceTo(centre) > spawner.playerRange() * 3.0) {
+                    continue;
+                }
+                boolean active = isActive(client.level, spawner);
+                String distance = client.player.isSpectator() ? "spectators do not count"
+                        : String.format(Locale.ROOT, "you: %.1f / %d", client.player.position().distanceTo(centre),
+                        spawner.playerRange());
+                WorldText.draw(consumers, camera, centre.add(0, 1.4, 0), List.of(
+                        new WorldText.Line(active ? "Spawner active" : "Spawner idle",
+                                active ? ModText.SUCCESS : ModText.MUTED),
+                        new WorldText.Line(distance, ModText.TEXT)));
+            }
+        }
+        if (layers.get(Layer.SPAWN_SPHERES)) {
+            Vec3 anchor = pinned != null ? pinned : client.player.position();
+            double yaw = Math.toRadians(camera.yRot());
+            Vec3 ahead = new Vec3(-Math.sin(yaw), 0, Math.cos(yaw));
+            sphereLabel(consumers, camera, anchor, ahead, RangeMath.SPAWN_MIN_DISTANCE,
+                    "24: no natural spawns inside", ModText.SUCCESS);
+            sphereLabel(consumers, camera, anchor, ahead, RangeMath.RANDOM_DESPAWN_DISTANCE,
+                    "32: random despawns beyond", ModText.ARGUMENT);
+            sphereLabel(consumers, camera, anchor, ahead, RangeMath.INSTANT_DESPAWN_DISTANCE,
+                    "128: instant despawn beyond", ModText.DANGER);
+        }
+    }
+
+    private static void sphereLabel(OverlayBufferSource consumers, Camera camera, Vec3 anchor, Vec3 ahead, int radius,
+                                    String text, int color) {
+        WorldText.draw(consumers, camera, anchor.add(ahead.scale(radius)).add(0, 0.6, 0),
+                List.of(new WorldText.Line(text, color)));
     }
 
     private static void verticalCorners(VertexConsumer lines, Vec3 cam, double x1, double z1, double x2, double z2,

@@ -19,6 +19,7 @@ class WorldEditCommandDetectionTest {
         root.addChild(LiteralArgumentBuilder.literal("/pos1").build());
         root.addChild(LiteralArgumentBuilder.literal("/copy").build());
         root.addChild(LiteralArgumentBuilder.literal("/paste").build());
+        root.addChild(LiteralArgumentBuilder.literal("/schem").build());
 
         assertTrue(WorldEditClientCommands.hasNativeWorldEditCommandSignature(root));
     }
@@ -44,6 +45,7 @@ class WorldEditCommandDetectionTest {
     @Test
     void doesNotMistakeTheModsOwnCommandsForWorldEdit() {
         WorldEditClientCommands.register();
+        WorldEditClipboardCommands.register();
         CommandDispatcher<ClientCommandSource> merged = new CommandDispatcher<>();
         ClientCommandRegistrationCallback.EVENT.listeners().forEach(listener -> listener.register(merged, null));
 

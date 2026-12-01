@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.function.BiFunction;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 /**
@@ -69,6 +70,26 @@ public final class MapStorage {
 
     public @Nullable MapDetail loadedDetail(Key key, int regionX, int regionZ) {
         return details.entries.get(new RegionId(key, regionX, regionZ));
+    }
+
+    /**
+     * Reads a saved region without keeping it in memory. The result, or {@code null} when it could not be read, is
+     * passed on from {@link #applyLoaded()}.
+     */
+    void readRegion(Key key, int regionX, int regionZ, Consumer<@Nullable MapRegion> result) {
+        Path file = regionFile(key, regionX, regionZ);
+        disk.execute(() -> {
+            MapRegion region = new MapRegion(regionX, regionZ);
+            try {
+                region.read(file);
+                region.markReady();
+            } catch (IOException e) {
+                M0DevTools.LOGGER.warn("Could not read map data {}: {}", file, e.getMessage());
+                region = null;
+            }
+            MapRegion read = region;
+            loaded.add(() -> result.accept(read));
+        });
     }
 
     public void applyLoaded() {

@@ -1,5 +1,6 @@
 package me.m0dii.modules.worldedit;
 
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 
@@ -15,6 +16,12 @@ final class WorldEditRegionMask {
     private final double radiusX;
     private final double radiusY;
     private final double radiusZ;
+    /** The test for shapes made of points; null for the others. */
+    private final PointTest points;
+
+    private interface PointTest {
+        boolean contains(int x, int y, int z);
+    }
 
     private WorldEditRegionMask(WorldEditSelection bounds,
                                 WorldEditRegionShape shape,
@@ -25,6 +32,20 @@ final class WorldEditRegionMask {
                                 double radiusX,
                                 double radiusY,
                                 double radiusZ) {
+        this(bounds, shape, circleNormalAxis, centerX, centerY, centerZ, radiusX, radiusY, radiusZ, null);
+    }
+
+    private WorldEditRegionMask(WorldEditSelection bounds,
+                                WorldEditRegionShape shape,
+                                Direction.Axis circleNormalAxis,
+                                double centerX,
+                                double centerY,
+                                double centerZ,
+                                double radiusX,
+                                double radiusY,
+                                double radiusZ,
+                                PointTest points) {
+        this.points = points;
         this.bounds = bounds;
         this.shape = shape;
         this.circleNormalAxis = circleNormalAxis;
@@ -45,6 +66,34 @@ final class WorldEditRegionMask {
         double radiusZ = axisRadius(selection.sizeZ());
         Direction.Axis normalAxis = shape == WorldEditRegionShape.CIRCLE ? smallestAxis(selection) : null;
         return new WorldEditRegionMask(selection, shape, normalAxis, centerX, centerY, centerZ, radiusX, radiusY, radiusZ);
+    }
+
+    /**
+     * The mask for a shape as the client sends it: a shape name, followed by {@code :points} for polygons and convex
+     * solids.
+     */
+    static WorldEditRegionMask fromSelection(WorldEditSelection selection, String spec) {
+        WorldEditRegionShape shape = WorldEditRegionShape.fromName(spec);
+        if (shape != WorldEditRegionShape.POLY && shape != WorldEditRegionShape.CONVEX) {
+            return fromSelection(selection, shape);
+        }
+        List<BlockPos> corners = RegionPoints.parse(spec.substring(spec.indexOf(':') + 1));
+        PointTest test;
+        if (shape == WorldEditRegionShape.POLY) {
+            if (corners.size() < 3) {
+                throw new IllegalArgumentException("A polygon selection needs at least 3 points.");
+            }
+            test = (x, y, z) -> RegionPoints.insidePolygon(corners, x, z);
+        } else {
+            List<RegionPoints.Face> faces = RegionPoints.hull(corners);
+            if (faces.isEmpty()) {
+                throw new IllegalArgumentException("A convex selection needs 4 or more points that are not flat.");
+            }
+            test = (x, y, z) -> RegionPoints.insideHull(faces, x, y, z);
+        }
+        WorldEditRegionMask box = fromSelection(selection, WorldEditRegionShape.BOX);
+        return new WorldEditRegionMask(selection, shape, null, box.centerX, box.centerY, box.centerZ, box.radiusX,
+                box.radiusY, box.radiusZ, test);
     }
 
     static WorldEditRegionMask cylinder(BlockPos anchor, double radiusX, double radiusZ, int height) {
@@ -111,7 +160,8 @@ final class WorldEditRegionMask {
                 this.centerZ + dz,
                 this.radiusX,
                 this.radiusY,
-                this.radiusZ
+                this.radiusZ,
+                this.points == null ? null : (x, y, z) -> this.points.contains(x - dx, y - dy, z - dz)
         );
     }
 
@@ -174,6 +224,7 @@ final class WorldEditRegionMask {
 
         return switch (this.shape) {
             case BOX -> true;
+            case POLY, CONVEX -> this.points.contains(x, y, z);
             case CYLINDER -> insideEllipse(sampleX, sampleZ, this.centerX, this.centerZ, this.radiusX, this.radiusZ);
             case SPHERE -> insideEllipsoid(sampleX, sampleY, sampleZ, this.centerX, this.centerY, this.centerZ, this.radiusX, this.radiusY, this.radiusZ);
             case CIRCLE -> switch (this.circleNormalAxis) {

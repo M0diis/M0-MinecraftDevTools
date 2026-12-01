@@ -27,7 +27,7 @@ import static me.m0dii.modules.scripting.ide.ScriptNames.*;
 import static me.m0dii.modules.scripting.ide.ScriptText.*;
 import static me.m0dii.modules.scripting.ide.ScriptValidation.*;
 
-public class ScriptEditorScreen extends Screen implements ThemedScreen {
+public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii.gui.theme.MinGuiSize {
     /** Editor-only colours derived from the theme accent (selection and the current line). */
     private static final int SELECTION = 0x664C8BF5;
     private static final int CURRENT_LINE = 0x144C8BF5;
@@ -191,6 +191,17 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
         super(Component.literal("Scripting"));
         this.parent = parent;
         this.initialScript = scriptName;
+    }
+
+    /** Laid out for this much room; the GUI scale drops on a small window to give it. */
+    @Override
+    public int minGuiWidth() {
+        return 640;
+    }
+
+    @Override
+    public int minGuiHeight() {
+        return 360;
     }
 
     @Override

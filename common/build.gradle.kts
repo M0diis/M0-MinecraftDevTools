@@ -13,7 +13,6 @@ neoForge {
 dependencies {
     compileOnly("net.fabricmc:sponge-mixin:${property("mixin_version")}")
     compileOnly("io.github.llamalad7:mixinextras-common:${property("mixinextras_version")}")
-    compileOnly("maven.modrinth:midnightlib:${property("midnightlib_version")}-neoforge")
 
     testImplementation(platform("org.junit:junit-bom:5.12.2"))
     testImplementation("org.junit.jupiter:junit-jupiter")

@@ -1,5 +1,6 @@
 package me.m0dii.modules.chestfinder;
 
+import me.m0dii.utils.ModText;
 import com.mojang.blaze3d.platform.InputConstants;
 import me.m0dii.gui.theme.Theme;
 import me.m0dii.gui.theme.ThemeDraw;
@@ -133,7 +134,7 @@ public class ChestFinderScreen extends Screen implements ThemedScreen {
         ChestFinderModule.INSTANCE.highlightContainer(match.entry().pos);
         BlockPos pos = BlockPos.of(match.entry().pos);
         if (this.minecraft != null && this.minecraft.player != null) {
-            this.minecraft.player.sendSystemMessage(Component.literal("[Find] Highlighted " + match.entry().title
+            this.minecraft.player.sendSystemMessage(ModText.line("Find", "Highlighted " + match.entry().title
                     + " at " + pos.getX() + " " + pos.getY() + " " + pos.getZ() + " — follow the gold outline."));
         }
         this.onClose();
@@ -463,7 +464,7 @@ public class ChestFinderScreen extends Screen implements ThemedScreen {
         if ((input.input() == InputConstants.KEY_RETURN || input.input() == InputConstants.KEY_NUMPADENTER) && !totals.isEmpty()) {
             List<String> lines = ChestFinderModule.INSTANCE.find(searchBox.getValue().isBlank() ? totals.getFirst().itemId() : searchBox.getValue());
             if (this.minecraft != null && this.minecraft.player != null) {
-                lines.forEach(line -> this.minecraft.player.sendSystemMessage(Component.literal("[Find] " + line)));
+                lines.forEach(line -> this.minecraft.player.sendSystemMessage(ModText.line("Find", line)));
             }
             this.onClose();
             return true;
@@ -475,7 +476,7 @@ public class ChestFinderScreen extends Screen implements ThemedScreen {
         List<String> lines = ChestFinderModule.INSTANCE.find(query);
         if (this.minecraft != null && this.minecraft.player != null) {
             for (String line : lines) {
-                this.minecraft.player.sendSystemMessage(Component.literal("[Find] " + line));
+                this.minecraft.player.sendSystemMessage(ModText.line("Find", line));
             }
         }
     }

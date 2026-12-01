@@ -1,5 +1,6 @@
 package me.m0dii.modules.debugviews;
 
+import me.m0dii.utils.ModText;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -142,7 +143,7 @@ public class DebugViewsModule extends Module implements PersistentSettings {
     }
 
     private static int reply(ClientCommandSource source, String text) {
-        source.sendFeedback(Component.literal("[DebugView] " + text));
+        source.sendFeedback(ModText.line("DebugView", text));
         return 1;
     }
 

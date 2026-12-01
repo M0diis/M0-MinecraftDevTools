@@ -1,7 +1,6 @@
 package me.m0dii;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import eu.midnightdust.lib.config.MidnightConfig;
 import me.m0dii.modules.automation.AutomationModule;
 import me.m0dii.modules.bridging.BridgingTweaksModule;
 import me.m0dii.modules.camera.CameraClientCommand;
@@ -68,7 +67,7 @@ public final class M0DevToolsClient {
     }
 
     public static void init() {
-        MidnightConfig.init(MOD_ID, ModConfig.class);
+        ModConfig.load();
 
         // Modules
         XrayModule.INSTANCE.register();
@@ -109,7 +108,12 @@ public final class M0DevToolsClient {
         ReachModule.INSTANCE.register();
         BetterCommandBlockUiModule.INSTANCE.register();
         TweaksModule.INSTANCE.register();
+        me.m0dii.modules.tweaks.CreativeNoClipModule.INSTANCE.register();
         WorldEditModule.INSTANCE.register();
+        me.m0dii.modules.metrics.Metrics.register();
+        me.m0dii.modules.schematics.SchematicModule.INSTANCE.register();
+        me.m0dii.modules.schematics.EasyPlaceModule.INSTANCE.register();
+        me.m0dii.modules.schematics.PrinterModule.INSTANCE.register();
         ClickHudModule.INSTANCE.register();
         EntityHealthBarsModule.INSTANCE.register();
         CommandBlockOverlayModule.INSTANCE.register();

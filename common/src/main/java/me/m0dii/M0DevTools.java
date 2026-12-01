@@ -1,6 +1,8 @@
 package me.m0dii;
 
-import eu.midnightdust.lib.config.MidnightConfig;
+import me.m0dii.modules.tweaks.CreativeNoClip;
+import me.m0dii.modules.metrics.MetricsServer;
+import me.m0dii.modules.metrics.MetricsPayloads;
 import me.m0dii.modules.getdata.GetDataSyncPayloads;
 import me.m0dii.modules.getdata.GetDataSyncServer;
 import me.m0dii.modules.hungertweaks.network.HungerTweaksSyncHandler;
@@ -12,6 +14,8 @@ import me.m0dii.modules.mobdrops.MobDropTrackerPayloads;
 import me.m0dii.modules.mobdrops.MobDropTrackerServer;
 import me.m0dii.modules.optin.RestrictedModuleOptInNetworking;
 import me.m0dii.modules.utilitycommands.ConvenienceServerCommands;
+import me.m0dii.modules.schematics.SchematicPasteServer;
+import me.m0dii.modules.schematics.SchematicPayloads;
 import me.m0dii.modules.worldedit.WorldEditSyncPayloads;
 import me.m0dii.modules.worldedit.WorldEditSyncServer;
 import me.m0dii.modules.xray.network.XrayOptInNetworking;
@@ -27,7 +31,7 @@ public final class M0DevTools {
     }
 
     public static void init() {
-        MidnightConfig.init(M0DevToolsClient.MOD_ID, ModConfig.class);
+        ModConfig.load();
         GetDataSyncPayloads.registerPayloadTypes();
         ItemDataPayloads.registerPayloadTypes();
         MobAiDebugPayloads.registerPayloadTypes();
@@ -36,11 +40,17 @@ public final class M0DevTools {
         XrayOptInNetworking.registerPayloadTypes();
         RestrictedModuleOptInNetworking.registerPayloadTypes();
         WorldEditSyncPayloads.registerPayloadTypes();
+        SchematicPayloads.registerPayloadTypes();
+        CreativeNoClip.registerPayloadTypes();
+        MetricsPayloads.registerPayloadTypes();
         GetDataSyncServer.registerReceivers();
         ItemDataSyncServer.registerReceivers();
         XrayOptInNetworking.registerReceivers();
         RestrictedModuleOptInNetworking.registerReceivers();
         WorldEditSyncServer.registerReceivers();
+        SchematicPasteServer.registerReceivers();
+        CreativeNoClip.registerReceivers();
+        MetricsServer.registerReceivers();
         MobAiDebugCommands.register();
         MobDropTrackerServer.register();
         ConvenienceServerCommands.register();

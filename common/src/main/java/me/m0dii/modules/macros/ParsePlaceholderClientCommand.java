@@ -1,5 +1,6 @@
 package me.m0dii.modules.macros;
 
+import me.m0dii.utils.ModText;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
@@ -32,7 +33,7 @@ public final class ParsePlaceholderClientCommand {
         }
         String input = StringArgumentType.getString(context, "input");
         String expanded = MacroPlaceholders.expand(client, input);
-        client.player.sendSystemMessage(Component.literal("[Placeholder] " + expanded));
+        client.player.sendSystemMessage(ModText.line("Placeholder", expanded));
         return 1;
     }
 

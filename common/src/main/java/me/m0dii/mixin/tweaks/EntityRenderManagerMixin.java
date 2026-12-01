@@ -1,5 +1,9 @@
 package me.m0dii.mixin.tweaks;
 
+import net.minecraft.world.entity.item.FallingBlockEntity;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.LivingEntity;
 import me.m0dii.modules.tweaks.TweaksModule;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
@@ -20,7 +24,12 @@ public class EntityRenderManagerMixin {
                                                            double z,
                                                            float partialTicks,
                                                            CallbackInfoReturnable<Boolean> cir) {
-        if (TweaksModule.INSTANCE.disableEntityRendering()) {
+        TweaksModule tweaks = TweaksModule.INSTANCE;
+        if (tweaks.disableEntityRendering()
+                || entity instanceof LivingEntity living && living.isDeadOrDying() && tweaks.disableDeadMobRendering()
+                && !(entity instanceof Player)
+                || entity instanceof ArmorStand && tweaks.disableArmorStandRendering()
+                || entity instanceof FallingBlockEntity && tweaks.disableFallingBlockRendering()) {
             cir.setReturnValue(false);
         }
     }

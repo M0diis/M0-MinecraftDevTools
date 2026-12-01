@@ -15,7 +15,7 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-public final class MacroPanelEditorScreen extends Screen implements ThemedScreen {
+public final class MacroPanelEditorScreen extends Screen implements ThemedScreen, me.m0dii.gui.theme.MinGuiSize {
     private final Screen parent;
     private MacroPanelDataHandler.PanelConfig working;
     private final UiSelectionList buttonList = new UiSelectionList(0, 0, 1, 1);
@@ -39,6 +39,17 @@ public final class MacroPanelEditorScreen extends Screen implements ThemedScreen
 
     public static Screen create(Screen parent) {
         return new MacroPanelEditorScreen(parent);
+    }
+
+    /** These pages are laid out for this much room; the GUI scale drops on a small window to give it. */
+    @Override
+    public int minGuiWidth() {
+        return 480;
+    }
+
+    @Override
+    public int minGuiHeight() {
+        return 270;
     }
 
     @Override

@@ -1,5 +1,6 @@
 package me.m0dii.modules.portals;
 
+import me.m0dii.utils.ModText;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
@@ -78,17 +79,17 @@ public class PortalLinkerModule extends Module {
                             }
                             List<String> lines = isClientNull() ? List.of() : describeNearest(client);
                             if (lines.isEmpty()) {
-                                ctx.getSource().sendFeedback(Component.literal("[Portals] Stand next to a nether portal. Known portals in this world: "
+                                ctx.getSource().sendFeedback(ModText.line("Portals", "Stand next to a nether portal. Known portals in this world: "
                                         + countInWorld()));
                             }
                             for (String line : lines) {
-                                ctx.getSource().sendFeedback(Component.literal("[Portals] " + line));
+                                ctx.getSource().sendFeedback(ModText.line("Portals", line));
                             }
                             return 1;
                         })
                         .then(ClientCommands.literal("forget").executes(ctx -> {
                             int removed = forgetWorld();
-                            ctx.getSource().sendFeedback(Component.literal("[Portals] Forgot " + removed + " portal(s) in this world."));
+                            ctx.getSource().sendFeedback(ModText.line("Portals", "Forgot " + removed + " portal(s) in this world."));
                             return 1;
                         }))));
     }

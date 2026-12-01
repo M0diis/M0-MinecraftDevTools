@@ -12,17 +12,25 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.network.protocol.game.ClientboundTakeItemEntityPacket;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.Rarity;
+
 import java.util.*;
 
 public class ItemPickupNotifierModule extends Module {
 
     public static final ItemPickupNotifierModule INSTANCE = new ItemPickupNotifierModule();
 
-    private static final long POPUP_FADE_MS = 1000L;
-
     private final Map<String, Integer> previousInventoryCounts = new HashMap<>();
-    private final Deque<PickupPopup> popups = new ArrayDeque<>();
+    private final Deque<Popup> popups = new ArrayDeque<>();
+
+    private boolean watching;
 
     private ItemPickupNotifierModule() {
         super("pickup_notifier", "Pick-up Notifier", true);
@@ -40,6 +48,16 @@ public class ItemPickupNotifierModule extends Module {
     private void onEndTick(Minecraft client) {
         if (!isEnabled() || client == null || client.player == null) {
             previousInventoryCounts.clear();
+            watching = false;
+            popups.clear();
+            return;
+        }
+
+        long now = System.currentTimeMillis();
+        if (PickupFeedSettings.get().source != PickupFeedSettings.Source.INVENTORY) {
+            previousInventoryCounts.clear();
+            watching = false;
+            pruneExpired(now);
             return;
         }
 
@@ -57,8 +75,9 @@ public class ItemPickupNotifierModule extends Module {
             samples.putIfAbsent(key, stack.copy());
         }
 
-        long now = System.currentTimeMillis();
-        for (Map.Entry<String, Integer> entry : currentCounts.entrySet()) {
+        // The first look only records what is there already.
+        for (Map.Entry<String, Integer> entry : watching ? currentCounts.entrySet()
+                : Set.<Map.Entry<String, Integer>>of()) {
             int prev = previousInventoryCounts.getOrDefault(entry.getKey(), 0);
             int delta = entry.getValue() - prev;
             if (delta > 0) {
@@ -71,6 +90,7 @@ public class ItemPickupNotifierModule extends Module {
 
         previousInventoryCounts.clear();
         previousInventoryCounts.putAll(currentCounts);
+        watching = true;
         pruneExpired(now);
     }
 
@@ -123,14 +143,12 @@ public class ItemPickupNotifierModule extends Module {
         int logicalInnerH = Math.max(1, (int) Math.floor(innerH / scale));
         int maxLines = Math.clamp(settings.maxLines, 1, Math.max(1, logicalInnerH / lineH));
 
-        List<PickupPopup> newestFirst = new ArrayList<>(popups);
-        java.util.Collections.reverse(newestFirst);
-        List<PickupPopup> drawList = newestFirst.subList(0, Math.min(maxLines, newestFirst.size()));
+        List<Popup> newestFirst = new ArrayList<>(popups);
+        Collections.reverse(newestFirst);
+        List<Popup> drawList = newestFirst.subList(0, Math.min(maxLines, newestFirst.size()));
 
         int rowCount = drawList.size();
-        int textBlockHeight = rowCount * lineH;
-        int offsetY = alignedTextY(canvas, logicalInnerH, textBlockHeight);
-        int iconPx = Math.max(8, Math.round(16.0f * settings.iconScale));
+        int offsetY = alignedTextY(canvas, logicalInnerH, rowCount * lineH);
 
         ctx.pose().pushMatrix();
         ctx.pose().scale(scale, scale);
@@ -140,61 +158,179 @@ public class ItemPickupNotifierModule extends Module {
         int y = settings.direction == PickupFeedSettings.Direction.DOWN
                 ? baseY
                 : baseY + Math.max(0, (rowCount - 1) * lineH);
+        // Rows slide towards the nearer side of the screen.
+        boolean rightSide = panelX + panelW / 2 > screenW / 2;
 
-        for (PickupPopup popup : drawList) {
-            long age = now - popup.createdAtMs;
-            int lifetimeMs = settings.durationMs;
-            int fadeMs = Math.clamp(lifetimeMs / 2, 250, (int) POPUP_FADE_MS);
-            float alphaFactor = age >= (lifetimeMs - fadeMs)
-                    ? Math.clamp((lifetimeMs - age) / (float) fadeMs, 0.0f, 1.0f)
-                    : 1.0f;
-            int textColor = withAlpha(canvas.textColor, alphaFactor);
-            int bgColor = withAlpha(0xAA000000, alphaFactor * 0.45f);
-
-            int rowY2 = y + lineH - 2;
-            ctx.fill(baseX, y - 1, baseX + logicalInnerW, rowY2, bgColor);
-
-            ItemStack icon = popup.stack.copy();
-            icon.setCount(Math.clamp(popup.amount, 1, 99));
-            int iconDrawY = y + Math.max(0, (lineH - iconPx) / 2);
-            if (Math.abs(settings.iconScale - 1.0f) < 0.01f) {
-                ctx.item(icon, baseX + 1, iconDrawY);
-            } else {
-                ctx.pose().pushMatrix();
-                ctx.pose().scale(settings.iconScale, settings.iconScale);
-                int iconXScaled = Math.round((baseX + 1) / settings.iconScale);
-                int iconYScaled = Math.round(iconDrawY / settings.iconScale);
-                ctx.item(icon, iconXScaled, iconYScaled);
-                ctx.pose().popMatrix();
-            }
-
-            String line = "+" + popup.amount + " " + popup.stack.getHoverName().getString();
-            int textArea = Math.max(1, logicalInnerW - (iconPx + 8));
-            String trimmed = trimTextToWidth(tr, line, textArea);
-            int textX = baseX + iconPx + 6 + alignedTextX(canvas, tr, trimmed, textArea);
-            ctx.text(tr, trimmed, textX, y + 4, textColor, false);
+        for (Popup popup : drawList) {
+            drawRow(ctx, client, canvas, settings, popup, now, baseX, y, logicalInnerW, lineH, rightSide);
             y += (settings.direction == PickupFeedSettings.Direction.DOWN ? lineH : -lineH);
         }
 
         ctx.pose().popMatrix();
     }
 
+    private void drawRow(GuiGraphicsExtractor ctx, Minecraft client, HudCanvasDataHandler.HudCanvasElement canvas,
+                         PickupFeedSettings.Data settings, Popup popup, long now, int x, int y, int width, int lineH,
+                         boolean rightSide) {
+        Font font = client.font;
+        PickupFeedSettings.Style style = settings.style;
+        boolean compact = style == PickupFeedSettings.Style.COMPACT;
+        boolean icon = settings.showIcon || compact;
+        int iconPx = icon ? Math.max(8, Math.round(16.0f * settings.iconScale)) : 0;
+        int iconSpace = icon ? iconPx + 4 : 0;
+
+        int total = settings.showTotal && !popup.experience ? countInInventory(client, popup.stack) : -1;
+        String name = compact || !settings.showName ? "" : popup.experience ? "Experience"
+                : popup.stack.getHoverName().getString();
+        String text = PickupText.line(name, popup.amount, total, settings.showCount || compact,
+                settings.countAfterName);
+        int textArea = Math.max(1, width - iconSpace - 6);
+        text = trimTextToWidth(font, text, textArea);
+        int contentW = iconSpace + font.width(text) + 6;
+
+        float visibility = PickupText.visibility(now - popup.createdAtMs, now - popup.updatedAtMs, settings.durationMs);
+        float alpha = settings.animation == PickupFeedSettings.Animation.NONE ? 1.0f : visibility;
+        int slide = settings.animation == PickupFeedSettings.Animation.SLIDE
+                ? Math.round((1.0f - visibility) * (contentW + 8)) * (rightSide ? 1 : -1) : 0;
+
+        int free = Math.max(0, width - contentW);
+        int rowX = x + slide + switch (canvas.horizontalAlign) {
+            case CENTER -> free / 2;
+            case RIGHT -> free;
+            default -> 0;
+        };
+        int rarity = popup.experience ? 0xFF80FF20 : rarityColor(popup.stack);
+        switch (style) {
+            case CLASSIC -> ctx.fill(x + slide, y - 1, x + slide + width, y + lineH - 2,
+                    withAlpha(0xAA000000, alpha * 0.45f));
+            case CARD -> {
+                ctx.fill(rowX, y - 1, rowX + contentW + 3, y + lineH - 2, withAlpha(0xD0101216, alpha));
+                ctx.fill(rowX, y - 1, rowX + 2, y + lineH - 2, withAlpha(rarity, alpha));
+                rowX += 3;
+            }
+            case COMPACT -> ctx.fill(rowX, y - 1, rowX + contentW, y + lineH - 2, withAlpha(0x66000000, alpha));
+            case MINIMAL -> {
+            }
+        }
+
+        // Item icons cannot be drawn translucent, so they leave once the row is nearly gone.
+        if (icon && alpha > 0.15f) {
+            int iconY = y + Math.max(0, (lineH - iconPx) / 2) - 1;
+            float iconScale = iconPx / 16.0f;
+            ctx.pose().pushMatrix();
+            ctx.pose().translate(rowX + 2, iconY);
+            ctx.pose().scale(iconScale, iconScale);
+            ctx.item(popup.stack, 0, 0);
+            ctx.pose().popMatrix();
+        }
+        boolean colored = settings.rarityColors && (popup.experience || popup.stack.getRarity() != Rarity.COMMON);
+        int color = withAlpha(colored ? rarity : canvas.textColor, alpha);
+        // Text with an alpha of nearly zero is drawn opaque by the game.
+        if ((color >>> 24) > 8) {
+            ctx.text(font, text, rowX + iconSpace + 3, y + (lineH - 10) / 2, color,
+                    style == PickupFeedSettings.Style.MINIMAL);
+        }
+    }
+
+    private static int rarityColor(ItemStack stack) {
+        return switch (stack.getRarity()) {
+            case UNCOMMON -> 0xFFFFFF55;
+            case RARE -> 0xFF55FFFF;
+            case EPIC -> 0xFFFF55FF;
+            default -> 0xFFAAAAAA;
+        };
+    }
+
+    private static int countInInventory(Minecraft client, ItemStack wanted) {
+        int count = 0;
+        for (int i = 0; i < client.player.getInventory().getContainerSize(); i++) {
+            ItemStack stack = client.player.getInventory().getItem(i);
+            if (ItemStack.isSameItem(stack, wanted)) {
+                count += stack.getCount();
+            }
+        }
+        return count;
+    }
+
+    /** Called for every "entity picked up" packet; only the player's own pickups count. */
+    public void onPickup(ClientboundTakeItemEntityPacket packet) {
+        Minecraft client = Minecraft.getInstance();
+        if (!isEnabled() || client.player == null || client.level == null
+                || packet.getPlayerId() != client.player.getId()
+                || PickupFeedSettings.get().source != PickupFeedSettings.Source.PICKUPS) {
+            return;
+        }
+        Entity entity = client.level.getEntity(packet.getItemId());
+        long now = System.currentTimeMillis();
+        if (entity instanceof ItemEntity item) {
+            addPopup(item.getItem(), packet.getAmount(), now);
+        } else if (entity instanceof AbstractArrow arrow) {
+            addPopup(arrow.getPickupItemStackOrigin(), packet.getAmount(), now);
+        } else if (entity instanceof ExperienceOrb orb && PickupFeedSettings.get().showExperience
+                && orb.getValue() > 0) {
+            add(new ItemStack(Items.EXPERIENCE_BOTTLE), orb.getValue(), true, now);
+        }
+    }
+
     private void addPopup(ItemStack stack, int amount, long now) {
-        popups.addLast(new PickupPopup(stack.copy(), amount, now));
-        while (popups.size() > PickupFeedSettings.get().maxLines) {
+        if (stack.isEmpty() || PickupFeedSettings.get().hiddenItems.contains(itemId(stack))) {
+            return;
+        }
+        add(stack, amount, false, now);
+    }
+
+    private void add(ItemStack stack, int amount, boolean experience, long now) {
+        PickupFeedSettings.Data settings = PickupFeedSettings.get();
+        Minecraft client = Minecraft.getInstance();
+        if (settings.hideInCreative && client.player != null && client.player.hasInfiniteMaterials()) {
+            return;
+        }
+        long createdAt = now;
+        int sum = amount;
+        if (settings.combine) {
+            for (Iterator<Popup> iterator = popups.iterator(); iterator.hasNext(); ) {
+                Popup old = iterator.next();
+                if (old.experience == experience && ItemStack.isSameItemSameComponents(old.stack, stack)) {
+                    // The row moves to the newest end without sliding in again.
+                    createdAt = old.createdAtMs;
+                    sum += old.amount;
+                    iterator.remove();
+                    break;
+                }
+            }
+        }
+        popups.addLast(new Popup(stack.copyWithCount(1), sum, experience, createdAt, now));
+        while (popups.size() > settings.maxLines) {
             popups.removeFirst();
         }
     }
 
+    /** The amounts currently shown, oldest first. */
+    public List<Integer> shownAmounts() {
+        return popups.stream().map(Popup::amount).toList();
+    }
+
+    /** Adds the item to the hidden list, or removes it when it is there already. Returns whether it is hidden now. */
+    public static boolean toggleHidden(ItemStack stack) {
+        String id = itemId(stack);
+        boolean hide = !PickupFeedSettings.get().hiddenItems.contains(id);
+        PickupFeedSettings.updateAndSave(() -> {
+            List<String> hidden = PickupFeedSettings.get().hiddenItems;
+            hidden.remove(id);
+            if (hide) {
+                hidden.add(id);
+            }
+        });
+        return hide;
+    }
+
+    private static String itemId(ItemStack stack) {
+        return BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+    }
+
     private void pruneExpired(long now) {
         int lifetimeMs = PickupFeedSettings.get().durationMs;
-        while (!popups.isEmpty()) {
-            PickupPopup oldest = popups.peekFirst();
-            if (oldest == null || now - oldest.createdAtMs <= lifetimeMs) {
-                break;
-            }
-            popups.removeFirst();
-        }
+        popups.removeIf(popup -> now - popup.updatedAtMs > lifetimeMs);
     }
 
     private static String stackKey(ItemStack stack) {
@@ -261,15 +397,6 @@ public class ItemPickupNotifierModule extends Module {
         };
     }
 
-    private static int alignedTextX(HudCanvasDataHandler.HudCanvasElement canvas, Font tr, String line, int logicalInnerW) {
-        int textW = tr.width(line);
-        return switch (canvas.horizontalAlign) {
-            case CENTER -> Math.max(0, (logicalInnerW - textW) / 2);
-            case RIGHT -> Math.max(0, logicalInnerW - textW);
-            default -> 0;
-        };
-    }
-
     private static String trimTextToWidth(Font tr, String raw, int maxWidth) {
         String text = raw == null ? "" : raw;
         if (maxWidth <= 0 || tr.width(text) <= maxWidth) {
@@ -283,7 +410,7 @@ public class ItemPickupNotifierModule extends Module {
         return keep <= 0 ? ellipsis : text.substring(0, keep) + ellipsis;
     }
 
-    private record PickupPopup(ItemStack stack, int amount, long createdAtMs) {
+    private record Popup(ItemStack stack, int amount, boolean experience, long createdAtMs, long updatedAtMs) {
     }
 }
 

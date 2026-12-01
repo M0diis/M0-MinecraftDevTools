@@ -1,5 +1,6 @@
 package me.m0dii.modules.packets;
 
+import me.m0dii.gui.local.ToolbarFlow;
 import me.m0dii.gui.theme.ThemedScreen;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -17,7 +18,8 @@ import java.util.Map;
 /** Browses {@link PacketInspectorModule#LOG}: filter, direction toggles, noisy-packet toggle, pause, details, copy. */
 public class PacketInspectorScreen extends Screen implements ThemedScreen {
     private static final int ROW_H = 11;
-    private static final int LIST_TOP = 48;
+    private int listTop = 48;
+    private ToolbarFlow flow;
     private static final int DETAIL_H = 66;
 
     private final Screen parent;
@@ -32,6 +34,7 @@ public class PacketInspectorScreen extends Screen implements ThemedScreen {
     private Button statsButton;
     private String status = "";
     private static boolean showStats = true;
+    private static boolean statsDecided;
     private static final int STATS_W = 210;
 
     private static boolean showIn = true;
@@ -53,38 +56,47 @@ public class PacketInspectorScreen extends Screen implements ThemedScreen {
     protected void init() {
         super.init();
         int x = 8;
+        // The statistics panel needs more room than a narrow window has; it can still be switched on.
+        if (this.width < 420 && !statsDecided) {
+            showStats = false;
+        }
+        statsDecided = true;
+        flow = new ToolbarFlow(8, this.width - 8, 22, 18, 4);
         filterBox = new EditBox(this.font, x, 22, Math.max(100, this.width - 624), 18, Component.literal("Filter"));
+        flow.place(filterBox, Math.max(100, this.width - 624));
         filterBox.setMaxLength(120);
         filterBox.setHint(Component.literal("Filter: words must match, -word excludes (e.g. container -move)"));
         filterBox.setValue(filter);
         this.addRenderableWidget(filterBox);
         int bx = x + filterBox.getWidth() + 6;
-        recordButton = toolbarButton(bx, 70, () -> PacketInspectorModule.INSTANCE.toggleEnabled());
-        inButton = toolbarButton(bx += 74, 50, () -> showIn = !showIn);
-        outButton = toolbarButton(bx += 54, 50, () -> showOut = !showOut);
-        noisyButton = toolbarButton(bx += 54, 84, () -> hideNoisy = !hideNoisy);
-        pauseButton = toolbarButton(bx += 88, 54, () -> paused = !paused);
-        toolbarButton(bx += 58, 44, () -> {
+        recordButton = toolbarButton(70, () -> PacketInspectorModule.INSTANCE.toggleEnabled());
+        inButton = toolbarButton(50, () -> showIn = !showIn);
+        outButton = toolbarButton(50, () -> showOut = !showOut);
+        noisyButton = toolbarButton(84, () -> hideNoisy = !hideNoisy);
+        pauseButton = toolbarButton(54, () -> paused = !paused);
+        toolbarButton(44, () -> {
             PacketInspectorModule.LOG.clear();
             selectedId = -1;
             refresh();
         }).setMessage(Component.literal("Clear"));
-        toolbarButton(bx += 48, 44, this::copySelected).setMessage(Component.literal("Copy"));
-        pinButton = toolbarButton(bx += 48, 44, this::togglePin);
-        toolbarButton(bx += 48, 50, () -> status = PacketInspectorModule.export()).setMessage(Component.literal("Export"));
-        statsButton = toolbarButton(bx + 54, 50, () -> showStats = !showStats);
+        toolbarButton(44, this::copySelected).setMessage(Component.literal("Copy"));
+        pinButton = toolbarButton(44, this::togglePin);
+        toolbarButton(50, () -> status = PacketInspectorModule.export()).setMessage(Component.literal("Export"));
+        statsButton = toolbarButton(50, () -> showStats = !showStats);
+        // The list starts under the last toolbar row, which is lower on a narrow window.
+        listTop = flow.bottom() + 8;
         this.setFocused(filterBox);
         updateLabels();
         refresh();
     }
 
-    private Button toolbarButton(int x, int width, Runnable action) {
+    private Button toolbarButton(int width, Runnable action) {
         Button button = Button.builder(Component.literal(""), b -> {
             action.run();
             updateLabels();
             refresh();
-        }).bounds(x, 22, width, 18).build();
-        this.addRenderableWidget(button);
+        }).bounds(0, 0, width, 18).build();
+        this.addRenderableWidget(flow.place(button, width));
         return button;
     }
 
@@ -125,7 +137,7 @@ public class PacketInspectorScreen extends Screen implements ThemedScreen {
     }
 
     private int visibleRows() {
-        return Math.max(1, (this.height - LIST_TOP - DETAIL_H - 8) / ROW_H);
+        return Math.max(1, (this.height - listTop - DETAIL_H - 8) / ROW_H);
     }
 
     @Override
@@ -137,14 +149,14 @@ public class PacketInspectorScreen extends Screen implements ThemedScreen {
         this.extractBackground(context, mouseX, mouseY, delta);
         context.text(this.font, this.title.getString() + "  ·  " + rows.size() + " shown", 8, 8, 0xFFFFFFFF, false);
         if (!PacketInspectorModule.LOG.isRecording() && rows.isEmpty()) {
-            context.text(this.font, "Not recording. Press '○ Stopped' to start.", 8, LIST_TOP, 0xFFAAAAAA, false);
+            context.text(this.font, "Not recording. Press '○ Stopped' to start.", 8, listTop, 0xFFAAAAAA, false);
         }
 
         int listBottom = this.height - DETAIL_H - 8;
         int rowsVisible = visibleRows();
         for (int i = 0; i < rowsVisible && scroll + i < rows.size(); i++) {
             PacketLog.Entry entry = rows.get(scroll + i);
-            int y = LIST_TOP + i * ROW_H;
+            int y = listTop + i * ROW_H;
             boolean hover = mouseY >= y && mouseY < y + ROW_H && mouseX < listRight() && y < listBottom;
             if (entry.id() == selectedId) {
                 context.fill(6, y - 1, listRight(), y + ROW_H - 1, 0xFF2F5C8E);
@@ -166,7 +178,7 @@ public class PacketInspectorScreen extends Screen implements ThemedScreen {
             renderStats(context, listBottom);
         }
         if (!status.isEmpty()) {
-            context.text(this.font, status, 8, LIST_TOP - 10, 0xFFB0D0FF, false);
+            context.text(this.font, status, 8, listTop - 10, 0xFFB0D0FF, false);
         }
         super.extractRenderState(context, mouseX, mouseY, delta);
     }
@@ -194,9 +206,9 @@ public class PacketInspectorScreen extends Screen implements ThemedScreen {
         long now = System.currentTimeMillis();
         int left = this.width - STATS_W - 6;
         int right = this.width - 6;
-        context.fill(left, LIST_TOP - 2, right, bottom, 0xAA151515);
+        context.fill(left, listTop - 2, right, bottom, 0xAA151515);
         int x = left + 5;
-        int y = LIST_TOP + 2;
+        int y = listTop + 2;
         int w = STATS_W - 10;
 
         long[] in = log.bytesIn().history(now);
@@ -326,8 +338,8 @@ public class PacketInspectorScreen extends Screen implements ThemedScreen {
             return true;
         }
         int listBottom = this.height - DETAIL_H - 8;
-        if (click.y() >= LIST_TOP && click.y() < listBottom && click.x() < listRight()) {
-            int index = scroll + (int) ((click.y() - LIST_TOP) / ROW_H);
+        if (click.y() >= listTop && click.y() < listBottom && click.x() < listRight()) {
+            int index = scroll + (int) ((click.y() - listTop) / ROW_H);
             if (index >= 0 && index < rows.size()) {
                 selectedId = rows.get(index).id();
                 paused = true;

@@ -1,5 +1,6 @@
 package me.m0dii.modules.itemdata;
 
+import me.m0dii.utils.ModText;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import me.m0dii.mixin.HandledScreenAccessor;
 import me.m0dii.platform.command.ClientCommandRegistrationCallback;
@@ -71,7 +72,7 @@ public final class ItemDataClientCommand {
                 return;
             }
             if (!payload.found() || payload.itemData() == null || payload.itemData().isEmpty()) {
-                client.player.sendSystemMessage(Component.literal("[ItemData] The server could not provide data for " + reference.slotLabel() + "."));
+                client.player.sendSystemMessage(ModText.line("ItemData", "The server could not provide data for " + reference.slotLabel() + "."));
                 return;
             }
             client.gui.setScreen(new ItemDataScreen(client.gui.screen(), reference, payload.itemData()));

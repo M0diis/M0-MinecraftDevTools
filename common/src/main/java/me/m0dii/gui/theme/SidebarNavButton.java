@@ -50,10 +50,20 @@ public class SidebarNavButton extends AbstractButton {
         }
 
         int textY = y + (h - 8) / 2;
+        int iconColor = isSelected ? Theme.ACCENT_TEXT : hovered ? Theme.TEXT : Theme.TEXT_DIM;
+        int iconY = y + (h - NavIcons.SIZE) / 2;
+        if (w < 48 && this.icon != null && !this.icon.isEmpty()) {
+            // A narrow rail: the icon alone, centred; the name appears on hover.
+            NavIcons.draw(g, this.icon, x + (w - NavIcons.SIZE) / 2, iconY, iconColor);
+            if (hovered) {
+                g.setTooltipForNextFrame(font, getMessage(), mouseX, mouseY);
+            }
+            return;
+        }
         int labelX = x + 8;
         if (this.icon != null && !this.icon.isEmpty()) {
-            g.text(font, this.icon, labelX, textY, isSelected ? Theme.ACCENT_TEXT : Theme.TEXT_DIM, false);
-            labelX += 14;
+            NavIcons.draw(g, this.icon, labelX, iconY, iconColor);
+            labelX += NavIcons.SIZE + 5;
         }
         int labelColor = isSelected ? Theme.TEXT : hovered ? Theme.TEXT : Theme.TEXT_MUTED;
         g.text(font, ThemeDraw.fit(font, getMessage().getString(), x + w - labelX - 4), labelX, textY, labelColor, false);

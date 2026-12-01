@@ -1,5 +1,6 @@
 package me.m0dii.modules.waypoints;
 
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
@@ -30,7 +31,12 @@ public class WaypointCommands {
                         .executes(context -> {
                             WaypointHandler.listWaypoints();
                             return 1;
-                        }))
+                        })
+                        .then(ClientCommands.argument("page", IntegerArgumentType.integer(1))
+                                .executes(context -> {
+                                    WaypointHandler.listWaypoints(IntegerArgumentType.getInteger(context, "page"));
+                                    return 1;
+                                })))
 
                 // /waypoint add
                 .then(ClientCommands.literal("add")

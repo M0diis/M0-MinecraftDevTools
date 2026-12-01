@@ -1,5 +1,6 @@
 package me.m0dii.mixin;
 
+import me.m0dii.utils.ModText;
 import com.mojang.blaze3d.platform.InputConstants;
 import me.m0dii.modules.debugdraw.DebugDrawManager;
 import me.m0dii.modules.zoom.ZoomModule;
@@ -32,11 +33,11 @@ public abstract class MouseMixin {
                 boolean rightClick = key == InputConstants.MOUSE_BUTTON_RIGHT;
                 if (DebugDrawManager.pickSelectionPos(rightClick)) {
                     if (client != null && client.player != null) {
-                        client.player.sendOverlayMessage(net.minecraft.network.chat.Component.literal("[Draw] Set " + (rightClick ? "pos2" : "pos1") + "."));
+                        client.player.sendOverlayMessage(ModText.line("Draw", DebugDrawManager.lastSelectionMessage()));
                     }
                     ci.cancel();
                 } else if (client != null && client.player != null) {
-                    client.player.sendOverlayMessage(net.minecraft.network.chat.Component.literal("[Draw] No block under crosshair."));
+                    client.player.sendOverlayMessage(ModText.line("Draw", "No block under crosshair."));
                 }
             }
         }

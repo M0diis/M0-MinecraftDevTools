@@ -5,7 +5,15 @@ import com.mojang.blaze3d.platform.InputConstants;
 import me.m0dii.gui.theme.SidebarNavButton;
 import me.m0dii.gui.theme.Theme;
 import me.m0dii.gui.theme.ThemeDraw;
+import me.m0dii.modules.NumericSetting;
 import me.m0dii.modules.bridging.BridgingTweaksModule;
+import me.m0dii.modules.entityradar.EntityRadarModule;
+import me.m0dii.modules.performance.DynamicFpsModule;
+import me.m0dii.modules.schematics.EasyPlaceModule;
+import me.m0dii.modules.schematics.PrinterModule;
+import me.m0dii.modules.schematics.SchematicModule;
+import me.m0dii.modules.schematics.SchematicSession;
+import me.m0dii.modules.worldedit.WorldEditModule;
 import me.m0dii.modules.chat.SecondaryChatConfigScreen;
 import me.m0dii.modules.chat.SecondaryChatModule;
 import me.m0dii.modules.chat.SecondaryChatSettings;
@@ -32,7 +40,9 @@ import me.m0dii.modules.pickup.PickupFeedSettings;
 import me.m0dii.modules.reach.ReachModule;
 import me.m0dii.modules.tweaks.TweaksModule;
 import me.m0dii.modules.waypoints.WaypointModule;
+import me.m0dii.utils.ConfigFile;
 import me.m0dii.utils.ModConfig;
+import me.m0dii.utils.Setting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -41,9 +51,13 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+import java.util.function.IntConsumer;
 import java.util.Locale;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
@@ -66,7 +80,9 @@ final class MacroWorkbenchConfigurationTab {
         MOUSE_TWEAKS("Mouse Tweaks", "Inventory mouse drag and wheel-transfer tweaks."),
         HUNGER_TWEAKS("Hunger Tweaks", "Food tooltip, saturation, exhaustion, and healing prediction overlays."),
         BRIDGING_TWEAKS("Bridging Tweaks", "Reacharound block placement, outline, crosshair, and targeting rules."),
-        HUD_TWEAKS("HUD Tweaks", "Per-element scale, opacity, and offset controls for vanilla HUD parts.");
+        HUD_TWEAKS("HUD Tweaks", "Per-element scale, opacity, and offset controls for vanilla HUD parts."),
+        SCHEMATICS("Schematics", "Ghost blocks and mistake highlighting for the placed schematic."),
+        CONFIG("Config", "General settings. Click a number to raise it, right-click to lower it, Shift for larger steps.");
 
         private final String label;
         private final String description;
@@ -95,6 +111,8 @@ final class MacroWorkbenchConfigurationTab {
     private final HungerTweaksControls hungerTweaksControls = new HungerTweaksControls();
     private final BridgingTweaksControls bridgingTweaksControls = new BridgingTweaksControls();
     private final HudTweaksControls hudTweaksControls = new HudTweaksControls();
+    private final ConfigControls configControls = new ConfigControls();
+    private final SchematicControls schematicControls = new SchematicControls();
 
     private int selectedRegexIndex = -1;
     private int regexScroll = 0;
@@ -126,6 +144,8 @@ final class MacroWorkbenchConfigurationTab {
         this.hungerTweaksControls.init(rightX, settingW);
         this.bridgingTweaksControls.init(rightX, settingW);
         this.hudTweaksControls.init(rightX, settingW);
+        this.configControls.init(rightX, settingW);
+        this.schematicControls.init(rightX, settingW);
         initCategoryWidgetGroups();
         register(this.categoryButtons.values().toArray(new AbstractWidget[0]));
         for (List<AbstractWidget> widgets : this.categoryWidgets.values()) {
@@ -152,6 +172,8 @@ final class MacroWorkbenchConfigurationTab {
         this.hungerTweaksControls.sync();
         this.bridgingTweaksControls.sync();
         this.hudTweaksControls.sync();
+        this.configControls.sync();
+        this.schematicControls.sync();
         syncCategoryVisibility();
     }
 
@@ -280,6 +302,8 @@ final class MacroWorkbenchConfigurationTab {
         addCategoryWidgets(Category.HUNGER_TWEAKS, this.hungerTweaksControls.widgets());
         addCategoryWidgets(Category.BRIDGING_TWEAKS, this.bridgingTweaksControls.widgets());
         addCategoryWidgets(Category.HUD_TWEAKS, this.hudTweaksControls.widgets());
+        addCategoryWidgets(Category.CONFIG, this.configControls.widgets());
+        addCategoryWidgets(Category.SCHEMATICS, this.schematicControls.widgets());
     }
 
     private void addCategoryWidgets(Category category, AbstractWidget... widgets) {
@@ -330,6 +354,35 @@ final class MacroWorkbenchConfigurationTab {
         }
     }
 
+    private record Stepper(Button widget, NumericSetting setting) {
+    }
+
+    private static Field settingField(String name) {
+        try {
+            return ModConfig.class.getField(name);
+        } catch (NoSuchFieldException e) {
+            throw new IllegalArgumentException("Unknown setting " + name, e);
+        }
+    }
+
+    private static Object read(Field field) {
+        try {
+            return field.get(null);
+        } catch (IllegalAccessException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static void write(Field field, Object value) {
+        ModConfig.updateAndSave(() -> {
+            try {
+                field.set(null, value);
+            } catch (IllegalAccessException e) {
+                throw new IllegalStateException(e);
+            }
+        });
+    }
+
     private abstract class ControlSection {
         private final class PositionedWidget {
             private final AbstractWidget widget;
@@ -345,9 +398,46 @@ final class MacroWorkbenchConfigurationTab {
 
         private final List<BoundButton> boundButtons = new ArrayList<>();
         private final List<PositionedWidget> positionedWidgets = new ArrayList<>();
+        private final List<Stepper> steppers = new ArrayList<>();
         private int scrollPixels = 0;
 
         protected abstract void init(int rightX, int settingW);
+
+        /** A number: click to raise it, right-click to lower it, ten steps at a time with Shift. */
+        protected final void addNumber(NumericSetting setting, int rightX, int settingW, int rowIndex) {
+            Button widget = addButton(() -> Component.literal(setting.label() + ": "
+                            + String.format(Locale.ROOT, "%." + setting.decimals() + "f", setting.value())),
+                    () -> step(setting, 1), rightX, settingW, rowIndex);
+            this.steppers.add(new Stepper(widget, setting));
+        }
+
+        /** A row for a {@link ModConfig} field, labelled and limited by its annotation. */
+        protected final void addSetting(String fieldName, int rightX, int settingW, int rowIndex) {
+            Field field = settingField(fieldName);
+            Setting setting = field.getAnnotation(Setting.class);
+            Class<?> type = field.getType();
+            if (type == boolean.class) {
+                addButton(() -> Component.literal(setting.name() + ": " + ((boolean) read(field) ? "ON" : "OFF")),
+                        () -> write(field, !(boolean) read(field)), rightX, settingW, rowIndex);
+            } else if (type.isEnum()) {
+                addButton(() -> Component.literal(setting.name() + ": " + read(field)),
+                        () -> write(field, cycleEnum((Enum<?>) read(field), 1)), rightX, settingW, rowIndex);
+            } else {
+                int decimals = type == int.class ? 0 : 2;
+                addNumber(NumericSetting.of(rowIndex, setting.name(), setting.min(), setting.max(), setting.step(), decimals,
+                                () -> ((Number) read(field)).doubleValue(),
+                                value -> write(field, ConfigFile.clamp(type, setting, value))),
+                        rightX, settingW, rowIndex);
+            }
+        }
+
+        private void step(NumericSetting setting, int direction) {
+            double amount = setting.step() * (shiftDown.getAsBoolean() ? 10 : 1);
+            // Not NumericSetting.set: snapping would move values that were typed into the file off their grid.
+            double value = Math.clamp(setting.value() + direction * amount, setting.min(), setting.max());
+            // Without rounding, repeated steps drift to values like 0.9000000000000001.
+            setting.setter().accept(Math.round(value * 10_000) / 10_000.0);
+        }
 
         final List<AbstractWidget> widgets() {
             List<AbstractWidget> widgets = new ArrayList<>(this.positionedWidgets.size());
@@ -387,6 +477,15 @@ final class MacroWorkbenchConfigurationTab {
         }
 
         protected boolean handleMouseClick(double mouseX, double mouseY, int button) {
+            if (button != InputConstants.MOUSE_BUTTON_RIGHT) {
+                return false;
+            }
+            for (Stepper stepper : this.steppers) {
+                if (contains(mouseX, mouseY, stepper.widget())) {
+                    step(stepper.setting(), -1);
+                    return true;
+                }
+            }
             return false;
         }
 
@@ -453,6 +552,13 @@ final class MacroWorkbenchConfigurationTab {
                     () -> NBTInfoHudModule.INSTANCE.setEnabled(!NBTInfoHudModule.INSTANCE.isEnabled()),
                     rightX, settingW, 1
             );
+            addSetting("clickGuiTextScale", rightX, settingW, 2);
+            addSetting("macroOverlayTextScale", rightX, settingW, 3);
+            addSetting("macroOverlayLineHeight", rightX, settingW, 4);
+            addSetting("macroOverlayPadding", rightX, settingW, 5);
+            addSetting("macroOverlayMarginX", rightX, settingW, 6);
+            addSetting("macroOverlayMarginY", rightX, settingW, 7);
+            addSetting("pendingMacrosAnchor", rightX, settingW, 8);
         }
     }
 
@@ -774,99 +880,81 @@ final class MacroWorkbenchConfigurationTab {
     }
 
     private final class PickupFeedControls extends ControlSection {
-        private Button pickupEnabledButton;
-        private Button pickupDurationButton;
-        private Button pickupLinesButton;
-        private Button pickupIconScaleButton;
-        private Button pickupDirectionButton;
+        /** Rows that also react to a right click, with 1 for forwards and -1 for backwards. */
+        private final List<Map.Entry<Button, IntConsumer>> cycles = new ArrayList<>();
+        private int row;
 
         @Override
         protected void init(int rightX, int settingW) {
-            this.pickupEnabledButton = addButton(
-                    () -> Component.literal("Pickup Notifier: " + (ItemPickupNotifierModule.INSTANCE.isEnabled() ? "ON" : "OFF")),
+            this.cycles.clear();
+            this.row = 0;
+            addButton(() -> Component.literal("Pickup Notifier: " + (ItemPickupNotifierModule.INSTANCE.isEnabled() ? "ON" : "OFF")),
                     () -> ItemPickupNotifierModule.INSTANCE.setEnabled(!ItemPickupNotifierModule.INSTANCE.isEnabled()),
-                    rightX, settingW, 0
-            );
-            this.pickupDurationButton = addButton(
-                    () -> Component.literal("Pickup Duration: " + PickupFeedSettings.get().durationMs + "ms"),
-                    () -> adjustDuration(1),
-                    rightX, settingW, 1
-            );
-            this.pickupLinesButton = addButton(
-                    () -> Component.literal("Pickup Max Lines: " + PickupFeedSettings.get().maxLines),
-                    () -> adjustLines(1),
-                    rightX, settingW, 2
-            );
-            this.pickupIconScaleButton = addButton(
-                    () -> Component.literal("Pickup Icon Scale: " + String.format(Locale.ROOT, "%.2f", PickupFeedSettings.get().iconScale)),
-                    () -> adjustIconScale(1),
-                    rightX, settingW, 3
-            );
-            this.pickupDirectionButton = addButton(
-                    () -> Component.literal("Pickup Direction: " + PickupFeedSettings.get().direction.name()),
-                    () -> cycleDirection(true),
-                    rightX, settingW, 4
-            );
+                    rightX, settingW, this.row++);
+            cycle("Style", () -> PickupFeedSettings.get().style.name(),
+                    way -> PickupFeedSettings.get().style = cycleEnum(PickupFeedSettings.get().style, way), rightX, settingW);
+            cycle("Animation", () -> PickupFeedSettings.get().animation.name(),
+                    way -> PickupFeedSettings.get().animation = cycleEnum(PickupFeedSettings.get().animation, way), rightX, settingW);
+            cycle("Show", () -> PickupFeedSettings.get().source == PickupFeedSettings.Source.PICKUPS ? "Pickups" : "All Gains",
+                    way -> PickupFeedSettings.get().source = cycleEnum(PickupFeedSettings.get().source, way), rightX, settingW);
+            cycle("New Entries Go", () -> PickupFeedSettings.get().direction.name(),
+                    way -> PickupFeedSettings.get().direction = cycleEnum(PickupFeedSettings.get().direction, way), rightX, settingW);
+            toggle("Icon", () -> PickupFeedSettings.get().showIcon, value -> PickupFeedSettings.get().showIcon = value, rightX, settingW);
+            toggle("Name", () -> PickupFeedSettings.get().showName, value -> PickupFeedSettings.get().showName = value, rightX, settingW);
+            toggle("Amount", () -> PickupFeedSettings.get().showCount, value -> PickupFeedSettings.get().showCount = value, rightX, settingW);
+            toggle("Amount After Name", () -> PickupFeedSettings.get().countAfterName,
+                    value -> PickupFeedSettings.get().countAfterName = value, rightX, settingW);
+            toggle("Inventory Total", () -> PickupFeedSettings.get().showTotal, value -> PickupFeedSettings.get().showTotal = value, rightX, settingW);
+            toggle("Rarity Colours", () -> PickupFeedSettings.get().rarityColors,
+                    value -> PickupFeedSettings.get().rarityColors = value, rightX, settingW);
+            toggle("Combine Same Items", () -> PickupFeedSettings.get().combine, value -> PickupFeedSettings.get().combine = value, rightX, settingW);
+            toggle("Experience", () -> PickupFeedSettings.get().showExperience,
+                    value -> PickupFeedSettings.get().showExperience = value, rightX, settingW);
+            toggle("Hide in Creative", () -> PickupFeedSettings.get().hideInCreative,
+                    value -> PickupFeedSettings.get().hideInCreative = value, rightX, settingW);
+            cycle("Duration", () -> PickupFeedSettings.get().durationMs + "ms",
+                    way -> PickupFeedSettings.get().durationMs += way * (shiftDown.getAsBoolean() ? 100 : 500), rightX, settingW);
+            cycle("Max Lines", () -> String.valueOf(PickupFeedSettings.get().maxLines),
+                    way -> PickupFeedSettings.get().maxLines += way, rightX, settingW);
+            cycle("Icon Scale", () -> String.format(Locale.ROOT, "%.2f", PickupFeedSettings.get().iconScale),
+                    way -> PickupFeedSettings.get().iconScale += way * (shiftDown.getAsBoolean() ? 0.05f : 0.1f), rightX, settingW);
+            addButton(() -> Component.literal("Hide / Show Held Item"), () -> {
+                var player = Minecraft.getInstance().player;
+                if (player != null && !player.getMainHandItem().isEmpty()) {
+                    boolean hidden = ItemPickupNotifierModule.toggleHidden(player.getMainHandItem());
+                    player.sendOverlayMessage(Component.literal(player.getMainHandItem().getHoverName().getString()
+                            + (hidden ? " is hidden from the pickup feed" : " is shown in the pickup feed")));
+                }
+            }, rightX, settingW, this.row++);
+            addButton(() -> Component.literal("Clear Hidden Items (" + PickupFeedSettings.get().hiddenItems.size() + ")"),
+                    () -> PickupFeedSettings.updateAndSave(() -> PickupFeedSettings.get().hiddenItems.clear()),
+                    rightX, settingW, this.row++);
+        }
+
+        private void cycle(String label, Supplier<String> value, IntConsumer change, int rightX, int settingW) {
+            IntConsumer saved = way -> PickupFeedSettings.updateAndSave(() -> change.accept(way));
+            this.cycles.add(Map.entry(addButton(() -> Component.literal(label + ": " + value.get()),
+                    () -> saved.accept(1), rightX, settingW, this.row++), saved));
+        }
+
+        private void toggle(String label, BooleanSupplier value, Consumer<Boolean> change, int rightX, int settingW) {
+            addButton(() -> Component.literal(label + ": " + (value.getAsBoolean() ? "ON" : "OFF")),
+                    () -> PickupFeedSettings.updateAndSave(() -> change.accept(!value.getAsBoolean())),
+                    rightX, settingW, this.row++);
         }
 
         @Override
         protected boolean handleMouseClick(double mouseX, double mouseY, int button) {
-            if (button == InputConstants.MOUSE_BUTTON_LEFT || button == InputConstants.MOUSE_BUTTON_RIGHT) {
-                int direction = button == InputConstants.MOUSE_BUTTON_LEFT ? 1 : -1;
-                if (contains(mouseX, mouseY, this.pickupDurationButton)) {
-                    adjustDuration(direction);
-                    return true;
-                }
-                if (contains(mouseX, mouseY, this.pickupLinesButton)) {
-                    adjustLines(direction);
-                    return true;
-                }
-                if (contains(mouseX, mouseY, this.pickupIconScaleButton)) {
-                    adjustIconScale(direction);
-                    return true;
-                }
-                if (contains(mouseX, mouseY, this.pickupDirectionButton)) {
-                    cycleDirection(direction > 0);
+            if (button != InputConstants.MOUSE_BUTTON_RIGHT) {
+                return false;
+            }
+            for (Map.Entry<Button, IntConsumer> entry : this.cycles) {
+                if (contains(mouseX, mouseY, entry.getKey())) {
+                    entry.getValue().accept(-1);
                     return true;
                 }
             }
             return false;
-        }
-
-        private void adjustDuration(int direction) {
-            PickupFeedSettings.updateAndSave(() -> {
-                int step = shiftDown.getAsBoolean() ? 250 : 500;
-                PickupFeedSettings.get().durationMs += direction * step;
-            });
-        }
-
-        private void adjustLines(int direction) {
-            PickupFeedSettings.updateAndSave(() -> {
-                int step = shiftDown.getAsBoolean() ? 1 : 2;
-                PickupFeedSettings.get().maxLines += direction * step;
-            });
-        }
-
-        private void adjustIconScale(int direction) {
-            PickupFeedSettings.updateAndSave(() -> {
-                float step = shiftDown.getAsBoolean() ? 0.05f : 0.1f;
-                PickupFeedSettings.get().iconScale += direction * step;
-            });
-        }
-
-        private void cycleDirection(boolean forward) {
-            PickupFeedSettings.updateAndSave(() -> {
-                PickupFeedSettings.Direction current = PickupFeedSettings.get().direction;
-                if (forward) {
-                    PickupFeedSettings.get().direction = current == PickupFeedSettings.Direction.UP
-                            ? PickupFeedSettings.Direction.DOWN
-                            : PickupFeedSettings.Direction.UP;
-                } else {
-                    PickupFeedSettings.get().direction = current == PickupFeedSettings.Direction.DOWN
-                            ? PickupFeedSettings.Direction.UP
-                            : PickupFeedSettings.Direction.DOWN;
-                }
-            });
         }
     }
 
@@ -904,6 +992,15 @@ final class MacroWorkbenchConfigurationTab {
                     () -> NBTTooltipModule.INSTANCE.setEnabled(!NBTTooltipModule.INSTANCE.isEnabled()), rightX, settingW, 8);
             this.shulkerTooltipToggleButton = addButton(() -> Component.literal("Shulker Preview Tooltip: " + (ShulkerTooltipModule.INSTANCE.isEnabled() ? "ON" : "OFF")),
                     () -> ShulkerTooltipModule.INSTANCE.setEnabled(!ShulkerTooltipModule.INSTANCE.isEnabled()), rightX, settingW, 9);
+            addNumber(FullbrightModule.INSTANCE.numericSettings().getFirst(), rightX, settingW, 10);
+            addButton(() -> Component.literal("Entity Radar: " + (EntityRadarModule.INSTANCE.isEnabled() ? "ON" : "OFF")),
+                    () -> EntityRadarModule.INSTANCE.setEnabled(!EntityRadarModule.INSTANCE.isEnabled()), rightX, settingW, 11);
+            addSetting("entityRadarRadius", rightX, settingW, 12);
+            addButton(() -> Component.literal("Dynamic FPS: " + (DynamicFpsModule.INSTANCE.isEnabled() ? "ON" : "OFF")),
+                    () -> DynamicFpsModule.INSTANCE.setEnabled(!DynamicFpsModule.INSTANCE.isEnabled()), rightX, settingW, 13);
+            addSetting("dynamicFpsUnfocusedFps", rightX, settingW, 14);
+            addButton(() -> Component.literal("WorldEdit: " + (WorldEditModule.INSTANCE.isEnabled() ? "ON" : "OFF")),
+                    () -> WorldEditModule.INSTANCE.setEnabled(!WorldEditModule.INSTANCE.isEnabled()), rightX, settingW, 15);
         }
     }
 
@@ -1021,6 +1118,19 @@ final class MacroWorkbenchConfigurationTab {
                     () -> adjustReachMpBlockExtra(1), rightX, settingW, 19);
             this.reachMpEntityExtraButton = addButton(() -> Component.literal("Reach MP Entity Extra: " + String.format(Locale.ROOT, "%.2f", ModConfig.reachMultiplayerEntityExtra)),
                     () -> adjustReachMpEntityExtra(1), rightX, settingW, 20);
+            addSetting("tweaksDisableFireOverlay", rightX, settingW, 21);
+            addSetting("tweaksDisableWaterOverlay", rightX, settingW, 22);
+            addSetting("tweaksDisableFreezeOverlay", rightX, settingW, 23);
+            addSetting("tweaksDisableNausea", rightX, settingW, 24);
+            addSetting("tweaksDisablePortalScreenClosing", rightX, settingW, 25);
+            addSetting("tweaksDisablePortalSound", rightX, settingW, 26);
+            addSetting("tweaksDisableParticles", rightX, settingW, 27);
+            addSetting("tweaksDisableBlockEntityRendering", rightX, settingW, 28);
+            addSetting("tweaksDisableBeaconBeams", rightX, settingW, 29);
+            addSetting("tweaksDisableDeadMobRendering", rightX, settingW, 30);
+            addSetting("tweaksDisableArmorStandRendering", rightX, settingW, 31);
+            addSetting("tweaksDisableFallingBlockRendering", rightX, settingW, 32);
+            addSetting("tweaksCreativeNoClip", rightX, settingW, 33);
         }
 
         @Override
@@ -1168,6 +1278,35 @@ final class MacroWorkbenchConfigurationTab {
         }
     }
 
+    private final class ConfigControls extends ControlSection {
+        @Override
+        protected void init(int rightX, int settingW) {
+            addSetting("commandHistoryLimit", rightX, settingW, 0);
+            addSetting("messageHistoryLimit", rightX, settingW, 1);
+            addSetting("messageBoxHistoryLimit", rightX, settingW, 2);
+        }
+    }
+
+    private final class SchematicControls extends ControlSection {
+        @Override
+        protected void init(int rightX, int settingW) {
+            addButton(() -> Component.literal("Schematics Module: " + (SchematicModule.INSTANCE.isEnabled() ? "ON" : "OFF")),
+                    () -> SchematicModule.INSTANCE.setEnabled(!SchematicModule.INSTANCE.isEnabled()), rightX, settingW, 0);
+            addSetting("schematicShowGhost", rightX, settingW, 1);
+            addSetting("schematicShowErrors", rightX, settingW, 2);
+            addSetting("schematicGhostOpacity", rightX, settingW, 3);
+            addSetting("schematicRenderDistance", rightX, settingW, 4);
+            addButton(() -> Component.literal("Easy Place: " + (EasyPlaceModule.INSTANCE.isEnabled() ? "ON" : "OFF")),
+                    () -> EasyPlaceModule.INSTANCE.toggleEnabled(), rightX, settingW, 5);
+            addButton(() -> Component.literal("Printer: " + (PrinterModule.INSTANCE.isEnabled() ? "ON" : "OFF")),
+                    () -> PrinterModule.INSTANCE.toggleEnabled(), rightX, settingW, 6);
+            addSetting("printerBlocksPerTick", rightX, settingW, 7);
+            addButton(() -> Component.literal(SchematicSession.placement() == null
+                            ? "Adjust Placement (load a schematic first)" : "Adjust Placement In World"),
+                    () -> SchematicModule.INSTANCE.openAdjustScreen(), rightX, settingW, 8);
+        }
+    }
+
     private final class BridgingTweaksControls extends ControlSection {
         private final List<Button> buttons = new ArrayList<>();
 
@@ -1294,6 +1433,8 @@ final class MacroWorkbenchConfigurationTab {
             case HUNGER_TWEAKS -> this.hungerTweaksControls;
             case BRIDGING_TWEAKS -> this.bridgingTweaksControls;
             case HUD_TWEAKS -> this.hudTweaksControls;
+            case CONFIG -> this.configControls;
+            case SCHEMATICS -> this.schematicControls;
         };
     }
 
@@ -1381,8 +1522,9 @@ final class MacroWorkbenchConfigurationTab {
         return colors[next];
     }
 
-    private static <T extends Enum<T>> T cycleEnum(T current, int direction) {
-        T[] values = current.getDeclaringClass().getEnumConstants();
+    @SuppressWarnings("unchecked")
+    private static <T extends Enum<?>> T cycleEnum(T current, int direction) {
+        T[] values = (T[]) current.getDeclaringClass().getEnumConstants();
         int next = (current.ordinal() + (direction > 0 ? 1 : -1) + values.length) % values.length;
         return values[next];
     }

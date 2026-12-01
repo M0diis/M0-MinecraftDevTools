@@ -1,5 +1,6 @@
 package me.m0dii.modules.packets;
 
+import me.m0dii.utils.ModText;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import me.m0dii.modules.Module;
@@ -52,26 +53,26 @@ public class PacketInspectorModule extends Module {
                         })
                         .then(ClientCommands.literal("start").executes(ctx -> {
                             setEnabled(true);
-                            ctx.getSource().sendFeedback(Component.literal("[Packets] Recording."));
+                            ctx.getSource().sendFeedback(ModText.line("Packets", "Recording."));
                             return 1;
                         }))
                         .then(ClientCommands.literal("stop").executes(ctx -> {
                             setEnabled(false);
-                            ctx.getSource().sendFeedback(Component.literal("[Packets] Stopped."));
+                            ctx.getSource().sendFeedback(ModText.line("Packets", "Stopped."));
                             return 1;
                         }))
                         .then(ClientCommands.literal("clear").executes(ctx -> {
                             LOG.clear();
-                            ctx.getSource().sendFeedback(Component.literal("[Packets] Cleared."));
+                            ctx.getSource().sendFeedback(ModText.line("Packets", "Cleared."));
                             return 1;
                         }))
                         .then(ClientCommands.literal("export").executes(ctx -> {
-                            ctx.getSource().sendFeedback(Component.literal("[Packets] " + export()));
+                            ctx.getSource().sendFeedback(ModText.line("Packets", export()));
                             return 1;
                         }))
                         .then(ClientCommands.literal("unpin").executes(ctx -> {
                             LOG.pin(null);
-                            ctx.getSource().sendFeedback(Component.literal("[Packets] Unpinned."));
+                            ctx.getSource().sendFeedback(ModText.line("Packets", "Unpinned."));
                             return 1;
                         }))
                         .then(ClientCommands.literal("pin")
@@ -91,23 +92,23 @@ public class PacketInspectorModule extends Module {
                                             if (!isEnabled()) {
                                                 setEnabled(true);
                                             }
-                                            ctx.getSource().sendFeedback(Component.literal("[Packets] Graphing " + name
+                                            ctx.getSource().sendFeedback(ModText.line("Packets", "Graphing " + name
                                                     + " per second; open /packets to see it."));
                                             return 1;
                                         })))
                         .then(ClientCommands.literal("stats").executes(ctx -> {
                             for (String line : statsLines()) {
-                                ctx.getSource().sendFeedback(Component.literal("[Packets] " + line));
+                                ctx.getSource().sendFeedback(ModText.line("Packets", line));
                             }
                             return 1;
                         }))
                         .then(ClientCommands.literal("top").executes(ctx -> {
                             List<Map.Entry<String, Long>> top = LOG.topCounts(10);
                             if (top.isEmpty()) {
-                                ctx.getSource().sendFeedback(Component.literal("[Packets] Nothing recorded yet. /packets start"));
+                                ctx.getSource().sendFeedback(ModText.line("Packets", "Nothing recorded yet. /packets start"));
                             }
                             for (Map.Entry<String, Long> entry : top) {
-                                ctx.getSource().sendFeedback(Component.literal("[Packets] " + entry.getValue() + "× " + entry.getKey()));
+                                ctx.getSource().sendFeedback(ModText.line("Packets", entry.getValue() + "× " + entry.getKey()));
                             }
                             return 1;
                         }))));

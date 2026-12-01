@@ -1,5 +1,6 @@
 package me.m0dii.modules.tickcontrol;
 
+import me.m0dii.utils.ModText;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.InputConstants;
 import me.m0dii.M0DevToolsClient;
@@ -111,7 +112,7 @@ public class TickControlModule extends Module implements PersistentSettings {
             freeze();
             Minecraft client = Minecraft.getInstance();
             if (client.player != null) {
-                client.player.sendOverlayMessage(Component.literal("[Tick] Frozen on the first signal change. Step with the Step button or key."));
+                client.player.sendOverlayMessage(ModText.line("Tick", "Frozen on the first signal change. Step with the Step button or key."));
             }
         }
     }

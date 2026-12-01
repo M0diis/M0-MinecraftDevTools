@@ -74,7 +74,9 @@ final class BridgingTweaksRenderer {
                 && (bridgingActive || !BridgingTweaksModule.INSTANCE.nonBridgeOutlineRespectsCrouchRules());
         boolean renderTrace = debugHud && BridgingTweaksModule.INSTANCE.debugTrace();
 
-        if (!renderBridgeOutline && !renderNonBridgeOutline && !renderTrace) {
+        boolean renderPreview = bridgingActive && BridgingTweaksModule.INSTANCE.showPlacementPreview();
+
+        if (!renderBridgeOutline && !renderNonBridgeOutline && !renderTrace && !renderPreview) {
             return;
         }
 
@@ -98,6 +100,13 @@ final class BridgingTweaksRenderer {
             BridgingTarget target = BridgingTweaksState.getLastAssistTarget();
             if (target != null) {
                 drawOutline(visible, occluded, target.placePos(), cameraPos);
+            }
+        }
+
+        if (renderPreview) {
+            BridgingTarget target = BridgingTweaksState.getLastAssistTarget();
+            if (target != null) {
+                drawPreview(visible, occluded, target, cameraPos);
             }
         }
 
@@ -144,6 +153,42 @@ final class BridgingTweaksRenderer {
 
         drawBox(visible, pos, cameraPos, r, g, b, Math.max(a, 0.55f));
         drawBox(occluded, pos, cameraPos, r, g, b, Math.max(a * 0.6f, 0.22f));
+    }
+
+    /** Ghost block: an inset box plus an X on the face that touches the support block. */
+    private static void drawPreview(VertexConsumer visible, VertexConsumer occluded, BridgingTarget target, Vec3 cameraPos) {
+        int argb = ModConfig.bridgingOutlineColor;
+        float r = ((argb >>> 16) & 0xFF) / 255.0f;
+        float g = ((argb >>> 8) & 0xFF) / 255.0f;
+        float b = (argb & 0xFF) / 255.0f;
+        BlockPos pos = target.placePos();
+        double x = pos.getX() - cameraPos.x;
+        double y = pos.getY() - cameraPos.y;
+        double z = pos.getZ() - cameraPos.z;
+        double in = 0.06D;
+        for (int pass = 0; pass < 2; pass++) {
+            VertexConsumer buf = pass == 0 ? visible : occluded;
+            float a = pass == 0 ? 0.7f : 0.3f;
+            DrawUtil.drawOutlinedBoxSafe(buf, x + in, y + in, z + in, x + 1 - in, y + 1 - in, z + 1 - in, r, g, b, a, 1.0f);
+            Direction side = target.supportDirection();
+            double fx = x + (side == Direction.EAST ? 1.0D : 0.0D);
+            double fy = y + (side == Direction.UP ? 1.0D : 0.0D);
+            double fz = z + (side == Direction.SOUTH ? 1.0D : 0.0D);
+            switch (side.getAxis()) {
+                case X -> {
+                    DrawUtil.drawLineSafe(buf, fx, y, z, fx, y + 1, z + 1, r, g, b, a, 1.0f);
+                    DrawUtil.drawLineSafe(buf, fx, y, z + 1, fx, y + 1, z, r, g, b, a, 1.0f);
+                }
+                case Y -> {
+                    DrawUtil.drawLineSafe(buf, x, fy, z, x + 1, fy, z + 1, r, g, b, a, 1.0f);
+                    DrawUtil.drawLineSafe(buf, x, fy, z + 1, x + 1, fy, z, r, g, b, a, 1.0f);
+                }
+                default -> {
+                    DrawUtil.drawLineSafe(buf, x, y, fz, x + 1, y + 1, fz, r, g, b, a, 1.0f);
+                    DrawUtil.drawLineSafe(buf, x, y + 1, fz, x + 1, y, fz, r, g, b, a, 1.0f);
+                }
+            }
+        }
     }
 
     private static void drawBox(VertexConsumer buffer, BlockPos pos, Vec3 cameraPos, float r, float g, float b, float a) {

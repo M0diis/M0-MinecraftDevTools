@@ -30,6 +30,10 @@ import java.util.*;
  */
 public class WorldMapScreen extends Screen implements ThemedScreen {
     private static final double MAX_ZOOM = 16.0;
+    private static final double MIN_ZOOM = 1.0 / 32.0;
+    /** Further out than this, or with more regions in view, the small overview textures are drawn. */
+    private static final double OVERVIEW_ZOOM = 0.25;
+    private static final int MAX_FULL_REGIONS = 140;
     /** Below this many screen pixels per block, textures would not be recognisable. */
     private static final double TEXTURE_THRESHOLD = 4.0;
     private static final int BOTTOM_BAR = 16;
@@ -47,6 +51,7 @@ public class WorldMapScreen extends Screen implements ThemedScreen {
     private final Screen parent;
     private final MapTextures textures = new MapTextures();
     private final MapTiles tiles = new MapTiles();
+    private final MapOverview overview = new MapOverview();
     private final WorldMapOverlays overlays = new WorldMapOverlays();
     private final OverlayPanel overlayPanel = new OverlayPanel(overlays, this::closeOverlays);
     private boolean leftDown;
@@ -118,6 +123,7 @@ public class WorldMapScreen extends Screen implements ThemedScreen {
             WorldMapModule.INSTANCE.setTextured(!textured);
             me.m0dii.modules.state.ModuleStateStore.onSettingsChanged(WorldMapModule.INSTANCE);
             tiles.close();
+            overview.close();
             rebuildWidgets();
         });
         addButton("Overlays", () -> {
@@ -208,6 +214,7 @@ public class WorldMapScreen extends Screen implements ThemedScreen {
     private void changedLayer() {
         textures.close();
         tiles.close();
+        overview.close();
         MapTracker.STORAGE.saveAll();
         indexSavedRegions();
         rebuildWidgets();
@@ -232,9 +239,11 @@ public class WorldMapScreen extends Screen implements ThemedScreen {
         return ((long) x << 32) | (z & 0xFFFFFFFFL);
     }
 
-    /** Zooming out further than this would need more regions than are kept in memory. */
+    /** Zooming out further than this would need more regions than there are overview textures. */
     private double minZoom() {
-        return Math.max(0.25, Math.sqrt((double) width * height / (140.0 * MapRegion.SIZE * MapRegion.SIZE)));
+        // A margin below the texture limit covers the partly visible regions at the edges.
+        double regions = MapOverview.MAX_TEXTURES * 0.85;
+        return Math.max(MIN_ZOOM, Math.sqrt((double) width * height / (regions * MapRegion.SIZE * MapRegion.SIZE)));
     }
 
     private double worldX(double screenX) {
@@ -315,6 +324,9 @@ public class WorldMapScreen extends Screen implements ThemedScreen {
         int fromZ = (int) Math.floor(worldZ(0)) >> MapRegion.SHIFT;
         int toZ = (int) Math.floor(worldZ(height)) >> MapRegion.SHIFT;
 
+        boolean farOut = zoom < OVERVIEW_ZOOM || (long) (toX - fromX + 1) * (toZ - fromZ + 1) > MAX_FULL_REGIONS;
+        overview.beginFrame();
+
         // Relative to the centre block: absolute world coordinates would lose precision in the float matrix.
         context.pose().pushMatrix();
         context.pose().translate(width / 2.0f, height / 2.0f);
@@ -323,6 +335,18 @@ public class WorldMapScreen extends Screen implements ThemedScreen {
         for (int x = fromX; x <= toX; x++) {
             for (int z = fromZ; z <= toZ; z++) {
                 MapRegion region = MapTracker.STORAGE.loadedRegion(key, x, z);
+                if (farOut) {
+                    if (region != null || savedRegions.contains(regionId(x, z))) {
+                        Identifier small = overview.get(MapTracker.STORAGE, key, x, z, region,
+                                WorldMapModule.INSTANCE.isTextured());
+                        if (small != null) {
+                            context.blit(RenderPipelines.GUI_TEXTURED, small, (x << MapRegion.SHIFT) - baseX,
+                                    (z << MapRegion.SHIFT) - baseZ, 0, 0, MapRegion.SIZE, MapRegion.SIZE,
+                                    MapOverview.PIXELS, MapOverview.PIXELS, MapOverview.PIXELS, MapOverview.PIXELS);
+                        }
+                    }
+                    continue;
+                }
                 if (region == null && savedRegions.contains(regionId(x, z))) {
                     region = MapTracker.STORAGE.region(key, x, z);
                 }
@@ -375,7 +399,7 @@ public class WorldMapScreen extends Screen implements ThemedScreen {
 
     /** Chunk lines when zoomed in, region lines otherwise. */
     private void drawGrid(GuiGraphicsExtractor context) {
-        int spacing = zoom >= 1.0 ? 16 : MapRegion.SIZE;
+        int spacing = zoom >= 1.0 ? 16 : zoom >= 0.125 ? MapRegion.SIZE : MapRegion.SIZE * 4;
         for (long x = Math.floorDiv((long) worldX(0), spacing) * spacing; x <= worldX(width); x += spacing) {
             context.verticalLine(screenX(x), -1, height, x % 512 == 0 ? 0x90FFFFFF : 0x38FFFFFF);
         }
@@ -855,6 +879,7 @@ public class WorldMapScreen extends Screen implements ThemedScreen {
     public void removed() {
         textures.close();
         tiles.close();
+        overview.close();
         overlays.close();
         MapTracker.STORAGE.saveAll();
         MapTracker.STORAGE.trim();

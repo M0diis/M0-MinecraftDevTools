@@ -1,5 +1,6 @@
 package me.m0dii.modules.freecam;
 
+import me.m0dii.utils.ModText;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
@@ -140,13 +141,13 @@ public class FreecamModule extends Module implements PersistentSettings {
     }
 
     private static int reply(me.m0dii.platform.command.ClientCommandSource source, String text) {
-        source.sendFeedback(Component.literal("[Freecam] " + text));
+        source.sendFeedback(ModText.line("Freecam", text));
         return 1;
     }
 
     private static void notify(Minecraft client, String text) {
         if (client.player != null) {
-            client.player.sendOverlayMessage(Component.literal("[Freecam] " + text));
+            client.player.sendOverlayMessage(ModText.line("Freecam", text));
         }
     }
 

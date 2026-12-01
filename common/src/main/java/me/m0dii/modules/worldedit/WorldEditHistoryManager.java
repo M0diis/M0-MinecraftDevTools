@@ -1,5 +1,6 @@
 package me.m0dii.modules.worldedit;
 
+import me.m0dii.utils.ModText;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
@@ -31,18 +32,18 @@ public final class WorldEditHistoryManager {
             return null;
         }
         if (!WorldEditUndoSnapshot.isFullyLoaded(client.level, touchedSelections)) {
-            client.player.sendSystemMessage(Component.literal("[WE] Selection includes unloaded chunks. Load the area first for tracked edits and undo/redo."));
+            client.player.sendSystemMessage(ModText.line("WE", "Selection includes unloaded chunks. Load the area first for tracked edits and undo/redo."));
             return null;
         }
 
         WorldEditUndoSnapshot undoSnapshot = WorldEditUndoSnapshot.capture(client.level, touchedSelections);
         if (undoSnapshot == null) {
-            client.player.sendSystemMessage(Component.literal("[WE] Failed to snapshot the current selection for undo."));
+            client.player.sendSystemMessage(ModText.line("WE", "Failed to snapshot the current selection for undo."));
             return null;
         }
 
         if (undoSnapshot.isEmpty()) {
-            client.player.sendSystemMessage(Component.literal("[WE] Undo snapshot was empty; aborting tracked edit."));
+            client.player.sendSystemMessage(ModText.line("WE", "Undo snapshot was empty; aborting tracked edit."));
             return null;
         }
 

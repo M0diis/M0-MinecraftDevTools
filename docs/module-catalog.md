@@ -58,6 +58,9 @@ Modules listed here appear in ClickHUD and the module browser, grouped by catego
 | Tweaks                  | `tweaks`                | `me.m0dii.modules.tweaks`             |               |
 | Watson CP               | `watson_coreprotect`    | `me.m0dii.modules.watson`             |               |
 | WorldEdit               | `worldedit`             | `me.m0dii.modules.worldedit`          |               |
+| Schematics              | `schematics`            | `me.m0dii.modules.schematics`         |               |
+| Schematic Easy Place    | `easy_place`            | `me.m0dii.modules.schematics`         | yes           |
+| Schematic Printer       | `schematic_printer`     | `me.m0dii.modules.schematics`         | yes           |
 | Mouse Tweaks            | `mouse_tweaks`          | `me.m0dii.modules.mousetweaks`        |               |
 | Hunger Tweaks           | `hunger_tweaks`         | `me.m0dii.modules.hungertweaks`       |               |
 | Bridging Tweaks         | `bridging_tweaks`       | `me.m0dii.modules.bridging`           |               |
@@ -79,6 +82,7 @@ Modules listed here appear in ClickHUD and the module browser, grouped by catego
 | Freecam        | `freecam`        | `me.m0dii.modules.freecam`       | yes           |
 | Freelook       | `freelook`       | `me.m0dii.modules.freelook`      |               |
 | World Map      | `world_map`      | `me.m0dii.modules.map`           | mobs, caves   |
+| Creative No-Clip | `creative_noclip` | `me.m0dii.modules.tweaks`        | yes           |
 
 ## Chat
 

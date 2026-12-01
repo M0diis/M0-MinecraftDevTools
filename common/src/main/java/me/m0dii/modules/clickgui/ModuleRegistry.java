@@ -111,6 +111,9 @@ public class ModuleRegistry {
         safeAdd(utilities, TweaksModule.INSTANCE);
         safeAdd(utilities, WatsonCoreProtectModule.INSTANCE);
         safeAdd(utilities, WorldEditModule.INSTANCE);
+        safeAdd(utilities, me.m0dii.modules.schematics.SchematicModule.INSTANCE);
+        safeAdd(utilities, me.m0dii.modules.schematics.EasyPlaceModule.INSTANCE);
+        safeAdd(utilities, me.m0dii.modules.schematics.PrinterModule.INSTANCE);
         safeAdd(utilities, MouseTweaksModule.INSTANCE);
         safeAdd(utilities, HungerTweaksModule.INSTANCE);
         safeAdd(utilities, BridgingTweaksModule.INSTANCE);
@@ -130,6 +133,7 @@ public class ModuleRegistry {
         safeAdd(movement, me.m0dii.modules.map.WorldMapModule.INSTANCE);
         safeAdd(movement, FreecamModule.INSTANCE);
         safeAdd(movement, me.m0dii.modules.freelook.FreelookModule.INSTANCE);
+        safeAdd(movement, me.m0dii.modules.tweaks.CreativeNoClipModule.INSTANCE);
         categories.add(movement);
 
         ModuleCategory chat = new ModuleCategory("Chat");

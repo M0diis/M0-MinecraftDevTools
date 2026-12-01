@@ -1,5 +1,6 @@
 package me.m0dii.modules.chestfinder;
 
+import me.m0dii.utils.ModText;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import me.m0dii.modules.Module;
@@ -107,14 +108,14 @@ public class ChestFinderModule extends Module {
                                 })
                                 .executes(ctx -> {
                                     for (String line : find(StringArgumentType.getString(ctx, "item"))) {
-                                        ctx.getSource().sendFeedback(Component.literal("[Find] " + line));
+                                        ctx.getSource().sendFeedback(ModText.line("Find", line));
                                     }
                                     return 1;
                                 }))));
     }
 
     private static int reply(ClientCommandSource source, String text) {
-        source.sendFeedback(Component.literal("[Find] " + text));
+        source.sendFeedback(ModText.line("Find", text));
         return 1;
     }
 

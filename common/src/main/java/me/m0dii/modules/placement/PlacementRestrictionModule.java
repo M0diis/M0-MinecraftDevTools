@@ -1,5 +1,6 @@
 package me.m0dii.modules.placement;
 
+import me.m0dii.utils.ModText;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.InputConstants;
 import me.m0dii.M0DevToolsClient;
@@ -60,13 +61,13 @@ public class PlacementRestrictionModule extends Module implements PersistentSett
         });
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
             var root = ClientCommands.literal("placement").executes(ctx -> {
-                ctx.getSource().sendFeedback(Component.literal("[Placement] " + status()));
+                ctx.getSource().sendFeedback(ModText.line("Placement", status()));
                 return 1;
             });
             for (PlacementRestriction.Mode option : PlacementRestriction.Mode.values()) {
                 root.then(ClientCommands.literal(option.label()).executes(ctx -> {
                     setMode(option);
-                    ctx.getSource().sendFeedback(Component.literal("[Placement] " + status()));
+                    ctx.getSource().sendFeedback(ModText.line("Placement", status()));
                     return 1;
                 }));
             }

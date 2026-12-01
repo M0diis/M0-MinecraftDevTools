@@ -13,7 +13,18 @@ public class WaypointModule extends Module implements PersistentSettings {
     public static final WaypointModule INSTANCE = new WaypointModule();
 
     protected WaypointModule() {
-        super("waypoints", "Waypoints", false);
+        super("waypoints", "Waypoints", true);
+    }
+
+    /** The switch in the module list is the "show waypoints" setting, so there is one source of truth. */
+    @Override
+    public boolean isEnabled() {
+        return WaypointRenderer.isEnabled();
+    }
+
+    @Override
+    public void setEnabled(boolean enabled) {
+        WaypointRenderer.setEnabled(enabled);
     }
 
     @Override
@@ -74,6 +85,9 @@ public class WaypointModule extends Module implements PersistentSettings {
         settings.add("Show other dimension (×8 / ÷8): " + (WaypointRenderer.isShowOtherDimension() ? "ON" : "OFF"));
         settings.add("Track nearest waypoint");
         settings.add("Stop tracking");
+        settings.add("Add waypoint here");
+        settings.add("Open waypoint manager");
+        settings.add("List in chat");
         return settings;
     }
 
@@ -85,6 +99,9 @@ public class WaypointModule extends Module implements PersistentSettings {
             case 2 -> WaypointRenderer.setShowOtherDimension(!WaypointRenderer.isShowOtherDimension());
             case 3 -> WaypointHandler.track("nearest");
             case 4 -> WaypointHandler.track("off");
+            case 5 -> WaypointHandler.addWaypoint();
+            case 6 -> getClient().gui.setScreen(WaypointScreen.create(getClient().gui.screen()));
+            case 7 -> WaypointHandler.listWaypoints();
             default -> {
                 // nothing
             }

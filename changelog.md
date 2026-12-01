@@ -2,6 +2,71 @@
 
 Version names follow `j<java>-mc<minecraft>-<version>`. Dates are when the version was set in the project.
 
+## 2.3.0-BETA - `j25-mc26.3-2.3.0-BETA` (2026-12-01)
+
+### New
+- **Schematics** (workbench "Schematics" tab, or `//litematic`): save the WorldEdit selection as a `.litematic` file
+  in the `schematics` folder (shared with Litematica), load files, place, move, rotate and mirror them, see missing
+  blocks as translucent ghosts with mistakes outlined, view one layer at a time and list the materials. Pasting needs
+  the mod on the server and operator rights, is limited to 262,144 blocks and can be undone with `//undo`. Entities
+  are not saved or pasted. `.schem` files (WorldEdit) can be loaded, and saved by giving a name ending in `.schem`.
+- **Adjust a placement while looking at it**: loading from the workbench (or "Adjust", `//litematic adjust`, or a
+  bindable key) opens a small side panel over the clear world. Nudge it relative to where you face (arrows, PgUp /
+  PgDn or scroll; steps of 1, 5 or 16), turn it either way, mirror it, change layers, bring it in front of you or
+  onto the block you look at, paste or revert. Drag to look around and keep moving with your movement keys.
+  Utilities > Schematics in the ClickHUD and Module Browser has the same actions.
+- **Easy place and printer** for schematics (module browser, Settings > Schematics, or bindable keys; off by default).
+  Easy place puts the right block, turned the right way, when you right-click a ghost block; the printer builds the
+  placement around you from your inventory. Both use normal reach and need something to place against. On multiplayer
+  the server needs the mod.
+- **WorldEdit clipboard**: `//copy`, `//paste` (`-a` leaves out air), `//rotate`, `//flip`, `//preview` and
+  `//clearclipboard`, with a ghost of what would be pasted that follows you. Pasting needs the mod on the server and
+  operator rights, and `//undo` reverts it.
+- **More Tweaks toggles**: fire, underwater and freeze overlays, nausea effects, screens staying open in portals,
+  portal sound, all particles, block entities, beacon beams, dead mobs, armor stands and falling blocks. All of them
+  are also listed under Utilities > Tweaks in the ClickHUD. (Boss bar, scoreboard and effect icons are hidden in
+  Settings > HUD Tweaks.)
+- **Creative no-clip** (Movement category, Settings > Tweaks or a bindable key): fly through blocks. On multiplayer
+  the server needs the mod.
+- **New placeholders** for HUD elements and macros: `{server.tps}`, `{server.mspt}`, `{server.mobcap}`,
+  `{server.mobcap.<category>}` (with `.count` / `.max`), `{client.packets_in}` and `{client.packets_out}`. Tick times
+  and mob caps need the mod on the server and operator rights; without them the tick rate is an estimate.
+- **Pickup feed**: now shows what you actually pick up (items, arrows, experience) instead of every inventory change,
+  which is still available as "All Gains". New styles (classic, card, compact, minimal), slide and fade animations,
+  combining, inventory totals, rarity colours, hidden items and hiding in creative.
+
+### Changed
+- **WorldEdit selection types**, as in WorldEdit: `//sel cuboid|extend|poly|ellipsoid|sphere|cyl|convex`. Edits
+  follow the shape; `//copy`, schematics and `//materials` still use the bounding box. Poly and convex edits need
+  2.3.0 on the server too.
+- **Selection labels and looks**: width, height, length, block count and radius are written on the selection. Colour
+  themes, hex colours and switches for labels, grid, corner line and corner boxes are on the new Selection tab of the
+  Debug Draw editor (`//cui`, or Utilities > WorldEdit in the ClickHUD).
+- **Redesigned Debug Draw editor**: a shape list with colours, a form that only shows what the chosen shape uses,
+  "Here" and "Look" buttons for both positions, colour swatches and duration shortcuts.
+- **Spawner activation range** in Range Overlays: the 16 block sphere (green while a player activates it), the spawn
+  box and your distance. The mob spawn spheres now have labels.
+- **Cleaner chat messages** across the mod, with highlighted commands; `/draw help` and `/waypoint list` are compact,
+  clickable pages (waypoints nearest first).
+- **MidnightLib is no longer needed.** All its settings are in the workbench's Settings page, with new "Config" and
+  "Schematics" categories. The settings file is the same, so existing settings are kept.
+- The world map zooms out much further (down to 0.03x, depending on the window size).
+- The HUD canvas toolbar lost its "Preset" label and stays on one row when it fits.
+
+- **Layout on small windows and large GUI scales**: below 400 GUI pixels the Workbench sidebar becomes an icon strip
+  (names on hover), toolbars in the Packet Inspector and Redstone Timeline wrap, and the Schematics page, Debug Draw
+  editor, HUD editor and several pages were rearranged to fit 320 x 240. Pages with fixed layouts (Secondary Chat,
+  Panel editor, Xray, Script editor, Keyboard) now lower the GUI scale while open until they fit, and every themed page
+  keeps at least the room automatic GUI scale gives. The HUD canvas keeps your real scale.
+- **Waypoints** has an on/off switch in the module list (Movement) and rows to add, open the manager and list.
+
+### Fixed
+- The biome border overlay no longer slides around as you walk (its grid is fixed to the world), and its Radius, Height
+  and Cell rows now change the right setting.
+- A WorldEdit selection one block thick no longer repeats its grid lines far below or beside the selection.
+- The mob spawn and despawn spheres are centred on your feet, as the game measures them, not on your eyes.
+- The cylinder and sphere selection previews match the blocks that get edited when the sides differ.
+
 ## 2.2.0-BETA - `j25-mc26.3-2.2.0-BETA` (2026-12-01)
 
 ### New

@@ -1,5 +1,6 @@
 package me.m0dii.modules.mobdrops;
 
+import me.m0dii.utils.ModText;
 import com.google.gson.*;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -140,7 +141,7 @@ public final class MobDropTrackerServer {
 
     private static int showHelp(CommandContext<CommandSourceStack> context) {
         CommandSourceStack source = context.getSource();
-        source.sendSuccess(() -> Component.literal("[MobDrops] Commands").withStyle(ChatFormatting.GOLD), false);
+        source.sendSuccess(() -> ModText.line("MobDrops", "Commands").withStyle(ChatFormatting.GOLD), false);
         source.sendSuccess(() -> Component.literal("/mobdrops list | status <name> | report <name|all>").withStyle(ChatFormatting.GRAY), false);
         source.sendSuccess(() -> Component.literal("/mobdrops add area <name> <x1 y1 z1> <x2 y2 z2> [anchorX anchorY anchorZ]").withStyle(ChatFormatting.GRAY), false);
         source.sendSuccess(() -> Component.literal("/mobdrops add block <name> [radius] [x y z]   (tracks mob drops around a block)").withStyle(ChatFormatting.GRAY), false);
@@ -192,14 +193,14 @@ public final class MobDropTrackerServer {
             };
 
             if (result != null && !result.isBlank()) {
-                source.sendSuccess(() -> Component.literal("[MobDrops] " + result).withStyle(ChatFormatting.GREEN), false);
+                source.sendSuccess(() -> ModText.line("MobDrops", result).withStyle(ChatFormatting.GREEN), false);
             }
             return 1;
         } catch (IllegalStateException ex) {
-            source.sendFailure(Component.literal("[MobDrops] " + ex.getMessage()));
+            source.sendFailure(ModText.line("MobDrops", ex.getMessage()));
             return 0;
         } catch (Exception ex) {
-            source.sendFailure(Component.literal("[MobDrops] " + ex.getMessage()));
+            source.sendFailure(ModText.line("MobDrops", ex.getMessage()));
             return 0;
         }
     }
