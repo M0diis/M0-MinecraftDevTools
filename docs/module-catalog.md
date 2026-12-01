@@ -110,6 +110,6 @@ Packages under `me.m0dii.modules` that are not ClickHUD modules (commands, edito
 | `optin`           | Server opt-in handshake for modules that need server consent (reach, xray, instant break, freecam, entity radar).  |
 | `performance`     | Dynamic FPS limiter.                                                                                               |
 | `quicktp`         | Quick teleport.                                                                                                    |
-| `scripting`       | Groovy (`.groovy`), Kotlin (`.kts`) and JavaScript (`.js`) script execution, in-game script editor (`/runscript`). |
+| `scripting`       | Groovy (`.groovy`), JavaScript (`.js`) and Kotlin (`.kts`, separate add-on) script execution, in-game script editor (`/runscript`). |
 | `state`           | Remembers module on/off states and settings, plus profiles (`/m0profile`).                                         |
 | `utilitycommands` | `/math`, `/scanblocks` and convenience commands such as `/craft`, `/anvil`, `/ec`, `/trash`.                       |

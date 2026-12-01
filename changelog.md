@@ -2,6 +2,45 @@
 
 Version names follow `j<java>-mc<minecraft>-<version>`. Dates are when the version was set in the project.
 
+## 2.2.0-BETA - `j25-mc26.3-2.2.0-BETA` (2026-12-01)
+
+### New
+- **NeoForge support** (26.3.0.118+). Fabric and NeoForge jars are built from one shared code base; both need
+  MidnightLib. Settings files and network channels are the same on both loaders.
+- `/m0info`: mod, Minecraft, loader and Java versions, which script engines are present and which server-side features
+  the current server offers, with a button that copies the report.
+
+### Changed: scripting (check your scripts)
+- **Much smaller download**: the mod is about 11 MB (2.1.1 was 64 MB).
+- **Kotlin scripting is now a separate add-on** (`M0-DevTools-Kotlin-…`, about 62 MB). Without it, running a `.kts`
+  script shows a download link in chat, and new scripts default to Groovy. The example automation script is now
+  `heartbeat.groovy`; rules that name `heartbeat.kts` need the add-on or a new target.
+- **JavaScript now runs on Rhino instead of GraalJS.** `Java.type('a.b.C')` still works, `const` still works inside
+  loops and in `for (const x of list)`, and `m0.print(5)` still shows `5`. **Some existing `.js` scripts may need
+  changes**:
+  - `Java.from`, `Java.to` and `Java.extend` are gone.
+  - Functions created inside `for (let i ...)` all see the final `i`: copy it with `let` or `const` inside the loop
+    body.
+  - Whole numbers reach Java methods that take any object as decimals: `String.format` needs `%.0f`, not `%d`.
+  - Classes, `async` and spread in calls (`f(...args)`) are not supported. Reassigning a `const` is not reported.
+
+### Fixes
+- JavaScript and Kotlin scripting did not work in the released jar, which lacked most of the libraries they need.
+- JavaScript callbacks that run after the script returns, such as `server.execute(() => ...)`, did not run. The bundled
+  "place diamond block" example reported success without placing the block.
+- Freecam and camera paths: clicking while the crosshair rested on your own player got you kicked for attacking an
+  invalid entity.
+- The command block UI settings screen crashed when opened outside of a world.
+- The mod's own WorldEdit commands made it think the real WorldEdit was installed, so with default settings `//set`,
+  `//undo` and the others stopped working after joining a world.
+- Entity Radar counted some mobs (slimes) as both passive and hostile, showing a negative neutral count, and its Radius
+  slider in the module browser had no effect. The radius range there is now 16-256, matching the config.
+- The server no longer sends the mod's packets to players without it, and the client no longer sends block data
+  requests to servers that cannot answer them.
+- Scripts and Automation tabs: buttons, labels and help text no longer overlap or spill out of their panels in small
+  windows or at larger GUI scales.
+- The ClickGUI shows key names (`;`, `Left Alt`) instead of internal ids such as `key.keyboard.apostrophe`.
+
 ## 2.1.1-BETA - `j25-mc26.3-2.1.1-BETA` (2026-11-16)
 
 ### Fixes

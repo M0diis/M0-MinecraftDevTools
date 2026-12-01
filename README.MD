@@ -1,5 +1,5 @@
 ﻿# M0-Dev Tools
-M0-Dev Tools is a client-side Fabric toolbox for Minecraft modders, builders, and technical players. It combines overlays, HUDs, macros, scripting, movement helpers, command tooling, and debugging utilities in one mod.
+M0-Dev Tools is a client-side toolbox for Minecraft modders, builders, and technical players, available for Fabric and NeoForge. It combines overlays, HUDs, macros, scripting, movement helpers, command tooling, and debugging utilities in one mod.
 
 ## Feature overview
 ### Visual overlays and inspectors
@@ -25,7 +25,7 @@ M0-Dev Tools is a client-side Fabric toolbox for Minecraft modders, builders, an
 - Macro manager and keybind workflows
 - Macro workbench canvas/editor
 - Placeholder system and provider extension points
-- Script execution: Groovy (`.groovy`), Kotlin (`.kts`), JavaScript (`.js`)
+- Script execution: Groovy (`.groovy`) and JavaScript (`.js`) built in, Kotlin (`.kts`) with an add-on
 - Rule-based automation engine (`/automation`)
 - Action runner command set
 ### Debug/admin tools
@@ -33,20 +33,36 @@ M0-Dev Tools is a client-side Fabric toolbox for Minecraft modders, builders, an
 - `/getdata` block/entity data inspection
 - `/itemdata` item component inspector/editor
 - Watson/CoreProtect-style tracking helpers
-## Architecture notes
-- Entrypoints:
-  - `me.m0dii.M0DevTools`
-  - `me.m0dii.M0DevToolsClient`
-  - `bettercommandblockui.main.BetterCommandBlockUI`
-- Mixins:
-  - `src/main/resources/m0dev.mixins.json`
-  - `src/main/resources/bettercommandblockui.mixins.json`
-- Module packages are documented in `docs/module-catalog.md`
+## Project layout
+
+| Directory | Contents |
+|---|---|
+| `common/` | Almost everything: modules, screens, mixins, assets and unit tests. Compiled against vanilla Minecraft; no loader APIs. |
+| `fabric/` | Fabric entrypoints, platform adapters, `fabric.mod.json`, the access widener and the Fabric client game tests. |
+| `neoforge/` | NeoForge entrypoints, platform adapters, `neoforge.mods.toml`. |
+| `addons/kotlin/` | The Kotlin scripting add-on, one project per loader. It packages libraries and holds no mod logic. |
+| `gradle/loader.gradle.kts` | Build logic shared by the two loader projects (common sources, bundled script libraries, self test). |
+
+- Common code reaches the loader only through `me.m0dii.platform` (events, client commands, networking, HUD layers,
+  key mappings). Each loader implements the interfaces in `me.m0dii.platform.services` and registers them under
+  `META-INF/services`.
+- Common entry points: `me.m0dii.M0DevTools.init()`, `me.m0dii.M0DevToolsClient.init()` and
+  `bettercommandblockui.main.BetterCommandBlockUI.init()`.
+- Mixins: `common/src/main/resources/m0dev.mixins.json` and `bettercommandblockui.mixins.json` (used by both loaders).
+- Anything that opens a vanilla member must be listed in both `fabric/src/main/resources/m0dev.accesswidener` and
+  `common/src/main/resources/META-INF/accesstransformer.cfg`; a unit test fails if they differ.
+- The NeoForge mod id is `m0_dev_tools` (hyphens are not allowed there). Assets, config files and network channels use
+  `m0-dev-tools` on both loaders.
+- Module packages are documented in `docs/module-catalog.md`.
 
 ## Installation
-1. Download the latest release from GitHub Releases or build from source.
-2. Place the mod JAR in your Minecraft `mods` folder.
-3. Launch Minecraft with Fabric Loader.
+1. Download the jar for your loader (`M0-DevTools-fabric-…` or `M0-DevTools-neoforge-…`) from GitHub Releases, or build
+   from source.
+2. Install [MidnightLib](https://modrinth.com/mod/midnightlib) for the same loader (Fabric also needs Fabric API).
+3. For Kotlin (`.kts`) scripts, also download the add-on for your loader (`M0-DevTools-Kotlin-fabric-…` or
+   `M0-DevTools-Kotlin-neoforge-…`). It is about 62 MB, so it is separate from the 11 MB mod.
+4. Put the jars in your Minecraft `mods` folder and launch.
+
 ## Build from source
 Windows:
 ```powershell
@@ -56,7 +72,32 @@ Linux/macOS:
 ```bash
 ./gradlew build
 ```
-Build outputs are written to `build/libs/`.
+Both release jars are written to `build/libs/`.
+
+Run a development client with `./gradlew runFabric` or `./gradlew runNeoForge`. Run directories are
+per loader (`fabric/run`, `neoforge/run`).
+
+## Releasing
+1. Set `mod_version` in `gradle.properties` and add a `changelog.md` section whose heading names it in backticks.
+2. Commit, then push a tag with exactly that name:
+   ```bash
+   git tag j25-mc26.3-2.2.0-BETA
+   git push origin j25-mc26.3-2.2.0-BETA
+   ```
+
+The `release` workflow builds and tests, then publishes a GitHub release with the Fabric and NeoForge jars and both
+Kotlin add-ons, using the changelog section as its notes. Versions containing `ALPHA`, `BETA` or `-rc` are marked as
+pre-releases. It does not run the in-game self tests, and it does not upload to Modrinth or CurseForge.
+
+## Servers
+The mod works as a client-only mod on servers without it, and its network channels are optional so that a server with
+the mod does not require it from players. When it is installed on a server:
+
+- `/craft`, `/ec`, `/anvil`, `/trash` and the other portable-block commands, `/mobai`, `/mobdrops` and saving item
+  data from `/itemdata` are open to every player, with no permission check.
+- WorldEdit needs operator permission (cheats on, in singleplayer), and block data requests need operator
+  permission unless you are alone in your own singleplayer world.
+
 ## Usage
 - Open modules from keybinds / ClickHUD.
 - Configure modules in the UI.
@@ -147,6 +188,11 @@ Build outputs are written to `build/libs/`.
   - Highlighting understands block comments, multi-line strings, annotations, function calls and the built-in
     variables; red line numbers mark problems (hover for the message); a status bar shows line, column and what's
     running. F5 runs, Shift+F5 stops all scripts, the console has a Clear button.
+- Kotlin scripts need the Kotlin add-on. Without it, running one shows a download link in chat. The add-on is
+  versioned by the Kotlin it contains (`kotlin_addon_version`), so it only needs replacing when that changes.
+- JavaScript runs on [Rhino](https://github.com/mozilla/rhino); reach Java with `Java.type('fully.qualified.Name')` or
+  `Packages.fully.qualified.Name`. Classes, `async`, spread in calls, and `Java.from`/`to`/`extend` are not supported.
+  The full list is in `changelog.md`.
 - Groovy and JavaScript scripts can be stopped mid-loop. Kotlin scripts cannot be interrupted from outside; call
   `m0.checkCancelled()` or `m0.sleep()` inside long Kotlin loops.
 ### Automation regex
@@ -175,20 +221,27 @@ Build outputs are written to `build/libs/`.
   to merge your changes. A save is marked complete only after the server confirms it.
 - Delayed macros are discarded on disconnect, and stopping a script also prevents its queued client actions.
 ## Testing
-Run unit tests:
 ```powershell
-.\gradlew.bat test
+.\gradlew.bat test                      # unit tests (common)
+.\gradlew.bat :fabric:runSelfTest       # end-to-end in a real client: Fabric
+.\gradlew.bat :neoforge:runSelfTest     # the same scenarios on NeoForge
+.\gradlew.bat :fabric:runProductionSelfTest :neoforge:runProductionSelfTest --no-parallel   # from the built jars
+.\gradlew.bat :fabric:runServerSelfTest :neoforge:runServerSelfTest --no-parallel           # dedicated server
+.\gradlew.bat :fabric:runClientGameTest # Fabric client game tests (screenshots)
 ```
-Current test coverage includes:
-- automation engine (`AutomationEngineTest`, `AutomationEventTest`, `ActionExecutorTest`, `AutomationRegexTest`)
-- script runner (`ScriptRunnerTest`)
-- item component metadata (`ItemComponentMetadataTest`)
-- utility parsing/evaluation (`StyledTextParserTest`, `MathExpressionEvaluatorTest`, `NbtEditorUtilsTest`)
+Add `-PwithoutKotlin` to any self test or `runClient` to try the mod without the Kotlin add-on.
+The self test (`common/src/selftest`) opens a Minecraft window, creates a world, checks that every mixin applies,
+drives screens, commands, networking, input, HUD layers, every module and the example scripts, then closes the game.
+Reports are written to `selftest-report.txt` in each run directory and the Gradle task fails if any check fails.
+
+Run the production tests before a release: they load the mod the way players do, so they catch packaging mistakes
+(such as a missing bundled library) that development runs cannot see.
+
 ## Requirements
 - Minecraft `26.3`
 - Java `25+`
-- Fabric Loader
-- Fabric API
+- MidnightLib
+- Fabric Loader and Fabric API, or NeoForge `26.3.0.118+`
 ## Contributing
 Contributions, issues, and feature requests are welcome.
 When making substantial feature changes, update the corresponding docs page in `docs/` so wiki content stays current.

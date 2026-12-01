@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Release helper for .github/workflows/release.yml. Run from the repository root.
+#
+#   release.sh check <tag>             the tag must equal mod_version
+#   release.sh collect <tag> <folder>  copy the four release jars to <folder>/jars and write <folder>/notes.md
+#
+# collect expects `./gradlew build` to have run.
+set -euo pipefail
+
+fail() {
+    echo "::error::$1" >&2
+    exit 1
+}
+
+property() {
+    sed -n "s/^$1=//p" gradle.properties | tr -d '\r'
+}
+
+check() {
+    local version
+    version=$(property mod_version)
+    [ "$1" = "$version" ] ||
+        fail "Tag '$1' does not match mod_version '$version' in gradle.properties. Tag the commit that sets that version."
+}
+
+collect() {
+    local tag=$1 out=$2 base addon jar
+    check "$tag"
+    base=$(property archives_base_name)
+    addon=$(property kotlin_addon_version)
+
+    mkdir -p "$out/jars"
+    for jar in \
+        "$base-fabric-$tag.jar" \
+        "$base-neoforge-$tag.jar" \
+        "$base-Kotlin-fabric-$addon.jar" \
+        "$base-Kotlin-neoforge-$addon.jar"; do
+        [ -f "build/libs/$jar" ] || fail "build/libs/$jar was not built."
+        cp "build/libs/$jar" "$out/jars/"
+    done
+
+    # The changelog section whose heading names this version, without the heading itself.
+    awk -v name="\`$tag\`" '
+        /^## / { inside = index($0, name) > 0; next }
+        inside
+    ' changelog.md > "$out/notes.md"
+    if ! grep -q '[^[:space:]]' "$out/notes.md"; then
+        echo "::warning::changelog.md has no section for $tag."
+        echo "No changelog entry for $tag." > "$out/notes.md"
+    fi
+
+    cat >> "$out/notes.md" <<EOF
+
+## Downloads
+- \`$base-fabric-…\` or \`$base-neoforge-…\`: the mod. Pick your loader. MidnightLib is required (Fabric also needs
+  Fabric API).
+- \`$base-Kotlin-…\`: optional, only for Kotlin (\`.kts\`) scripts. Pick the same loader. Version $addon.
+EOF
+}
+
+case "${1:-}" in
+    check) check "${2:?tag}" ;;
+    collect) collect "${2:?tag}" "${3:?output folder}" ;;
+    *) fail "Usage: release.sh check <tag> | collect <tag> <folder>" ;;
+esac
