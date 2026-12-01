@@ -1,8 +1,8 @@
 # M0-Dev Tools
 
-M0-Dev Tools is a client-side Fabric toolbox for Minecraft modders, builders, and technical players. It bundles overlays, HUDs, movement helpers, macros, scripting, automation, and debugging tools into one mod.
+M0-Dev Tools is a client-side toolbox for Minecraft modders, builders, and technical players, on Fabric and NeoForge. It bundles overlays, HUDs, movement helpers, macros, scripting, automation, and debugging tools into one mod.
 
-**Version 2.1.0-BETA for Minecraft 26.3 (Java 25, Fabric Loader, Fabric API).**
+**Version 2.2.0-BETA for Minecraft 26.3 (Java 25). Needs MidnightLib, plus either Fabric Loader and Fabric API, or NeoForge.**
 
 **Some modules (X-Ray, Freecam, Reach, Instant Break, Entity Radar) only work when the server also has the mod installed and opts in.**
 
@@ -11,6 +11,13 @@ M0-Dev Tools is a client-side Fabric toolbox for Minecraft modders, builders, an
 This started as a personal project and I decided to release it publicly. It may contain bugs and unfinished features, and some features may not work with certain servers or other mods. Use at your own risk.
 
 Things can change with any update, and I may not be able to provide support for every issue.
+
+## What's new in 2.2.0-BETA
+
+- **NeoForge support**, alongside Fabric.
+- **`/m0info`**: a copyable report of versions, script engines and server-side features.
+- **Smaller download**: Kotlin scripting moved to a separate add-on, and JavaScript now runs on Rhino (see the changelog before updating scripts).
+- **Fixes**: JavaScript and Kotlin scripting in the released jar, JavaScript `server.execute` callbacks, getting kicked in freecam, a command block settings crash.
 
 ## What's new in 2.1.0-BETA
 
@@ -146,7 +153,7 @@ Unbound by default (bind them if you use them): Redstone / Light / Slime Chunk /
 - **Macro manager / workbench** (`M`) - macros with key bindings, a keyboard layout view, a Scripts tab and automation rules
 - **HUD canvas** (`K`) - build your own HUD from buttons, text, macro lists, icons, bars, values, lists, inventory views, shapes, state badges, the redstone timeline and status widgets (armor/held durability, effect timers, low-durability alert), plus vanilla HUD elements you can move and scale. Supports layers, anchors, presets and live previews
 - **Placeholders** - dynamic values (`{player.x}`, compass arrows, target info, ...) with provider extension points
-- **Scripts** in Groovy (`.groovy`), Kotlin (`.kts`) and JavaScript (`.js`)
+- **Scripts** in Groovy (`.groovy`), JavaScript (`.js`) and, with the Kotlin add-on, Kotlin (`.kts`)
   - Run with `/runscript <file>`, a keybind, a HUD button or an automation rule
   - Scripts run on the game thread with a 5 s limit; `// @async on` runs one in the background (2 min limit). `/runscript stop` and `/runscript running`
   - Every script gets an `m0` helper: `print`, `message`, `actionbar`, `chat`, `command`, `placeholders`, `macro`, `sleep`, `sync`, `checkCancelled`
@@ -198,7 +205,7 @@ player.addItem(new ItemStack(Items.BREAD, 16))
 "Gave you a starter kit!"
 ```
 
-#### Kotlin: spawn particles around the player
+#### Kotlin (needs the add-on): spawn particles around the player
 ```kotlin
 import net.minecraft.core.particles.ParticleTypes
 import kotlin.math.cos

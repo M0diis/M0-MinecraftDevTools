@@ -1,0 +1,15 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="CC0-1.0"
+
+[[mods]]
+modId="m0dev_selftest"
+version="1.0.0"
+displayName="M0 Dev Tools self test"
+
+[[dependencies.m0dev_selftest]]
+modId="m0_dev_tools"
+type="required"
+versionRange="[0,)"
+ordering="AFTER"
+side="BOTH"

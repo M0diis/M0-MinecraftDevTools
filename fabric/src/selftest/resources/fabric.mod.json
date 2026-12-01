@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "m0-dev-tools-selftest",
+  "version": "1.0.0",
+  "name": "M0 Dev Tools self test",
+  "environment": "*",
+  "entrypoints": {
+    "client": ["me.m0dii.fabric.selftest.FabricSelfTest"],
+    "server": ["me.m0dii.fabric.selftest.FabricServerSelfTest"]
+  },
+  "depends": {
+    "m0-dev-tools": "*"
+  }
+}
