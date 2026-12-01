@@ -1,7 +1,7 @@
 package me.m0dii.modules.hungertweaks.network;
 
 import me.m0dii.modules.hungertweaks.HungerTweaksFoodHelper;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import me.m0dii.platform.network.ClientPlayNetworking;
 
 public final class HungerTweaksClientSyncHandler {
     private static boolean initialized;

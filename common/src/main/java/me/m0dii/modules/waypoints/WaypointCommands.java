@@ -2,9 +2,9 @@ package me.m0dii.modules.waypoints;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
-import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
+import me.m0dii.platform.command.ClientCommandRegistrationCallback;
+import me.m0dii.platform.command.ClientCommands;
+import me.m0dii.platform.command.ClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 
@@ -20,7 +20,7 @@ public class WaypointCommands {
         );
     }
 
-    private static void registerWaypointCommands(CommandDispatcher<FabricClientCommandSource> dispatcher) {
+    private static void registerWaypointCommands(CommandDispatcher<ClientCommandSource> dispatcher) {
         dispatcher.register(ClientCommands.literal("waypoint")
                 // /waypoint list
                 .then(ClientCommands.literal("list")

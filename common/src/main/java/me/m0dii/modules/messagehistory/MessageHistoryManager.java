@@ -6,7 +6,7 @@ import com.google.gson.reflect.TypeToken;
 import me.m0dii.M0DevTools;
 import me.m0dii.utils.ConfigFileSafety;
 import me.m0dii.utils.ModConfig;
-import net.fabricmc.loader.api.FabricLoader;
+import me.m0dii.platform.Platform;
 import net.minecraft.network.chat.Component;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -18,7 +18,7 @@ import java.util.List;
 public class MessageHistoryManager {
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    private static final Path HISTORY_FILE = FabricLoader.getInstance().getConfigDir().resolve("m0-dev-tools-message-history.json");
+    private static final Path HISTORY_FILE = Platform.configDir().resolve("m0-dev-tools-message-history.json");
     private static final int MAX_HISTORY_SIZE = ModConfig.messageHistoryLimit;
 
     private static final LinkedList<String> messageHistory = new LinkedList<>();

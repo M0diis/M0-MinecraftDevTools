@@ -9,11 +9,11 @@ import me.m0dii.modules.state.ModuleStateStore;
 import me.m0dii.render.OverlayBufferSource;
 import me.m0dii.render.OverlayRenderEvents;
 import me.m0dii.utils.DrawUtil;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
-import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import me.m0dii.platform.command.ClientCommandRegistrationCallback;
+import me.m0dii.platform.command.ClientCommands;
+import me.m0dii.platform.command.ClientCommandSource;
+import me.m0dii.platform.event.ClientTickEvents;
+import me.m0dii.platform.event.ClientPlayConnectionEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
@@ -126,7 +126,7 @@ public class RangeOverlaysModule extends Module implements PersistentSettings {
         });
     }
 
-    private static int reply(FabricClientCommandSource source, String text) {
+    private static int reply(ClientCommandSource source, String text) {
         source.sendFeedback(Component.literal("[Ranges] " + text));
         return 1;
     }

@@ -5,7 +5,7 @@ import com.mojang.math.Axis;
 import me.m0dii.modules.Module;
 import me.m0dii.render.OverlayBufferSource;
 import me.m0dii.render.OverlayRenderEvents;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import me.m0dii.platform.event.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.core.BlockPos;

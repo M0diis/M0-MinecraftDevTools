@@ -6,9 +6,9 @@ import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import me.m0dii.modules.itemdata.ItemDataClientCommand;
 import me.m0dii.utils.NbtExtractors;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
-import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
+import me.m0dii.platform.command.ClientCommandRegistrationCallback;
+import me.m0dii.platform.command.ClientCommands;
+import me.m0dii.platform.command.ClientCommandSource;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -48,7 +48,7 @@ public final class GetDataClientCommand {
                                 .executes(GetDataClientCommand::openFromArgument))));
     }
 
-    private static CompletableFuture<Suggestions> suggestTargets(CommandContext<FabricClientCommandSource> context, SuggestionsBuilder builder) {
+    private static CompletableFuture<Suggestions> suggestTargets(CommandContext<ClientCommandSource> context, SuggestionsBuilder builder) {
         builder.suggest("@s");
         builder.suggest("@p");
         builder.suggest("@r");
@@ -67,7 +67,7 @@ public final class GetDataClientCommand {
         return builder.buildFuture();
     }
 
-    private static int openFromArgument(CommandContext<FabricClientCommandSource> context) {
+    private static int openFromArgument(CommandContext<ClientCommandSource> context) {
         Minecraft client = context.getSource().getClient();
         if (client.player == null || client.level == null) {
             return 0;
@@ -129,7 +129,7 @@ public final class GetDataClientCommand {
         return Integer.parseInt(token);
     }
 
-    private static int openFromCrosshair(CommandContext<FabricClientCommandSource> context) {
+    private static int openFromCrosshair(CommandContext<ClientCommandSource> context) {
         Minecraft client = context.getSource().getClient();
         if (client.player == null || client.level == null) {
             return 0;
@@ -169,7 +169,7 @@ public final class GetDataClientCommand {
     }
 
     /** {@code /getdata quick}: the quick editor for the block or entity under the crosshair. */
-    private static int openQuickFromCrosshair(CommandContext<FabricClientCommandSource> context) {
+    private static int openQuickFromCrosshair(CommandContext<ClientCommandSource> context) {
         Minecraft client = context.getSource().getClient();
         if (client.player == null || client.level == null) {
             return 0;

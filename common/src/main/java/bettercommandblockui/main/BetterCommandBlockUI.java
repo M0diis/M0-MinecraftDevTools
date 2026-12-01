@@ -4,9 +4,8 @@ import bettercommandblockui.main.config.SimpleConfig;
 import com.mojang.blaze3d.platform.InputConstants;
 import me.m0dii.M0DevTools;
 import me.m0dii.utils.KeybindManager;
-import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import me.m0dii.platform.event.ClientTickEvents;
+import me.m0dii.platform.client.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.components.WidgetSprites;
 import net.minecraft.core.Direction;
@@ -16,7 +15,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.CommandBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
-public class BetterCommandBlockUI implements ClientModInitializer {
+public class BetterCommandBlockUI {
     public static final Identifier SLIDER = Identifier.parse("bettercommandblockui:slider");
     public static final Identifier SLIDER_NOTCH = Identifier.parse("bettercommandblockui:slider_notch");
     public static final Identifier COMPASS_FRAME = Identifier.parse("bettercommandblockui:compass_frame");
@@ -170,8 +169,7 @@ public class BetterCommandBlockUI implements ClientModInitializer {
 
     public static String commandBuffer = "";
 
-    @Override
-    public void onInitializeClient() {
+    public static void init() {
 
         areaSelectionInput = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.bcbui.areaselectioninput",

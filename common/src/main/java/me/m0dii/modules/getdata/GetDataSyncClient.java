@@ -1,6 +1,7 @@
 package me.m0dii.modules.getdata;
 
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import me.m0dii.platform.event.ClientPlayConnectionEvents;
+import me.m0dii.platform.network.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -30,11 +31,14 @@ public final class GetDataSyncClient {
             }
             context.client().execute(() -> callback.accept(payload.nbt() == null ? new CompoundTag() : payload.nbt()));
         });
+        // Unanswered requests belong to the connection that made them.
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> BLOCK_CALLBACKS.clear());
     }
 
     public static boolean requestBlockNbt(BlockPos pos, Consumer<CompoundTag> callback) {
         Minecraft client = Minecraft.getInstance();
-        if (client.getConnection() == null || pos == null || callback == null) {
+        if (client.getConnection() == null || pos == null || callback == null
+                || !ClientPlayNetworking.canSend(GetDataSyncPayloads.BlockNbtRequestPayload.ID)) {
             return false;
         }
 

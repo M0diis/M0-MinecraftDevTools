@@ -1,6 +1,6 @@
 package me.m0dii.modules.actionrunner;
 
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import me.m0dii.platform.event.ClientTickEvents;
 
 public class ActionRunnerClientTick {
     public static void register() {

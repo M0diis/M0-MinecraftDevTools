@@ -245,12 +245,10 @@ public class MultiLineTextFieldWidget extends EditBox implements GuiEventListene
                 }
             }
         } else {
-            int color;
-            try {
-                color = textColors.getFirst().getA().getColor().getValue();
-            } catch (IndexOutOfBoundsException e) {
-                color = TextColor.fromLegacyFormat(ChatFormatting.GRAY).getValue();
-            }
+            // Empty when the command could not be parsed, e.g. outside of a world.
+            int color = textColors.isEmpty()
+                    ? TextColor.fromLegacyFormat(ChatFormatting.GRAY).getValue()
+                    : textColors.getFirst().getA().getColor().getValue();
             color |= 0xFF000000;
             context.text(textRenderer, content, x, y, color);
         }

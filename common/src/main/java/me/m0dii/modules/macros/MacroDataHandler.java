@@ -6,7 +6,7 @@ import lombok.Builder;
 import me.m0dii.M0DevTools;
 import me.m0dii.utils.ConfigFileSafety;
 import me.m0dii.utils.LegacyKeyCodes;
-import net.fabricmc.loader.api.FabricLoader;
+import me.m0dii.platform.Platform;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -18,7 +18,7 @@ import java.util.*;
 public class MacroDataHandler {
 
     private static Path configFile() {
-        return FabricLoader.getInstance().getConfigDir().resolve("m0-dev-tools-macros.json");
+        return Platform.configDir().resolve("m0-dev-tools-macros.json");
     }
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     /**

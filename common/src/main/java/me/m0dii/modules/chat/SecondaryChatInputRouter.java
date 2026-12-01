@@ -1,6 +1,6 @@
 package me.m0dii.modules.chat;
 
-import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
+import me.m0dii.platform.event.ClientSendMessageEvents;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.regex.Pattern;

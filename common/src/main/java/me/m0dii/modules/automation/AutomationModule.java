@@ -7,9 +7,9 @@ import me.m0dii.modules.macros.CommandMacros;
 import me.m0dii.modules.macros.MacroPlaceholders;
 import me.m0dii.modules.macros.gui.MacroWorkbenchScreen;
 import me.m0dii.modules.scripting.*;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import me.m0dii.platform.command.ClientCommandRegistrationCallback;
+import me.m0dii.platform.command.ClientCommandSource;
+import me.m0dii.platform.event.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -280,7 +280,7 @@ public final class AutomationModule {
         emit(new AutomationEvent(AutomationEventType.PLAYER_DEATH, System.currentTimeMillis(), clientTickCounter, attributes));
     }
 
-    private void registerCommands(CommandDispatcher<FabricClientCommandSource> dispatcher, net.minecraft.commands.CommandBuildContext registryAccess) {
+    private void registerCommands(CommandDispatcher<ClientCommandSource> dispatcher, net.minecraft.commands.CommandBuildContext registryAccess) {
         AutomationCommands.register(dispatcher, this);
     }
 

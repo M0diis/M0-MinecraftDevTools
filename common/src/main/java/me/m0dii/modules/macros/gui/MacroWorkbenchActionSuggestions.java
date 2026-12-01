@@ -147,7 +147,7 @@ public final class MacroWorkbenchActionSuggestions {
             grouped.get("Script").addAll(List.of(
                     "groovy:player.sendSystemMessage(net.minecraft.network.chat.Component.literal('Hi from Groovy'))",
                     "kotlin:player.sendSystemMessage(net.minecraft.network.chat.Component.literal(\"Hi from Kotlin\"))",
-                    "js:player.sendSystemMessage(Java.type('net.minecraft.network.chat.Component').literal('Hi from JavaScript'))",
+                    "js:player.sendSystemMessage(Packages.net.minecraft.network.chat.Component.literal('Hi from JavaScript'))",
                     "example.groovy",
                     "example.kts",
                     "example.js"

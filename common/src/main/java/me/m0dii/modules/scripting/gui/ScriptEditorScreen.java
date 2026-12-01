@@ -1908,10 +1908,11 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
 
     private boolean createScript() {
         String base = "new_script";
-        String name = base + KOTLIN_EXT;
+        String extension = ScriptNames.defaultExtension();
+        String name = base + extension;
         int i = 1;
         while (allScripts.contains(name) || findBuffer(name) != null) {
-            name = base + "_" + i + KOTLIN_EXT;
+            name = base + "_" + i + extension;
             i++;
         }
         activate(new Buffer(name, newScriptTemplate(name), null));
@@ -2220,6 +2221,11 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
 
     private List<Diagnostic> validateKotlinScript(String source) {
         List<Diagnostic> out = new ArrayList<>();
+        if (!KotlinAddon.isInstalled()) {
+            KotlinAddon.prompt();
+            out.add(new Diagnostic("ERROR", currentScriptName, 1, 1, KotlinAddon.MISSING_MESSAGE));
+            return out;
+        }
         try {
             ScriptEngine engine = new ScriptEngineManager().getEngineByExtension("kts");
             if (engine == null) {
@@ -2246,23 +2252,9 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
     private List<Diagnostic> validateJavaScriptScript(String source) {
         List<Diagnostic> out = new ArrayList<>();
         try {
-            ScriptEngine engine = new ScriptEngineManager().getEngineByExtension("js");
-            if (engine == null) {
-                engine = new ScriptEngineManager().getEngineByName("js");
-            }
-            if (engine == null) {
-                out.add(new Diagnostic("ERROR", currentScriptName, 1, 1, "JavaScript engine not found."));
-                return out;
-            }
-            if (!(engine instanceof Compilable compilable)) {
-                out.add(new Diagnostic("ERROR", currentScriptName, 1, 1, "JavaScript engine does not support compilation diagnostics."));
-                return out;
-            }
-            compilable.compile(source == null ? "" : source);
-        } catch (ScriptException e) {
-            int line = e.getLineNumber() > 0 ? e.getLineNumber() : parseIntAfter("line", e.getMessage(), 1);
-            int col = e.getColumnNumber() > 0 ? e.getColumnNumber() : parseIntAfter("column", e.getMessage(), 1);
-            out.add(new Diagnostic("ERROR", currentScriptName, line, col, cleanupCompilerMessage(safeMessage(e.getMessage(), "JavaScript parse error"))));
+            JavaScriptScriptManager.findSyntaxProblem(source).ifPresent(problem -> out.add(new Diagnostic("ERROR",
+                    currentScriptName, problem.line(), problem.column(),
+                    cleanupCompilerMessage(safeMessage(problem.message(), "JavaScript parse error")))));
         } catch (Exception e) {
             out.add(new Diagnostic("ERROR", currentScriptName, 1, 1, safeMessage(e.getMessage(), "JavaScript validation failed")));
         }

@@ -75,7 +75,7 @@
       "actions": [
         {
           "type": "RUN_SCRIPT",
-          "target": "heartbeat.kts",
+          "target": "heartbeat.groovy",
           "argument": "",
           "enabled": true,
           "parameters": {}
@@ -104,7 +104,7 @@
       "actions": [
         {
           "type": "RUN_SCRIPT",
-          "target": "heartbeat.kts",
+          "target": "heartbeat.groovy",
           "argument": "",
           "enabled": true,
           "parameters": {}

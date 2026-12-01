@@ -5,20 +5,20 @@ import com.mojang.brigadier.arguments.FloatArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
-import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
+import me.m0dii.platform.command.ClientCommandSource;
 import net.minecraft.network.chat.Component;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
 
-import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.argument;
-import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.literal;
+import static me.m0dii.platform.command.ClientCommands.argument;
+import static me.m0dii.platform.command.ClientCommands.literal;
 
 public final class AutomationCommands {
     private AutomationCommands() {
     }
 
-    public static void register(CommandDispatcher<FabricClientCommandSource> dispatcher, AutomationModule module) {
+    public static void register(CommandDispatcher<ClientCommandSource> dispatcher, AutomationModule module) {
         var root = literal("automation")
                 .then(literal("ui").executes(ctx -> openUi(ctx, module)))
                 .then(literal("open").executes(ctx -> openUi(ctx, module)))
@@ -150,7 +150,7 @@ public final class AutomationCommands {
         return builder.buildFuture();
     }
 
-    private static int setFolder(CommandContext<FabricClientCommandSource> context, AutomationModule module) {
+    private static int setFolder(CommandContext<ClientCommandSource> context, AutomationModule module) {
         String id = StringArgumentType.getString(context, "id");
         String folder = StringArgumentType.getString(context, "folder").trim();
         AutomationRule rule = module.engine().findRule(id);
@@ -165,7 +165,7 @@ public final class AutomationCommands {
         return 1;
     }
 
-    private static int setFolderEnabled(CommandContext<FabricClientCommandSource> context, AutomationModule module, boolean enabled) {
+    private static int setFolderEnabled(CommandContext<ClientCommandSource> context, AutomationModule module, boolean enabled) {
         String folder = StringArgumentType.getString(context, "folder").trim();
         int changed = 0;
         for (AutomationRule rule : module.engine().getRules()) {
@@ -180,7 +180,7 @@ public final class AutomationCommands {
         return 1;
     }
 
-    private static int exportRules(CommandContext<FabricClientCommandSource> context, AutomationModule module, String what) {
+    private static int exportRules(CommandContext<ClientCommandSource> context, AutomationModule module, String what) {
         String selector = what == null ? "all" : what.trim();
         List<AutomationRule> chosen = new java.util.ArrayList<>();
         for (AutomationRule rule : module.engine().getRules()) {
@@ -202,7 +202,7 @@ public final class AutomationCommands {
         return 1;
     }
 
-    private static int importRules(CommandContext<FabricClientCommandSource> context, AutomationModule module) {
+    private static int importRules(CommandContext<ClientCommandSource> context, AutomationModule module) {
         String clipboard = context.getSource().getClient().keyboardHandler.getClipboard();
         java.util.Set<String> existing = new java.util.HashSet<>();
         module.engine().getRules().forEach(rule -> existing.add(rule.id));
@@ -223,7 +223,7 @@ public final class AutomationCommands {
         return 1;
     }
 
-    private static int testRule(CommandContext<FabricClientCommandSource> context, AutomationModule module, String input) {
+    private static int testRule(CommandContext<ClientCommandSource> context, AutomationModule module, String input) {
         String id = StringArgumentType.getString(context, "id");
         AutomationRule rule = module.engine().findRule(id);
         if (rule == null) {
@@ -237,7 +237,7 @@ public final class AutomationCommands {
         return 1;
     }
 
-    private static int listTemplates(CommandContext<FabricClientCommandSource> context) {
+    private static int listTemplates(CommandContext<ClientCommandSource> context) {
         context.getSource().sendFeedback(Component.literal("[automation] templates (add with /automation template <id>):"));
         for (AutomationTemplates.Template template : AutomationTemplates.ALL) {
             context.getSource().sendFeedback(Component.literal(" - " + template.id() + ": " + template.title()));
@@ -245,7 +245,7 @@ public final class AutomationCommands {
         return 1;
     }
 
-    private static int addTemplate(CommandContext<FabricClientCommandSource> context, AutomationModule module) {
+    private static int addTemplate(CommandContext<ClientCommandSource> context, AutomationModule module) {
         String id = StringArgumentType.getString(context, "template");
         AutomationTemplates.Template template = AutomationTemplates.find(id);
         if (template == null) {
@@ -262,26 +262,26 @@ public final class AutomationCommands {
         return 1;
     }
 
-    private static int openUi(CommandContext<FabricClientCommandSource> context, AutomationModule module) {
+    private static int openUi(CommandContext<ClientCommandSource> context, AutomationModule module) {
         var client = context.getSource().getClient();
         client.execute(() -> module.openScreen(client.gui.screen()));
         context.getSource().sendFeedback(Component.literal("[automation] opened rule editor"));
         return 1;
     }
 
-    private static int reload(CommandContext<FabricClientCommandSource> context, AutomationModule module) {
+    private static int reload(CommandContext<ClientCommandSource> context, AutomationModule module) {
         module.engine().reload();
         context.getSource().sendFeedback(Component.literal("[automation] reloaded rules from disk"));
         return 1;
     }
 
-    private static int save(CommandContext<FabricClientCommandSource> context, AutomationModule module) {
+    private static int save(CommandContext<ClientCommandSource> context, AutomationModule module) {
         module.engine().save();
         context.getSource().sendFeedback(Component.literal("[automation] saved rules"));
         return 1;
     }
 
-    private static int listRules(CommandContext<FabricClientCommandSource> context, AutomationModule module) {
+    private static int listRules(CommandContext<ClientCommandSource> context, AutomationModule module) {
         List<AutomationRule> rules = module.engine().getRules();
         if (rules.isEmpty()) {
             context.getSource().sendFeedback(Component.literal("[automation] no rules configured"));
@@ -315,13 +315,13 @@ public final class AutomationCommands {
         return 1;
     }
 
-    private static int printConfigPath(CommandContext<FabricClientCommandSource> context) {
+    private static int printConfigPath(CommandContext<ClientCommandSource> context) {
         Path path = DataHandler.configPath();
         context.getSource().sendFeedback(Component.literal("[automation] config: " + path.toAbsolutePath()));
         return 1;
     }
 
-    private static int setRuleEnabled(CommandContext<FabricClientCommandSource> context, AutomationModule module, boolean enabled) {
+    private static int setRuleEnabled(CommandContext<ClientCommandSource> context, AutomationModule module, boolean enabled) {
         String id = StringArgumentType.getString(context, "id");
         AutomationRule rule = module.engine().findRule(id);
         if (rule == null) {
@@ -334,7 +334,7 @@ public final class AutomationCommands {
         return 1;
     }
 
-    private static int printLogs(CommandContext<FabricClientCommandSource> context, AutomationModule module, int count) {
+    private static int printLogs(CommandContext<ClientCommandSource> context, AutomationModule module, int count) {
         List<AutomationEngine.LogEntry> logs = module.engine().getDiagnostics(count);
         if (logs.isEmpty()) {
             context.getSource().sendFeedback(Component.literal("[automation] no diagnostics yet"));
@@ -348,51 +348,51 @@ public final class AutomationCommands {
         return 1;
     }
 
-    private static int fireTick(CommandContext<FabricClientCommandSource> context, AutomationModule module) {
+    private static int fireTick(CommandContext<ClientCommandSource> context, AutomationModule module) {
         module.fireTickTest();
         context.getSource().sendFeedback(Component.literal("[automation] fired TICK_INTERVAL"));
         return 1;
     }
 
-    private static int fireMove(CommandContext<FabricClientCommandSource> context, AutomationModule module) {
+    private static int fireMove(CommandContext<ClientCommandSource> context, AutomationModule module) {
         module.firePlayerMoveTest();
         context.getSource().sendFeedback(Component.literal("[automation] fired PLAYER_MOVE"));
         return 1;
     }
 
-    private static int fireWorldJoin(CommandContext<FabricClientCommandSource> context, AutomationModule module) {
+    private static int fireWorldJoin(CommandContext<ClientCommandSource> context, AutomationModule module) {
         module.fireWorldJoinTest();
         context.getSource().sendFeedback(Component.literal("[automation] fired WORLD_JOIN"));
         return 1;
     }
 
-    private static int fireWorldLeave(CommandContext<FabricClientCommandSource> context, AutomationModule module) {
+    private static int fireWorldLeave(CommandContext<ClientCommandSource> context, AutomationModule module) {
         module.fireWorldLeaveTest();
         context.getSource().sendFeedback(Component.literal("[automation] fired WORLD_LEAVE"));
         return 1;
     }
 
-    private static int fireDimensionChange(CommandContext<FabricClientCommandSource> context, AutomationModule module) {
+    private static int fireDimensionChange(CommandContext<ClientCommandSource> context, AutomationModule module) {
         String dimension = StringArgumentType.getString(context, "dimension");
         module.fireDimensionChangeTest(dimension);
         context.getSource().sendFeedback(Component.literal("[automation] fired DIMENSION_CHANGE -> " + dimension));
         return 1;
     }
 
-    private static int fireChat(CommandContext<FabricClientCommandSource> context, AutomationModule module) {
+    private static int fireChat(CommandContext<ClientCommandSource> context, AutomationModule module) {
         String message = StringArgumentType.getString(context, "message");
         module.fireChatTest(message);
         context.getSource().sendFeedback(Component.literal("[automation] fired CHAT_RECEIVED_REGEX"));
         return 1;
     }
 
-    private static int fireScreenChange(CommandContext<FabricClientCommandSource> context, AutomationModule module, String screen) {
+    private static int fireScreenChange(CommandContext<ClientCommandSource> context, AutomationModule module, String screen) {
         module.fireScreenChangeTest(screen);
         context.getSource().sendFeedback(Component.literal("[automation] fired SCREEN_CHANGED -> " + screen));
         return 1;
     }
 
-    private static int fireWeatherChange(CommandContext<FabricClientCommandSource> context,
+    private static int fireWeatherChange(CommandContext<ClientCommandSource> context,
                                          AutomationModule module,
                                          boolean fromRaining,
                                          boolean toRaining,
@@ -403,31 +403,31 @@ public final class AutomationCommands {
         return 1;
     }
 
-    private static int fireHotbarChange(CommandContext<FabricClientCommandSource> context, AutomationModule module, int slot) {
+    private static int fireHotbarChange(CommandContext<ClientCommandSource> context, AutomationModule module, int slot) {
         module.fireHotbarSlotChangeTest(slot);
         context.getSource().sendFeedback(Component.literal("[automation] fired HOTBAR_SLOT_CHANGED -> " + slot));
         return 1;
     }
 
-    private static int fireHeldItemChange(CommandContext<FabricClientCommandSource> context, AutomationModule module, String itemId) {
+    private static int fireHeldItemChange(CommandContext<ClientCommandSource> context, AutomationModule module, String itemId) {
         module.fireHeldItemChangeTest(itemId);
         context.getSource().sendFeedback(Component.literal("[automation] fired HELD_ITEM_CHANGED -> " + itemId));
         return 1;
     }
 
-    private static int fireHealthChange(CommandContext<FabricClientCommandSource> context, AutomationModule module, float fromHealth, float toHealth) {
+    private static int fireHealthChange(CommandContext<ClientCommandSource> context, AutomationModule module, float fromHealth, float toHealth) {
         module.firePlayerHealthChangeTest(fromHealth, toHealth);
         context.getSource().sendFeedback(Component.literal("[automation] fired PLAYER_HEALTH_CHANGED -> " + toHealth));
         return 1;
     }
 
-    private static int fireFoodChange(CommandContext<FabricClientCommandSource> context, AutomationModule module, int fromFood, int toFood) {
+    private static int fireFoodChange(CommandContext<ClientCommandSource> context, AutomationModule module, int fromFood, int toFood) {
         module.firePlayerFoodChangeTest(fromFood, toFood);
         context.getSource().sendFeedback(Component.literal("[automation] fired PLAYER_FOOD_CHANGED -> " + toFood));
         return 1;
     }
 
-    private static int fireLevelChange(CommandContext<FabricClientCommandSource> context,
+    private static int fireLevelChange(CommandContext<ClientCommandSource> context,
                                        AutomationModule module,
                                        int fromLevel,
                                        int toLevel,
@@ -438,7 +438,7 @@ public final class AutomationCommands {
         return 1;
     }
 
-    private static int fireDeath(CommandContext<FabricClientCommandSource> context, AutomationModule module, float health) {
+    private static int fireDeath(CommandContext<ClientCommandSource> context, AutomationModule module, float health) {
         module.firePlayerDeathTest(health);
         context.getSource().sendFeedback(Component.literal("[automation] fired PLAYER_DEATH"));
         return 1;

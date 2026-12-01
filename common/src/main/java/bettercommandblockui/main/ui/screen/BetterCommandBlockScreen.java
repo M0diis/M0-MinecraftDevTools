@@ -4,8 +4,6 @@ import bettercommandblockui.main.ChainHandler;
 import bettercommandblockui.main.Tuple;
 import bettercommandblockui.main.ui.CyclingTexturedButtonWidget;
 import bettercommandblockui.main.ui.MultiLineTextFieldWidget;
-import net.fabricmc.api.EnvType;
-import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -32,7 +30,6 @@ import java.util.Objects;
 import static bettercommandblockui.main.BetterCommandBlockUI.*;
 import static net.minecraft.world.level.block.entity.CommandBlockEntity.Mode.*;
 
-@Environment(value = EnvType.CLIENT)
 public class BetterCommandBlockScreen extends AbstractBetterCommandBlockScreen {
     private CyclingTexturedButtonWidget<CommandBlockEntity.Mode> modeButton;
     private CyclingTexturedButtonWidget<Boolean> conditionalModeButton;

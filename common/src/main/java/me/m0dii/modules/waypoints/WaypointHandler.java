@@ -5,7 +5,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
 import me.m0dii.M0DevTools;
 import me.m0dii.utils.ConfigFileSafety;
-import net.fabricmc.loader.api.FabricLoader;
+import me.m0dii.platform.Platform;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.*;
@@ -18,7 +18,7 @@ import java.nio.file.Path;
 import java.util.*;
 
 public class WaypointHandler {
-    private static final Path CONFIG_FILE = FabricLoader.getInstance().getConfigDir().resolve("m0-dev-tools-waypoints.json");
+    private static final Path CONFIG_FILE = Platform.configDir().resolve("m0-dev-tools-waypoints.json");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     public static class Waypoint {

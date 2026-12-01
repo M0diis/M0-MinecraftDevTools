@@ -3,9 +3,9 @@ package me.m0dii.modules.scripting;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
-import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
+import me.m0dii.platform.command.ClientCommandRegistrationCallback;
+import me.m0dii.platform.command.ClientCommands;
+import me.m0dii.platform.command.ClientCommandSource;
 import net.minecraft.network.chat.Component;
 
 import java.util.LinkedHashMap;
@@ -28,7 +28,7 @@ public class ClientCommandRunScript {
         });
     }
 
-    private static int stopScripts(CommandContext<FabricClientCommandSource> ctx) {
+    private static int stopScripts(CommandContext<ClientCommandSource> ctx) {
         int stopped = ScriptRunner.cancelAll();
         ctx.getSource().sendFeedback(Component.literal(stopped == 0
                 ? "No scripts are running."
@@ -36,7 +36,7 @@ public class ClientCommandRunScript {
         return Command.SINGLE_SUCCESS;
     }
 
-    private static int listScripts(CommandContext<FabricClientCommandSource> ctx) {
+    private static int listScripts(CommandContext<ClientCommandSource> ctx) {
         List<ScriptJob> jobs = ScriptRunner.activeJobs();
         if (jobs.isEmpty()) {
             ctx.getSource().sendFeedback(Component.literal("No scripts are running."));
@@ -51,7 +51,7 @@ public class ClientCommandRunScript {
         return Command.SINGLE_SUCCESS;
     }
 
-    private static int runScript(CommandContext<FabricClientCommandSource> ctx, String script) {
+    private static int runScript(CommandContext<ClientCommandSource> ctx, String script) {
         String raw = script == null ? "" : script.trim();
         if (raw.isEmpty()) {
             ctx.getSource().sendError(Component.literal("Provide a script file name or a prefixed inline script."));

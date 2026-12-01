@@ -1,6 +1,6 @@
 package me.m0dii.modules.actionrunner;
 
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
+import me.m0dii.platform.command.ClientCommandRegistrationCallback;
 
 public class ActionRunnerClientInit {
     public static void register() {

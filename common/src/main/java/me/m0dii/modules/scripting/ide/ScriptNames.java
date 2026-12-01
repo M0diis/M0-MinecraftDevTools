@@ -1,5 +1,6 @@
 package me.m0dii.modules.scripting.ide;
 
+import me.m0dii.modules.scripting.KotlinAddon;
 import me.m0dii.modules.scripting.ScriptTypes;
 
 import java.util.Collection;
@@ -23,6 +24,11 @@ public final class ScriptNames {
     public static final String JAVASCRIPT_EXT = ScriptTypes.JAVASCRIPT_EXT;
 
     public enum Language {GROOVY, KOTLIN, JAVASCRIPT}
+
+    /** The language of a new script when none is named: Kotlin if its add-on is installed, otherwise Groovy. */
+    public static String defaultExtension() {
+        return KotlinAddon.isInstalled() ? KOTLIN_EXT : GROOVY_EXT;
+    }
 
     /** Starter text for a new script in its language. */
     public static String newScriptTemplate(String name) {
@@ -65,7 +71,10 @@ public final class ScriptNames {
         if (currentLower.endsWith(JAVASCRIPT_EXT)) {
             return name + JAVASCRIPT_EXT;
         }
-        return name + KOTLIN_EXT;
+        if (currentLower.endsWith(KOTLIN_EXT)) {
+            return name + KOTLIN_EXT;
+        }
+        return name + defaultExtension();
     }
 
     public static String normalizeScriptName(String raw) {
@@ -76,7 +85,7 @@ public final class ScriptNames {
         if (name.endsWith(GROOVY_EXT) || name.endsWith(KOTLIN_EXT) || name.endsWith(JAVASCRIPT_EXT)) {
             return name;
         }
-        return name + KOTLIN_EXT;
+        return name + defaultExtension();
     }
 
     public static Language inferLanguage(String file) {

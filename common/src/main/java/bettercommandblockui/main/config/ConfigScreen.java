@@ -4,8 +4,6 @@ import bettercommandblockui.main.BetterCommandBlockUI;
 import bettercommandblockui.main.ui.MultiLineCommandSuggestor;
 import bettercommandblockui.main.ui.MultiLineTextFieldWidget;
 import bettercommandblockui.main.ui.screen.AbstractBetterCommandBlockScreen;
-import net.fabricmc.api.EnvType;
-import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Checkbox;
@@ -17,7 +15,6 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import com.mojang.blaze3d.platform.InputConstants;
 
-@Environment(EnvType.CLIENT)
 public class ConfigScreen extends Screen {
 
     private final Screen parent;

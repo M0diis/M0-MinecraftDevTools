@@ -3,7 +3,7 @@ package me.m0dii.modules;
 import com.mojang.blaze3d.platform.InputConstants;
 import lombok.Getter;
 import me.m0dii.utils.KeybindManager;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import me.m0dii.platform.network.ClientPlayNetworking;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -192,7 +192,7 @@ public abstract class Module {
      */
     public List<String> getSettingsDisplay() {
         List<String> settings = new ArrayList<>();
-        settings.add("Key: " + (keyBinding != null ? keyBinding.saveString() : "None"));
+        settings.add("Key: " + keyName(keyBinding));
         settings.add("Toggle: " + (isEnabled() ? "ON" : "OFF"));
         if (requiresServerSideOptIn()) {
             settings.add("Server Opt-In: " + getServerSideOptInStatus());
@@ -212,4 +212,8 @@ public abstract class Module {
         }
     }
 
+    /** The key as the player knows it ("Right Shift", "'"), not its internal id ("key.keyboard.apostrophe"). */
+    protected static String keyName(KeyMapping key) {
+        return key == null || key.isUnbound() ? "None" : key.getTranslatedKeyMessage().getString();
+    }
 }

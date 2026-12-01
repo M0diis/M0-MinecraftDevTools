@@ -16,14 +16,17 @@ import me.m0dii.modules.worldedit.WorldEditSyncPayloads;
 import me.m0dii.modules.worldedit.WorldEditSyncServer;
 import me.m0dii.modules.xray.network.XrayOptInNetworking;
 import me.m0dii.utils.ModConfig;
-import net.fabricmc.api.ModInitializer;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
-public class M0DevTools implements ModInitializer {
+/** Shared (client and dedicated server) initialisation, called by each loader's entrypoint. */
+public final class M0DevTools {
     public static final Logger LOGGER = LogManager.getLogger(M0DevToolsClient.MOD_ID);
 
-    public void onInitialize() {
+    private M0DevTools() {
+    }
+
+    public static void init() {
         MidnightConfig.init(M0DevToolsClient.MOD_ID, ModConfig.class);
         GetDataSyncPayloads.registerPayloadTypes();
         ItemDataPayloads.registerPayloadTypes();

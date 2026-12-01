@@ -1,8 +1,8 @@
 package me.m0dii.modules.hungertweaks.network;
 
 import me.m0dii.modules.hungertweaks.HungerTweaksFoodHelper;
-import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import me.m0dii.platform.network.PayloadTypeRegistry;
+import me.m0dii.platform.network.ServerPlayNetworking;
 import net.minecraft.server.level.ServerPlayer;
 import java.util.HashMap;
 import java.util.Map;

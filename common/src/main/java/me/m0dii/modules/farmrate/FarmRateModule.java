@@ -8,13 +8,13 @@ import me.m0dii.modules.worldedit.WorldEditSelection;
 import me.m0dii.render.OverlayBufferSource;
 import me.m0dii.render.OverlayRenderEvents;
 import me.m0dii.utils.DrawUtil;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
-import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import me.m0dii.platform.command.ClientCommandRegistrationCallback;
+import me.m0dii.platform.command.ClientCommands;
+import me.m0dii.platform.command.ClientCommandSource;
+import me.m0dii.platform.event.ClientTickEvents;
+import me.m0dii.platform.event.ClientPlayConnectionEvents;
+import me.m0dii.platform.client.HudElementRegistry;
+import me.m0dii.platform.client.VanillaHudElements;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -105,7 +105,7 @@ public class FarmRateModule extends Module {
                         }))));
     }
 
-    private static int reply(FabricClientCommandSource source, String text) {
+    private static int reply(ClientCommandSource source, String text) {
         source.sendFeedback(Component.literal("[FarmRate] " + text));
         return 1;
     }

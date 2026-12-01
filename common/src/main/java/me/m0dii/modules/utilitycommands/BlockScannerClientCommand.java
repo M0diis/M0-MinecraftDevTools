@@ -4,9 +4,9 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import me.m0dii.modules.highlights.BlockHighlights;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
-import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
+import me.m0dii.platform.command.ClientCommandRegistrationCallback;
+import me.m0dii.platform.command.ClientCommands;
+import me.m0dii.platform.command.ClientCommandSource;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -34,7 +34,7 @@ public final class BlockScannerClientCommand {
         });
     }
 
-    private static void registerLiteral(com.mojang.brigadier.CommandDispatcher<FabricClientCommandSource> dispatcher, String literal) {
+    private static void registerLiteral(com.mojang.brigadier.CommandDispatcher<ClientCommandSource> dispatcher, String literal) {
         dispatcher.register(ClientCommands.literal(literal)
                 .then(ClientCommands.literal("clear").executes(context -> {
                     boolean had = BlockHighlights.clear(HIGHLIGHT_KEY);
@@ -47,7 +47,7 @@ public final class BlockScannerClientCommand {
                                 .executes(context -> scan(context, StringArgumentType.getString(context, "block"))))));
     }
 
-    private static int scan(CommandContext<FabricClientCommandSource> context, String blockFilterRaw) {
+    private static int scan(CommandContext<ClientCommandSource> context, String blockFilterRaw) {
         Minecraft client = context.getSource().getClient();
         if (client.player == null || client.level == null) {
             return 0;

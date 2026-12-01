@@ -42,7 +42,7 @@ public final class OverlayBufferSource {
         text.clear();
     }
 
-    void submit(SubmitNodeCollector collector) {
+    public void submit(SubmitNodeCollector collector) {
         for (Consumer<SubmitNodeCollector> submission : submissions) submission.accept(collector);
     }
 

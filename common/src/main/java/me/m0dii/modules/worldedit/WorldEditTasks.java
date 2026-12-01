@@ -1,7 +1,7 @@
 package me.m0dii.modules.worldedit;
 
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import me.m0dii.platform.event.ServerLifecycleEvents;
+import me.m0dii.platform.event.ServerTickEvents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;

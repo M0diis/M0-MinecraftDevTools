@@ -1,6 +1,6 @@
 package me.m0dii.modules.itemdata;
 
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import me.m0dii.platform.network.ServerPlayNetworking;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;

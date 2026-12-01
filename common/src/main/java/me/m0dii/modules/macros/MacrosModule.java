@@ -13,9 +13,9 @@ import me.m0dii.modules.macros.hud.MacroHudDataHandler;
 import me.m0dii.modules.macros.hud.MacroHudModule;
 import me.m0dii.modules.macros.hud.PendingMacrosHudModule;
 import me.m0dii.utils.KeybindCatalog;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
-import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
+import me.m0dii.platform.command.ClientCommandRegistrationCallback;
+import me.m0dii.platform.command.ClientCommands;
+import me.m0dii.platform.command.ClientCommandSource;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
@@ -67,7 +67,7 @@ public class MacrosModule extends Module {
         MacroHudModule.INSTANCE.register();
     }
 
-    private static void registerMacroCommands(CommandDispatcher<FabricClientCommandSource> dispatcher) {
+    private static void registerMacroCommands(CommandDispatcher<ClientCommandSource> dispatcher) {
         dispatcher.register(ClientCommands.literal("macro")
                 .then(ClientCommands.literal("add")
                         .then(ClientCommands.argument("id", StringArgumentType.word())
@@ -91,7 +91,7 @@ public class MacrosModule extends Module {
         );
     }
 
-    private static int addMacro(CommandContext<FabricClientCommandSource> context) {
+    private static int addMacro(CommandContext<ClientCommandSource> context) {
         String id = StringArgumentType.getString(context, "id");
         String name = StringArgumentType.getString(context, "name");
         int keyCode = IntegerArgumentType.getInteger(context, "keycode");
@@ -107,7 +107,7 @@ public class MacrosModule extends Module {
         return 1;
     }
 
-    private static int removeMacro(CommandContext<FabricClientCommandSource> context) {
+    private static int removeMacro(CommandContext<ClientCommandSource> context) {
         String id = StringArgumentType.getString(context, "id");
 
         MacroDataHandler.MacroEntry macro = MacroDataHandler.getMacro(id);
@@ -125,7 +125,7 @@ public class MacrosModule extends Module {
         return 1;
     }
 
-    private static int updateMacro(CommandContext<FabricClientCommandSource> context) {
+    private static int updateMacro(CommandContext<ClientCommandSource> context) {
         String id = StringArgumentType.getString(context, "id");
         String name = StringArgumentType.getString(context, "name");
         int keyCode = IntegerArgumentType.getInteger(context, "keycode");
@@ -141,7 +141,7 @@ public class MacrosModule extends Module {
         return 1;
     }
 
-    private static int listMacros(CommandContext<FabricClientCommandSource> context) {
+    private static int listMacros(CommandContext<ClientCommandSource> context) {
         Map<String, MacroDataHandler.MacroEntry> macros = MacroDataHandler.getAllMacros();
 
         if (macros.isEmpty()) {
@@ -162,7 +162,7 @@ public class MacrosModule extends Module {
         return 1;
     }
 
-    private static int showHelp(CommandContext<FabricClientCommandSource> context) {
+    private static int showHelp(CommandContext<ClientCommandSource> context) {
         context.getSource().sendFeedback(Component.literal("§6=== Macro Commands Help ==="));
         context.getSource().sendFeedback(Component.literal("§a/macro add <id> <name> <keycode> <command>§f - Add a new macro"));
         context.getSource().sendFeedback(Component.literal("§a/macro remove <id>§f - Remove a macro"));

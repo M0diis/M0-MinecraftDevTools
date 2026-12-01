@@ -1,6 +1,6 @@
 package me.m0dii.modules.actionrunner;
 
-import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
+import me.m0dii.platform.command.ClientCommandSource;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
@@ -47,7 +47,7 @@ public class ActionRunnerModule {
         player.sendSystemMessage(Component.literal("[ActionRunner] Running queued actions..."));
     }
 
-    public void runClient(FabricClientCommandSource source) {
+    public void runClient(ClientCommandSource source) {
         if (queue.isEmpty() || running) {
             return;
         }

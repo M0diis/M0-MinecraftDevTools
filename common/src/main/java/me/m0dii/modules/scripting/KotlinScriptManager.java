@@ -87,6 +87,10 @@ public class KotlinScriptManager implements ScriptManager {
     }
 
     private EngineSlot acquireEngine() {
+        if (!KotlinAddon.isInstalled()) {
+            KotlinAddon.prompt();
+            throw new ScriptExecutionException(KotlinAddon.MISSING_MESSAGE);
+        }
         EngineSlot slot = engines.get();
         if (slot != null) {
             return slot;
@@ -103,7 +107,7 @@ public class KotlinScriptManager implements ScriptManager {
             }
         }
         if (engine == null) {
-            throw new ScriptExecutionException("Kotlin script engine not found (Kotlin scripting is missing from this install).");
+            throw new ScriptExecutionException("The Kotlin add-on is installed, but its script engine did not load.");
         }
         slot = new EngineSlot(engine);
         engines.set(slot);

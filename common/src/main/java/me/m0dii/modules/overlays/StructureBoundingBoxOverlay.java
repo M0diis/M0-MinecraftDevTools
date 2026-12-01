@@ -9,7 +9,7 @@ import me.m0dii.modules.PersistentSettings;
 import me.m0dii.render.OverlayBufferSource;
 import me.m0dii.render.OverlayRenderEvents;
 import me.m0dii.utils.DrawUtil;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import me.m0dii.platform.event.ClientTickEvents;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;

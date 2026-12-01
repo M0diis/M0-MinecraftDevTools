@@ -4,7 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import me.m0dii.M0DevTools;
 import me.m0dii.utils.ConfigFileSafety;
-import net.fabricmc.loader.api.FabricLoader;
+import me.m0dii.platform.Platform;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -17,7 +17,7 @@ public final class DataHandler {
 
     /** Resolved lazily so the pure helpers in this class can be used without a running game (tests, import). */
     private static Path configFile() {
-        return FabricLoader.getInstance().getConfigDir().resolve("m0-dev-tools-automation.json");
+        return Platform.configDir().resolve("m0-dev-tools-automation.json");
     }
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
@@ -295,7 +295,7 @@ public final class DataHandler {
         tickRule.name = "Tick Script";
         tickRule.eventType = AutomationEventType.TICK_INTERVAL;
         tickRule.eventFilters = List.of(intervalFilter(20));
-        tickRule.actions = List.of(AutomationRule.Action.script("heartbeat.kts"));
+        tickRule.actions = List.of(AutomationRule.Action.script("heartbeat.groovy"));
         tickRule.rateLimitCount = 3;
         tickRule.rateLimitWindowMs = 10_000L;
 
@@ -304,7 +304,7 @@ public final class DataHandler {
         screenRule.name = "Inventory Screen Ping";
         screenRule.eventType = AutomationEventType.SCREEN_CHANGED;
         screenRule.eventFilters = List.of(equalsFilter("toScreen", "InventoryScreen"));
-        screenRule.actions = List.of(AutomationRule.Action.script("heartbeat.kts"));
+        screenRule.actions = List.of(AutomationRule.Action.script("heartbeat.groovy"));
 
         AutomationRule weatherRule = AutomationRule.createDefault();
         weatherRule.id = "rain_start_notice";

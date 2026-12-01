@@ -15,6 +15,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -27,7 +28,7 @@ final class MacroWorkbenchAutomationTab {
     /** Below this content width the rule list and the rule editor are shown one at a time. */
     private static final int MASTER_DETAIL_MIN_W = 520;
     /** Height reserved for the section panels; the detail pane scrolls when the window is shorter. */
-    private static final int SECTION_H = 280;
+    private static final int SECTION_H = 350;
     private static final int SCROLL_STEP = 24;
     private static final int PARKED = -10_000;
     private static final int GAP = 12;
@@ -35,6 +36,8 @@ final class MacroWorkbenchAutomationTab {
     private static final int PANEL_TITLE_Y = 8;
     private static final int BUTTON_H = 20;
     private static final int FIELD_H = 18;
+    private static final int LINE_H = 10;
+    private static final int ACTION_HINT_Y = 260;
     private static final int FILTER_LIST_H = 40;
     private static final int CONDITION_LIST_H = 32;
     private static final int ACTION_LIST_H = 88;
@@ -48,12 +51,12 @@ final class MacroWorkbenchAutomationTab {
     private static final int HOVER_SUPPRESS_MOUSE = -10_000;
     private static final int MODAL_SCRIM_COLOR = 0xC0000000;
     private static final int FILTER_FIELD_Y = 86;
-    private static final int FILTER_OPERATOR_Y = 138;
-    private static final int FILTER_VALUE_Y = 176;
+    private static final int FILTER_OPERATOR_Y = 150;
+    private static final int FILTER_VALUE_Y = 188;
     private static final int CONDITION_SOURCE_Y = 72;
     private static final int CONDITION_FIELD_Y = 110;
-    private static final int CONDITION_OPERATOR_Y = 162;
-    private static final int CONDITION_VALUE_Y = 200;
+    private static final int CONDITION_OPERATOR_Y = 174;
+    private static final int CONDITION_VALUE_Y = 212;
 
     private final MacroWorkbenchScreen owner;
     private final List<AbstractWidget> widgets;
@@ -239,6 +242,7 @@ final class MacroWorkbenchAutomationTab {
         this.conditionList.setBounds(layout.rightX(), layout.conditionPanelY() + 24, layout.columnW(), CONDITION_LIST_H);
         this.actionList.setBounds(layout.rightX2(), layout.actionsY() + 24, layout.columnW(), ACTION_LIST_H);
 
+        int halfW = (layout.columnW() - 20) / 2;
         this.filterPickButton = register(Button.builder(Component.literal("Pick"), b -> openFilterPicker())
                 .bounds(layout.rightX() + layout.columnW() - 106, layout.filterPanelY() + 4, 44, 18)
                 .build());
@@ -252,10 +256,10 @@ final class MacroWorkbenchAutomationTab {
                 .bounds(layout.rightX() + 8, layout.filterPanelY() + FILTER_FIELD_Y, layout.columnW() - 16, BUTTON_H)
                 .build());
         this.filterOperatorButton = register(Button.builder(Component.literal("Operator"), b -> cycleFilterOperator())
-                .bounds(layout.rightX() + 8, layout.filterPanelY() + FILTER_OPERATOR_Y, Math.max(116, (layout.columnW() - 28) / 2), BUTTON_H)
+                .bounds(layout.rightX() + 8, layout.filterPanelY() + FILTER_OPERATOR_Y, halfW, BUTTON_H)
                 .build());
         this.filterIgnoreCaseButton = register(Button.builder(Component.literal("Ignore Case"), b -> toggleFilterIgnoreCase())
-                .bounds(layout.rightX() + 16 + Math.max(116, (layout.columnW() - 28) / 2), layout.filterPanelY() + FILTER_OPERATOR_Y, Math.max(116, (layout.columnW() - 28) / 2), BUTTON_H)
+                .bounds(layout.rightX() + 12 + halfW, layout.filterPanelY() + FILTER_OPERATOR_Y, halfW, BUTTON_H)
                 .build());
         this.filterValueField = register(textField(layout.rightX() + 8, layout.filterPanelY() + FILTER_VALUE_Y, layout.columnW() - 16, 256, "value or regex"));
 
@@ -280,38 +284,39 @@ final class MacroWorkbenchAutomationTab {
                 .build());
         this.conditionFieldManualField = register(textField(layout.rightX() + 8, layout.conditionPanelY() + CONDITION_FIELD_Y, layout.columnW() - 16, 256, "placeholder token (e.g. player.name)"));
         this.conditionOperatorButton = register(Button.builder(Component.literal("Operator"), b -> cycleConditionOperator())
-                .bounds(layout.rightX() + 8, layout.conditionPanelY() + CONDITION_OPERATOR_Y, Math.max(116, (layout.columnW() - 28) / 2), BUTTON_H)
+                .bounds(layout.rightX() + 8, layout.conditionPanelY() + CONDITION_OPERATOR_Y, halfW, BUTTON_H)
                 .build());
         this.conditionIgnoreCaseButton = register(Button.builder(Component.literal("Ignore Case"), b -> toggleConditionIgnoreCase())
-                .bounds(layout.rightX() + 16 + Math.max(116, (layout.columnW() - 28) / 2), layout.conditionPanelY() + CONDITION_OPERATOR_Y, Math.max(116, (layout.columnW() - 28) / 2), BUTTON_H)
+                .bounds(layout.rightX() + 12 + halfW, layout.conditionPanelY() + CONDITION_OPERATOR_Y, halfW, BUTTON_H)
                 .build());
         this.conditionValueField = register(textField(layout.rightX() + 8, layout.conditionPanelY() + CONDITION_VALUE_Y, layout.columnW() - 16, 256, "expected value"));
 
-        this.actionAddButton = register(Button.builder(Component.literal("+ Action"), b -> addAction())
-                .bounds(layout.rightX2() + layout.columnW() - 218, layout.actionsY() + 4, 64, 18)
+        this.actionAddButton = register(Button.builder(Component.literal("+"), b -> addAction())
+                .bounds(layout.rightX2() + layout.columnW() - 116, layout.actionsY() + 4, 22, 18)
                 .build());
-        this.actionDeleteButton = register(Button.builder(Component.literal("Delete"), b -> deleteAction())
-                .bounds(layout.rightX2() + layout.columnW() - 150, layout.actionsY() + 4, 60, 18)
+        this.actionDeleteButton = register(Button.builder(Component.literal("-"), b -> deleteAction())
+                .bounds(layout.rightX2() + layout.columnW() - 92, layout.actionsY() + 4, 22, 18)
                 .build());
         this.actionUpButton = register(Button.builder(Component.literal("Up"), b -> moveAction(-1))
-                .bounds(layout.rightX2() + layout.columnW() - 86, layout.actionsY() + 4, 36, 18)
+                .bounds(layout.rightX2() + layout.columnW() - 68, layout.actionsY() + 4, 26, 18)
                 .build());
         this.actionDownButton = register(Button.builder(Component.literal("Down"), b -> moveAction(1))
-                .bounds(layout.rightX2() + layout.columnW() - 58, layout.actionsY() + 4, 48, 18)
+                .bounds(layout.rightX2() + layout.columnW() - 40, layout.actionsY() + 4, 36, 18)
                 .build());
         this.actionTypeButton = register(Button.builder(Component.literal("Type"), b -> cycleActionType())
                 .bounds(layout.rightX2() + 8, layout.actionsY() + 128, layout.columnW() - 16, BUTTON_H)
                 .build());
-        this.actionTargetField = register(textField(layout.rightX2() + 8, layout.actionsY() + 160, layout.columnW() - 16, 256, "target"));
+        this.actionTargetField = register(textField(layout.rightX2() + 8, layout.actionsY() + 164, layout.columnW() - 16, 256, "target"));
         this.actionArgumentField = register(textField(layout.rightX2() + 8, layout.actionsY() + 208, layout.columnW() - 16, 256, "argument"));
         this.actionEnabledButton = register(Button.builder(Component.literal("Enabled"), b -> toggleActionEnabled())
-                .bounds(layout.rightX2() + 8, layout.actionsY() + 232, 140, BUTTON_H)
+                .bounds(layout.rightX2() + 8, layout.actionsY() + 232, Math.min(140, layout.columnW() - 16), BUTTON_H)
                 .build());
-        this.saveButton = register(ThemedWidgets.primary(Button.builder(Component.literal("Save Rules"), b -> commitAll())
-                .bounds(layout.rightX2() + 8, layout.actionsY() + layout.actionsH() - 24, 90, BUTTON_H)
+        int footerW = Math.min(90, (layout.columnW() - 20) / 2);
+        this.saveButton = register(ThemedWidgets.primary(Button.builder(Component.literal(footerW < 76 ? "Save" : "Save Rules"), b -> commitAll())
+                .bounds(layout.rightX2() + 8, layout.actionsY() + layout.actionsH() - 24, footerW, BUTTON_H)
                 .build()));
         this.testButton = register(Button.builder(Component.literal("Fire Test"), b -> testSelectedRule())
-                .bounds(layout.rightX2() + 102, layout.actionsY() + layout.actionsH() - 24, 90, BUTTON_H)
+                .bounds(layout.rightX2() + 12 + footerW, layout.actionsY() + layout.actionsH() - 24, footerW, BUTTON_H)
                 .build());
 
         classifyWidgets(layout);
@@ -381,18 +386,20 @@ final class MacroWorkbenchAutomationTab {
 
         context.text(this.owner.workbenchTextRenderer(), "Id", layout.rightX() + 12, layout.headerY() + PANEL_TITLE_Y, 0xFFB8B8B8);
         context.text(this.owner.workbenchTextRenderer(), "Name", layout.rightX2() + 12, layout.headerY() + PANEL_TITLE_Y, 0xFFB8B8B8);
-        context.text(this.owner.workbenchTextRenderer(), "Priority", layout.rightX() + 12, layout.headerY() + 78, 0xFFB8B8B8);
-        context.text(this.owner.workbenchTextRenderer(), "Cooldown", layout.rightX() + 12 + (layout.numericW() + PANEL_GAP), layout.headerY() + 78, 0xFFB8B8B8);
-        context.text(this.owner.workbenchTextRenderer(), "Debounce", layout.rightX() + 12 + ((layout.numericW() + PANEL_GAP) * 2), layout.headerY() + 78, 0xFFB8B8B8);
-        context.text(this.owner.workbenchTextRenderer(), "Rate", layout.rightX() + 12 + ((layout.numericW() + PANEL_GAP) * 3), layout.headerY() + 78, 0xFFB8B8B8);
-        context.text(this.owner.workbenchTextRenderer(), "Window", layout.rightX() + 12 + ((layout.numericW() + PANEL_GAP) * 4), layout.headerY() + 78, 0xFFB8B8B8);
+        String[] numberLabels = {"Priority", "Cooldown", "Debounce", "Rate", "Window"};
+        for (int i = 0; i < numberLabels.length; i++) {
+            context.text(font, trimToWidth(numberLabels[i], layout.numericW()),
+                    layout.rightX() + 12 + (layout.numericW() + PANEL_GAP) * i, layout.numberRowY() - 11, 0xFFB8B8B8);
+        }
 
         AutomationRule rule = selectedRule();
         AutomationEngine.RuleRuntimeSnapshot runtime = rule == null
                 ? new AutomationEngine.RuleRuntimeSnapshot(null, false, 0L)
                 : AutomationModule.INSTANCE.engine().getRuntimeSnapshot(rule.id);
         renderActiveSection(context, layout, rule, runtime, renderMouseX, renderMouseY);
-        context.text(font, trimToWidth(this.dirty ? "Unsaved changes" : "Saved", Math.max(0, layout.columnW() - 204)), layout.rightX2() + 204, layout.actionsY() + layout.actionsH() - 18, this.dirty ? Theme.WARNING : Theme.SUCCESS, false);
+        String saveState = trimToWidth(this.dirty ? "Unsaved changes" : "Saved", layout.columnW() - 16);
+        context.text(font, saveState, layout.rightX2() + layout.columnW() - 8 - font.width(saveState),
+                layout.actionsY() + layout.actionsH() - 35, this.dirty ? Theme.WARNING : Theme.SUCCESS, false);
         context.disableScissor();
 
         int maxScroll = maxDetailScroll(layout);
@@ -516,17 +523,14 @@ final class MacroWorkbenchAutomationTab {
         if (selectedFilter() != null) {
             context.text(this.owner.workbenchTextRenderer(), "Field", this.filterFieldButton.getX(), this.filterFieldButton.getY() - 12, 0xFFB8B8B8);
             context.text(this.owner.workbenchTextRenderer(), "Op / Case", this.filterOperatorButton.getX(), this.filterOperatorButton.getY() - 12, 0xFFB8B8B8);
-            context.text(
-                    this.owner.workbenchTextRenderer(),
-                    trimToWidth(filterFieldHelpText(), layout.columnW() - 16),
-                    this.filterFieldButton.getX(),
-                    this.filterFieldButton.getY() + BUTTON_H + 6,
-                    0xFF909090
-            );
+            drawWrapped(context, this.filterFieldButton.getX(), this.filterFieldButton.getY() + BUTTON_H + 5,
+                    layout.columnW() - 16, 2, filterFieldHelpText(), 0xFF909090);
             context.text(this.owner.workbenchTextRenderer(), "Value", this.filterValueField.getX(), this.filterValueField.getY() - 12, 0xFFB8B8B8);
         } else {
-            context.text(this.owner.workbenchTextRenderer(), "Select a filter or click + to add one.", layout.filterPanelX() + 8, layout.filterPanelY() + 78, 0xFF909090);
-            context.text(this.owner.workbenchTextRenderer(), "Field choices are tied to the selected event type.", layout.filterPanelX() + 8, layout.filterPanelY() + 94, 0xFF909090);
+            int y = drawWrapped(context, layout.filterPanelX() + 8, layout.filterPanelY() + 78, layout.columnW() - 16, 3,
+                    "Select a filter or click + to add one.", 0xFF909090);
+            drawWrapped(context, layout.filterPanelX() + 8, y + 6, layout.columnW() - 16, 3,
+                    "Field choices are tied to the selected event type.", 0xFF909090);
         }
     }
 
@@ -534,17 +538,14 @@ final class MacroWorkbenchAutomationTab {
         if (selectedCondition() != null) {
             context.text(this.owner.workbenchTextRenderer(), "Field", this.conditionFieldButton.getX(), this.conditionFieldButton.getY() - 12, 0xFFB8B8B8);
             context.text(this.owner.workbenchTextRenderer(), "Op / Case", this.conditionOperatorButton.getX(), this.conditionOperatorButton.getY() - 12, 0xFFB8B8B8);
-            context.text(
-                    this.owner.workbenchTextRenderer(),
-                    trimToWidth(conditionFieldHelpText(), layout.columnW() - 16),
-                    this.conditionFieldButton.getX(),
-                    this.conditionFieldButton.getY() + BUTTON_H + 6,
-                    0xFF909090
-            );
+            drawWrapped(context, this.conditionFieldButton.getX(), this.conditionFieldButton.getY() + BUTTON_H + 5,
+                    layout.columnW() - 16, 2, conditionFieldHelpText(), 0xFF909090);
             context.text(this.owner.workbenchTextRenderer(), "Value", this.conditionValueField.getX(), this.conditionValueField.getY() - 12, 0xFFB8B8B8);
         } else {
-            context.text(this.owner.workbenchTextRenderer(), "No condition selected. Click + to add one.", layout.conditionPanelX() + 8, layout.conditionPanelY() + 72, 0xFF909090);
-            context.text(this.owner.workbenchTextRenderer(), "Conditions can read event, client, player, or world fields.", layout.conditionPanelX() + 8, layout.conditionPanelY() + 94, 0xFF909090);
+            int y = drawWrapped(context, layout.conditionPanelX() + 8, layout.conditionPanelY() + 72, layout.columnW() - 16, 3,
+                    "No condition selected. Click + to add one.", 0xFF909090);
+            drawWrapped(context, layout.conditionPanelX() + 8, y + 6, layout.columnW() - 16, 3,
+                    "Conditions can read event, client, player, or world fields.", 0xFF909090);
         }
     }
 
@@ -552,10 +553,11 @@ final class MacroWorkbenchAutomationTab {
         if (selectedAction() != null) {
             context.text(this.owner.workbenchTextRenderer(), "Target", this.actionTargetField.getX(), this.actionTargetField.getY() - 12, 0xFFB8B8B8);
             context.text(this.owner.workbenchTextRenderer(), actionArgumentLabel(), this.actionArgumentField.getX(), this.actionArgumentField.getY() - 12, 0xFFB8B8B8);
-            context.text(this.owner.workbenchTextRenderer(), trimToWidth(actionTargetHint(), layout.columnW() - 16), layout.actionsX() + 8, layout.actionsY() + 264, 0xFF9FCFCF);
-            context.text(this.owner.workbenchTextRenderer(), "Target and argument expand {event.*}, {client.*}, {player.*}, {world.*}.", layout.actionsX() + 8, layout.actionsY() + 278, 0xFF9FCFCF);
+            drawWrapped(context, layout.actionsX() + 8, layout.actionsY() + ACTION_HINT_Y, layout.columnW() - 16, 5,
+                    actionTargetHint(), 0xFF9FCFCF);
         } else {
-            context.text(this.owner.workbenchTextRenderer(), "Select an action or click + Action to add one.", layout.actionsX() + 8, layout.actionsY() + 150, 0xFF909090);
+            drawWrapped(context, layout.actionsX() + 8, layout.actionsY() + 150, layout.columnW() - 16, 3,
+                    "Select an action or click + to add one.", 0xFF909090);
         }
     }
 
@@ -1421,7 +1423,7 @@ final class MacroWorkbenchAutomationTab {
         rowY += 6;
         rowY = drawExecutionSummary(context, x, rowY, width, runtime);
         rowY += 6;
-        int diagnosticsY = rowY + 6;
+        int diagnosticsY = rowY + 14;
         int diagnosticsH = Math.max(24, height - (diagnosticsY - y));
         if (diagnosticsH > 24) {
             context.text(this.owner.workbenchTextRenderer(), "Recent Diagnostics", x, rowY, 0xFFFFFFFF);
@@ -1468,7 +1470,7 @@ final class MacroWorkbenchAutomationTab {
         }
         int rowY = y;
         for (AutomationFieldCatalog.FieldOption option : options) {
-            if (rowY > y + height - 24) {
+            if (rowY > y + height - 22) {
                 break;
             }
             boolean selected = safe(selectedKey).equals(option.key());
@@ -1480,12 +1482,7 @@ final class MacroWorkbenchAutomationTab {
                     rowY,
                     titleColor);
             rowY += 12;
-            context.text(this.owner.workbenchTextRenderer(),
-                    trimToWidth(option.description(), width - 8),
-                    x + 6,
-                    rowY,
-                    descColor);
-            rowY += 14;
+            rowY = drawWrapped(context, x + 6, rowY, width - 8, 3, option.description(), descColor) + 4;
         }
         if (scissor) {
             context.disableScissor();
@@ -1493,8 +1490,18 @@ final class MacroWorkbenchAutomationTab {
     }
 
     private int drawInfoLine(GuiGraphicsExtractor context, int x, int y, int width, String text, int color) {
-        context.text(this.owner.workbenchTextRenderer(), trimToWidth(text, width), x, y, color);
-        return y + 14;
+        return drawWrapped(context, x, y, width, 3, text, color) + 4;
+    }
+
+    /** Draws text over as many lines as it needs, up to a limit, and returns the y below it. */
+    private int drawWrapped(GuiGraphicsExtractor context, int x, int y, int width, int maxLines, String text, int color) {
+        Font font = this.owner.workbenchTextRenderer();
+        List<FormattedCharSequence> lines = font.split(Component.literal(text), Math.max(1, width));
+        int shown = Math.min(maxLines, lines.size());
+        for (int i = 0; i < shown; i++) {
+            context.text(font, lines.get(i), x, y + i * LINE_H, color);
+        }
+        return y + shown * LINE_H;
     }
 
     private void renderDiagnostics(GuiGraphicsExtractor context, int x, int y, int width, int height) {
@@ -2239,12 +2246,12 @@ final class MacroWorkbenchAutomationTab {
         int detailTop = top + BUTTON_H + Theme.GAP_S;
 
         int headerY = detailTop - this.detailScroll;
-        int headerH = 118;
+        int headerH = 126;
         int columnW = (rightW - GAP) / 2;
         int rightX2 = rightX + columnW + GAP;
         int fieldW = Math.max(20, columnW - 20);
         int numericW = Math.max(20, (rightW - 24 - (PANEL_GAP * 4)) / 5);
-        int numberRowY = headerY + 86;
+        int numberRowY = headerY + 92;
         int contentY = headerY + headerH + PANEL_GAP;
         int contentH = SECTION_H;
         return new Layout(narrow, left, top, leftW, listY, rightX, rightW, detailTop, bottom,

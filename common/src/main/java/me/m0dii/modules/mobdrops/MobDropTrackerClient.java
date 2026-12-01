@@ -2,8 +2,8 @@ package me.m0dii.modules.mobdrops;
 
 import me.m0dii.modules.macros.MacroPlaceholderProvider;
 import me.m0dii.modules.macros.MacroPlaceholders;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import me.m0dii.platform.event.ClientPlayConnectionEvents;
+import me.m0dii.platform.network.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.player.Player;
 import java.util.List;

@@ -16,7 +16,7 @@ record SettingLine(String label, String value, Kind kind) {
     static SettingLine parse(String raw) {
         String line = raw == null ? "" : raw.strip();
         int colon = line.lastIndexOf(':');
-        // Only split on a colon that separates a label from a short value ("Key: key.keyboard.k" counts too).
+        // Only split on a colon that separates a label from a short value ("Key: Right Shift" counts too).
         if (colon <= 0 || colon == line.length() - 1) {
             return new SettingLine(line, "", Kind.ACTION);
         }

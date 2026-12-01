@@ -2,9 +2,9 @@ package me.m0dii.modules.itemdata;
 
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import me.m0dii.mixin.HandledScreenAccessor;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
-import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
+import me.m0dii.platform.command.ClientCommandRegistrationCallback;
+import me.m0dii.platform.command.ClientCommands;
+import me.m0dii.platform.command.ClientCommandSource;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
@@ -34,7 +34,7 @@ public final class ItemDataClientCommand {
                                         ))))));
     }
 
-    public static int openDefault(FabricClientCommandSource source) {
+    public static int openDefault(ClientCommandSource source) {
         Minecraft client = source.getClient();
         if (client.player == null || client.level == null) {
             source.sendError(Component.literal("You must be in a world to use this command."));
@@ -48,7 +48,7 @@ public final class ItemDataClientCommand {
         return openSlot(source, client.player.getInventory().getSelectedSlot());
     }
 
-    public static int openSlot(FabricClientCommandSource source, int slotIndex) {
+    public static int openSlot(ClientCommandSource source, int slotIndex) {
         Minecraft client = source.getClient();
         if (client.player == null || client.level == null) {
             source.sendError(Component.literal("You must be in a world to use this command."));

@@ -21,6 +21,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 
 import java.io.IOException;
 import java.text.SimpleDateFormat;
@@ -37,17 +38,26 @@ import java.util.Locale;
 final class MacroWorkbenchScriptsTab {
     private static final int ROW_GAP = Theme.GAP_S;
     private static final int CONSOLE_LINES = 7;
+    private static final int INFO_H = 24;
+    private static final int RUN_W = 54;
+    private static final int EDIT_W = 50;
+    private static final int STOP_W = 60;
+    private static final int DELETE_W = 58;
+    private static final int MIN_KEY_W = 70;
+    private static final int MAX_KEY_W = 140;
+    private static final int ONE_ROW_BUTTONS_W = RUN_W + EDIT_W + STOP_W + MIN_KEY_W + DELETE_W + Theme.GAP_S * 4;
     private static final String[] NEW_EXTENSIONS = {ScriptTypes.KOTLIN_EXT, ScriptTypes.GROOVY_EXT, ScriptTypes.JAVASCRIPT_EXT};
     private static final String[] NEW_LABELS = {"Kotlin", "Groovy", "JS"};
 
     /** Remembered across workbench re-inits (resizes, coming back from the editor). */
     private static String selectedName;
     private static String filter = "";
-    private static int newLanguage;
+    /** Starts on Groovy when the Kotlin add-on is missing. */
+    private static int newLanguage = me.m0dii.modules.scripting.KotlinAddon.isInstalled() ? 0 : 1;
 
     private record Layout(int listX, int listY, int listW, int listH, int newY,
                           int cardX, int cardY, int cardW, int cardH, int pad,
-                          int buttonsY, int infoY, int previewY, int consoleY) {
+                          int buttonsY, boolean stacked, int infoY, int consoleY, int consoleLines) {
     }
 
     private final MacroWorkbenchScreen owner;
@@ -97,12 +107,15 @@ final class MacroWorkbenchScriptsTab {
         int cardW = right - cardX;
         int pad = Theme.GAP_M;
         int buttonsY = top + pad + 34;
-        int infoY = buttonsY + Theme.CONTROL_H + Theme.GAP_M;
-        int consoleH = 14 + CONSOLE_LINES * 10;
-        int consoleY = bottom - pad - consoleH;
-        int previewY = infoY + 14;
+        boolean stacked = cardW - pad * 2 < ONE_ROW_BUTTONS_W;
+        int buttonsH = stacked ? Theme.CONTROL_H * 2 + Theme.GAP_S : Theme.CONTROL_H;
+        int infoY = buttonsY + buttonsH + Theme.GAP_M;
+        // On short screens the console gives up lines so that the two info lines above it still fit.
+        int consoleRoom = bottom - pad - 14 - (infoY + INFO_H + Theme.GAP_S);
+        int consoleLines = Math.clamp(consoleRoom / 10, 1, CONSOLE_LINES);
+        int consoleY = bottom - pad - 14 - consoleLines * 10;
         return new Layout(left, listY, listW, newY - ROW_GAP - listY, newY,
-                cardX, top, cardW, bottom - top, pad, buttonsY, infoY, previewY, consoleY);
+                cardX, top, cardW, bottom - top, pad, buttonsY, stacked, infoY, consoleY, consoleLines);
     }
 
     void initWidgets() {
@@ -118,7 +131,8 @@ final class MacroWorkbenchScriptsTab {
         register(this.searchField.widget());
 
         int newW = l.listW() - 52 - ROW_GAP;
-        this.newButton = register(ThemedWidgets.primary(Button.builder(Component.literal("+ New script"), b -> createScript())
+        String newLabel = font.width("+ New script") + 8 <= newW ? "+ New script" : "+ New";
+        this.newButton = register(ThemedWidgets.primary(Button.builder(Component.literal(newLabel), b -> createScript())
                 .bounds(l.listX(), l.newY(), newW, Theme.CONTROL_H).build()));
         this.languageButton = register(Button.builder(Component.literal(NEW_LABELS[newLanguage]), b -> {
                     newLanguage = (newLanguage + 1) % NEW_LABELS.length;
@@ -126,19 +140,29 @@ final class MacroWorkbenchScriptsTab {
                 })
                 .bounds(l.listX() + newW + ROW_GAP, l.newY(), 52, Theme.CONTROL_H).build());
 
+        // One row when the card is wide enough; otherwise Run, Edit and Stop share a row above Key and Delete.
         int x = l.cardX() + l.pad();
         int y = l.buttonsY();
+        int innerW = l.cardW() - l.pad() * 2;
+        int runW = l.stacked() ? (innerW - Theme.GAP_S * 2) / 3 : RUN_W;
+        int editW = l.stacked() ? runW : EDIT_W;
+        int stopW = l.stacked() ? innerW - runW - editW - Theme.GAP_S * 2 : STOP_W;
+        int editX = x + runW + Theme.GAP_S;
+        int stopX = editX + editW + Theme.GAP_S;
+        int keyX = l.stacked() ? x : stopX + stopW + Theme.GAP_S;
+        int keyY = l.stacked() ? y + Theme.CONTROL_H + Theme.GAP_S : y;
+        int keySpace = x + innerW - DELETE_W - Theme.GAP_S - keyX;
+        int keyW = l.stacked() ? keySpace : Math.min(keySpace, MAX_KEY_W);
         this.runButton = register(ThemedWidgets.primary(Button.builder(Component.literal("▶ Run"), b -> runSelected())
-                .bounds(x, y, 54, Theme.CONTROL_H).build()));
+                .bounds(x, y, runW, Theme.CONTROL_H).build()));
         this.editButton = register(Button.builder(Component.literal("Edit…"), b -> openEditor(selectedName))
-                .bounds(x + 58, y, 50, Theme.CONTROL_H).build());
+                .bounds(editX, y, editW, Theme.CONTROL_H).build());
         this.stopButton = register(Button.builder(Component.literal("Stop all"), b -> {
                     int stopped = ScriptRunner.cancelAll();
                     this.status = stopped == 0 ? "Nothing is running." : "Stopped " + stopped + " script(s).";
                 })
-                .bounds(x + 112, y, 60, Theme.CONTROL_H).build());
-        int keyW = Math.clamp(l.cardW() - l.pad() * 2 - 176 - 62 - 8, 70, 140);
-        this.keyButton = new UiKeyCaptureButton("Key", -1, x + 176, y, keyW, Theme.CONTROL_H)
+                .bounds(stopX, y, stopW, Theme.CONTROL_H).build());
+        this.keyButton = new UiKeyCaptureButton("Key", -1, keyX, keyY, keyW, Theme.CONTROL_H)
                 .setLabelFormatter(code -> code < 0 ? "None" : MacroWorkbenchCanvasUtils.keyLabel(code))
                 .setSaveConsumer(code -> {
                     if (selectedName == null) {
@@ -154,7 +178,7 @@ final class MacroWorkbenchScriptsTab {
                 });
         register(this.keyButton.widget());
         this.deleteButton = register(ThemedWidgets.danger(Button.builder(Component.literal("Delete"), b -> deleteSelected())
-                .bounds(l.cardX() + l.cardW() - l.pad() - 58, y, 58, Theme.CONTROL_H).build()));
+                .bounds(x + innerW - DELETE_W, keyY, DELETE_W, Theme.CONTROL_H).build()));
 
         this.list.setEmptyText("No scripts yet. + New script makes one.");
         reload();
@@ -406,20 +430,26 @@ final class MacroWorkbenchScriptsTab {
 
         String usedBy = automationUsers(selectedName);
         String infoLine = usedBy.isEmpty() ? "Double-click or Enter opens the editor · F5 runs" : "Used by automation: " + usedBy;
-        context.text(font, ThemeDraw.fit(font, infoLine, textW), textX, l.infoY(), usedBy.isEmpty() ? Theme.TEXT_DIM : Theme.ACCENT_TEXT, false);
+        int infoColor = usedBy.isEmpty() ? Theme.TEXT_DIM : Theme.ACCENT_TEXT;
+        int previewY = l.infoY();
+        for (FormattedCharSequence line : font.split(Component.literal(infoLine), textW).stream().limit(2).toList()) {
+            context.text(font, line, textX, previewY, infoColor, false);
+            previewY += 10;
+        }
+        previewY += 4;
 
         // Preview with syntax colours.
         int previewBottom = l.consoleY() - Theme.GAP_M;
-        int rows = Math.max(0, (previewBottom - l.previewY()) / 10);
+        int rows = Math.max(0, (previewBottom - previewY) / 10);
         if (rows > 0) {
-            ThemeDraw.box(context, textX - 2, l.previewY() - 2, textW + 4, rows * 10 + 4, Theme.INPUT);
+            ThemeDraw.box(context, textX - 2, previewY - 2, textW + 4, rows * 10 + 4, Theme.INPUT);
             List<String> preview = ScriptInfo.preview(this.cachedText, rows);
             List<ScriptSyntax.State> states = ScriptSyntax.startStates(preview, info.language());
             for (int i = 0; i < preview.size(); i++) {
-                drawCodeLine(context, font, preview.get(i), info.language(), states.get(i), textX, l.previewY() + i * 10, textW);
+                drawCodeLine(context, font, preview.get(i), info.language(), states.get(i), textX, previewY + i * 10, textW);
             }
             if (preview.isEmpty()) {
-                context.text(font, "(empty file)", textX, l.previewY(), Theme.TEXT_DIM, false);
+                context.text(font, "(empty file)", textX, previewY, Theme.TEXT_DIM, false);
             }
         }
         renderConsole(context, font, l, textX, textW);
@@ -450,7 +480,7 @@ final class MacroWorkbenchScriptsTab {
         int shown = 0;
         long now = System.currentTimeMillis();
         for (ScriptJob job : jobs) {
-            if (shown >= CONSOLE_LINES) {
+            if (shown >= l.consoleLines()) {
                 break;
             }
             long seconds = job.startedAtMs() <= 0 ? 0 : (now - job.startedAtMs()) / 1000;
@@ -460,7 +490,7 @@ final class MacroWorkbenchScriptsTab {
             shown++;
         }
         List<ScriptConsole.Line> lines = ScriptConsole.lines();
-        int start = Math.max(0, lines.size() - (CONSOLE_LINES - shown));
+        int start = Math.max(0, lines.size() - (l.consoleLines() - shown));
         for (int i = start; i < lines.size(); i++) {
             ScriptConsole.Line line = lines.get(i);
             int color = switch (line.level()) {
@@ -472,7 +502,7 @@ final class MacroWorkbenchScriptsTab {
             lineY += 10;
         }
         if (!this.status.isEmpty()) {
-            String fitted = ThemeDraw.fit(font, this.status, textW);
+            String fitted = ThemeDraw.fit(font, this.status, Math.max(0, textW - font.width(header) - Theme.GAP_M));
             context.text(font, fitted, textX + textW - font.width(fitted), y, Theme.ACCENT_TEXT, false);
         }
     }

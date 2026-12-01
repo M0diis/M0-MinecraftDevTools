@@ -1,8 +1,8 @@
 package me.m0dii.modules.getdata;
 
 import me.m0dii.utils.NbtExtractors;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import me.m0dii.platform.event.ServerPlayConnectionEvents;
+import me.m0dii.platform.network.ServerPlayNetworking;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;

@@ -9,8 +9,6 @@ import bettercommandblockui.main.ui.SideWindow;
 import bettercommandblockui.mixin.ScreenAccessor;
 import com.mojang.blaze3d.platform.InputConstants;
 import lombok.AllArgsConstructor;
-import net.fabricmc.api.EnvType;
-import net.fabricmc.api.Environment;
 import net.minecraft.client.GameNarrator;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -32,7 +30,6 @@ import java.time.Duration;
 
 import static bettercommandblockui.main.BetterCommandBlockUI.*;
 
-@Environment(EnvType.CLIENT)
 public abstract class AbstractBetterCommandBlockScreen extends Screen {
 
     @AllArgsConstructor

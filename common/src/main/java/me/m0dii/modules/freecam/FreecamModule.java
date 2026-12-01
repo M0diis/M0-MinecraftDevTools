@@ -12,11 +12,11 @@ import me.m0dii.modules.macros.MacroPlaceholders;
 import me.m0dii.modules.optin.RestrictedModuleOptInNetworking;
 import me.m0dii.utils.ConfigFileSafety;
 import me.m0dii.utils.KeybindCatalog;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.loader.api.FabricLoader;
+import me.m0dii.platform.command.ClientCommandRegistrationCallback;
+import me.m0dii.platform.command.ClientCommands;
+import me.m0dii.platform.event.ClientTickEvents;
+import me.m0dii.platform.event.ClientPlayConnectionEvents;
+import me.m0dii.platform.Platform;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -139,7 +139,7 @@ public class FreecamModule extends Module implements PersistentSettings {
                                         })))));
     }
 
-    private static int reply(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source, String text) {
+    private static int reply(me.m0dii.platform.command.ClientCommandSource source, String text) {
         source.sendFeedback(Component.literal("[Freecam] " + text));
         return 1;
     }
@@ -182,7 +182,7 @@ public class FreecamModule extends Module implements PersistentSettings {
     // ---- saved spots -------------------------------------------------------------------------------------
 
     private static Path spotsFile() {
-        return FabricLoader.getInstance().getConfigDir().resolve("m0-dev-tools-freecam-spots.json");
+        return Platform.configDir().resolve("m0-dev-tools-freecam-spots.json");
     }
 
     private FreecamSpots spots() {

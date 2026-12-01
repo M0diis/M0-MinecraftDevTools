@@ -83,7 +83,7 @@ public final class ScriptSnippets {
     private static final List<Snippet> JAVASCRIPT = List.of(
             new Snippet("Nearby entities", "loop over entities within 16 blocks", """
                     const box = player.getBoundingBox().inflate(16);
-                    for (const entity of world.getEntities(player, box)) {
+                    for (let entity of world.getEntities(player, box)) {
                         m0.print(entity.getName().getString() + " at " + entity.blockPosition());
                     }"""),
             new Snippet("Repeat with delay (async)", "needs // @async on at the top", """

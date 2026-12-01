@@ -4,9 +4,9 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
-import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
+import me.m0dii.platform.command.ClientCommandRegistrationCallback;
+import me.m0dii.platform.command.ClientCommands;
+import me.m0dii.platform.command.ClientCommandSource;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
@@ -25,7 +25,7 @@ public final class ParsePlaceholderClientCommand {
                                 .executes(ParsePlaceholderClientCommand::execute))));
     }
 
-    private static int execute(CommandContext<FabricClientCommandSource> context) {
+    private static int execute(CommandContext<ClientCommandSource> context) {
         Minecraft client = context.getSource().getClient();
         if (client.player == null) {
             return 0;
@@ -36,7 +36,7 @@ public final class ParsePlaceholderClientCommand {
         return 1;
     }
 
-    private static CompletableFuture<Suggestions> suggestPlaceholders(CommandContext<FabricClientCommandSource> context,
+    private static CompletableFuture<Suggestions> suggestPlaceholders(CommandContext<ClientCommandSource> context,
                                                                       SuggestionsBuilder builder) {
         String lower = builder.getRemaining().toLowerCase(Locale.ROOT);
         for (String token : MacroPlaceholders.getKnownPlaceholderTokens()) {

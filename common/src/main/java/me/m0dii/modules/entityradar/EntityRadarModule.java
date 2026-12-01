@@ -6,8 +6,8 @@ import me.m0dii.modules.Module;
 import me.m0dii.modules.optin.RestrictedModuleOptInNetworking;
 import me.m0dii.utils.KeybindCatalog;
 import me.m0dii.utils.ModConfig;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import me.m0dii.platform.client.HudElementRegistry;
+import me.m0dii.platform.client.VanillaHudElements;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.Entity;
@@ -26,7 +26,8 @@ public class EntityRadarModule extends Module implements me.m0dii.modules.Numeri
     private final EntityHighlightRenderer worldRenderer = new EntityHighlightRenderer();
     private final EntityRadarHudOverlay hudRenderer = new EntityRadarHudOverlay();
 
-    private int RADIUS = 64;
+    private static final int MIN_RADIUS = 16;
+    private static final int MAX_RADIUS = 256;
 
     private EntityRadarModule() {
         super("entity_radar", "Entity Radar", false);
@@ -59,8 +60,8 @@ public class EntityRadarModule extends Module implements me.m0dii.modules.Numeri
 
     @Override
     public List<me.m0dii.modules.NumericSetting> numericSettings() {
-        return List.of(me.m0dii.modules.NumericSetting.of(3, "Radius", 1, 256, 1, 0,
-                () -> RADIUS, v -> RADIUS = (int) Math.round(v), 4, 5));
+        return List.of(me.m0dii.modules.NumericSetting.of(3, "Radius", MIN_RADIUS, MAX_RADIUS, 1, 0,
+                () -> ModConfig.entityRadarRadius, v -> setRadius((int) Math.round(v)), 4, 5));
     }
 
     @Override
@@ -69,7 +70,7 @@ public class EntityRadarModule extends Module implements me.m0dii.modules.Numeri
         settings.add("World Renderer: " + (worldRenderer.isEnabled() ? "ON" : "OFF"));
         settings.add("Tracers: " + (worldRenderer.isTracersEnabled() ? "ON" : "OFF"));
         settings.add("HUD Renderer: " + (hudRenderer.isEnabled() ? "ON" : "OFF"));
-        settings.add("Radius: " + (RADIUS));
+        settings.add("Radius: " + ModConfig.entityRadarRadius);
         settings.add("Radius (+)");
         settings.add("Radius (-)");
 
@@ -82,8 +83,8 @@ public class EntityRadarModule extends Module implements me.m0dii.modules.Numeri
             case 0 -> worldRenderer.setEnabled(!worldRenderer.isEnabled());
             case 1 -> worldRenderer.setTracersEnabled(!worldRenderer.isTracersEnabled());
             case 2 -> hudRenderer.setEnabled(!hudRenderer.isEnabled());
-            case 4 -> RADIUS++;
-            case 5 -> RADIUS = Math.max(1, RADIUS - 1);
+            case 4 -> setRadius(ModConfig.entityRadarRadius + 1);
+            case 5 -> setRadius(ModConfig.entityRadarRadius - 1);
             default -> {
                 // Do nothing
             }
@@ -102,6 +103,10 @@ public class EntityRadarModule extends Module implements me.m0dii.modules.Numeri
         worldRenderer.setEnabled(false);
     }
 
+    private static void setRadius(int radius) {
+        ModConfig.updateAndSave(() -> ModConfig.entityRadarRadius = Math.clamp(radius, MIN_RADIUS, MAX_RADIUS));
+    }
+
     public List<Entity> getEntities() {
         if (getClient().player == null || getClient().level == null) {
             return List.of();
@@ -116,7 +121,7 @@ public class EntityRadarModule extends Module implements me.m0dii.modules.Numeri
 
     public int getPassiveCount() {
         return (int) getEntities().stream()
-                .filter(entity -> entity instanceof AgeableMob || entity instanceof Animal)
+                .filter(entity -> (entity instanceof AgeableMob || entity instanceof Animal) && !(entity instanceof Enemy))
                 .count();
     }
 

@@ -4,9 +4,9 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
-import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
+import me.m0dii.platform.command.ClientCommandRegistrationCallback;
+import me.m0dii.platform.command.ClientCommands;
+import me.m0dii.platform.command.ClientCommandSource;
 import net.minecraft.network.chat.Component;
 
 import java.util.List;
@@ -37,7 +37,7 @@ public final class ProfileCommands {
                                         .executes(ctx -> reply(ctx, ModuleStateStore.deleteProfile(StringArgumentType.getString(ctx, "name"))))))));
     }
 
-    private static int list(CommandContext<FabricClientCommandSource> ctx) {
+    private static int list(CommandContext<ClientCommandSource> ctx) {
         List<String> names = ModuleStateStore.profileNames();
         if (names.isEmpty()) {
             return reply(ctx, "No profiles yet. Turn on the modules you want, then /m0profile save <name>.");
@@ -56,7 +56,7 @@ public final class ProfileCommands {
         return reply(ctx, text.toString());
     }
 
-    private static CompletableFuture<Suggestions> suggestProfiles(CommandContext<FabricClientCommandSource> ctx,
+    private static CompletableFuture<Suggestions> suggestProfiles(CommandContext<ClientCommandSource> ctx,
                                                                   SuggestionsBuilder builder) {
         for (String name : ModuleStateStore.profileNames()) {
             if (name.startsWith(builder.getRemainingLowerCase())) {
@@ -66,7 +66,7 @@ public final class ProfileCommands {
         return builder.buildFuture();
     }
 
-    private static int reply(CommandContext<FabricClientCommandSource> ctx, String message) {
+    private static int reply(CommandContext<ClientCommandSource> ctx, String message) {
         ctx.getSource().sendFeedback(Component.literal("[Profiles] " + message));
         return 1;
     }

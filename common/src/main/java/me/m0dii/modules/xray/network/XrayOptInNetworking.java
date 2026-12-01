@@ -1,8 +1,8 @@
 package me.m0dii.modules.xray.network;
 
 import me.m0dii.M0DevToolsClient;
-import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import me.m0dii.platform.network.PayloadTypeRegistry;
+import me.m0dii.platform.network.ServerPlayNetworking;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;

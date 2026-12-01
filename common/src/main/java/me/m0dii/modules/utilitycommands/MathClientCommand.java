@@ -2,9 +2,9 @@ package me.m0dii.modules.utilitycommands;
 
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
-import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
+import me.m0dii.platform.command.ClientCommandRegistrationCallback;
+import me.m0dii.platform.command.ClientCommands;
+import me.m0dii.platform.command.ClientCommandSource;
 import net.minecraft.network.chat.Component;
 
 import java.util.HashMap;
@@ -31,7 +31,7 @@ public final class MathClientCommand {
                                 .executes(MathClientCommand::evaluateExpression))));
     }
 
-    private static int showHelp(CommandContext<FabricClientCommandSource> context) {
+    private static int showHelp(CommandContext<ClientCommandSource> context) {
         context.getSource().sendFeedback(Component.literal("[Math] Usage: /math <expression>"));
         context.getSource().sendFeedback(Component.literal("[Math] Examples: /math 5 + 5, /math sqrt(144), /math sin(90), /math 2^16"));
         context.getSource().sendFeedback(Component.literal("[Math] Variables: /math x = 5*64, then /math x/2 · ans = last result · px py pz = your position"));
@@ -40,7 +40,7 @@ public final class MathClientCommand {
         return 1;
     }
 
-    private static int showVariables(CommandContext<FabricClientCommandSource> context) {
+    private static int showVariables(CommandContext<ClientCommandSource> context) {
         Map<String, Double> variables = SESSION.variables();
         if (variables.isEmpty()) {
             context.getSource().sendFeedback(Component.literal("[Math] No variables yet. Set one with /math name = expression"));
@@ -51,7 +51,7 @@ public final class MathClientCommand {
         return 1;
     }
 
-    private static Map<String, Double> playerValues(FabricClientCommandSource source) {
+    private static Map<String, Double> playerValues(ClientCommandSource source) {
         Map<String, Double> values = new HashMap<>();
         var player = source.getClient().player;
         if (player != null) {
@@ -62,7 +62,7 @@ public final class MathClientCommand {
         return values;
     }
 
-    private static int evaluateExpression(CommandContext<FabricClientCommandSource> context) {
+    private static int evaluateExpression(CommandContext<ClientCommandSource> context) {
         String expression = StringArgumentType.getString(context, "expression").trim();
         if (expression.isEmpty()) {
             return showHelp(context);

@@ -1,8 +1,7 @@
 package me.m0dii.modules.hudtweaks;
 import me.m0dii.modules.Module;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
-import net.minecraft.resources.Identifier;
+import me.m0dii.platform.client.HudElementRegistry;
+import me.m0dii.platform.client.VanillaHudElements;
 import java.util.List;
 import java.util.Locale;
 
@@ -68,7 +67,7 @@ public final class HudTweaksModule extends Module {
     private static String format(float value) {
         return String.format(Locale.ROOT, "%.2f", value);
     }
-    private static void bind(Identifier elementId, HudTweaksSettings.ElementType type) {
+    private static void bind(VanillaHudElements elementId, HudTweaksSettings.ElementType type) {
         HudElementRegistry.replaceElement(elementId, original -> (context, tickCounter) -> {
             if (!INSTANCE.isEnabled()) {
                 original.extractRenderState(context, tickCounter);

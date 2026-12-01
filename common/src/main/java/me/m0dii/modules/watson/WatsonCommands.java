@@ -3,9 +3,9 @@ package me.m0dii.modules.watson;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
-import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
+import me.m0dii.platform.command.ClientCommandRegistrationCallback;
+import me.m0dii.platform.command.ClientCommands;
+import me.m0dii.platform.command.ClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -24,7 +24,7 @@ public final class WatsonCommands {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> registerWatson(dispatcher));
     }
 
-    private static void registerWatson(CommandDispatcher<FabricClientCommandSource> dispatcher) {
+    private static void registerWatson(CommandDispatcher<ClientCommandSource> dispatcher) {
         dispatcher.register(ClientCommands.literal("watson")
                 .executes(ctx -> {
                     send(ctx.getSource(), "Watson CP is " + (WatsonCoreProtectModule.INSTANCE.isEnabled() ? "enabled" : "disabled"), ChatFormatting.AQUA);
@@ -136,7 +136,7 @@ public final class WatsonCommands {
                                                         })))))));
     }
 
-    private static void send(FabricClientCommandSource source, String text, ChatFormatting color) {
+    private static void send(ClientCommandSource source, String text, ChatFormatting color) {
         if (source.getPlayer() != null) {
             source.getPlayer().sendSystemMessage(Component.literal(text).withStyle(color));
         }

@@ -1,0 +1,18 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="CC0-1.0"
+
+[[mods]]
+modId="m0_dev_tools_kotlin"
+version="${version}"
+displayName="M0-Dev-Tools Kotlin Scripting"
+authors="M0dii"
+displayURL="https://m0dii-dev.xyz/"
+description="Adds Kotlin (.kts) scripting to M0-Dev-Tools."
+
+[[dependencies.m0_dev_tools_kotlin]]
+modId="m0_dev_tools"
+type="required"
+versionRange="[2.2.0-BETA,)"
+ordering="AFTER"
+side="BOTH"

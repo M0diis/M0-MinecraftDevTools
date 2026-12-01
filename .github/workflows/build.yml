@@ -3,7 +3,7 @@ name: build
 on:
   push:
     branches: [main]
-    tags: ['*']
+  # Tags are built and published by release.yml.
   pull_request:
   workflow_dispatch:
 
@@ -54,5 +54,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: test-reports
-          path: build/reports/tests/
+          path: common/build/reports/tests/
           if-no-files-found: ignore

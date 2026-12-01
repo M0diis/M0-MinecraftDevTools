@@ -6,9 +6,9 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import me.m0dii.modules.hudcanvas.HudCanvasDataHandler;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
+import me.m0dii.platform.command.ClientCommands;
+import me.m0dii.platform.command.ClientCommandRegistrationCallback;
+import me.m0dii.platform.command.ClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.commands.SharedSuggestionProvider;
@@ -25,7 +25,7 @@ public final class SecondaryChatCommands {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> registerCommands(dispatcher));
     }
 
-    private static void registerCommands(CommandDispatcher<FabricClientCommandSource> dispatcher) {
+    private static void registerCommands(CommandDispatcher<ClientCommandSource> dispatcher) {
         dispatcher.register(
                 ClientCommands.literal("secondarychat")
                         .then(ClientCommands.literal("config")
@@ -113,13 +113,13 @@ public final class SecondaryChatCommands {
         );
     }
 
-    private static int openConfig(CommandContext<FabricClientCommandSource> ctx) {
+    private static int openConfig(CommandContext<ClientCommandSource> ctx) {
         Minecraft client = Minecraft.getInstance();
         client.gui.setScreen(new SecondaryChatConfigScreen(client.gui.screen()));
         return 1;
     }
 
-    private static int toggleEnabled(CommandContext<FabricClientCommandSource> ctx) {
+    private static int toggleEnabled(CommandContext<ClientCommandSource> ctx) {
         SecondaryChatModule.INSTANCE.setEnabled(!SecondaryChatModule.INSTANCE.isEnabled());
         boolean enabled = SecondaryChatSettings.get().enabled;
         ctx.getSource().sendFeedback(Component.literal("Secondary Chat: ")
@@ -128,20 +128,20 @@ public final class SecondaryChatCommands {
         return 1;
     }
 
-    private static int clearBuffer(CommandContext<FabricClientCommandSource> ctx) {
+    private static int clearBuffer(CommandContext<ClientCommandSource> ctx) {
         SecondaryChatManager.clear();
         ctx.getSource().sendFeedback(Component.literal("Secondary chat buffers cleared").withStyle(ChatFormatting.GREEN));
         return 1;
     }
 
-    private static int setRenderMode(CommandContext<FabricClientCommandSource> ctx, SecondaryChatSettings.RenderMode mode) {
+    private static int setRenderMode(CommandContext<ClientCommandSource> ctx, SecondaryChatSettings.RenderMode mode) {
         SecondaryChatSettings.updateAndSave(() -> SecondaryChatSettings.get().renderMode = mode);
         ctx.getSource().sendFeedback(Component.literal("Secondary chat render mode: ")
                 .append(Component.literal(mode.name()).withStyle(ChatFormatting.YELLOW)));
         return 1;
     }
 
-    private static int addRegex(CommandContext<FabricClientCommandSource> ctx) {
+    private static int addRegex(CommandContext<ClientCommandSource> ctx) {
         String pattern = StringArgumentType.getString(ctx, "pattern");
         SecondaryChatSettings.updateAndSave(() -> SecondaryChatSettings.get().regexList.add(pattern));
         ctx.getSource().sendFeedback(Component.literal("Added global regex: ")
@@ -150,7 +150,7 @@ public final class SecondaryChatCommands {
         return 1;
     }
 
-    private static int listRegex(CommandContext<FabricClientCommandSource> ctx) {
+    private static int listRegex(CommandContext<ClientCommandSource> ctx) {
         List<String> list = SecondaryChatSettings.get().regexList;
         if (list == null || list.isEmpty()) {
             ctx.getSource().sendFeedback(Component.literal("No global regex patterns configured").withStyle(ChatFormatting.GRAY));
@@ -170,20 +170,20 @@ public final class SecondaryChatCommands {
         return 1;
     }
 
-    private static int clearRegex(CommandContext<FabricClientCommandSource> ctx) {
+    private static int clearRegex(CommandContext<ClientCommandSource> ctx) {
         SecondaryChatSettings.updateAndSave(() -> SecondaryChatSettings.get().regexList.clear());
         ctx.getSource().sendFeedback(Component.literal("Cleared all global regex patterns").withStyle(ChatFormatting.GREEN));
         return 1;
     }
 
-    private static int setMode(CommandContext<FabricClientCommandSource> ctx, SecondaryChatSettings.InterceptMode mode) {
+    private static int setMode(CommandContext<ClientCommandSource> ctx, SecondaryChatSettings.InterceptMode mode) {
         SecondaryChatSettings.updateAndSave(() -> SecondaryChatSettings.get().interceptMode = mode);
         ctx.getSource().sendFeedback(Component.literal("Secondary chat intercept mode: ")
                 .append(Component.literal(mode.name()).withStyle(ChatFormatting.YELLOW)));
         return 1;
     }
 
-    private static int listWindows(CommandContext<FabricClientCommandSource> ctx) {
+    private static int listWindows(CommandContext<ClientCommandSource> ctx) {
         ctx.getSource().sendFeedback(Component.literal("=== Secondary Chat Windows ===").withStyle(ChatFormatting.GOLD));
         for (SecondaryChatSettings.WindowConfig window : SecondaryChatSettings.get().windows) {
             ctx.getSource().sendFeedback(Component.literal(window.id + " ")
@@ -194,7 +194,7 @@ public final class SecondaryChatCommands {
         return 1;
     }
 
-    private static int addWindow(CommandContext<FabricClientCommandSource> ctx) {
+    private static int addWindow(CommandContext<ClientCommandSource> ctx) {
         String id = StringArgumentType.getString(ctx, "id");
         String title = StringArgumentType.getString(ctx, "title");
         SecondaryChatSettings.updateAndSave(() -> {
@@ -221,7 +221,7 @@ public final class SecondaryChatCommands {
         return 1;
     }
 
-    private static int removeWindow(CommandContext<FabricClientCommandSource> ctx) {
+    private static int removeWindow(CommandContext<ClientCommandSource> ctx) {
         String id = StringArgumentType.getString(ctx, "id");
         if ("main".equals(id)) {
             ctx.getSource().sendError(Component.literal("The main Secondary Chat window cannot be removed."));
@@ -233,7 +233,7 @@ public final class SecondaryChatCommands {
         return 1;
     }
 
-    private static int toggleWindow(CommandContext<FabricClientCommandSource> ctx) {
+    private static int toggleWindow(CommandContext<ClientCommandSource> ctx) {
         String id = StringArgumentType.getString(ctx, "id");
         SecondaryChatSettings.updateAndSave(() -> {
             SecondaryChatSettings.WindowConfig window = findWindow(SecondaryChatSettings.get().windows, id);
@@ -248,7 +248,7 @@ public final class SecondaryChatCommands {
         return 1;
     }
 
-    private static int listTabs(CommandContext<FabricClientCommandSource> ctx) {
+    private static int listTabs(CommandContext<ClientCommandSource> ctx) {
         String windowId = StringArgumentType.getString(ctx, "window");
         SecondaryChatSettings.WindowConfig window = findWindow(SecondaryChatSettings.get().windows, windowId);
         if (window == null) {
@@ -266,7 +266,7 @@ public final class SecondaryChatCommands {
         return 1;
     }
 
-    private static int addTab(CommandContext<FabricClientCommandSource> ctx) {
+    private static int addTab(CommandContext<ClientCommandSource> ctx) {
         String windowId = StringArgumentType.getString(ctx, "window");
         String tabId = StringArgumentType.getString(ctx, "id");
         String name = StringArgumentType.getString(ctx, "name");
@@ -286,7 +286,7 @@ public final class SecondaryChatCommands {
         return 1;
     }
 
-    private static int removeTab(CommandContext<FabricClientCommandSource> ctx) {
+    private static int removeTab(CommandContext<ClientCommandSource> ctx) {
         String windowId = StringArgumentType.getString(ctx, "window");
         String tabId = StringArgumentType.getString(ctx, "tab");
         SecondaryChatSettings.updateAndSave(() -> {
@@ -305,7 +305,7 @@ public final class SecondaryChatCommands {
         return 1;
     }
 
-    private static int selectTab(CommandContext<FabricClientCommandSource> ctx) {
+    private static int selectTab(CommandContext<ClientCommandSource> ctx) {
         String windowId = StringArgumentType.getString(ctx, "window");
         String tabId = StringArgumentType.getString(ctx, "tab");
         SecondaryChatManager.selectTab(windowId, tabId);
@@ -314,7 +314,7 @@ public final class SecondaryChatCommands {
         return 1;
     }
 
-    private static int toggleCatchAll(CommandContext<FabricClientCommandSource> ctx) {
+    private static int toggleCatchAll(CommandContext<ClientCommandSource> ctx) {
         String windowId = StringArgumentType.getString(ctx, "window");
         String tabId = StringArgumentType.getString(ctx, "tab");
         SecondaryChatSettings.updateAndSave(() -> {
@@ -331,7 +331,7 @@ public final class SecondaryChatCommands {
         return 1;
     }
 
-    private static int addTabRegex(CommandContext<FabricClientCommandSource> ctx) {
+    private static int addTabRegex(CommandContext<ClientCommandSource> ctx) {
         String windowId = StringArgumentType.getString(ctx, "window");
         String tabId = StringArgumentType.getString(ctx, "tab");
         String pattern = StringArgumentType.getString(ctx, "pattern");
@@ -346,7 +346,7 @@ public final class SecondaryChatCommands {
         return 1;
     }
 
-    private static int clearTabRegex(CommandContext<FabricClientCommandSource> ctx) {
+    private static int clearTabRegex(CommandContext<ClientCommandSource> ctx) {
         String windowId = StringArgumentType.getString(ctx, "window");
         String tabId = StringArgumentType.getString(ctx, "tab");
         SecondaryChatSettings.updateAndSave(() -> {
@@ -360,7 +360,7 @@ public final class SecondaryChatCommands {
         return 1;
     }
 
-    private static int showStatus(CommandContext<FabricClientCommandSource> ctx) {
+    private static int showStatus(CommandContext<ClientCommandSource> ctx) {
         SecondaryChatSettings.Data settings = SecondaryChatSettings.get();
         HudCanvasDataHandler.HudCanvasElement canvas = HudCanvasDataHandler.getMutableElement(
                 HudCanvasDataHandler.ELEMENT_SECONDARY_CHAT,
@@ -406,12 +406,12 @@ public final class SecondaryChatCommands {
         return window == null ? null : findTab(window.tabs, tabId);
     }
 
-    private static CompletableFuture<Suggestions> suggestWindows(CommandContext<FabricClientCommandSource> ctx,
+    private static CompletableFuture<Suggestions> suggestWindows(CommandContext<ClientCommandSource> ctx,
                                                                   SuggestionsBuilder builder) {
         return SharedSuggestionProvider.suggest(windowIds(), builder);
     }
 
-    private static CompletableFuture<Suggestions> suggestTabs(CommandContext<FabricClientCommandSource> ctx,
+    private static CompletableFuture<Suggestions> suggestTabs(CommandContext<ClientCommandSource> ctx,
                                                               SuggestionsBuilder builder) {
         String windowId;
         try {

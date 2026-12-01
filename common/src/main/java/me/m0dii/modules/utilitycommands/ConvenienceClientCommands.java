@@ -6,9 +6,9 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
-import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
+import me.m0dii.platform.command.ClientCommandRegistrationCallback;
+import me.m0dii.platform.command.ClientCommands;
+import me.m0dii.platform.command.ClientCommandSource;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -45,7 +45,7 @@ public final class ConvenienceClientCommands {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> register(dispatcher));
     }
 
-    private static void register(CommandDispatcher<FabricClientCommandSource> dispatcher) {
+    private static void register(CommandDispatcher<ClientCommandSource> dispatcher) {
         dispatcher.register(ClientCommands.literal("top")
                 .executes(context -> teleportTop(context.getSource())));
         dispatcher.register(ClientCommands.literal("asc")
@@ -81,7 +81,7 @@ public final class ConvenienceClientCommands {
         );
     }
 
-    private static int teleportTop(FabricClientCommandSource source) {
+    private static int teleportTop(ClientCommandSource source) {
         Minecraft client = source.getClient();
         if (!ensureReady(client, source)) {
             return 0;
@@ -110,7 +110,7 @@ public final class ConvenienceClientCommands {
         return 0;
     }
 
-    private static int teleportAsc(FabricClientCommandSource source) {
+    private static int teleportAsc(ClientCommandSource source) {
         Minecraft client = source.getClient();
         if (!ensureReady(client, source)) {
             return 0;
@@ -127,7 +127,7 @@ public final class ConvenienceClientCommands {
         return 1;
     }
 
-    private static int teleportDesc(FabricClientCommandSource source) {
+    private static int teleportDesc(ClientCommandSource source) {
         Minecraft client = source.getClient();
         if (!ensureReady(client, source)) {
             return 0;
@@ -144,7 +144,7 @@ public final class ConvenienceClientCommands {
         return 1;
     }
 
-    private static int teleportThru(FabricClientCommandSource source) {
+    private static int teleportThru(ClientCommandSource source) {
         Minecraft client = source.getClient();
         if (!ensureReady(client, source)) {
             return 0;
@@ -183,7 +183,7 @@ public final class ConvenienceClientCommands {
         return 0;
     }
 
-    private static int teleportUp(FabricClientCommandSource source, int blocks, String supportBlockRaw) {
+    private static int teleportUp(ClientCommandSource source, int blocks, String supportBlockRaw) {
         Minecraft client = source.getClient();
         if (!ensureReady(client, source)) {
             return 0;
@@ -216,7 +216,7 @@ public final class ConvenienceClientCommands {
         return 1;
     }
 
-    private static int teleportJumpTo(FabricClientCommandSource source) {
+    private static int teleportJumpTo(ClientCommandSource source) {
         Minecraft client = source.getClient();
         if (!ensureReady(client, source)) {
             return 0;
@@ -334,7 +334,7 @@ public final class ConvenienceClientCommands {
         player.setDeltaMovement(Vec3.ZERO);
     }
 
-    private static boolean ensureReady(Minecraft client, FabricClientCommandSource source) {
+    private static boolean ensureReady(Minecraft client, ClientCommandSource source) {
         if (client.player == null || client.level == null) {
             source.sendError(Component.literal("You must be in a world to use this command."));
             return false;
@@ -342,7 +342,7 @@ public final class ConvenienceClientCommands {
         return true;
     }
 
-    private static CompletableFuture<Suggestions> suggestBlockArgument(CommandContext<FabricClientCommandSource> context, SuggestionsBuilder builder) {
+    private static CompletableFuture<Suggestions> suggestBlockArgument(CommandContext<ClientCommandSource> context, SuggestionsBuilder builder) {
         String prefix = builder.getRemaining().toLowerCase(Locale.ROOT);
         for (Identifier id : BuiltInRegistries.BLOCK.keySet()) {
             String full = id.toString();

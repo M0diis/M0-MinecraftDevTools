@@ -4,7 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import me.m0dii.M0DevTools;
 import me.m0dii.utils.ConfigFileSafety;
-import net.fabricmc.loader.api.FabricLoader;
+import me.m0dii.platform.Platform;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -27,7 +27,7 @@ public final class HeldLightConfigDataHandler {
         public List<String> tagWhitelist = new ArrayList<>(List.of("minecraft:torches"));
     }
 
-    private static final Path CONFIG_FILE = FabricLoader.getInstance().getConfigDir().resolve("m0-dev-tools-held-light.json");
+    private static final Path CONFIG_FILE = Platform.configDir().resolve("m0-dev-tools-held-light.json");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     private static Config config = new Config();

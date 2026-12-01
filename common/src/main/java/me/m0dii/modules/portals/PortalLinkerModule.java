@@ -8,12 +8,12 @@ import me.m0dii.M0DevToolsClient;
 import me.m0dii.modules.Module;
 import me.m0dii.modules.waypoints.WaypointHandler;
 import me.m0dii.utils.ConfigFileSafety;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
-import net.fabricmc.loader.api.FabricLoader;
+import me.m0dii.platform.command.ClientCommandRegistrationCallback;
+import me.m0dii.platform.command.ClientCommands;
+import me.m0dii.platform.event.ClientTickEvents;
+import me.m0dii.platform.client.HudElementRegistry;
+import me.m0dii.platform.client.VanillaHudElements;
+import me.m0dii.platform.Platform;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -38,7 +38,7 @@ import java.util.*;
 public class PortalLinkerModule extends Module {
     public static final PortalLinkerModule INSTANCE = new PortalLinkerModule();
 
-    private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("m0-dev-tools-portals.json");
+    private static final Path FILE = Platform.configDir().resolve("m0-dev-tools-portals.json");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final int SCAN_RADIUS = 8;
     private static final int SCAN_INTERVAL_TICKS = 20;

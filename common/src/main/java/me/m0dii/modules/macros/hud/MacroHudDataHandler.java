@@ -5,7 +5,7 @@ import com.google.gson.GsonBuilder;
 import me.m0dii.M0DevTools;
 import me.m0dii.modules.macros.MacroPlaceholderCatalog;
 import me.m0dii.utils.ConfigFileSafety;
-import net.fabricmc.loader.api.FabricLoader;
+import me.m0dii.platform.Platform;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -15,7 +15,7 @@ import java.util.*;
 
 public final class MacroHudDataHandler {
 
-    private static final Path CONFIG_FILE = FabricLoader.getInstance().getConfigDir().resolve("m0-dev-tools-macro-hud.json");
+    private static final Path CONFIG_FILE = Platform.configDir().resolve("m0-dev-tools-macro-hud.json");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     private static HudConfig config = defaults();

@@ -4,9 +4,9 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
-import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
+import me.m0dii.platform.command.ClientCommandRegistrationCallback;
+import me.m0dii.platform.command.ClientCommands;
+import me.m0dii.platform.command.ClientCommandSource;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -46,7 +46,7 @@ public final class DrawClientCommand {
                                 .executes(DrawClientCommand::handleArgs))));
     }
 
-    private static int showHelp(CommandContext<FabricClientCommandSource> context) {
+    private static int showHelp(CommandContext<ClientCommandSource> context) {
         send(context, "Usage:");
         send(context, "/draw line <x1> <y1> <z1> <x2> <y2> <z2> [color] [seconds]");
         send(context, "/draw box <x1> <y1> <z1> <x2> <y2> <z2> [color] [seconds]");
@@ -71,7 +71,7 @@ public final class DrawClientCommand {
         return 1;
     }
 
-    private static int handleArgs(CommandContext<FabricClientCommandSource> context) {
+    private static int handleArgs(CommandContext<ClientCommandSource> context) {
         String[] tokens = StringArgumentType.getString(context, "args").trim().split("\\s+");
         if (tokens.length == 0 || tokens[0].isBlank()) {
             return showHelp(context);
@@ -99,7 +99,7 @@ public final class DrawClientCommand {
         };
     }
 
-    private static int line(CommandContext<FabricClientCommandSource> context, String[] t) {
+    private static int line(CommandContext<ClientCommandSource> context, String[] t) {
         if (t.length < 7) {
             send(context, "Expected: /draw line <x1> <y1> <z1> <x2> <y2> <z2> [color] [seconds]");
             return 0;
@@ -127,7 +127,7 @@ public final class DrawClientCommand {
         }
     }
 
-    private static int box(CommandContext<FabricClientCommandSource> context, String[] t) {
+    private static int box(CommandContext<ClientCommandSource> context, String[] t) {
         if (t.length < 7) {
             send(context, "Expected: /draw box <x1> <y1> <z1> <x2> <y2> <z2> [color] [seconds]");
             return 0;
@@ -155,7 +155,7 @@ public final class DrawClientCommand {
         }
     }
 
-    private static int circle(CommandContext<FabricClientCommandSource> context, String[] t) {
+    private static int circle(CommandContext<ClientCommandSource> context, String[] t) {
         if (t.length < 5) {
             send(context, "Expected: /draw circle <x> <y> <z> <radius> [color] [seconds] [segments]");
             return 0;
@@ -182,7 +182,7 @@ public final class DrawClientCommand {
         }
     }
 
-    private static int cylinder(CommandContext<FabricClientCommandSource> context, String[] t) {
+    private static int cylinder(CommandContext<ClientCommandSource> context, String[] t) {
         if (t.length < 6) {
             send(context, "Expected: /draw cylinder <x> <y> <z> <radius> <height> [color] [seconds] [segments]");
             return 0;
@@ -210,7 +210,7 @@ public final class DrawClientCommand {
         }
     }
 
-    private static int sphere(CommandContext<FabricClientCommandSource> context, String[] t) {
+    private static int sphere(CommandContext<ClientCommandSource> context, String[] t) {
         if (t.length < 5) {
             send(context, "Expected: /draw sphere <x> <y> <z> <radius> [color] [seconds] [segments]");
             return 0;
@@ -237,7 +237,7 @@ public final class DrawClientCommand {
         }
     }
 
-    private static int diamond(CommandContext<FabricClientCommandSource> context, String[] t) {
+    private static int diamond(CommandContext<ClientCommandSource> context, String[] t) {
         if (t.length < 5) {
             send(context, "Expected: /draw diamond <x> <y> <z> <radius> [color] [seconds]");
             return 0;
@@ -263,7 +263,7 @@ public final class DrawClientCommand {
         }
     }
 
-    private static int pyramid(CommandContext<FabricClientCommandSource> context, String[] t) {
+    private static int pyramid(CommandContext<ClientCommandSource> context, String[] t) {
         if (t.length < 6) {
             send(context, "Expected: /draw pyramid <x> <y> <z> <radius> <height> [color] [seconds]");
             return 0;
@@ -290,7 +290,7 @@ public final class DrawClientCommand {
         }
     }
 
-    private static int cone(CommandContext<FabricClientCommandSource> context, String[] t) {
+    private static int cone(CommandContext<ClientCommandSource> context, String[] t) {
         if (t.length < 6) {
             send(context, "Expected: /draw cone <x> <y> <z> <radius> <height> [color] [seconds] [segments]");
             return 0;
@@ -318,7 +318,7 @@ public final class DrawClientCommand {
         }
     }
 
-    private static int cuboid(CommandContext<FabricClientCommandSource> context, String[] t) {
+    private static int cuboid(CommandContext<ClientCommandSource> context, String[] t) {
         if (t.length < 6) {
             send(context, "Expected: /draw cuboid <x> <y> <z> <radius> <height> [color] [seconds]");
             return 0;
@@ -345,7 +345,7 @@ public final class DrawClientCommand {
         }
     }
 
-    private static int boxLook(CommandContext<FabricClientCommandSource> context, String[] t) {
+    private static int boxLook(CommandContext<ClientCommandSource> context, String[] t) {
         Minecraft client = context.getSource().getClient();
         if (client.player == null || client.level == null) {
             return 0;
@@ -370,7 +370,7 @@ public final class DrawClientCommand {
         }
     }
 
-    private static int selection(CommandContext<FabricClientCommandSource> context, String[] t) {
+    private static int selection(CommandContext<ClientCommandSource> context, String[] t) {
         if (t.length < 2) {
             send(context, "Selection: " + DebugDrawManager.selectionStatus());
             return 1;
@@ -602,7 +602,7 @@ public final class DrawClientCommand {
         };
     }
 
-    private static int list(CommandContext<FabricClientCommandSource> context) {
+    private static int list(CommandContext<ClientCommandSource> context) {
         List<String> active = DebugDrawManager.describeActive();
         if (active.isEmpty()) {
             send(context, "No active debug draw shapes.");
@@ -615,7 +615,7 @@ public final class DrawClientCommand {
         return 1;
     }
 
-    private static int handleSelectionColor(CommandContext<FabricClientCommandSource> context, String[] t) {
+    private static int handleSelectionColor(CommandContext<ClientCommandSource> context, String[] t) {
         if (t.length < 3) {
             sendSelectionColors(context);
             send(context, "Usage: /draw select color <pos1|pos2|connector|box|grid|shape|all> <color>");
@@ -672,7 +672,7 @@ public final class DrawClientCommand {
         return 1;
     }
 
-    private static void sendSelectionColors(CommandContext<FabricClientCommandSource> context) {
+    private static void sendSelectionColors(CommandContext<ClientCommandSource> context) {
         send(context, "Selection colors:"
                 + " pos1=" + DebugDrawManager.formatColor(DebugDrawManager.getSelectionColor(DebugDrawManager.SelectionColorSlot.POS1))
                 + " pos2=" + DebugDrawManager.formatColor(DebugDrawManager.getSelectionColor(DebugDrawManager.SelectionColorSlot.POS2))
@@ -682,7 +682,7 @@ public final class DrawClientCommand {
                 + " shape=" + DebugDrawManager.formatColor(DebugDrawManager.getSelectionColor(DebugDrawManager.SelectionColorSlot.SHAPE)));
     }
 
-    private static int remove(CommandContext<FabricClientCommandSource> context, String[] t) {
+    private static int remove(CommandContext<ClientCommandSource> context, String[] t) {
         if (t.length < 2) {
             send(context, "Expected: /draw remove <id>");
             return 0;
@@ -698,25 +698,25 @@ public final class DrawClientCommand {
         }
     }
 
-    private static int clear(CommandContext<FabricClientCommandSource> context) {
+    private static int clear(CommandContext<ClientCommandSource> context) {
         int removed = DebugDrawManager.clear();
         send(context, "Cleared " + removed + " debug draw shape(s).");
         return 1;
     }
 
-    private static int save(CommandContext<FabricClientCommandSource> context) {
+    private static int save(CommandContext<ClientCommandSource> context) {
         int saved = DebugDrawManager.saveToDisk();
         send(context, saved >= 0 ? "Saved " + saved + " shape(s)." : "Failed to save shapes.");
         return saved >= 0 ? 1 : 0;
     }
 
-    private static int load(CommandContext<FabricClientCommandSource> context) {
+    private static int load(CommandContext<ClientCommandSource> context) {
         int loaded = DebugDrawManager.loadFromDisk();
         send(context, loaded >= 0 ? "Loaded " + loaded + " shape(s)." : "Failed to load shapes.");
         return loaded >= 0 ? 1 : 0;
     }
 
-    private static int openUi(CommandContext<FabricClientCommandSource> context) {
+    private static int openUi(CommandContext<ClientCommandSource> context) {
         Minecraft client = context.getSource().getClient();
         client.execute(() -> client.gui.setScreen(DebugDrawScreen.create(client.gui.screen())));
         return 1;
@@ -754,14 +754,14 @@ public final class DrawClientCommand {
         return Math.min(value, 3600.0);
     }
 
-    private static void send(CommandContext<FabricClientCommandSource> context, String message) {
+    private static void send(CommandContext<ClientCommandSource> context, String message) {
         var player = context.getSource().getPlayer();
         if (player != null) {
             player.sendSystemMessage(Component.literal("[Draw] " + message));
         }
     }
 
-    private static CompletableFuture<Suggestions> suggestArgs(CommandContext<FabricClientCommandSource> context, SuggestionsBuilder builder) {
+    private static CompletableFuture<Suggestions> suggestArgs(CommandContext<ClientCommandSource> context, SuggestionsBuilder builder) {
         String[] tokens = tokenizeSuggestionInput(builder.getRemaining());
         int index = suggestionTokenIndex(builder.getRemaining());
         String prefix = suggestionTokenPrefix(builder.getRemaining());

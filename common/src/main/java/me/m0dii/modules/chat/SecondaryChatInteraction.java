@@ -7,10 +7,8 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.serialization.JsonOps;
 import me.m0dii.mixin.ScreenClickEventInvoker;
 import me.m0dii.modules.hudcanvas.HudCanvasDataHandler;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
-import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
-import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
+import me.m0dii.platform.event.ClientTickEvents;
+import me.m0dii.platform.event.ScreenInputEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -58,12 +56,10 @@ public final class SecondaryChatInteraction {
     private static Screen lastScreen = null;
 
     public static void register() {
-        ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
-            ScreenMouseEvents.allowMouseClick(screen).register(SecondaryChatInteraction::allowMouseClick);
-            ScreenMouseEvents.beforeMouseRelease(screen).register(SecondaryChatInteraction::handleMouseRelease);
-            ScreenMouseEvents.allowMouseScroll(screen).register(SecondaryChatInteraction::allowMouseScroll);
-            ScreenKeyboardEvents.allowKeyPress(screen).register(SecondaryChatInteraction::allowKeyPress);
-        });
+        ScreenInputEvents.ALLOW_MOUSE_CLICK.register(SecondaryChatInteraction::allowMouseClick);
+        ScreenInputEvents.BEFORE_MOUSE_RELEASE.register(SecondaryChatInteraction::handleMouseRelease);
+        ScreenInputEvents.ALLOW_MOUSE_SCROLL.register(SecondaryChatInteraction::allowMouseScroll);
+        ScreenInputEvents.ALLOW_KEY_PRESS.register(SecondaryChatInteraction::allowKeyPress);
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.gui.screen() != lastScreen) {

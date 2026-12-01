@@ -6,10 +6,10 @@ import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.mojang.brigadier.tree.RootCommandNode;
 import me.m0dii.modules.debugdraw.DebugDrawManager;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
-import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import me.m0dii.platform.command.ClientCommandRegistrationCallback;
+import me.m0dii.platform.command.ClientCommands;
+import me.m0dii.platform.command.ClientCommandSource;
+import me.m0dii.platform.network.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
@@ -27,12 +27,13 @@ import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 
 public final class WorldEditClientCommands {
+    // Both loaders merge client commands into the server's command tree, so the signature has to include commands this
+    // mod does not provide (//copy, //paste). Otherwise it finds its own //set and //pos1 and switches itself off.
     private static final List<List<String>> WORLD_EDIT_SERVER_SIGNATURES = List.of(
             List.of("/set", "set"),
-            List.of("/replace", "replace"),
             List.of("/pos1", "pos1"),
-            List.of("/pos2", "pos2"),
-            List.of("/wand", "wand")
+            List.of("/copy", "copy"),
+            List.of("/paste", "paste")
     );
     private static final List<String> WORLD_EDIT_SERVER_ROOT_ALIASES = List.of("worldedit", "we");
 
@@ -227,101 +228,101 @@ public final class WorldEditClientCommands {
         });
     }
 
-    private static int showSetUsage(CommandContext<FabricClientCommandSource> context) {
+    private static int showSetUsage(CommandContext<ClientCommandSource> context) {
         context.getSource().sendFeedback(Component.literal("[WE] Usage: //set <block>"));
         return 1;
     }
 
-    private static int showExpandUsage(CommandContext<FabricClientCommandSource> context) {
+    private static int showExpandUsage(CommandContext<ClientCommandSource> context) {
         context.getSource().sendFeedback(Component.literal("[WE] Usage: //expand <amount|vert> [reverseAmount] [direction]"));
         context.getSource().sendFeedback(Component.literal("[WE] Directions: north south east west up down forward back left right"));
         return 1;
     }
 
-    private static int showContractUsage(CommandContext<FabricClientCommandSource> context) {
+    private static int showContractUsage(CommandContext<ClientCommandSource> context) {
         context.getSource().sendFeedback(Component.literal("[WE] Usage: //contract <amount> [reverseAmount] [direction]"));
         context.getSource().sendFeedback(Component.literal("[WE] Directions: north south east west up down forward back left right"));
         return 1;
     }
 
-    private static int showShiftUsage(CommandContext<FabricClientCommandSource> context) {
+    private static int showShiftUsage(CommandContext<ClientCommandSource> context) {
         context.getSource().sendFeedback(Component.literal("[WE] Usage: //shift <amount> [direction]"));
         context.getSource().sendFeedback(Component.literal("[WE] Directions: north south east west up down forward back left right"));
         return 1;
     }
 
-    private static int showOutsetUsage(CommandContext<FabricClientCommandSource> context) {
+    private static int showOutsetUsage(CommandContext<ClientCommandSource> context) {
         context.getSource().sendFeedback(Component.literal("[WE] Usage: //outset <amount> [-h] [-v]"));
         return 1;
     }
 
-    private static int showInsetUsage(CommandContext<FabricClientCommandSource> context) {
+    private static int showInsetUsage(CommandContext<ClientCommandSource> context) {
         context.getSource().sendFeedback(Component.literal("[WE] Usage: //inset <amount> [-h] [-v]"));
         return 1;
     }
 
-    private static int showReplaceUsage(CommandContext<FabricClientCommandSource> context) {
+    private static int showReplaceUsage(CommandContext<ClientCommandSource> context) {
         context.getSource().sendFeedback(Component.literal("[WE] Usage: //replace <from> <to>"));
         return 1;
     }
 
-    private static int showWallsUsage(CommandContext<FabricClientCommandSource> context) {
+    private static int showWallsUsage(CommandContext<ClientCommandSource> context) {
         context.getSource().sendFeedback(Component.literal("[WE] Usage: //walls <block>"));
         return 1;
     }
 
-    private static int showFloorUsage(CommandContext<FabricClientCommandSource> context) {
+    private static int showFloorUsage(CommandContext<ClientCommandSource> context) {
         context.getSource().sendFeedback(Component.literal("[WE] Usage: //floor <block>"));
         return 1;
     }
 
-    private static int showRoofUsage(CommandContext<FabricClientCommandSource> context) {
+    private static int showRoofUsage(CommandContext<ClientCommandSource> context) {
         context.getSource().sendFeedback(Component.literal("[WE] Usage: //roof <block>"));
         return 1;
     }
 
-    private static int showEncloseUsage(CommandContext<FabricClientCommandSource> context) {
+    private static int showEncloseUsage(CommandContext<ClientCommandSource> context) {
         context.getSource().sendFeedback(Component.literal("[WE] Usage: //enclose <block>"));
         return 1;
     }
 
-    private static int showStackUsage(CommandContext<FabricClientCommandSource> context) {
+    private static int showStackUsage(CommandContext<ClientCommandSource> context) {
         context.getSource().sendFeedback(Component.literal("[WE] Usage: //stack <count> [direction] [-a]"));
         context.getSource().sendFeedback(Component.literal("[WE] Directions: north south east west up down forward back left right"));
         return 1;
     }
 
-    private static int showMoveUsage(CommandContext<FabricClientCommandSource> context) {
+    private static int showMoveUsage(CommandContext<ClientCommandSource> context) {
         context.getSource().sendFeedback(Component.literal("[WE] Usage: //move <distance> [direction] [-a]"));
         context.getSource().sendFeedback(Component.literal("[WE] Directions: north south east west up down forward back left right"));
         return 1;
     }
 
-    private static int showCylUsage(CommandContext<FabricClientCommandSource> context) {
+    private static int showCylUsage(CommandContext<ClientCommandSource> context) {
         context.getSource().sendFeedback(Component.literal("[WE] Usage: //cyl <block> <radius> [height]"));
         context.getSource().sendFeedback(Component.literal("[WE]        //cyl <block> <radiusX> <radiusZ> <height>"));
         return 1;
     }
 
-    private static int showHCylUsage(CommandContext<FabricClientCommandSource> context) {
+    private static int showHCylUsage(CommandContext<ClientCommandSource> context) {
         context.getSource().sendFeedback(Component.literal("[WE] Usage: //hcyl <block> <radius> [height]"));
         context.getSource().sendFeedback(Component.literal("[WE]        //hcyl <block> <radiusX> <radiusZ> <height>"));
         return 1;
     }
 
-    private static int showSphereUsage(CommandContext<FabricClientCommandSource> context) {
+    private static int showSphereUsage(CommandContext<ClientCommandSource> context) {
         context.getSource().sendFeedback(Component.literal("[WE] Usage: //sphere <block> <radius> [-r]"));
         context.getSource().sendFeedback(Component.literal("[WE]        //sphere <block> <radiusX> <radiusY> <radiusZ> [-r]"));
         return 1;
     }
 
-    private static int showHSphereUsage(CommandContext<FabricClientCommandSource> context) {
+    private static int showHSphereUsage(CommandContext<ClientCommandSource> context) {
         context.getSource().sendFeedback(Component.literal("[WE] Usage: //hsphere <block> <radius> [-r]"));
         context.getSource().sendFeedback(Component.literal("[WE]        //hsphere <block> <radiusX> <radiusY> <radiusZ> [-r]"));
         return 1;
     }
 
-    private static int handleExpand(CommandContext<FabricClientCommandSource> context, String rawArgs) {
+    private static int handleExpand(CommandContext<ClientCommandSource> context, String rawArgs) {
         String[] tokens = tokenize(rawArgs);
         if (tokens.length < 1) {
             return showExpandUsage(context);
@@ -387,7 +388,7 @@ public final class WorldEditClientCommands {
         }
     }
 
-    private static int handleContract(CommandContext<FabricClientCommandSource> context, String rawArgs) {
+    private static int handleContract(CommandContext<ClientCommandSource> context, String rawArgs) {
         String[] tokens = tokenize(rawArgs);
         if (tokens.length < 1) {
             return showContractUsage(context);
@@ -438,7 +439,7 @@ public final class WorldEditClientCommands {
         }
     }
 
-    private static int handleShift(CommandContext<FabricClientCommandSource> context, String rawArgs) {
+    private static int handleShift(CommandContext<ClientCommandSource> context, String rawArgs) {
         String[] tokens = tokenize(rawArgs);
         if (tokens.length < 1) {
             return showShiftUsage(context);
@@ -465,7 +466,7 @@ public final class WorldEditClientCommands {
         return applySelectionUpdate(context, "Shifted", selection.shift(direction, amount));
     }
 
-    private static int handleOutset(CommandContext<FabricClientCommandSource> context, String rawArgs) {
+    private static int handleOutset(CommandContext<ClientCommandSource> context, String rawArgs) {
         String[] tokens = tokenize(rawArgs);
         if (tokens.length < 1) {
             return showOutsetUsage(context);
@@ -498,7 +499,7 @@ public final class WorldEditClientCommands {
         }
     }
 
-    private static int handleInset(CommandContext<FabricClientCommandSource> context, String rawArgs) {
+    private static int handleInset(CommandContext<ClientCommandSource> context, String rawArgs) {
         String[] tokens = tokenize(rawArgs);
         if (tokens.length < 1) {
             return showInsetUsage(context);
@@ -531,7 +532,7 @@ public final class WorldEditClientCommands {
         }
     }
 
-    private static int handleSet(CommandContext<FabricClientCommandSource> context, String rawArgs) {
+    private static int handleSet(CommandContext<ClientCommandSource> context, String rawArgs) {
         String block = rawArgs == null ? "" : rawArgs.trim();
         if (block.isEmpty()) {
             return showSetUsage(context);
@@ -555,7 +556,7 @@ public final class WorldEditClientCommands {
         ));
     }
 
-    private static int handleReplace(CommandContext<FabricClientCommandSource> context, String rawArgs) {
+    private static int handleReplace(CommandContext<ClientCommandSource> context, String rawArgs) {
         String args = rawArgs == null ? "" : rawArgs.trim();
         if (args.isEmpty()) {
             return showReplaceUsage(context);
@@ -590,7 +591,7 @@ public final class WorldEditClientCommands {
         ));
     }
 
-    private static int handleSurfaceFill(CommandContext<FabricClientCommandSource> context,
+    private static int handleSurfaceFill(CommandContext<ClientCommandSource> context,
                                          String rawArgs,
                                          String label,
                                          WorldEditSyncPayloads.Operation operation) {
@@ -623,7 +624,7 @@ public final class WorldEditClientCommands {
         ));
     }
 
-    private static int handleStack(CommandContext<FabricClientCommandSource> context, String rawArgs) {
+    private static int handleStack(CommandContext<ClientCommandSource> context, String rawArgs) {
         String[] tokens = tokenize(rawArgs);
         if (tokens.length < 1) {
             return showStackUsage(context);
@@ -678,7 +679,7 @@ public final class WorldEditClientCommands {
         ));
     }
 
-    private static int handleMove(CommandContext<FabricClientCommandSource> context, String rawArgs) {
+    private static int handleMove(CommandContext<ClientCommandSource> context, String rawArgs) {
         String[] tokens = tokenize(rawArgs);
         if (tokens.length < 1) {
             return showMoveUsage(context);
@@ -733,7 +734,7 @@ public final class WorldEditClientCommands {
         ));
     }
 
-    private static int handleUndo(CommandContext<FabricClientCommandSource> context) {
+    private static int handleUndo(CommandContext<ClientCommandSource> context) {
         if (!supportsServerBackedWorldEdit(context.getSource().getClient())) {
             context.getSource().sendFeedback(Component.literal("[WE] Server-side WorldEdit support is not available on this server."));
             return 0;
@@ -753,7 +754,7 @@ public final class WorldEditClientCommands {
         return 1;
     }
 
-    private static int handleRedo(CommandContext<FabricClientCommandSource> context) {
+    private static int handleRedo(CommandContext<ClientCommandSource> context) {
         if (!supportsServerBackedWorldEdit(context.getSource().getClient())) {
             context.getSource().sendFeedback(Component.literal("[WE] Server-side WorldEdit support is not available on this server."));
             return 0;
@@ -773,7 +774,7 @@ public final class WorldEditClientCommands {
         return 1;
     }
 
-    private static int handleCylinder(CommandContext<FabricClientCommandSource> context, String rawArgs, boolean hollow) {
+    private static int handleCylinder(CommandContext<ClientCommandSource> context, String rawArgs, boolean hollow) {
         String[] tokens = tokenize(rawArgs);
         if (tokens.length < 2 || tokens.length > 4) {
             return hollow ? showHCylUsage(context) : showCylUsage(context);
@@ -817,7 +818,7 @@ public final class WorldEditClientCommands {
         ));
     }
 
-    private static int handleSphere(CommandContext<FabricClientCommandSource> context, String rawArgs, boolean hollow) {
+    private static int handleSphere(CommandContext<ClientCommandSource> context, String rawArgs, boolean hollow) {
         String[] tokens = tokenize(rawArgs);
         if (tokens.length < 2 || tokens.length > 5) {
             return hollow ? showHSphereUsage(context) : showSphereUsage(context);
@@ -862,7 +863,7 @@ public final class WorldEditClientCommands {
         ));
     }
 
-    private static int handleWand(CommandContext<FabricClientCommandSource> context, String rawArgs) {
+    private static int handleWand(CommandContext<ClientCommandSource> context, String rawArgs) {
         Minecraft client = context.getSource().getClient();
         String token = rawArgs == null ? "" : rawArgs.trim();
         String wandValue = token.isEmpty() ? "default" : token;
@@ -893,7 +894,7 @@ public final class WorldEditClientCommands {
         return 1;
     }
 
-    private static int handlePos(CommandContext<FabricClientCommandSource> context, boolean pos2, String rawArgs) {
+    private static int handlePos(CommandContext<ClientCommandSource> context, boolean pos2, String rawArgs) {
         Minecraft client = context.getSource().getClient();
         if (client.player == null) {
             return 0;
@@ -935,13 +936,13 @@ public final class WorldEditClientCommands {
         }
     }
 
-    private static int clearSelection(CommandContext<FabricClientCommandSource> context) {
+    private static int clearSelection(CommandContext<ClientCommandSource> context) {
         DebugDrawManager.clearSelectionPositions();
         context.getSource().sendFeedback(Component.literal("[WE] Selection cleared."));
         return 1;
     }
 
-    private static int showSelectionSize(CommandContext<FabricClientCommandSource> context) {
+    private static int showSelectionSize(CommandContext<ClientCommandSource> context) {
         WorldEditSelection selection = WorldEditSelection.fromDebugDrawSelection();
         if (selection == null) {
             context.getSource().sendFeedback(Component.literal("[WE] Selection: " + DebugDrawManager.selectionStatus()));
@@ -953,7 +954,7 @@ public final class WorldEditClientCommands {
         return 1;
     }
 
-    private static WorldEditSelection requireSelection(CommandContext<FabricClientCommandSource> context) {
+    private static WorldEditSelection requireSelection(CommandContext<ClientCommandSource> context) {
         WorldEditSelection selection = WorldEditSelection.fromDebugDrawSelection();
         if (selection == null) {
             context.getSource().sendFeedback(Component.literal("[WE] Set pos1 and pos2 first with //pos1 and //pos2 or /draw select."));
@@ -962,7 +963,7 @@ public final class WorldEditClientCommands {
         return selection;
     }
 
-    private static int applySelectionUpdate(CommandContext<FabricClientCommandSource> context,
+    private static int applySelectionUpdate(CommandContext<ClientCommandSource> context,
                                             String action,
                                             WorldEditSelection selection) {
         DebugDrawManager.setSelectionPos(false, selection.min());
@@ -973,7 +974,7 @@ public final class WorldEditClientCommands {
         return 1;
     }
 
-    private static int submitEdit(CommandContext<FabricClientCommandSource> context,
+    private static int submitEdit(CommandContext<ClientCommandSource> context,
                                   String label,
                                   WorldEditSelection selection,
                                   WorldEditSyncPayloads.EditRequestPayload payload) {
@@ -990,7 +991,7 @@ public final class WorldEditClientCommands {
         return 1;
     }
 
-    private static int submitPlacementEdit(CommandContext<FabricClientCommandSource> context,
+    private static int submitPlacementEdit(CommandContext<ClientCommandSource> context,
                                            String label,
                                            WorldEditSyncPayloads.EditRequestPayload payload) {
         Minecraft client = context.getSource().getClient();
@@ -1004,11 +1005,11 @@ public final class WorldEditClientCommands {
         return 1;
     }
 
-    private static CompletableFuture<Suggestions> suggestSetArgs(CommandContext<FabricClientCommandSource> context, SuggestionsBuilder builder) {
+    private static CompletableFuture<Suggestions> suggestSetArgs(CommandContext<ClientCommandSource> context, SuggestionsBuilder builder) {
         return suggestBlockArgument(builder);
     }
 
-    private static CompletableFuture<Suggestions> suggestCylArgs(CommandContext<FabricClientCommandSource> context, SuggestionsBuilder builder) {
+    private static CompletableFuture<Suggestions> suggestCylArgs(CommandContext<ClientCommandSource> context, SuggestionsBuilder builder) {
         int tokenIndex = currentTokenIndex(builder);
         String prefix = currentTokenPrefix(builder);
         if (tokenIndex == 0) {
@@ -1026,7 +1027,7 @@ public final class WorldEditClientCommands {
         return builder.buildFuture();
     }
 
-    private static CompletableFuture<Suggestions> suggestSphereArgs(CommandContext<FabricClientCommandSource> context, SuggestionsBuilder builder) {
+    private static CompletableFuture<Suggestions> suggestSphereArgs(CommandContext<ClientCommandSource> context, SuggestionsBuilder builder) {
         int tokenIndex = currentTokenIndex(builder);
         String prefix = currentTokenPrefix(builder);
         if (tokenIndex == 0) {
@@ -1044,7 +1045,7 @@ public final class WorldEditClientCommands {
         return builder.buildFuture();
     }
 
-    private static CompletableFuture<Suggestions> suggestExpandArgs(CommandContext<FabricClientCommandSource> context, SuggestionsBuilder builder) {
+    private static CompletableFuture<Suggestions> suggestExpandArgs(CommandContext<ClientCommandSource> context, SuggestionsBuilder builder) {
         int tokenIndex = currentTokenIndex(builder);
         String prefix = currentTokenPrefix(builder);
         String[] tokens = tokenize(builder.getRemaining());
@@ -1063,7 +1064,7 @@ public final class WorldEditClientCommands {
         return builder.buildFuture();
     }
 
-    private static CompletableFuture<Suggestions> suggestContractArgs(CommandContext<FabricClientCommandSource> context, SuggestionsBuilder builder) {
+    private static CompletableFuture<Suggestions> suggestContractArgs(CommandContext<ClientCommandSource> context, SuggestionsBuilder builder) {
         int tokenIndex = currentTokenIndex(builder);
         String prefix = currentTokenPrefix(builder);
         String[] tokens = tokenize(builder.getRemaining());
@@ -1079,7 +1080,7 @@ public final class WorldEditClientCommands {
         return builder.buildFuture();
     }
 
-    private static CompletableFuture<Suggestions> suggestShiftArgs(CommandContext<FabricClientCommandSource> context, SuggestionsBuilder builder) {
+    private static CompletableFuture<Suggestions> suggestShiftArgs(CommandContext<ClientCommandSource> context, SuggestionsBuilder builder) {
         int tokenIndex = currentTokenIndex(builder);
         String prefix = currentTokenPrefix(builder);
         if (tokenIndex == 0) {
@@ -1091,7 +1092,7 @@ public final class WorldEditClientCommands {
         return builder.buildFuture();
     }
 
-    private static CompletableFuture<Suggestions> suggestOutsetArgs(CommandContext<FabricClientCommandSource> context, SuggestionsBuilder builder) {
+    private static CompletableFuture<Suggestions> suggestOutsetArgs(CommandContext<ClientCommandSource> context, SuggestionsBuilder builder) {
         int tokenIndex = currentTokenIndex(builder);
         String prefix = currentTokenPrefix(builder);
         if (tokenIndex == 0) {
@@ -1100,15 +1101,15 @@ public final class WorldEditClientCommands {
         return suggestToken(builder, prefix, axisOptionSuggestions());
     }
 
-    private static CompletableFuture<Suggestions> suggestInsetArgs(CommandContext<FabricClientCommandSource> context, SuggestionsBuilder builder) {
+    private static CompletableFuture<Suggestions> suggestInsetArgs(CommandContext<ClientCommandSource> context, SuggestionsBuilder builder) {
         return suggestOutsetArgs(context, builder);
     }
 
-    private static CompletableFuture<Suggestions> suggestReplaceArgs(CommandContext<FabricClientCommandSource> context, SuggestionsBuilder builder) {
+    private static CompletableFuture<Suggestions> suggestReplaceArgs(CommandContext<ClientCommandSource> context, SuggestionsBuilder builder) {
         return currentTokenIndex(builder) <= 1 ? suggestBlockArgument(builder) : builder.buildFuture();
     }
 
-    private static CompletableFuture<Suggestions> suggestStackArgs(CommandContext<FabricClientCommandSource> context, SuggestionsBuilder builder) {
+    private static CompletableFuture<Suggestions> suggestStackArgs(CommandContext<ClientCommandSource> context, SuggestionsBuilder builder) {
         int tokenIndex = currentTokenIndex(builder);
         String prefix = currentTokenPrefix(builder);
         if (tokenIndex == 0) {
@@ -1120,7 +1121,7 @@ public final class WorldEditClientCommands {
         }
     }
 
-    private static CompletableFuture<Suggestions> suggestMoveArgs(CommandContext<FabricClientCommandSource> context, SuggestionsBuilder builder) {
+    private static CompletableFuture<Suggestions> suggestMoveArgs(CommandContext<ClientCommandSource> context, SuggestionsBuilder builder) {
         int tokenIndex = currentTokenIndex(builder);
         String prefix = currentTokenPrefix(builder);
         if (tokenIndex == 0) {
@@ -1132,7 +1133,7 @@ public final class WorldEditClientCommands {
         }
     }
 
-    private static CompletableFuture<Suggestions> suggestWandArgs(CommandContext<FabricClientCommandSource> context, SuggestionsBuilder builder) {
+    private static CompletableFuture<Suggestions> suggestWandArgs(CommandContext<ClientCommandSource> context, SuggestionsBuilder builder) {
         String prefix = currentTokenPrefix(builder);
         if (currentTokenIndex(builder) > 0) {
             return builder.buildFuture();
@@ -1163,7 +1164,7 @@ public final class WorldEditClientCommands {
         return tokenBuilder.buildFuture();
     }
 
-    private static CompletableFuture<Suggestions> suggestPosArgs(CommandContext<FabricClientCommandSource> context, SuggestionsBuilder builder) {
+    private static CompletableFuture<Suggestions> suggestPosArgs(CommandContext<ClientCommandSource> context, SuggestionsBuilder builder) {
         int tokenIndex = currentTokenIndex(builder);
         String prefix = currentTokenPrefix(builder);
         if (tokenIndex == 0) {
@@ -1197,7 +1198,7 @@ public final class WorldEditClientCommands {
         return Double.parseDouble(token);
     }
 
-    private static void sendSelectionSize(FabricClientCommandSource source, WorldEditSelection selection) {
+    private static void sendSelectionSize(ClientCommandSource source, WorldEditSelection selection) {
         source.sendFeedback(Component.literal("[WE] Size: " + selection.sizeX() + " x " + selection.sizeY() + " x " + selection.sizeZ()
                 + " (" + selection.volume() + " blocks)"));
     }
@@ -1353,7 +1354,7 @@ public final class WorldEditClientCommands {
         return "-r".equals(value) || "raised".equals(value);
     }
 
-    private static Direction parseDirectionOrDefault(CommandContext<FabricClientCommandSource> context, String[] tokens, int tokenIndex) {
+    private static Direction parseDirectionOrDefault(CommandContext<ClientCommandSource> context, String[] tokens, int tokenIndex) {
         Minecraft client = context.getSource().getClient();
         if (client.player == null) {
             return null;
@@ -1369,7 +1370,7 @@ public final class WorldEditClientCommands {
         return direction;
     }
 
-    private static AxisOptions parseAxisOptions(CommandContext<FabricClientCommandSource> context,
+    private static AxisOptions parseAxisOptions(CommandContext<ClientCommandSource> context,
                                                 String[] tokens,
                                                 int startIndex,
                                                 String label) {
@@ -1413,11 +1414,11 @@ public final class WorldEditClientCommands {
         return List.of("north", "south", "east", "west", "up", "down", "forward", "back", "left", "right", "-a");
     }
 
-    private static boolean canUseEditCommands(FabricClientCommandSource source) {
+    private static boolean canUseEditCommands(ClientCommandSource source) {
         return isClientWorldEditActive(source.getClient());
     }
 
-    private static boolean canUseLocalSelectionCommands(FabricClientCommandSource source) {
+    private static boolean canUseLocalSelectionCommands(ClientCommandSource source) {
         return isClientWorldEditActive(source.getClient());
     }
 

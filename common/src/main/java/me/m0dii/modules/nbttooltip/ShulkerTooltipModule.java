@@ -1,7 +1,7 @@
 package me.m0dii.modules.nbttooltip;
 
 import me.m0dii.modules.Module;
-import net.fabricmc.fabric.api.client.rendering.v1.ClientTooltipComponentCallback;
+import me.m0dii.platform.client.ClientTooltipComponents;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
@@ -20,12 +20,9 @@ public class ShulkerTooltipModule extends Module {
 
     @Override
     public void register() {
-        ClientTooltipComponentCallback.EVENT.register(data -> {
-            if (!isEnabled() || !(data instanceof ShulkerPreviewTooltipData(List<ItemStack> stacks))) {
-                return null;
-            }
-            return new ShulkerPreviewTooltipComponent(stacks);
-        });
+        // The data is only attached while the module is enabled (see ItemStackTooltipDataMixin).
+        ClientTooltipComponents.register(ShulkerPreviewTooltipData.class,
+                data -> new ShulkerPreviewTooltipComponent(data.stacks()));
     }
 
     public static boolean canPreview(ItemStack stack) {

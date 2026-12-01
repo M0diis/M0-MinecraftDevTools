@@ -1,6 +1,6 @@
 package me.m0dii.modules.mobai;
 
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import me.m0dii.platform.network.ClientPlayNetworking;
 
 public final class MobAiDebugClient {
     private static boolean registered;

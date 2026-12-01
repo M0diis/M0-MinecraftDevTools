@@ -9,7 +9,7 @@ import me.m0dii.modules.Module;
 import me.m0dii.modules.Toggleable;
 import me.m0dii.modules.state.ModuleStateStore;
 import me.m0dii.utils.ModConfig;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import me.m0dii.platform.event.ClientTickEvents;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;

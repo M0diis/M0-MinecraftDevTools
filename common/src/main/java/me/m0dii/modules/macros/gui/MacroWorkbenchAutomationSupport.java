@@ -183,7 +183,7 @@ public final class MacroWorkbenchAutomationSupport {
     }
 
     public static AutomationRule.Action defaultActionFor(AutomationEventType eventType) {
-        return AutomationRule.Action.script("heartbeat.kts");
+        return AutomationRule.Action.script("heartbeat.groovy");
     }
 
     public static String safe(String value) {

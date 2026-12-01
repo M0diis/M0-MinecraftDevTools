@@ -1,8 +1,8 @@
 package me.m0dii.modules.itemdata;
 
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import me.m0dii.platform.network.ClientPlayNetworking;
+import me.m0dii.platform.event.ClientPlayConnectionEvents;
+import me.m0dii.platform.event.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.nbt.CompoundTag;
 import java.util.Map;

@@ -2,10 +2,10 @@ package me.m0dii.modules.glow;
 
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
-import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import me.m0dii.platform.command.ClientCommandRegistrationCallback;
+import me.m0dii.platform.command.ClientCommands;
+import me.m0dii.platform.command.ClientCommandSource;
+import me.m0dii.platform.event.ClientPlayConnectionEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -73,7 +73,7 @@ public final class GlowCommand {
                                         })))));
     }
 
-    private static int toggle(CommandContext<FabricClientCommandSource> ctx, Integer color) {
+    private static int toggle(CommandContext<ClientCommandSource> ctx, Integer color) {
         String target = StringArgumentType.getString(ctx, "target");
         String key = GlowTargets.normalize(target);
         boolean group = java.util.Arrays.asList(GlowTargets.GROUPS).contains(key);
@@ -87,7 +87,7 @@ public final class GlowCommand {
         return 1;
     }
 
-    private static int list(CommandContext<FabricClientCommandSource> ctx) {
+    private static int list(CommandContext<ClientCommandSource> ctx) {
         Map<String, Integer> snapshot = TARGETS.snapshot();
         if (snapshot.isEmpty()) {
             ctx.getSource().sendFeedback(Component.literal("[Glow] Nothing glows. /glow <type|hostile|passive|items|players|all> [color]"));

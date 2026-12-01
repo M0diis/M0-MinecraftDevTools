@@ -9,11 +9,11 @@ import me.m0dii.render.OverlayRenderEvents;
 import me.m0dii.utils.CustomRenderLayers;
 import me.m0dii.utils.DrawUtil;
 import me.m0dii.utils.KeybindCatalog;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import me.m0dii.platform.command.ClientCommandRegistrationCallback;
+import me.m0dii.platform.command.ClientCommands;
+import me.m0dii.platform.event.ClientPlayConnectionEvents;
+import me.m0dii.platform.client.HudElementRegistry;
+import me.m0dii.platform.client.VanillaHudElements;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -199,7 +199,7 @@ public class RulerModule extends Module {
         }
     }
 
-    private static int reply(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source, String text) {
+    private static int reply(me.m0dii.platform.command.ClientCommandSource source, String text) {
         source.sendFeedback(Component.literal("[Ruler] " + text));
         return 1;
     }

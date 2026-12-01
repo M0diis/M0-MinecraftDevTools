@@ -8,10 +8,10 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import me.m0dii.M0DevTools;
 import me.m0dii.modules.Module;
 import me.m0dii.utils.ConfigFileSafety;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
-import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
-import net.fabricmc.loader.api.FabricLoader;
+import me.m0dii.platform.command.ClientCommandRegistrationCallback;
+import me.m0dii.platform.command.ClientCommands;
+import me.m0dii.platform.command.ClientCommandSource;
+import me.m0dii.platform.Platform;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -32,7 +32,7 @@ import java.util.*;
 public class ChatHighlightModule extends Module {
     public static final ChatHighlightModule INSTANCE = new ChatHighlightModule();
 
-    private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("m0-dev-tools-chat-highlights.json");
+    private static final Path FILE = Platform.configDir().resolve("m0-dev-tools-chat-highlights.json");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final long SOUND_COOLDOWN_MS = 1_000L;
 
@@ -138,7 +138,7 @@ public class ChatHighlightModule extends Module {
 
     // ---- commands -------------------------------------------------------------------------------------------
 
-    private int list(FabricClientCommandSource source) {
+    private int list(ClientCommandSource source) {
         if (rules.isEmpty()) {
             source.sendFeedback(Component.literal("[Highlight] No rules. /highlight add <color> <word> (use {me} for your name)"));
             return 1;
@@ -153,7 +153,7 @@ public class ChatHighlightModule extends Module {
         return 1;
     }
 
-    private int add(FabricClientCommandSource source, String color, String text, boolean regex) {
+    private int add(ClientCommandSource source, String color, String text, boolean regex) {
         if (HighlightRules.parseColor(color) < 0) {
             source.sendError(Component.literal("[Highlight] Unknown colour. Use a name like gold/aqua/red or #RRGGBB."));
             return 0;
@@ -172,7 +172,7 @@ public class ChatHighlightModule extends Module {
         return 1;
     }
 
-    private int remove(FabricClientCommandSource source, int number) {
+    private int remove(ClientCommandSource source, int number) {
         if (number > rules.size()) {
             source.sendError(Component.literal("[Highlight] No rule #" + number));
             return 0;
@@ -183,7 +183,7 @@ public class ChatHighlightModule extends Module {
         return 1;
     }
 
-    private int toggleSound(FabricClientCommandSource source, int number) {
+    private int toggleSound(ClientCommandSource source, int number) {
         if (number > rules.size()) {
             source.sendError(Component.literal("[Highlight] No rule #" + number));
             return 0;

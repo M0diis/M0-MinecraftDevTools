@@ -4,9 +4,9 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
-import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
+import me.m0dii.platform.command.ClientCommandRegistrationCallback;
+import me.m0dii.platform.command.ClientCommands;
+import me.m0dii.platform.command.ClientCommandSource;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.network.chat.Component;
 
@@ -35,7 +35,7 @@ public final class CameraClientCommand {
                                 .executes(CameraClientCommand::handleArgs))));
     }
 
-    private static int showHelp(CommandContext<FabricClientCommandSource> context) {
+    private static int showHelp(CommandContext<ClientCommandSource> context) {
         send(context, "Usage:");
         send(context, "/camera start | clear | status | list");
         send(context, "/camera add <seconds> | prepend <seconds> | move");
@@ -48,7 +48,7 @@ public final class CameraClientCommand {
         return 1;
     }
 
-    private static int handleArgs(CommandContext<FabricClientCommandSource> context) {
+    private static int handleArgs(CommandContext<ClientCommandSource> context) {
         String raw = StringArgumentType.getString(context, "args");
         String[] tokens = raw == null ? new String[0] : raw.trim().split("\\s+");
         if (tokens.length == 0 || tokens[0].isBlank()) {
@@ -176,11 +176,11 @@ public final class CameraClientCommand {
         return builder.toString();
     }
 
-    private static void send(CommandContext<FabricClientCommandSource> context, String message) {
+    private static void send(CommandContext<ClientCommandSource> context, String message) {
         context.getSource().sendFeedback(Component.literal("[Camera] " + message));
     }
 
-    private static CompletableFuture<Suggestions> suggestArgs(CommandContext<FabricClientCommandSource> context,
+    private static CompletableFuture<Suggestions> suggestArgs(CommandContext<ClientCommandSource> context,
                                                               SuggestionsBuilder builder) {
         String remaining = builder.getRemaining();
         String trimmed = remaining.trim();

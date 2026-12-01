@@ -1,7 +1,7 @@
 package me.m0dii.modules.heldlight;
 
 import me.m0dii.modules.Module;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import me.m0dii.platform.event.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;

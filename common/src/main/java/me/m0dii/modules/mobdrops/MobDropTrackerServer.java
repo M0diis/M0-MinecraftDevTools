@@ -7,11 +7,11 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import me.m0dii.utils.ConfigFileSafety;
-import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import me.m0dii.platform.event.CommandRegistrationCallback;
+import me.m0dii.platform.event.ServerLifecycleEvents;
+import me.m0dii.platform.event.ServerTickEvents;
+import me.m0dii.platform.event.ServerPlayConnectionEvents;
+import me.m0dii.platform.network.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
@@ -88,7 +88,7 @@ public final class MobDropTrackerServer {
             VIEWER_PREFERENCES.clear();
         });
         ServerTickEvents.END_SERVER_TICK.register(MobDropTrackerServer::tick);
-        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+        ServerPlayConnectionEvents.JOIN.register((handler, server) -> {
             ensureLoaded(server);
             sendState(handler.player);
         });

@@ -65,7 +65,7 @@ public final class ScriptApi {
     // ---- output -----------------------------------------------------------------------------------------------
 
     public void message(Object text) {
-        String value = String.valueOf(text);
+        String value = job.text(text);
         sync(() -> {
             LocalPlayer player = Minecraft.getInstance().player;
             if (player != null) {
@@ -75,7 +75,7 @@ public final class ScriptApi {
     }
 
     public void actionbar(Object text) {
-        String value = String.valueOf(text);
+        String value = job.text(text);
         sync(() -> {
             LocalPlayer player = Minecraft.getInstance().player;
             if (player != null) {
@@ -85,7 +85,7 @@ public final class ScriptApi {
     }
 
     public void chat(Object text) {
-        String value = String.valueOf(text);
+        String value = job.text(text);
         if (value.isBlank()) {
             return;
         }
@@ -98,7 +98,7 @@ public final class ScriptApi {
     }
 
     public void command(Object text) {
-        String value = String.valueOf(text).trim();
+        String value = job.text(text).trim();
         if (value.startsWith("/")) {
             value = value.substring(1);
         }
@@ -116,13 +116,13 @@ public final class ScriptApi {
 
     /** A line in the script editor's Console tab (and the log). */
     public void print(Object text) {
-        String value = String.valueOf(text);
+        String value = job.text(text);
         ScriptConsole.add(ScriptConsole.Level.INFO, value);
         M0DevTools.LOGGER.info("[script {}] {}", job.name(), value);
     }
 
     public void log(Object text) {
-        M0DevTools.LOGGER.info("[script {}] {}", job.name(), text);
+        M0DevTools.LOGGER.info("[script {}] {}", job.name(), job.text(text));
     }
 
     /** One-line help for each helper, shown next to the editor's completion suggestions. */
@@ -151,7 +151,7 @@ public final class ScriptApi {
     // ---- macros -----------------------------------------------------------------------------------------------
 
     public String placeholders(Object text) {
-        String value = String.valueOf(text);
+        String value = job.text(text);
         return call(() -> MacroPlaceholders.expand(Minecraft.getInstance(), value));
     }
 

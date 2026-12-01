@@ -57,15 +57,17 @@ import me.m0dii.utils.KeybindCatalog;
 import me.m0dii.utils.KeybindManager;
 import me.m0dii.utils.ModConfig;
 import me.m0dii.utils.TickHandler;
-import net.fabricmc.api.ClientModInitializer;
 import java.io.File;
 
-public class M0DevToolsClient implements ClientModInitializer {
+/** Client initialisation, called by each loader's client entrypoint after {@link M0DevTools#init()}. */
+public final class M0DevToolsClient {
     public static final String MOD_ID = "m0-dev-tools";
     public static final File SETTINGS_FOLDER = new File(MOD_ID);
 
-    @Override
-    public void onInitializeClient() {
+    private M0DevToolsClient() {
+    }
+
+    public static void init() {
         MidnightConfig.init(MOD_ID, ModConfig.class);
 
         // Modules
@@ -164,6 +166,7 @@ public class M0DevToolsClient implements ClientModInitializer {
         me.m0dii.modules.highlights.BlockHighlights.register();
         me.m0dii.modules.glow.GlowCommand.register();
         ConvenienceClientCommands.register();
+        me.m0dii.modules.diagnostics.DiagnosticsCommand.register();
         InGameScriptingKeybinds.register();
         DebugDrawManager.registerRenderer();
         MobDropTrackerRenderer.register();

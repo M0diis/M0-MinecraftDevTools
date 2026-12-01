@@ -9,9 +9,9 @@ import me.m0dii.modules.PersistentSettings;
 import me.m0dii.modules.clickgui.ModuleRegistry;
 import me.m0dii.modules.freecam.FreecamModule;
 import me.m0dii.utils.ConfigFileSafety;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.loader.api.FabricLoader;
+import me.m0dii.platform.event.ClientLifecycleEvents;
+import me.m0dii.platform.event.ClientPlayConnectionEvents;
+import me.m0dii.platform.Platform;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -31,7 +31,7 @@ import java.util.Set;
  * </ul>
  */
 public final class ModuleStateStore {
-    private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("m0-dev-tools-modules.json");
+    private static final Path FILE = Platform.configDir().resolve("m0-dev-tools-modules.json");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     /** Modes that make no sense to restore after a restart. */
     private static final Set<String> TRANSIENT = Set.of("freecam", "zoom");
@@ -50,7 +50,7 @@ public final class ModuleStateStore {
         load();
         loaded = true;
         applySettings(data.settings);
-        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+        ClientPlayConnectionEvents.JOIN.register((handler, client) -> {
             if (!restoredThisSession) {
                 restoredThisSession = true;
                 applyEnabled(data.enabled);

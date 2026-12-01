@@ -4,15 +4,15 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.suggestion.Suggestions;
-import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
+import me.m0dii.platform.command.ClientCommandSource;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.network.chat.Component;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 
-import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.argument;
-import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.literal;
+import static me.m0dii.platform.command.ClientCommands.argument;
+import static me.m0dii.platform.command.ClientCommands.literal;
 
 public class ActionRunnerClientCommand {
     private static final String[] ACTION_NAMES = Arrays.stream(ActionRunnerModule.Action.Type.values())
@@ -23,7 +23,7 @@ public class ActionRunnerClientCommand {
             "0", "1", "2", "3", "4", "5", "6", "7", "8"
     };
 
-    public static void register(CommandDispatcher<FabricClientCommandSource> dispatcher) {
+    public static void register(CommandDispatcher<ClientCommandSource> dispatcher) {
         dispatcher.register(literal("actionrunner")
                 .then(literal("add")
                         .then(argument("delay", IntegerArgumentType.integer(0))
@@ -107,7 +107,7 @@ public class ActionRunnerClientCommand {
     }
 
     private static CompletableFuture<Suggestions> suggestParamForAction(
-            com.mojang.brigadier.context.CommandContext<FabricClientCommandSource> ctx,
+            com.mojang.brigadier.context.CommandContext<ClientCommandSource> ctx,
             com.mojang.brigadier.suggestion.SuggestionsBuilder builder
     ) {
         ActionRunnerModule.Action.Type type = parseActionType(StringArgumentType.getString(ctx, "action"));

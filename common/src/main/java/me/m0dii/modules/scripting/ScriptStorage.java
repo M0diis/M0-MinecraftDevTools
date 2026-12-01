@@ -14,7 +14,7 @@ import java.util.List;
 @SuppressWarnings("unused")
 public final class ScriptStorage {
     private static final Path SCRIPTS_DIR = Paths.get("config/m0-dev-tools/scripts");
-    private static final String AUTOMATION_HEARTBEAT = "heartbeat.kts";
+    public static final String AUTOMATION_HEARTBEAT = "heartbeat.groovy";
 
     private ScriptStorage() {
     }
@@ -87,7 +87,7 @@ public final class ScriptStorage {
         if (!Files.exists(heartbeat)) {
             Files.writeString(heartbeat, """
                     // Example automation script. Available bindings: event, client, player, world
-                    val eventType = event.type().name()
+                    def eventType = event.type().name()
                     player?.sendSystemMessage(net.minecraft.network.chat.Component.literal("[automation] " + eventType))
                     "ok"
                     """);

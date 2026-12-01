@@ -1,5 +1,5 @@
-const Blocks = Java.type('net.minecraft.world.level.block.Blocks');
-const BlockPos = Java.type('net.minecraft.core.BlockPos');
+const Blocks = Packages.net.minecraft.world.level.block.Blocks;
+const BlockPos = Packages.net.minecraft.core.BlockPos;
 
 if (player == null || world == null || server == null) {
     "This example requires a loaded server world and player.";

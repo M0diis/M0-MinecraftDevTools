@@ -8,7 +8,7 @@ import com.google.gson.reflect.TypeToken;
 import lombok.Getter;
 import me.m0dii.M0DevTools;
 import me.m0dii.utils.ConfigFileSafety;
-import net.fabricmc.loader.api.FabricLoader;
+import me.m0dii.platform.Platform;
 import net.minecraft.resources.Identifier;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -19,7 +19,7 @@ import java.util.Set;
 
 public final class XrayManager {
 
-    private static final Path CONFIG_FILE = FabricLoader.getInstance().getConfigDir().resolve("m0-dev-tools-xray.json");
+    private static final Path CONFIG_FILE = Platform.configDir().resolve("m0-dev-tools-xray.json");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     public static final int MIN_DISPLAY_RANGE = 8;

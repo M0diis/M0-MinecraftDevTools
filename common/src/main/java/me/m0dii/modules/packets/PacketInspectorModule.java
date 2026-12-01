@@ -4,9 +4,9 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import me.m0dii.modules.Module;
 import me.m0dii.utils.KeybindCatalog;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
-import net.fabricmc.loader.api.FabricLoader;
+import me.m0dii.platform.command.ClientCommandRegistrationCallback;
+import me.m0dii.platform.command.ClientCommands;
+import me.m0dii.platform.Platform;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.Connection;
@@ -118,7 +118,7 @@ public class PacketInspectorModule extends Module {
         if (LOG.size() == 0) {
             return "Nothing to export. Start recording with /packets start.";
         }
-        Path dir = FabricLoader.getInstance().getConfigDir().resolve("m0-dev-tools").resolve("packet-logs");
+        Path dir = Platform.configDir().resolve("m0-dev-tools").resolve("packet-logs");
         Path file = dir.resolve("packets-" + new SimpleDateFormat("yyyyMMdd-HHmmss").format(new Date()) + ".tsv");
         try {
             Files.createDirectories(dir);

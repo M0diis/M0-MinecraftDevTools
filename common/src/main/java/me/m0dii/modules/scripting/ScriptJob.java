@@ -7,8 +7,8 @@ import java.util.concurrent.atomic.AtomicLong;
 /**
  * One script execution. Tracks the running thread and lets the runner (timeout, {@code /runscript stop}) cancel it.
  * <p>
- * Cancellation is best effort and depends on the engine: Groovy checks for it inside loops, JavaScript execution is
- * aborted through its polyglot context, Kotlin can only stop at {@code m0.checkCancelled()} / {@code m0.sleep()}.
+ * Cancellation is best effort and depends on the engine: Groovy checks for it inside loops, JavaScript is
+ * interrupted by the interpreter's instruction observer, Kotlin can only stop at {@code m0.checkCancelled()} / {@code m0.sleep()}.
  */
 public final class ScriptJob {
     private static final AtomicLong NEXT_ID = new AtomicLong(1L);
@@ -25,6 +25,7 @@ public final class ScriptJob {
     private volatile Thread thread;
     private volatile long startedAtMs;
     private volatile boolean stoppable = true;
+    private volatile boolean wholeNumberText;
 
     ScriptJob(String name, boolean async, long timeoutMs) {
         this.id = NEXT_ID.getAndIncrement();
@@ -70,6 +71,19 @@ public final class ScriptJob {
 
     void setStoppable(boolean stoppable) {
         this.stoppable = stoppable;
+    }
+
+    /** For engines where every number is a double: {@code m0} then prints 20 rather than 20.0. */
+    void useWholeNumberText() {
+        wholeNumberText = true;
+    }
+
+    String text(Object value) {
+        if (wholeNumberText && value instanceof Double number && number == Math.rint(number)
+                && Math.abs(number) < 1e15) {
+            return String.valueOf(number.longValue());
+        }
+        return String.valueOf(value);
     }
 
     public boolean isCancelled() {

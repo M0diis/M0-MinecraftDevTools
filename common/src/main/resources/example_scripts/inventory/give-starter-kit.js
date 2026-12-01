@@ -1,5 +1,5 @@
-const ItemStack = Java.type('net.minecraft.world.item.ItemStack');
-const Items = Java.type('net.minecraft.world.item.Items');
+const ItemStack = Packages.net.minecraft.world.item.ItemStack;
+const Items = Packages.net.minecraft.world.item.Items;
 
 if (player == null) {
     "This example requires a player.";

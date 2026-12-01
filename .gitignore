@@ -42,3 +42,6 @@ replay_*.log
 /ref/
 src/main/java/graphify-out/
 logs/
+
+# Dedicated server and self test runs
+run-*/

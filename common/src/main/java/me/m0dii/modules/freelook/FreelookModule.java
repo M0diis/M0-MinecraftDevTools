@@ -99,7 +99,7 @@ public class FreelookModule extends Module implements PersistentSettings {
     @Override
     public List<String> getSettingsDisplay() {
         List<String> settings = new ArrayList<>();
-        settings.add("Key: " + (getKeyBinding() != null ? getKeyBinding().saveString() : "None"));
+        settings.add("Key: " + keyName(getKeyBinding()));
         settings.add("Mode: " + (toggleMode ? "Toggle" : "Hold"));
         settings.add("Invert pitch: " + (invertPitch ? "ON" : "OFF"));
         return settings;

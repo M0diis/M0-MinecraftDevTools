@@ -59,6 +59,7 @@
   "m0-dev-tools.nbt_tooltip": "NBT: ",
 
   "m0-dev-tools.midnightconfig.title": "M0-Dev Tools Config",
+  "m0-dev-tools.midnightconfig.category.Server": "Server",
   "m0-dev-tools.midnightconfig.category.General": "General",
   "m0-dev-tools.midnightconfig.category.Performance": "Performance",
   "m0-dev-tools.midnightconfig.category.Tweaks": "Tweaks",

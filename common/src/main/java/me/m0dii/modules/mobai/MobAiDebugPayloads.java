@@ -1,7 +1,7 @@
 package me.m0dii.modules.mobai;
 
 import me.m0dii.M0DevToolsClient;
-import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import me.m0dii.platform.network.PayloadTypeRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
