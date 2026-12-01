@@ -336,6 +336,7 @@ public final class SelfTest {
         planInput();
         planScreens();
         planModules();
+        planWorldMap();
         planScripts();
         planSnippets();
 
@@ -599,6 +600,44 @@ public final class SelfTest {
         });
         run("~close", () -> setScreen(null));
         pause(5);
+    }
+
+    /** The world map with every overlay, and world generation built from a seed as used on servers. */
+    private static void planWorldMap() {
+        var map = me.m0dii.modules.map.WorldMapModule.INSTANCE;
+        run("world map opens with overlays", () -> {
+            map.setTextured(true);
+            map.setStructures(true);
+            map.setSlimeChunks(true);
+            map.setHostiles(true);
+            map.setBiomes(me.m0dii.modules.map.WorldMapModule.Biomes.UNEXPLORED);
+            map.open();
+        });
+        pause(100);
+        run("~map shot", () -> screenshot("world-map-overlays"));
+        pause(5);
+        run("~map close", () -> {
+            map.setTextured(false);
+            map.setStructures(false);
+            map.setSlimeChunks(false);
+            map.setHostiles(false);
+            map.setBiomes(me.m0dii.modules.map.WorldMapModule.Biomes.OFF);
+            setScreen(null);
+        });
+        java.util.concurrent.CompletableFuture<?>[] seed = new java.util.concurrent.CompletableFuture<?>[1];
+        run("~build seed world", () -> {
+            try {
+                Class<?> worlds = Class.forName("me.m0dii.modules.map.SeedWorlds");
+                Class<?> type = Class.forName("me.m0dii.modules.map.SeedWorlds$WorldType");
+                Method create = worlds.getDeclaredMethod("createVanilla", String.class, long.class, type);
+                create.setAccessible(true);
+                seed[0] = (java.util.concurrent.CompletableFuture<?>) create.invoke(null, "minecraft:overworld", 42L,
+                        type.getEnumConstants()[0]);
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+        });
+        await("vanilla world generation builds from a seed", () -> seed[0].isDone() && seed[0].join() != null);
     }
 
     private static void planModules() {

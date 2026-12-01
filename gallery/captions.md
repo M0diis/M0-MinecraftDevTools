@@ -59,3 +59,18 @@
 | 55 | `55-farm-rate.png` | Farm Rate Meter | Count the items a farm produces. |
 | 56 | `56-tick-freeze.png` | Tick Controls | Freeze, step and slow the game from keybinds. |
 | 57 | `57-portal-linker.png` | Portal Linker | Shows where the portal you stand in leads. |
+| 58 | `58-minimap.png` | Minimap | Terrain, mobs, waypoints, death points, coordinates and biome in the corner of the screen. |
+| 59 | `59-minimap-canvas.png` | Minimap on the HUD Canvas | Drag and resize the minimap like any other HUD element. |
+| 60 | `60-world-map.png` | World Map | Everything you have explored, with a searchable waypoint list sorted by distance. |
+| 61 | `61-world-map-menu.png` | World Map Actions | Right click to add a waypoint, teleport or copy coordinates. |
+| 62 | `62-minimap-cave.png` | Minimap Cave Mode | Switches to the cave level underground (server opt-in on multiplayer). |
+| 63 | `63-world-map-cave.png` | Cave Map | Caves are saved as their own map layer. |
+| 64 | `64-minimap-mob-heads.png` | Mob Heads and Shapes | Mobs shown as their heads on a rounded minimap. |
+| 65 | `65-world-map-textured.png` | Textured World Map | The explored world from above, block by block. |
+| 66 | `66-world-map-textured-overview.png` | Textured Overview | The textured view zoomed out. |
+| 67 | `67-element-settings.png` | Element Settings | Style any HUD element in a side panel with live preview. |
+| 68 | `68-add-element.png` | Add Element | Every HUD element with what it is for. |
+| 69 | `69-world-map-structures.png` | Structures and Slime Chunks | Seed viewer overlays on the world map. |
+| 70 | `70-world-map-overlays.png` | Map Overlays | Choose which structures and markers the map shows. |
+| 71 | `71-world-map-biomes.png` | Biome Map | Biomes and structures in land you have never visited. |
+| 72 | `72-world-map-mobs.png` | Mobs and Spawn Ranges | Mob heads and the 24 / 32 / 128 block spawn ranges. |

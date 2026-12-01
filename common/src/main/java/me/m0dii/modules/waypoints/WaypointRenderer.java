@@ -24,6 +24,9 @@ public class WaypointRenderer {
     private static boolean enabled = true;
 
     private static final int MAX_RENDER_DISTANCE = 1000;
+    private static final double BEAM_SEGMENT = 8.0;
+    private static final float BEAM_WIDTH = 5.0f;
+    private static final int LABEL_BACKDROP = 0x70000000;
 
     /** Vertical beam at each waypoint so it can be found from far away. */
     @Getter
@@ -89,18 +92,19 @@ public class WaypointRenderer {
 
                 matrices.pushPose();
 
+                // Centred on the block, like the beam.
                 matrices.translate(
-                        waypointPos.x - cameraPos.x,
+                        Math.floor(waypointPos.x) + 0.5 - cameraPos.x,
                         waypointPos.y - cameraPos.y + 2.0,
-                        waypointPos.z - cameraPos.z
+                        Math.floor(waypointPos.z) + 0.5 - cameraPos.z
                 );
 
                 // Billboard effect - rotate to face camera
                 matrices.rotate(Axis.YP.rotationDegrees(-camera.yRot()));
                 matrices.rotate(Axis.XP.rotationDegrees(camera.xRot()));
 
-                // Scale based on distance (but keep it readable)
-                float scale = (float) Math.clamp(distance * 0.003, 0.025, 0.05);
+                // Grows with the distance, so that the label stays about the same size on screen.
+                float scale = (float) Math.clamp(distance * 0.0022, 0.025, 2.5);
                 matrices.scale(-scale, -scale, scale);
 
                 Matrix4f matrix = matrices.last().pose();
@@ -109,7 +113,7 @@ public class WaypointRenderer {
                 String nameText = sameDimension ? waypoint.name
                         : waypoint.name + (WaypointMath.NETHER.equals(currentDimension) ? " (nether ÷8)" : " (overworld ×8)");
                 int nameWidth = textRenderer.width(nameText);
-                int nameColor = 0x00FFFF; // Cyan
+                int nameColor = 0xFF000000 | WaypointMath.colorFor(waypoint.id);
 
                 OverlayBufferSource.drawText(textRenderer, 
                         nameText,
@@ -120,7 +124,7 @@ public class WaypointRenderer {
                         matrix,
                         vertexConsumers,
                         Font.DisplayMode.SEE_THROUGH,
-                        0,
+                        LABEL_BACKDROP,
                         fullBright
                 );
 
@@ -129,11 +133,11 @@ public class WaypointRenderer {
 
                 int distColor;
                 if (distance < 100) {
-                    distColor = 0x00FF00; // Green
+                    distColor = 0xFF00FF00; // Green
                 } else if (distance < 200) {
-                    distColor = 0xFFFF00; // Yellow
+                    distColor = 0xFFFFFF00; // Yellow
                 } else {
-                    distColor = 0xFF5555; // Red
+                    distColor = 0xFFFF5555; // Red
                 }
 
                 OverlayBufferSource.drawText(textRenderer, 
@@ -145,7 +149,7 @@ public class WaypointRenderer {
                         matrix,
                         vertexConsumers,
                         Font.DisplayMode.SEE_THROUGH,
-                        0,
+                        LABEL_BACKDROP,
                         fullBright
                 );
 
@@ -156,7 +160,7 @@ public class WaypointRenderer {
 
                 String coordText = String.format("%.0f, %.0f, %.0f", waypointPos.x, waypointPos.y, waypointPos.z);
                 int coordWidth = textRenderer.width(coordText);
-                int coordColor = 0xAAAAAA;
+                int coordColor = 0xFFAAAAAA;
 
                 OverlayBufferSource.drawText(textRenderer, 
                         coordText,
@@ -167,7 +171,7 @@ public class WaypointRenderer {
                         coordMatrix,
                         vertexConsumers,
                         Font.DisplayMode.SEE_THROUGH,
-                        0,
+                        LABEL_BACKDROP,
                         fullBright
                 );
 
@@ -186,17 +190,21 @@ public class WaypointRenderer {
         float g = ((rgb >> 8) & 0xFF) / 255.0f;
         float b = (rgb & 0xFF) / 255.0f;
         float a = solid ? 0.9f : 0.45f;
-        double half = 0.15;
-        double minY = client.level.getMinY();
+        double blockX = Math.floor(pos.x);
+        double blockZ = Math.floor(pos.z);
+        double x = blockX + 0.5 - cameraPos.x;
+        double z = blockZ + 0.5 - cameraPos.z;
+        // Short pieces: a line with one end behind the camera is drawn wrongly by the line shader.
         double maxY = client.level.getMaxY();
+        for (double y = client.level.getMinY(); y < maxY; y += BEAM_SEGMENT) {
+            DrawUtil.drawLineSafe(lines, x, y - cameraPos.y, z,
+                    x, Math.min(maxY, y + BEAM_SEGMENT) - cameraPos.y, z, r, g, b, a, BEAM_WIDTH);
+        }
+        // Ground marker so the exact spot is visible up close; raised a little so the block's top does not hide it.
+        double ground = Math.floor(pos.y + 0.01) + 0.02;
         DrawUtil.drawOutlinedBoxSafe(lines,
-                pos.x - half - cameraPos.x, minY - cameraPos.y, pos.z - half - cameraPos.z,
-                pos.x + half - cameraPos.x, maxY - cameraPos.y, pos.z + half - cameraPos.z,
-                r, g, b, a, 2.0f);
-        // Ground marker so the exact spot is visible up close.
-        DrawUtil.drawOutlinedBoxSafe(lines,
-                Math.floor(pos.x) - cameraPos.x, Math.floor(pos.y) - cameraPos.y, Math.floor(pos.z) - cameraPos.z,
-                Math.floor(pos.x) + 1 - cameraPos.x, Math.floor(pos.y) + 0.05 - cameraPos.y, Math.floor(pos.z) + 1 - cameraPos.z,
+                blockX - cameraPos.x, ground - cameraPos.y, blockZ - cameraPos.z,
+                blockX + 1 - cameraPos.x, ground + 0.03 - cameraPos.y, blockZ + 1 - cameraPos.z,
                 r, g, b, a, 2.0f);
     }
 }

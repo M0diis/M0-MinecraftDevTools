@@ -19,6 +19,10 @@
   "key.m0-dev-tools.open_macro_hud_editor": "Open Macro Workbench (Canvas)",
   "key.m0-dev-tools.open_macro_keyboard_layout": "Open Macro Workbench (Keyboard)",
 
+  "key.m0-dev-tools.world_map": "Open World Map",
+  "key.m0-dev-tools.toggle_minimap": "Toggle Minimap",
+  "key.m0-dev-tools.minimap_zoom_in": "Minimap Zoom In",
+  "key.m0-dev-tools.minimap_zoom_out": "Minimap Zoom Out",
   "key.m0-dev-tools.add_waypoint": "Add Waypoint",
   "key.m0-dev-tools.list_waypoints": "List Waypoints",
   "key.m0-dev-tools.open_waypoint_gui": "Open Waypoint GUI",

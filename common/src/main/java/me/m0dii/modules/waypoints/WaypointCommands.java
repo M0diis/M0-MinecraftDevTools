@@ -2,11 +2,14 @@ package me.m0dii.modules.waypoints;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.suggestion.SuggestionProvider;
 import me.m0dii.platform.command.ClientCommandRegistrationCallback;
 import me.m0dii.platform.command.ClientCommands;
 import me.m0dii.platform.command.ClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+
+import java.util.Locale;
 
 public class WaypointCommands {
 
@@ -43,6 +46,7 @@ public class WaypointCommands {
                             return 1;
                         })
                         .then(ClientCommands.argument("id", StringArgumentType.word())
+                                .suggests(waypointIds("nearest", "off"))
                                 .executes(context -> {
                                     WaypointHandler.track(StringArgumentType.getString(context, "id"));
                                     return 1;
@@ -94,6 +98,7 @@ public class WaypointCommands {
                 // /waypoint tp <id>
                 .then(ClientCommands.literal("tp")
                         .then(ClientCommands.argument("id", StringArgumentType.word())
+                                .suggests(waypointIds())
                                 .executes(context -> {
                                     String id = StringArgumentType.getString(context, "id");
                                     WaypointHandler.teleportToWaypoint(id);
@@ -103,6 +108,7 @@ public class WaypointCommands {
                 // /waypoint delete <id>
                 .then(ClientCommands.literal("delete")
                         .then(ClientCommands.argument("id", StringArgumentType.word())
+                                .suggests(waypointIds())
                                 .executes(context -> {
                                     String id = StringArgumentType.getString(context, "id");
                                     WaypointHandler.deleteWaypoint(id);
@@ -112,6 +118,7 @@ public class WaypointCommands {
                 // /waypoint rename <id> <name>
                 .then(ClientCommands.literal("rename")
                         .then(ClientCommands.argument("id", StringArgumentType.word())
+                                .suggests(waypointIds())
                                 .then(ClientCommands.argument("name", StringArgumentType.greedyString())
                                         .executes(context -> {
                                             String id = StringArgumentType.getString(context, "id");
@@ -120,5 +127,25 @@ public class WaypointCommands {
                                             return 1;
                                         }))))
         );
+    }
+
+    /** Ids of this world's waypoints, with the name as tooltip; typing part of a name finds the id too. */
+    private static SuggestionProvider<ClientCommandSource> waypointIds(String... keywords) {
+        return (context, builder) -> {
+            String typed = builder.getRemaining().toLowerCase(Locale.ROOT);
+            for (String keyword : keywords) {
+                if (keyword.startsWith(typed)) {
+                    builder.suggest(keyword);
+                }
+            }
+            for (WaypointHandler.Waypoint waypoint : WaypointHandler.getWaypoints()) {
+                if (waypoint.id.toLowerCase(Locale.ROOT).startsWith(typed)
+                        || waypoint.name.toLowerCase(Locale.ROOT).contains(typed)) {
+                    builder.suggest(waypoint.id, Component.literal(String.format(Locale.ROOT, "%s (%.0f, %.0f, %.0f)",
+                            waypoint.name, waypoint.position.x, waypoint.position.y, waypoint.position.z)));
+                }
+            }
+            return builder.buildFuture();
+        };
     }
 }

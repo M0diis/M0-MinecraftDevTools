@@ -5,6 +5,35 @@ Version names follow `j<java>-mc<minecraft>-<version>`. Dates are when the versi
 ## 2.2.0-BETA - `j25-mc26.3-2.2.0-BETA` (2026-12-01)
 
 ### New
+- **Minimap** (off by default: enable it in the module browser or bind "Toggle Minimap"). Round or square, rotating
+  or north-up, 0.5x-8x zoom (`=` / `-`), compass, waypoint and death markers, players, mobs and items, chunk grid,
+  slime chunks (singleplayer), cave mode, and lines for coordinates, direction, biome, light and time. Move, resize
+  and style it on the HUD canvas. Shapes: circle, rounded square, square, octagon, hexagon or diamond. Direction
+  letters can show all four, only north, or none. Mobs can be dots or their heads (made from their own models and
+  textures, so resource packs apply), with dropped items as item icons.
+- **World Map** (`H`): explored terrain is saved per server or world, dimension and surface/cave layer. Drag to pan,
+  scroll to zoom, right click to create, rename, track or delete waypoints, teleport or copy coordinates; searchable
+  waypoint list sorted by distance; chunk and region grid; PNG export to `screenshots/`. It records while the World
+  Map (on by default) or Minimap module is enabled; data is kept in `m0-dev-tools/map/` in the game folder.
+- **Textured world map view** ("View: Textured"): the explored world from above with real block textures, biome
+  tints, water depth, plants and shadows, updating while it is open. Zoomed far out it uses the textures' average
+  colours.
+- **World map overlays** ("Overlays" button): slime chunks, structures like in a seed viewer (hover for name and
+  coordinates, right click to add a waypoint, teleport or copy; each kind can be switched off), a biome map that
+  also covers unexplored land, players, mobs and items (heads or dots), mob spawn ranges, world spawn, waypoints and
+  the chunk grid.
+  - In singleplayer they use the game's own world generator, so they are exact.
+  - On servers, enter the world seed (Overlays > Seed; remembered per server). Biomes, slime chunks and structures
+    are then estimates for vanilla world generation. Mobs still need the Entity Radar opt-in.
+  - Mineshafts, buried treasure and nether fossils are off at first. Very dense kinds only show zoomed in.
+- **New element settings panel on the HUD canvas**, replacing the old popups: a side panel with Content, Style and
+  Layout tabs, switches, sliders, a colour picker with presets and RGBA sliders, an anchor grid, search suggestions,
+  Revert and Delete. Changes show on the canvas as you make them, and elements can still be dragged while it is open.
+  The minimap's settings are in it too. The "Add element" popup explains each element.
+- **Death waypoints**: dying leaves a marker (the last 5 per world), removed when you get back to it.
+- On multiplayer servers, mobs and players on the maps need the Entity Radar opt-in, and cave mode (also in the
+  Nether) needs the X-Ray opt-in.
+- New default keys: `H`, `=` and `-`. Rebind them if your macros already use them.
 - **NeoForge support** (26.3.0.118+). Fabric and NeoForge jars are built from one shared code base; both need
   MidnightLib. Settings files and network channels are the same on both loaders.
 - `/m0info`: mod, Minecraft, loader and Java versions, which script engines are present and which server-side features
@@ -25,6 +54,12 @@ Version names follow `j<java>-mc<minecraft>-<version>`. Dates are when the versi
   - Classes, `async` and spread in calls (`f(...args)`) are not supported. Reassigning a `const` is not reported.
 
 ### Fixes
+- Lines drawn in the world (waypoint beams and markers, borders, boxes and other overlays) wobbled and warped as the
+  camera moved.
+- Waypoint names, distances and coordinates in the world were invisible. They now show, at the same size from near
+  and far.
+- `/waypoint delete` and the other sub commands were not suggested in worlds where you may use vanilla's
+  `/waypoint`. Waypoint ids are now suggested too (type part of the name).
 - JavaScript and Kotlin scripting did not work in the released jar, which lacked most of the libraries they need.
 - JavaScript callbacks that run after the script returns, such as `server.execute(() => ...)`, did not run. The bundled
   "place diamond block" example reported success without placing the block.

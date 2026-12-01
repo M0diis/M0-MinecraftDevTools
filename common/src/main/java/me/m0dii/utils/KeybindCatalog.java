@@ -39,6 +39,11 @@ public final class KeybindCatalog {
     public static final KeybindSpec WAYPOINT_GUI = new KeybindSpec("key.m0-dev-tools.open_waypoint_gui", InputConstants.UNKNOWN.getValue());
     public static final KeybindSpec WAYPOINT_RENDER_TOGGLE = new KeybindSpec("key.m0-dev-tools.toggle_waypoint_render", InputConstants.UNKNOWN.getValue());
 
+    public static final KeybindSpec WORLD_MAP = new KeybindSpec("key.m0-dev-tools.world_map", InputConstants.KEY_H);
+    public static final KeybindSpec MINIMAP_TOGGLE = new KeybindSpec("key.m0-dev-tools.toggle_minimap", InputConstants.UNKNOWN.getValue());
+    public static final KeybindSpec MINIMAP_ZOOM_IN = new KeybindSpec("key.m0-dev-tools.minimap_zoom_in", InputConstants.KEY_EQUALS);
+    public static final KeybindSpec MINIMAP_ZOOM_OUT = new KeybindSpec("key.m0-dev-tools.minimap_zoom_out", InputConstants.KEY_MINUS);
+
     public static final KeybindSpec LIGHT_OVERLAY_TOGGLE = new KeybindSpec("key.m0-dev-tools.toggle_light_overlay", InputConstants.UNKNOWN.getValue());
     public static final KeybindSpec REDSTONE_OVERLAY_TOGGLE = new KeybindSpec("key.m0-dev-tools.toggle_redstone_overlay", InputConstants.UNKNOWN.getValue());
     public static final KeybindSpec SLIME_OVERLAY_TOGGLE = new KeybindSpec("key.m0-dev-tools.toggle_slime_overlay", InputConstants.UNKNOWN.getValue());
@@ -89,6 +94,10 @@ public final class KeybindCatalog {
                 WAYPOINT_LIST,
                 WAYPOINT_GUI,
                 WAYPOINT_RENDER_TOGGLE,
+                WORLD_MAP,
+                MINIMAP_TOGGLE,
+                MINIMAP_ZOOM_IN,
+                MINIMAP_ZOOM_OUT,
                 LIGHT_OVERLAY_TOGGLE,
                 REDSTONE_OVERLAY_TOGGLE,
                 SLIME_OVERLAY_TOGGLE,

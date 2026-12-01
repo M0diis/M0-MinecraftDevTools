@@ -14,7 +14,7 @@ M0-Dev Tools is a client-side toolbox for Minecraft modders, builders, and techn
 - Xray, instant break, fast block placement, reach
 - Inventory move, mouse tweaks, bridging tweaks
 - Fullbright, held light, zoom, freecam
-- Waypoints and quick teleport
+- Minimap, world map, waypoints and quick teleport
 - Hunger tweaks and dynamic FPS
 ### Chat and workflow helpers
 - Secondary chat with addon/replacement render modes, draggable multi-window custom chat, tabs, per-tab regex routing, unread indicators, timestamps, and compact repeated messages
@@ -209,6 +209,15 @@ the mod does not require it from players. When it is installed on a server:
   them from the clipboard. Imported rules that run commands, scripts, macros or toggle modules are added switched
   off so you can check them first.
 ### Waypoints
+- Minimap: enable the "Minimap" module, then place it on the HUD canvas (`K`). World map: press `H`. Both record into
+  `m0-dev-tools/map/<world>/<dimension>/<surface|cave>/`; delete a folder to forget that area. The world map's
+  "View: Textured" button shows block textures (areas recorded before this view existed show colours until revisited). Servers that share one
+  address between several worlds (proxy networks) also share one map.
+- World map "Overlays": structures, slime chunks and biomes come from the seed. Singleplayer is exact; on a server enter
+  the seed under the Seed tab (saved in `map/<world>/seed.json`). Those are vanilla-generation estimates: structures can
+  be missing or extra, and custom world generation (data packs, many server plugins) differs.
+- On multiplayer servers, mobs and players on the maps need the Entity Radar opt-in and cave mode needs the X-Ray opt-in.
+  Without it the Nether is mapped from above, which shows its bedrock roof.
 - Waypoints are saved per server (by address) or per singleplayer world. Waypoints from older versions show as
   `[any world]` until you run `/waypoint claim` in the world they belong to.
 - Singleplayer locations use the save directory, so saves with the same display name stay separate.

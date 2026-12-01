@@ -33,6 +33,8 @@ public class WaypointHandler {
          * with {@code /waypoint claim}.
          */
         public String world;
+        /** Set for the marker made where you died; those are removed once you get back there. */
+        public boolean death;
 
         public Waypoint(String id, String name, Vec3 position, String dimension) {
             this.id = id;
@@ -189,6 +191,41 @@ public class WaypointHandler {
                 .append(Component.literal(String.format("%.0f, %.0f, %.0f", pos.x, pos.y, pos.z)).withStyle(ChatFormatting.WHITE));
 
         client.player.sendSystemMessage(message);
+    }
+
+    /** Adds a waypoint at a chosen place in the current world (world map). Returns {@code null} outside a world. */
+    public static Waypoint addWaypointAt(String name, Vec3 position, String dimension) {
+        String world = currentWorldKey();
+        if (world == null) {
+            return null;
+        }
+        Waypoint waypoint = new Waypoint(UUID.randomUUID().toString().substring(0, 8), name, position, dimension);
+        waypoint.world = world;
+        waypoints.add(waypoint);
+        saveWaypoints();
+        return waypoint;
+    }
+
+    /** Adds a death marker, dropping the oldest ones of this world beyond {@code kept}. */
+    public static void addDeathWaypoint(String name, Vec3 position, String dimension, int kept) {
+        Waypoint added = addWaypointAt(name, position, dimension);
+        if (added == null) {
+            return;
+        }
+        added.death = true;
+        List<Waypoint> deaths = new ArrayList<>(getWaypoints().stream().filter(w -> w.death).toList());
+        if (deaths.size() > kept) {
+            waypoints.removeAll(deaths.subList(0, deaths.size() - kept));
+        }
+        saveWaypoints();
+    }
+
+    /** Removes the matching waypoints of the current world without a chat message. */
+    public static void removeWaypoints(java.util.function.Predicate<Waypoint> filter) {
+        String world = currentWorldKey();
+        if (waypoints.removeIf(waypoint -> isVisibleIn(waypoint, world) && filter.test(waypoint))) {
+            saveWaypoints();
+        }
     }
 
     /** Assigns all legacy (unassigned) waypoints to the current world. */
@@ -355,7 +392,7 @@ public class WaypointHandler {
     }
 
     /** True when the server sent this player a command tree containing {@code name}, i.e. they may run it. */
-    private static boolean serverHasCommand(Minecraft client, String name) {
+    public static boolean serverHasCommand(Minecraft client, String name) {
         try {
             return client.getConnection() != null
                     && client.getConnection().getCommands() != null

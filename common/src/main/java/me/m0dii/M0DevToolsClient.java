@@ -86,6 +86,8 @@ public final class M0DevToolsClient {
         ChunkBorderOverlayModule.INSTANCE.register();
         StructureBoundingBoxOverlay.INSTANCE.register();
         WaypointModule.INSTANCE.register();
+        me.m0dii.modules.map.WorldMapModule.INSTANCE.register();
+        me.m0dii.modules.map.MinimapModule.INSTANCE.register();
         QuickTeleportModule.INSTANCE.register();
         MacrosModule.INSTANCE.register();
         FreecamModule.INSTANCE.register();

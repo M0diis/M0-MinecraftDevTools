@@ -34,6 +34,7 @@ Modules listed here appear in ClickHUD and the module browser, grouped by catego
 | Entity Radar         | `entity_radar`         | `me.m0dii.modules.entityradar` | yes           |
 | HUD Tweaks           | `hud_tweaks`           | `me.m0dii.modules.hudtweaks`   |               |
 | ClickHUD             | `click_hud`            | `me.m0dii.modules.clickgui`    |               |
+| Minimap              | `minimap`              | `me.m0dii.modules.map`         | mobs, caves   |
 
 ## UI
 
@@ -77,6 +78,7 @@ Modules listed here appear in ClickHUD and the module browser, grouped by catego
 | Waypoints      | `waypoints`      | `me.m0dii.modules.waypoints`     |               |
 | Freecam        | `freecam`        | `me.m0dii.modules.freecam`       | yes           |
 | Freelook       | `freelook`       | `me.m0dii.modules.freelook`      |               |
+| World Map      | `world_map`      | `me.m0dii.modules.map`           | mobs, caves   |
 
 ## Chat
 

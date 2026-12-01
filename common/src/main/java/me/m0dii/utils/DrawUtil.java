@@ -33,8 +33,22 @@ public final class DrawUtil {
                                 float b,
                                 float a,
                                 float width) {
-        buffer.addVertex((float) x1, (float) y1, (float) z1).setColor(r, g, b, a).setNormal(0.0f, 1.0f, 0.0f).setLineWidth(width);
-        buffer.addVertex((float) x2, (float) y2, (float) z2).setColor(r, g, b, a).setNormal(0.0f, 1.0f, 0.0f).setLineWidth(width);
+        // The line shader widens a line sideways from its on-screen direction, which it derives from the normal:
+        // anything but the line's own direction makes it warp and wobble as the camera moves.
+        float[] direction = lineDirection(x2 - x1, y2 - y1, z2 - z1);
+        buffer.addVertex((float) x1, (float) y1, (float) z1).setColor(r, g, b, a)
+                .setNormal(direction[0], direction[1], direction[2]).setLineWidth(width);
+        buffer.addVertex((float) x2, (float) y2, (float) z2).setColor(r, g, b, a)
+                .setNormal(direction[0], direction[1], direction[2]).setLineWidth(width);
+    }
+
+    /** The unit vector along a line; straight up for a line of no length. */
+    static float[] lineDirection(double dx, double dy, double dz) {
+        double length = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (length < 1.0e-9) {
+            return new float[]{0.0f, 1.0f, 0.0f};
+        }
+        return new float[]{(float) (dx / length), (float) (dy / length), (float) (dz / length)};
     }
 
     public static void drawLine(VertexConsumer buffer,

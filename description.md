@@ -63,9 +63,11 @@ All keys can be changed in Options → Controls → Key Binds (category "M0-Dev 
 | Toggle Xray                    | `]`                     |
 | Open Xray Menu                 | `[`                     |
 | Toggle Block Inspector         | `F10`                   |
+| Open World Map                 | `H`                     |
+| Minimap Zoom In / Out          | `=` / `-`               |
 | Toggle Watson CoreProtect      | `.` (period)            |
 
-Unbound by default (bind them if you use them): Redstone / Light / Slime Chunk / Biome Border / Command Block overlay toggles, Redstone BUD order, waypoint add/list/GUI/render toggle, quick teleport up/down/forward/left/right, Freecam control player / save spot / next spot, Ruler mark point, Packet Inspector, Tick freeze / step / slower, Chest finder search, cycle placement restriction, next module profile, Macro Workbench (Keyboard tab), and Better Command Block UI area selection.
+Unbound by default (bind them if you use them): Redstone / Light / Slime Chunk / Biome Border / Command Block overlay toggles, Redstone BUD order, waypoint add/list/GUI/render toggle, Toggle Minimap, quick teleport up/down/forward/left/right, Freecam control player / save spot / next spot, Ruler mark point, Packet Inspector, Tick freeze / step / slower, Chest finder search, cycle placement restriction, next module profile, Macro Workbench (Keyboard tab), and Better Command Block UI area selection.
 
 ## Feature overview
 
@@ -119,6 +121,8 @@ Unbound by default (bind them if you use them): Redstone / Light / Slime Chunk /
   - Saved camera spots per world (`/freecam save [1-9]`, `/freecam go <1-9>`, `/freecam list`) and `/freecam speed <x>`
   - Optionally turns off when you take damage
 - **Camera paths** - `/camera` keyframes and playback; `/camera record [seconds]` turns a flight into a path
+- **Minimap** - six shapes, rotating or north-up, with zoom, dots or mob heads, waypoints, cave mode, chunk grid, slime chunks and info lines; move and resize it on the HUD canvas (off by default)
+- **World map** (`H`) - saves what you explore per world, dimension and surface/cave layer; map-colour or textured view (real block textures, updating live), seed-viewer overlays (structures, slime chunks, biomes; exact in singleplayer, estimated on servers from an entered seed), mobs and spawn ranges, right-click for waypoints and teleport, waypoint search sorted by distance, death waypoints, PNG export. Mobs on the maps and cave mode need server opt-in on multiplayer
 - **Waypoints** - beams, `/waypoint track <id|nearest|off>` HUD arrow, overworld waypoints shown in the nether (÷8) and back, saved per server or world
 - **Quick teleport** - keybinds to hop up/down/forward/sideways; `/top`, `/up`, `/asc`, `/desc`, `/thru`, `/jumpto`
 - **Hunger tweaks**, **HUD tweaks**, **Dynamic FPS** (lower frame rate when the window isn't focused)
@@ -151,7 +155,7 @@ Unbound by default (bind them if you use them): Redstone / Light / Slime Chunk /
 ### Macros, HUD canvas, scripting & automation
 
 - **Macro manager / workbench** (`M`) - macros with key bindings, a keyboard layout view, a Scripts tab and automation rules
-- **HUD canvas** (`K`) - build your own HUD from buttons, text, macro lists, icons, bars, values, lists, inventory views, shapes, state badges, the redstone timeline and status widgets (armor/held durability, effect timers, low-durability alert), plus vanilla HUD elements you can move and scale. Supports layers, anchors, presets and live previews
+- **HUD canvas** (`K`) - build your own HUD from buttons, text, macro lists, icons, bars, values, lists, inventory views, shapes, state badges, the redstone timeline and status widgets (armor/held durability, effect timers, low-durability alert), plus vanilla HUD elements you can move and scale. Each element has a settings panel with live preview. Supports layers, anchors, presets
 - **Placeholders** - dynamic values (`{player.x}`, compass arrows, target info, ...) with provider extension points
 - **Scripts** in Groovy (`.groovy`), JavaScript (`.js`) and, with the Kotlin add-on, Kotlin (`.kts`)
   - Run with `/runscript <file>`, a keybind, a HUD button or an automation rule

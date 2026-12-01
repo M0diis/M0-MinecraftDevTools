@@ -4,7 +4,8 @@ import me.m0dii.modules.hudcanvas.HudCanvasDataHandler;
 import me.m0dii.modules.macros.hud.MacroHudDataHandler;
 
 /**
- * Canvas proxies for HUD elements owned by other modules (secondary chat, NBT inspector, macro keybinds, pickup notifier):
+ * Canvas proxies for HUD elements owned by other modules (secondary chat, NBT inspector, macro keybinds, pickup notifier,
+ * minimap):
  * their ids, default layouts and the conversion between module settings and canvas elements.
  */
 public final class MacroWorkbenchExternalProxies {
@@ -18,6 +19,8 @@ public final class MacroWorkbenchExternalProxies {
     public static final String EXTERNAL_MACRO_KEYBINDS_ID = "__ext_macro_keybinds";
 
     public static final String EXTERNAL_PICKUP_NOTIFIER_ID = "__ext_pickup_notifier";
+
+    public static final String EXTERNAL_MINIMAP_ID = "__ext_minimap";
 
     public enum ExternalProxyRenderState {
         ACTIVE,
@@ -38,6 +41,29 @@ public final class MacroWorkbenchExternalProxies {
 
     public static boolean isPickupNotifierProxy(MacroHudDataHandler.HudElement element) {
         return element != null && EXTERNAL_PICKUP_NOTIFIER_ID.equals(element.id);
+    }
+
+    public static boolean isMinimapProxy(MacroHudDataHandler.HudElement element) {
+        return element != null && EXTERNAL_MINIMAP_ID.equals(element.id);
+    }
+
+    public static HudCanvasDataHandler.HudCanvasElement defaultMinimapCanvas() {
+        HudCanvasDataHandler.HudCanvasElement e = new HudCanvasDataHandler.HudCanvasElement();
+        e.anchor = HudCanvasDataHandler.HudCanvasElement.Anchor.TOP_RIGHT;
+        e.x = 6;
+        e.y = 6;
+        e.width = 110;
+        e.height = 150;
+        e.fontScale = 1.0f;
+        e.lineHeight = 10;
+        e.padding = 3;
+        e.backgroundColor = 0x66000000;
+        e.textColor = 0xFFFFFFFF;
+        e.borderColor = 0xFFFFFFFF;
+        e.drawBackground = false;
+        e.drawBorder = false;
+        e.visible = true;
+        return e;
     }
 
     public static HudCanvasDataHandler.HudCanvasElement defaultSecondaryChatCanvas() {

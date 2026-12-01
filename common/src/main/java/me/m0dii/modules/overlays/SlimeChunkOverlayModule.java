@@ -106,7 +106,7 @@ public class SlimeChunkOverlayModule extends Module implements PersistentSetting
         }
     }
 
-    private static boolean isSlimeChunk(long seed, ChunkPos pos) {
+    public static boolean isSlimeChunk(long seed, ChunkPos pos) {
         int x = pos.x();
         int z = pos.z();
         return new Random(seed + (x * x * 0x4c1906L) + (x * 0x5ac0dbL) + (z * z * 0x4307a7L) + (z * 0x5f24fL) ^ 0x3ad8025fL).nextInt(10) == 0;

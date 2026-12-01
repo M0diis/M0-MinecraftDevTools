@@ -86,6 +86,7 @@ public class ModuleRegistry {
         safeAdd(hud, MacroKeybindHudModule.INSTANCE);
         safeAdd(hud, PendingMacrosHudModule.INSTANCE);
         safeAdd(hud, MacroHudModule.INSTANCE);
+        safeAdd(hud, me.m0dii.modules.map.MinimapModule.INSTANCE);
         safeAdd(hud, NBTInfoHudModule.INSTANCE);
         safeAdd(hud, ItemPickupNotifierModule.INSTANCE);
         safeAdd(hud, EntityRadarModule.INSTANCE);
@@ -126,6 +127,7 @@ public class ModuleRegistry {
         safeAdd(movement, InventoryMoveModule.INSTANCE);
         safeAdd(movement, ZoomModule.INSTANCE);
         safeAdd(movement, WaypointModule.INSTANCE);
+        safeAdd(movement, me.m0dii.modules.map.WorldMapModule.INSTANCE);
         safeAdd(movement, FreecamModule.INSTANCE);
         safeAdd(movement, me.m0dii.modules.freelook.FreelookModule.INSTANCE);
         categories.add(movement);

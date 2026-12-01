@@ -17,21 +17,21 @@ import me.m0dii.modules.hudtweaks.HudTweaksSettings;
 import me.m0dii.modules.hungertweaks.HungerTweaksTextureHelper;
 import me.m0dii.modules.macros.CommandMacros;
 import me.m0dii.modules.macros.MacroDataHandler;
-import me.m0dii.modules.macros.MacroPlaceholderCatalog;
 import me.m0dii.modules.macros.MacroPlaceholders;
-import me.m0dii.modules.macros.gui.MacroWorkbenchAdvancedLayouts.CustomWidgetAdvancedLayout;
-import me.m0dii.modules.macros.gui.MacroWorkbenchAdvancedLayouts.ProxyAdvancedLayout;
-import me.m0dii.modules.macros.gui.MacroWorkbenchAdvancedLayouts.SecondaryAdvancedLayout;
-import me.m0dii.modules.macros.gui.MacroWorkbenchAdvancedLayouts.StandardAdvancedLayout;
 import me.m0dii.modules.macros.gui.MacroWorkbenchModels.*;
-import me.m0dii.modules.macros.gui.MacroWorkbenchScriptHighlighter.ScriptTokenSpan;
 import me.m0dii.modules.macros.hud.HudElementUtils;
 import me.m0dii.modules.macros.hud.MacroHudDataHandler;
 import me.m0dii.modules.macros.hud.MacroInventoryWidgetSupport;
 import me.m0dii.modules.messagehistory.MessageHistoryManager;
 import me.m0dii.modules.nbthud.NBTInfoHudModule;
+import me.m0dii.M0DevToolsClient;
+import eu.midnightdust.lib.config.MidnightConfig;
+import me.m0dii.modules.macros.gui.inspector.ElementInspectorModel;
+import me.m0dii.modules.macros.gui.inspector.InspectorPanel;
+import me.m0dii.modules.map.MapTracker;
+import me.m0dii.modules.map.MinimapModule;
+import me.m0dii.modules.map.MinimapRenderer;
 import me.m0dii.modules.pickup.ItemPickupNotifierModule;
-import me.m0dii.modules.pickup.PickupFeedSettings;
 import me.m0dii.utils.*;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.Font;
@@ -60,10 +60,8 @@ import net.minecraft.world.scores.criteria.ObjectiveCriteria;
 
 import java.util.*;
 import java.util.function.Consumer;
-import java.util.function.IntConsumer;
 
 import static me.m0dii.modules.macros.gui.MacroWorkbenchExternalProxies.*;
-import static me.m0dii.modules.macros.gui.MacroWorkbenchScriptHighlighter.tokenizeButtonScriptLine;
 import static me.m0dii.modules.macros.gui.MacroWorkbenchVanillaHud.*;
 
 public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
@@ -118,12 +116,6 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
     private static int GRID_ROWS_PREF = 12;
     private static int GRID_COLS_PREF = 16;
     private static boolean CENTER_LINES_ENABLED_PREF = false;
-    private static final int[] STYLE_COLOR_PALETTE = {
-            0xAA101010, 0xAA1F1F1F, 0xAA2D1F0E, 0xAA0E2D1F, 0xAA1F0E2D,
-            0xCC2A2A2A, 0xCC4A2A2A, 0xCC2A4A2A, 0xCC2A2A4A, 0xCC808080,
-            0xFFFFFFFF, 0xFFFFAA00, 0xFFFF5555, 0xFF55FF55, 0xFF55FFFF, 0xFF5555FF
-    };
-
     private final Screen parent;
     private Tab tab;
     private CanvasMode canvasMode = CanvasMode.CUSTOM;
@@ -150,8 +142,6 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
             new EnumMap<>(HudTweaksSettings.ElementType.class);
     private int clipboardWidth = -1;
     private int clipboardHeight = -1;
-    private final MacroWorkbenchCustomWidgetAdvancedClickHandler.Ops customWidgetAdvancedClickOpsBridge =
-            new MacroWorkbenchCustomWidgetAdvancedClickOpsBridge(this);
 
     private EditBox quickField;
     private EditBox macroField;
@@ -219,52 +209,15 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
     private Button kbNewButton;
     private Button kbOpenManagerButton;
 
-    private boolean advancedOpen = false;
-    private boolean advancedTextFocused = false;
-    private boolean advancedActionFocused = false;
-    private boolean advancedBgColorFocused = false;
-    private boolean advancedBorderColorFocused = false;
-    private boolean advancedVisibilityScreenTypeFocused = false;
-    private String advancedText = "";
-    private String advancedAction = "";
-    private String advancedVisibilityScreenType = "";
-    private String advancedBgColor = "";
-    private String advancedBorderColor = "";
-    private int advancedCursor = 0;
-    private int advancedTextScrollLine = 0;
-    private boolean advancedTextManualScroll = false;
-    private int advancedActionCursor = 0;
-    private int advancedActionSuggestionIndex = -1;
-    private int advancedActionSuggestionScroll = 0;
-    private int advancedSelectionAnchor = -1;
-    private int advancedActionSelectionAnchor = -1;
-    private int advancedBgCursor = 0;
-    private int advancedBorderCursor = 0;
-    private int advancedVisibilityScreenTypeCursor = 0;
-    private int advancedBgSelectionAnchor = -1;
-    private int advancedBorderSelectionAnchor = -1;
-    private int advancedVisibilityScreenTypeSelectionAnchor = -1;
-    private boolean colorPickerOpen = false;
-    private IntConsumer colorPickerApply;
-    private String colorPickerTitle = "Pick Color";
-    private int colorPickerX = 0;
-    private int colorPickerY = 0;
-    private boolean colorPickerDragging = false;
-    private int colorPickerDragOffsetX = 0;
-    private int colorPickerDragOffsetY = 0;
+    /** The settings panel of the selected canvas element; {@code null} while closed. */
+    private InspectorPanel inspector;
+    private boolean chromeVisibleBeforeInspector = true;
     private ModalDragSelectionField activeDragSelectionField = ModalDragSelectionField.NONE;
     private int modalDragStartMouseX = Integer.MIN_VALUE;
     private int modalDragStartMouseY = Integer.MIN_VALUE;
     private boolean modalDragSelectionStarted = false;
     private int snapGuideX = Integer.MIN_VALUE;
     private int snapGuideY = Integer.MIN_VALUE;
-
-    private static final int[] COLOR_PICKER_PRESETS = {
-            0xFFFFFFFF, 0xFF000000, 0xFFFF5555, 0xFF55FF55,
-            0xFF5555FF, 0xFFFFFF55, 0xFFFF55FF, 0xFF55FFFF,
-            0xFFB0B0B0, 0xFF808080, 0xFF4B2E1A, 0xFF996633,
-            0xFF2C3E50, 0xFF16A085, 0xFF8E44AD, 0xFFFF8800
-    };
 
     private int placeholderScroll = 0;
     private String placeholderSearchQuery = "";
@@ -293,28 +246,16 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
     private int kbCommandsSelectionAnchor = -1;
     private Consumer<List<String>> commandListApplyConsumer;
 
-    private boolean advancedSecondaryShowWhileGuiOpen;
-    private boolean advancedSecondaryFadeEnabled;
-    private boolean advancedSecondaryResetTransparencyOnHover;
-    private boolean advancedSecondaryNoTransparencyWhenChatOpen;
-    private int advancedSecondaryFadeDurationMs;
-    private int advancedSecondaryMinAlpha;
-    private int advancedSecondaryMaxLines;
-    private double advancedSecondaryScale;
-    private int advancedSecondaryLineHeight;
-    private SecondaryChatSettings.InterceptMode advancedSecondaryInterceptMode;
-
     private boolean addElementModalOpen = false;
-    private boolean advancedModalDragging = false;
-    private int advancedModalDragOffsetX = 0;
-    private int advancedModalDragOffsetY = 0;
-    private Integer advancedModalPosX = null;
-    private Integer advancedModalPosY = null;
 
     public MacroWorkbenchScreen(Screen parent, Tab initialTab) {
         super(Component.literal("Macro Workbench"));
         this.parent = parent;
         this.tab = initialTab == null ? Tab.CANVAS : initialTab;
+    }
+
+    public boolean isCanvasOpen() {
+        return this.tab == Tab.CANVAS;
     }
 
     public static Screen create(Screen parent, Tab tab) {
@@ -737,7 +678,7 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
             syncCanvasFields();
         } else if (keyboard) {
             applyQuickEdit();
-            closeAdvancedModal();
+            closeInspector();
             closeKeyboardCommandsModal();
             dragging = false;
             rebuildBindingMaps();
@@ -745,7 +686,7 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
             syncKeyboardFields();
         } else if (macros) {
             applyQuickEdit();
-            closeAdvancedModal();
+            closeInspector();
             closeKeyboardCommandsModal();
             dragging = false;
             if (this.macrosTabController != null) {
@@ -753,7 +694,7 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
             }
         } else if (automation) {
             applyQuickEdit();
-            closeAdvancedModal();
+            closeInspector();
             closeKeyboardCommandsModal();
             dragging = false;
             if (this.automationTabController != null) {
@@ -761,40 +702,40 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
             }
         } else if (placeholders) {
             applyQuickEdit();
-            closeAdvancedModal();
+            closeInspector();
             closeKeyboardCommandsModal();
             dragging = false;
             syncPlaceholderSearchButton();
         } else if (next == Tab.ENTITY_RADAR) {
             applyQuickEdit();
-            closeAdvancedModal();
+            closeInspector();
             closeKeyboardCommandsModal();
             dragging = false;
             entityRadarItems = new ArrayList<>(EntityRadarModule.INSTANCE.getEntities());
             entityRadarScroll = 0;
         } else if (next == Tab.COMMAND_HISTORY) {
             applyQuickEdit();
-            closeAdvancedModal();
+            closeInspector();
             closeKeyboardCommandsModal();
             dragging = false;
             cmdHistoryItems = new ArrayList<>(CommandHistoryManager.getHistory());
             cmdHistoryScroll = 0;
         } else if (next == Tab.MESSAGE_HISTORY) {
             applyQuickEdit();
-            closeAdvancedModal();
+            closeInspector();
             closeKeyboardCommandsModal();
             dragging = false;
             msgHistoryItems = new ArrayList<>(MessageHistoryManager.getHistory());
             msgHistoryScroll = 0;
         } else if (next == Tab.CONFIGURATION) {
             applyQuickEdit();
-            closeAdvancedModal();
+            closeInspector();
             closeKeyboardCommandsModal();
             dragging = false;
             syncConfigurationControls();
         } else if (next == Tab.SCRIPTS) {
             applyQuickEdit();
-            closeAdvancedModal();
+            closeInspector();
             closeKeyboardCommandsModal();
             dragging = false;
             if (this.scriptsTabController != null) {
@@ -896,8 +837,128 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
             // Drawn after the widgets so the menu sits above the toolbar.
             renderCanvasNavMenu(context, mouseX, mouseY);
         }
-        if (this.tab == Tab.CANVAS && addElementModalOpen && !advancedOpen && !kbCommandsModalOpen) {
+        followSelectionWithInspector();
+        if (inspector != null && !kbCommandsModalOpen) {
+            context.nextStratum();
+            inspector.render(context, this.font, mouseX, mouseY, this.width, this.height, this.leftMouseDown);
+        }
+        if (this.tab == Tab.CANVAS && addElementModalOpen && !kbCommandsModalOpen) {
+            context.nextStratum();
             renderAddElementModal(context, mouseX, mouseY);
+        }
+    }
+
+    // ---- element settings panel -----------------------------------------------------------------------------------
+
+    private void openAdvancedModal() {
+        if (selected == null || isVanillaHudProxy(selected)) {
+            return;
+        }
+        applyQuickEdit();
+        if (inspector == null) {
+            chromeVisibleBeforeInspector = canvasChromeVisible;
+            inspector = new InspectorPanel(new InspectorHost(), this::closeInspector, this::deleteInspected);
+        }
+        inspector.open(selected, resolveElementX(selected) + selected.width / 2, this.width);
+        this.addElementModalOpen = false;
+        this.canvasNavOpen = false;
+        // The toolbars make way for the panel, so that the whole canvas previews the changes.
+        this.canvasChromeVisible = false;
+        refreshCanvasChromeVisibility();
+        setFocused(null);
+    }
+
+    private void closeInspector() {
+        if (inspector == null) {
+            return;
+        }
+        inspector.unfocus();
+        inspector = null;
+        canvasChromeVisible = chromeVisibleBeforeInspector;
+        refreshCanvasChromeVisibility();
+        syncCanvasFields();
+    }
+
+    private void deleteInspected() {
+        MacroHudDataHandler.HudElement target = inspector == null ? null : inspector.element();
+        closeInspector();
+        if (target != null) {
+            this.working.elements.remove(target);
+            selectedElementIds.clear();
+            this.selected = null;
+            syncCanvasFields();
+        }
+    }
+
+    /** The panel follows the selection, and closes when nothing it can edit is selected. */
+    private void followSelectionWithInspector() {
+        if (inspector == null) {
+            return;
+        }
+        if (this.tab != Tab.CANVAS || selected == null || isVanillaCanvasMode() || isVanillaHudProxy(selected)) {
+            closeInspector();
+        } else if (inspector.element() != selected) {
+            inspector.retarget(selected);
+        }
+    }
+
+    private final class InspectorHost implements ElementInspectorModel.Host {
+        @Override
+        public ElementInspectorModel.External external(MacroHudDataHandler.HudElement element) {
+            if (isSecondaryChatProxy(element)) {
+                return ElementInspectorModel.External.SECONDARY_CHAT;
+            }
+            if (isNbtInspectorProxy(element)) {
+                return ElementInspectorModel.External.NBT_INSPECTOR;
+            }
+            if (isMacroKeybindProxy(element)) {
+                return ElementInspectorModel.External.MACRO_KEYBINDS;
+            }
+            if (isPickupNotifierProxy(element)) {
+                return ElementInspectorModel.External.PICKUP_NOTIFIER;
+            }
+            return isMinimapProxy(element)
+                    ? ElementInspectorModel.External.MINIMAP : ElementInspectorModel.External.NONE;
+        }
+
+        @Override
+        public void reanchor(MacroHudDataHandler.HudElement element, MacroHudDataHandler.Anchor anchor) {
+            int screenX = resolveElementX(element);
+            int screenY = resolveElementY(element);
+            element.anchor = anchor;
+            setElementScreenPosition(element, screenX, screenY);
+            clampElementToCanvas(element);
+        }
+
+        @Override
+        public void keepOnScreen(MacroHudDataHandler.HudElement element) {
+            clampElementToCanvas(element);
+        }
+
+        @Override
+        public boolean moduleActive(MacroHudDataHandler.HudElement element) {
+            return getExternalProxyRenderState(element) == ExternalProxyRenderState.ACTIVE;
+        }
+
+        @Override
+        public void enableModule(MacroHudDataHandler.HudElement element) {
+            switch (external(element)) {
+                case SECONDARY_CHAT -> SecondaryChatSettings.updateAndSave(() -> {
+                    SecondaryChatSettings.get().enabled = true;
+                    SecondaryChatSettings.get().showOverlay = true;
+                });
+                case NBT_INSPECTOR -> NBTInfoHudModule.INSTANCE.setEnabled(true);
+                case MACRO_KEYBINDS -> {
+                    MacroKeybindHudModule.INSTANCE.setEnabled(true);
+                    ModConfig.showMacroKeybindOverlay = true;
+                    MidnightConfig.write(M0DevToolsClient.MOD_ID);
+                }
+                case PICKUP_NOTIFIER -> ItemPickupNotifierModule.INSTANCE.setEnabled(true);
+                case MINIMAP -> MinimapModule.INSTANCE.setEnabled(true);
+                case NONE -> {
+                    // elements of the canvas itself are always active
+                }
+            }
         }
     }
 
@@ -1579,8 +1640,9 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
         if (kbCommandsModalOpen) {
             return onKeyboardCommandsModalClick(click);
         }
-        if (advancedOpen) {
-            return onAdvancedMouseClick(click);
+        if (inspector != null && inspector.covers(this.font, click.x(), click.y())) {
+            inspector.click(this.font, click.x(), click.y(), click.button(), click.hasShiftDown());
+            return true;
         }
         if (this.tab == Tab.CANVAS && addElementModalOpen) {
             return onAddElementModalClick(click);
@@ -1670,36 +1732,7 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
     }
 
     private boolean handleMouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-        if (advancedOpen) {
-            if (selected != null && !isSecondaryChatProxy(selected) && !isNbtInspectorProxy(selected)
-                    && !isMacroKeybindProxy(selected) && !isPickupNotifierProxy(selected)
-                    && !isCustomWidgetType(selected)) {
-                StandardAdvancedLayout layout = standardAdvancedLayout(modalX(), modalY());
-                if (layout.textArea().contains(mouseX, mouseY)) {
-                    int delta = verticalAmount > 0 ? -1 : 1;
-                    int maxVisible = Math.max(1, (layout.textArea().height() - 8) / 9);
-                    int maxScroll = Math.max(0, splitLinesRaw(advancedText).size() - maxVisible);
-                    advancedTextScrollLine = Math.clamp(advancedTextScrollLine + delta, 0, maxScroll);
-                    advancedTextManualScroll = true;
-                    return true;
-                }
-            }
-            if (selected != null && isCustomWidgetType(selected)) {
-                CustomWidgetAdvancedLayout layout = customWidgetAdvancedLayout(modalX(), modalY());
-                UiRect suggestionsArea = layout.suggestionArea();
-                List<String> suggestions = advancedActionSuggestions();
-                if (!suggestions.isEmpty()) {
-                    int rowH = 10;
-                    int maxVisible = Math.clamp(Math.max(1, suggestionsArea.height() / rowH), 1, suggestions.size());
-                    int dropY = suggestionsArea.y();
-                    int dropH = maxVisible * rowH;
-                    if (containsBox(mouseX, mouseY, suggestionsArea.x(), dropY, suggestionsArea.width(), dropH)) {
-                        int delta = verticalAmount > 0 ? -1 : 1;
-                        int maxScroll = Math.max(0, suggestions.size() - maxVisible);
-                        advancedActionSuggestionScroll = Math.clamp(advancedActionSuggestionScroll + delta, 0, maxScroll);
-                    }
-                }
-            }
+        if (inspector != null && inspector.scroll(this.font, mouseX, mouseY, verticalAmount)) {
             return true;
         }
 
@@ -1790,19 +1823,8 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
             }
             return true;
         }
-        if (advancedOpen) {
-            int codepoint = input.codepoint();
-            if (advancedTextFocused && codepoint >= 32 && codepoint != 127) {
-                insertAtCursor(new String(Character.toChars(codepoint)));
-            } else if (advancedActionFocused && codepoint >= 32 && codepoint != 127) {
-                insertAtAdvancedActionCursor(new String(Character.toChars(codepoint)));
-            } else if (advancedBgColorFocused && codepoint >= 32 && codepoint != 127) {
-                insertAtAdvancedBgCursor(new String(Character.toChars(codepoint)));
-            } else if (advancedBorderColorFocused && codepoint >= 32 && codepoint != 127) {
-                insertAtAdvancedBorderCursor(new String(Character.toChars(codepoint)));
-            } else if (advancedVisibilityScreenTypeFocused && codepoint >= 32 && codepoint != 127) {
-                insertAtAdvancedVisibilityScreenTypeCursor(new String(Character.toChars(codepoint)));
-            }
+        if (inspector != null) {
+            inspector.type(this.font, input);
             return true;
         }
         if (this.tab == Tab.AUTOMATION
@@ -1822,13 +1844,17 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
     private boolean handleKeyPressed(KeyEvent input) {
         int keyCode = input.input();
 
-        if (this.tab == Tab.CANVAS && !advancedOpen && !kbCommandsModalOpen && keyCode == InputConstants.KEY_F1) {
+        if (inspector != null && !kbCommandsModalOpen) {
+            inspector.key(this.font, input);
+            return true;
+        }
+        if (this.tab == Tab.CANVAS && !kbCommandsModalOpen && keyCode == InputConstants.KEY_F1) {
             canvasChromeVisible = !canvasChromeVisible;
             refreshCanvasChromeVisibility();
             return true;
         }
 
-        if (this.tab == Tab.CANVAS && !advancedOpen && !kbCommandsModalOpen && keyCode == InputConstants.KEY_DELETE
+        if (this.tab == Tab.CANVAS && !kbCommandsModalOpen && keyCode == InputConstants.KEY_DELETE
                 && selected != null && !isVanillaCanvasMode()) {
             Set<String> ids = selectedElementIds.isEmpty() ? Set.of(selected.id) : new HashSet<>(selectedElementIds);
             this.working.elements.removeIf(e -> ids.contains(e.id));
@@ -1838,7 +1864,7 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
             return true;
         }
 
-        if (this.tab == Tab.CANVAS && !advancedOpen && !kbCommandsModalOpen && !isAnyCanvasTextFieldFocused() && isCtrlDown()) {
+        if (this.tab == Tab.CANVAS && !kbCommandsModalOpen && !isAnyCanvasTextFieldFocused() && isCtrlDown()) {
             if (keyCode == InputConstants.KEY_Z) {
                 undoLastMove();
                 return true;
@@ -1869,22 +1895,6 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
                 handleKeyboardCommandsKey(keyCode);
             } else if (keyCode == InputConstants.KEY_ESCAPE) {
                 closeKeyboardCommandsModal();
-            }
-            return true;
-        }
-        if (advancedOpen) {
-            if (advancedTextFocused) {
-                handleAdvancedTextKey(keyCode);
-            } else if (advancedActionFocused) {
-                handleAdvancedActionKey(keyCode);
-            } else if (advancedBgColorFocused) {
-                handleAdvancedBgKey(keyCode);
-            } else if (advancedBorderColorFocused) {
-                handleAdvancedBorderKey(keyCode);
-            } else if (advancedVisibilityScreenTypeFocused) {
-                handleAdvancedVisibilityScreenTypeKey(keyCode);
-            } else if (keyCode == InputConstants.KEY_ESCAPE) {
-                closeAdvancedModal();
             }
             return true;
         }
@@ -2011,537 +2021,6 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
             lineY += KB_ROW_H;
         }
         return false;
-    }
-
-    private boolean onAdvancedMouseClick(MouseButtonEvent click) {
-        if (click.button() != InputConstants.MOUSE_BUTTON_LEFT && click.button() != InputConstants.MOUSE_BUTTON_RIGHT) {
-            return true;
-        }
-
-        boolean forward = click.button() != InputConstants.MOUSE_BUTTON_RIGHT;
-        MacroWorkbenchAdvancedClickSupport.Ops clickOps = advancedClickSupportOps();
-        int boxX = modalX();
-        int boxY = modalY();
-
-        if (colorPickerOpen && handleColorPickerClick(click)) {
-            return true;
-        }
-
-        if (containsBox(click.x(), click.y(), boxX, boxY, modalWidth(), 20)) {
-            advancedModalDragging = true;
-            advancedModalDragOffsetX = (int) click.x() - boxX;
-            advancedModalDragOffsetY = (int) click.y() - boxY;
-            return true;
-        }
-
-        if (selected == null) {
-            return true;
-        }
-
-        if (isCustomWidgetType(selected)) {
-            return onCustomWidgetAdvancedClick(click, boxX, boxY);
-        }
-
-        if (isSecondaryChatProxy(selected)) {
-            return onSecondaryAdvancedMouseClick(click, forward, boxX, boxY);
-        }
-        if (isNbtInspectorProxy(selected) || isMacroKeybindProxy(selected) || isPickupNotifierProxy(selected)) {
-            return onProxyAdvancedMouseClick(click, forward, boxX, boxY);
-        }
-
-        StandardAdvancedLayout layout = standardAdvancedLayout(boxX, boxY);
-
-        if (containsBox(click.x(), click.y(), layout.bgToggle())) {
-            selected.drawBackground = !selected.drawBackground;
-            ensureVisibleBackground(selected);
-            syncStyleButtons();
-            return true;
-        }
-        if (containsBox(click.x(), click.y(), layout.bgOpaque())) {
-            selected.drawBackground = true;
-            selected.backgroundOpaque = false;
-            adjustBackgroundAlpha(selected, 255 - Math.clamp(selected.backgroundAlpha, 0, 255));
-            syncStyleButtons();
-            return true;
-        }
-        if (containsBox(click.x(), click.y(), layout.borderToggle())) {
-            cycleBorderSetting(selected, forward);
-            syncStyleButtons();
-            return true;
-        }
-        if (containsBox(click.x(), click.y(), layout.hAlign())) {
-            selected.horizontalAlign = cycleHorizontalAlign(selected.horizontalAlign, forward);
-            return true;
-        }
-        if (containsBox(click.x(), click.y(), layout.vAlign())) {
-            selected.verticalAlign = cycleVerticalAlign(selected.verticalAlign, forward);
-            return true;
-        }
-        if (containsBox(click.x(), click.y(), layout.anchor())) {
-            int oldScreenX = resolveElementX(selected);
-            int oldScreenY = resolveElementY(selected);
-            selected.anchor = cycleAnchor(selected.anchor, forward);
-            setElementScreenPosition(selected, oldScreenX, oldScreenY);
-            clampElementToCanvas(selected);
-            return true;
-        }
-        if (containsBox(click.x(), click.y(), layout.visibility())) {
-            selected.visibilityMode = cycleVisibilityMode(selected.visibilityMode, forward);
-            return true;
-        }
-        if (containsBox(click.x(), click.y(), layout.execution())) {
-            if (selected.type == MacroHudDataHandler.ElementType.BUTTON) {
-                selected.buttonExecutionMode = cycleButtonExecutionMode(selected.buttonExecutionMode, true);
-            }
-            return true;
-        }
-        if (containsBox(click.x(), click.y(), layout.asyncToggle())) {
-            if (selected.type == MacroHudDataHandler.ElementType.BUTTON) {
-                selected.runScriptsAsync = !selected.runScriptsAsync;
-            }
-            return true;
-        }
-        if (containsBox(click.x(), click.y(), layout.lineMinus())) {
-            selected.lineHeight = Math.clamp(selected.lineHeight - stepInt(1), 6, 24);
-            return true;
-        }
-        if (containsBox(click.x(), click.y(), layout.linePlus())) {
-            selected.lineHeight = Math.clamp(selected.lineHeight + stepInt(1), 6, 24);
-            return true;
-        }
-        if (containsBox(click.x(), click.y(), layout.fontMinus())) {
-            selected.fontScale = Math.clamp((float) (selected.fontScale - stepDouble(0.1)), 0.5f, 4.0f);
-            return true;
-        }
-        if (containsBox(click.x(), click.y(), layout.fontPlus())) {
-            selected.fontScale = Math.clamp((float) (selected.fontScale + stepDouble(0.1)), 0.5f, 4.0f);
-            return true;
-        }
-        if (containsBox(click.x(), click.y(), layout.zMinus())) {
-            selected.zIndex = Math.clamp(selected.zIndex - Math.max(1, stepInt(1)), -9999, 9999);
-            return true;
-        }
-        if (containsBox(click.x(), click.y(), layout.zPlus())) {
-            selected.zIndex = Math.clamp(selected.zIndex + Math.max(1, stepInt(1)), -9999, 9999);
-            return true;
-        }
-        if (MacroWorkbenchAdvancedClickSupport.handleBackgroundColorButtons(
-                click,
-                forward,
-                layout.bgMinus(),
-                layout.bgPlus(),
-                layout.alphaMinus(),
-                layout.alphaPlus(),
-                selected,
-                clickOps,
-                () -> {
-                    ensureVisibleBackground(selected);
-                    advancedBgColor = ColorUtils.formatColor(selected.backgroundColor);
-                    advancedBgCursor = advancedBgColor.length();
-                })) {
-            return true;
-        }
-        if (MacroWorkbenchAdvancedClickSupport.handleColorCycleButtons(
-                click,
-                layout.borderMinus(),
-                layout.borderPlus(),
-                selected.borderColor,
-                clickOps,
-                color -> {
-                    selected.borderColor = color;
-                    advancedBorderColor = ColorUtils.formatColor(selected.borderColor);
-                    advancedBorderCursor = advancedBorderColor.length();
-                })) {
-            return true;
-        }
-        if (MacroWorkbenchAdvancedClickSupport.handleApplyCancel(
-                click,
-                layout.apply(),
-                layout.cancel(),
-                clickOps,
-                this::applyAdvancedAndClose,
-                this::closeAdvancedModal)) {
-            return true;
-        }
-
-        advancedBgColorFocused = containsBox(click.x(), click.y(), layout.bgHex());
-        if (advancedBgColorFocused) {
-            if (!forward) {
-                openColorPicker(true, layout.bgHex().right() + 8, layout.bgHex().y() - 6);
-                return true;
-            }
-            advancedTextFocused = false;
-            advancedActionFocused = false;
-            advancedBorderColorFocused = false;
-            advancedVisibilityScreenTypeFocused = false;
-            advancedBgSelectionAnchor = -1;
-            int localX = (int) (click.x() - (layout.bgHex().x() + 4));
-            advancedBgCursor = cursorIndexFromPoint(advancedBgColor, localX, 0, 9);
-            beginModalSelectionDrag(ModalDragSelectionField.ADVANCED_BG);
-            return true;
-        }
-
-        advancedBorderColorFocused = containsBox(click.x(), click.y(), layout.borderHex());
-        if (advancedBorderColorFocused) {
-            if (!forward) {
-                openColorPicker(false, layout.borderHex().right() + 8, layout.borderHex().y() - 6);
-                return true;
-            }
-            advancedTextFocused = false;
-            advancedActionFocused = false;
-            advancedBgColorFocused = false;
-            advancedVisibilityScreenTypeFocused = false;
-            advancedBorderSelectionAnchor = -1;
-            int localX = (int) (click.x() - (layout.borderHex().x() + 4));
-            advancedBorderCursor = cursorIndexFromPoint(advancedBorderColor, localX, 0, 9);
-            beginModalSelectionDrag(ModalDragSelectionField.ADVANCED_BORDER);
-            return true;
-        }
-
-        advancedVisibilityScreenTypeFocused = selected.visibilityMode == MacroHudDataHandler.VisibilityMode.SCREEN
-                && containsBox(click.x(), click.y(), layout.visibilityType());
-        if (advancedVisibilityScreenTypeFocused) {
-            advancedTextFocused = false;
-            advancedActionFocused = false;
-            advancedBgColorFocused = false;
-            advancedBorderColorFocused = false;
-            advancedVisibilityScreenTypeSelectionAnchor = -1;
-            int localX = (int) (click.x() - (layout.visibilityType().x() + 4));
-            advancedVisibilityScreenTypeCursor = cursorIndexFromPoint(advancedVisibilityScreenType, localX, 0, 9);
-            return true;
-        }
-
-        advancedActionFocused = containsBox(click.x(), click.y(), layout.actionField());
-        if (advancedActionFocused) {
-            advancedTextFocused = false;
-            advancedBgColorFocused = false;
-            advancedBorderColorFocused = false;
-            advancedVisibilityScreenTypeFocused = false;
-            advancedActionSelectionAnchor = -1;
-            int localX = (int) (click.x() - (layout.actionField().x() + 4));
-            advancedActionCursor = cursorIndexFromPoint(advancedAction, localX, 0, 9);
-            beginModalSelectionDrag(ModalDragSelectionField.ADVANCED_ACTION);
-            return true;
-        }
-
-        advancedTextFocused = containsBox(click.x(), click.y(), layout.textArea());
-        if (advancedTextFocused) {
-            advancedActionFocused = false;
-            advancedBgColorFocused = false;
-            advancedBorderColorFocused = false;
-            advancedVisibilityScreenTypeFocused = false;
-            advancedSelectionAnchor = -1;
-            advancedCursor = cursorIndexFromPoint(
-                    advancedText,
-                    (int) (click.x() - (layout.textArea().x() + 4)),
-                    (int) (click.y() - (layout.textArea().y() + 4)) + (advancedTextScrollLine * 9),
-                    9
-            );
-            beginModalSelectionDrag(ModalDragSelectionField.ADVANCED_TEXT);
-        }
-        return true;
-    }
-
-    private boolean onSecondaryAdvancedMouseClick(MouseButtonEvent click, boolean forward, int boxX, int boxY) {
-        SecondaryAdvancedLayout layout = secondaryAdvancedLayout(boxX, boxY);
-        MacroWorkbenchAdvancedClickSupport.Ops clickOps = advancedClickSupportOps();
-        if (containsBox(click.x(), click.y(), layout.guiOpen())) {
-            advancedSecondaryShowWhileGuiOpen = !advancedSecondaryShowWhileGuiOpen;
-            return true;
-        }
-        if (containsBox(click.x(), click.y(), layout.fadeToggle())) {
-            advancedSecondaryFadeEnabled = !advancedSecondaryFadeEnabled;
-            return true;
-        }
-        if (containsBox(click.x(), click.y(), layout.hoverReset())) {
-            advancedSecondaryResetTransparencyOnHover = !advancedSecondaryResetTransparencyOnHover;
-            return true;
-        }
-        if (containsBox(click.x(), click.y(), layout.noTransparency())) {
-            advancedSecondaryNoTransparencyWhenChatOpen = !advancedSecondaryNoTransparencyWhenChatOpen;
-            return true;
-        }
-        if (containsBox(click.x(), click.y(), layout.mode())) {
-            advancedSecondaryInterceptMode = advancedSecondaryInterceptMode == SecondaryChatSettings.InterceptMode.COPY
-                    ? SecondaryChatSettings.InterceptMode.MOVE
-                    : SecondaryChatSettings.InterceptMode.COPY;
-            return true;
-        }
-        if (containsBox(click.x(), click.y(), layout.scaleMinus())) {
-            advancedSecondaryScale = Math.max(0.1, advancedSecondaryScale - stepDouble(0.05));
-            return true;
-        }
-        if (containsBox(click.x(), click.y(), layout.scalePlus())) {
-            advancedSecondaryScale = Math.min(3.0, advancedSecondaryScale + stepDouble(0.05));
-            return true;
-        }
-        if (containsBox(click.x(), click.y(), layout.lineMinus())) {
-            advancedSecondaryLineHeight = Math.max(1, advancedSecondaryLineHeight - stepInt(1));
-            return true;
-        }
-        if (containsBox(click.x(), click.y(), layout.linePlus())) {
-            advancedSecondaryLineHeight = Math.min(30, advancedSecondaryLineHeight + stepInt(1));
-            return true;
-        }
-        if (containsBox(click.x(), click.y(), layout.zMinus())) {
-            selected.zIndex = Math.clamp(selected.zIndex - Math.max(1, stepInt(1)), -9999, 9999);
-            return true;
-        }
-        if (containsBox(click.x(), click.y(), layout.zPlus())) {
-            selected.zIndex = Math.clamp(selected.zIndex + Math.max(1, stepInt(1)), -9999, 9999);
-            return true;
-        }
-        if (containsBox(click.x(), click.y(), layout.fadeMinus())) {
-            advancedSecondaryFadeDurationMs = Math.max(1000, advancedSecondaryFadeDurationMs - stepInt(1000));
-            return true;
-        }
-        if (containsBox(click.x(), click.y(), layout.fadePlus())) {
-            advancedSecondaryFadeDurationMs = Math.min(120000, advancedSecondaryFadeDurationMs + stepInt(1000));
-            return true;
-        }
-        if (containsBox(click.x(), click.y(), layout.alphaMinus())) {
-            advancedSecondaryMinAlpha = Math.max(0, advancedSecondaryMinAlpha - stepInt(5));
-            return true;
-        }
-        if (containsBox(click.x(), click.y(), layout.alphaPlus())) {
-            advancedSecondaryMinAlpha = Math.min(255, advancedSecondaryMinAlpha + stepInt(5));
-            return true;
-        }
-        if (containsBox(click.x(), click.y(), layout.linesMinus())) {
-            advancedSecondaryMaxLines = Math.max(10, advancedSecondaryMaxLines - stepInt(10));
-            return true;
-        }
-        if (containsBox(click.x(), click.y(), layout.linesPlus())) {
-            advancedSecondaryMaxLines = Math.min(500, advancedSecondaryMaxLines + stepInt(10));
-            return true;
-        }
-        if (MacroWorkbenchAdvancedClickSupport.handleBackgroundColorButtons(
-                click,
-                forward,
-                layout.bgMinus(),
-                layout.bgPlus(),
-                layout.bgAlphaMinus(),
-                layout.bgAlphaPlus(),
-                selected,
-                clickOps,
-                () -> {
-                    advancedBgColor = ColorUtils.formatColor(selected.backgroundColor);
-                    advancedBgCursor = advancedBgColor.length();
-                })) {
-            return true;
-        }
-        if (MacroWorkbenchAdvancedClickSupport.handleApplyCancel(
-                click,
-                layout.apply(),
-                layout.cancel(),
-                clickOps,
-                this::applyAdvancedAndClose,
-                this::closeAdvancedModal)) {
-            return true;
-        }
-
-        advancedBgColorFocused = containsBox(click.x(), click.y(), layout.bgHex());
-        if (advancedBgColorFocused) {
-            if (!forward) {
-                openColorPicker(true, layout.bgHex().right() + 8, layout.bgHex().y() - 6);
-                return true;
-            }
-            advancedTextFocused = false;
-            advancedActionFocused = false;
-            advancedBorderColorFocused = false;
-            advancedBgSelectionAnchor = -1;
-            advancedBgCursor = cursorIndexFromPoint(advancedBgColor, (int) (click.x() - (layout.bgHex().x() + 4)), 0, 9);
-            beginModalSelectionDrag(ModalDragSelectionField.ADVANCED_BG);
-            return true;
-        }
-
-        advancedBorderColorFocused = containsBox(click.x(), click.y(), layout.txHex());
-        if (advancedBorderColorFocused) {
-            if (!forward) {
-                openColorPicker(false, layout.txHex().right() + 8, layout.txHex().y() - 6);
-                return true;
-            }
-            advancedTextFocused = false;
-            advancedActionFocused = false;
-            advancedBgColorFocused = false;
-            advancedBorderSelectionAnchor = -1;
-            advancedBorderCursor = cursorIndexFromPoint(advancedBorderColor, (int) (click.x() - (layout.txHex().x() + 4)), 0, 9);
-            beginModalSelectionDrag(ModalDragSelectionField.ADVANCED_BORDER);
-            return true;
-        }
-
-        advancedActionFocused = containsBox(click.x(), click.y(), layout.outgoingInput());
-        if (advancedActionFocused) {
-            advancedTextFocused = false;
-            advancedBgColorFocused = false;
-            advancedBorderColorFocused = false;
-            advancedActionSelectionAnchor = -1;
-            advancedActionCursor = cursorIndexFromPoint(advancedAction, (int) (click.x() - (layout.outgoingInput().x() + 4)), 0, 9);
-            beginModalSelectionDrag(ModalDragSelectionField.ADVANCED_ACTION);
-            return true;
-        }
-
-        advancedTextFocused = containsBox(click.x(), click.y(), layout.regexInput());
-        if (advancedTextFocused) {
-            advancedActionFocused = false;
-            advancedBgColorFocused = false;
-            advancedBorderColorFocused = false;
-            advancedSelectionAnchor = -1;
-            advancedCursor = cursorIndexFromPoint(advancedText, (int) (click.x() - (layout.regexInput().x() + 4)), (int) (click.y() - (layout.regexInput().y() + 4)), 9);
-            beginModalSelectionDrag(ModalDragSelectionField.ADVANCED_TEXT);
-        }
-        return true;
-    }
-
-    private boolean onProxyAdvancedMouseClick(MouseButtonEvent click, boolean forward, int boxX, int boxY) {
-        ProxyAdvancedLayout layout = proxyAdvancedLayout(boxX, boxY, isPickupNotifierProxy(selected));
-        MacroWorkbenchAdvancedClickSupport.Ops clickOps = advancedClickSupportOps();
-        if (containsBox(click.x(), click.y(), layout.scaleMinus())) {
-            selected.fontScale = Math.clamp((float) (selected.fontScale - stepDouble(0.1)), 0.5f, 4.0f);
-            return true;
-        }
-        if (containsBox(click.x(), click.y(), layout.scalePlus())) {
-            selected.fontScale = Math.clamp((float) (selected.fontScale + stepDouble(0.1)), 0.5f, 4.0f);
-            return true;
-        }
-        if (containsBox(click.x(), click.y(), layout.lineMinus())) {
-            selected.lineHeight = Math.clamp(selected.lineHeight - stepInt(1), 6, 24);
-            return true;
-        }
-        if (containsBox(click.x(), click.y(), layout.linePlus())) {
-            selected.lineHeight = Math.clamp(selected.lineHeight + stepInt(1), 6, 24);
-            return true;
-        }
-        if (containsBox(click.x(), click.y(), layout.toggleBg())) {
-            if (forward) {
-                selected.drawBackground = !selected.drawBackground;
-            } else {
-                selected.drawBackground = true;
-                selected.backgroundOpaque = false;
-                adjustBackgroundAlpha(selected, 255 - Math.clamp(selected.backgroundAlpha, 0, 255));
-            }
-            return true;
-        }
-        if (containsBox(click.x(), click.y(), layout.toggleBorder())) {
-            cycleBorderSetting(selected, forward);
-            return true;
-        }
-        if (containsBox(click.x(), click.y(), layout.toggleVisible())) {
-            selected.visible = !selected.visible;
-            return true;
-        }
-        if (MacroWorkbenchAdvancedClickSupport.handleBackgroundColorButtons(
-                click,
-                forward,
-                layout.colorBgMinus(),
-                layout.colorBgPlus(),
-                layout.colorAlphaMinus(),
-                layout.colorAlphaPlus(),
-                selected,
-                clickOps,
-                () -> {
-                    advancedBgColor = ColorUtils.formatColor(selected.backgroundColor);
-                    advancedBgCursor = advancedBgColor.length();
-                })) {
-            return true;
-        }
-        if (MacroWorkbenchAdvancedClickSupport.handleColorCycleButtons(
-                click,
-                layout.colorTxMinus(),
-                layout.colorTxPlus(),
-                selected.textColor,
-                clickOps,
-                color -> {
-                    selected.textColor = color;
-                    advancedBorderColor = ColorUtils.formatColor(selected.textColor);
-                    advancedBorderCursor = advancedBorderColor.length();
-                })) {
-            return true;
-        }
-        if (containsBox(click.x(), click.y(), layout.alignH())) {
-            selected.horizontalAlign = cycleHorizontalAlign(selected.horizontalAlign, forward);
-            return true;
-        }
-        if (containsBox(click.x(), click.y(), layout.alignV())) {
-            selected.verticalAlign = cycleVerticalAlign(selected.verticalAlign, forward);
-            return true;
-        }
-        if (containsBox(click.x(), click.y(), layout.anchor())) {
-            int oldScreenX = resolveElementX(selected);
-            int oldScreenY = resolveElementY(selected);
-            selected.anchor = cycleAnchor(selected.anchor, forward);
-            setElementScreenPosition(selected, oldScreenX, oldScreenY);
-            clampElementToCanvas(selected);
-            return true;
-        }
-        if (containsBox(click.x(), click.y(), layout.zMinus())) {
-            selected.zIndex = Math.clamp(selected.zIndex - Math.max(1, stepInt(1)), -9999, 9999);
-            return true;
-        }
-        if (containsBox(click.x(), click.y(), layout.zPlus())) {
-            selected.zIndex = Math.clamp(selected.zIndex + Math.max(1, stepInt(1)), -9999, 9999);
-            return true;
-        }
-        if (isPickupNotifierProxy(selected)) {
-            int direction = forward ? 1 : -1;
-            if (containsBox(click.x(), click.y(), layout.pickupDuration())) {
-                PickupFeedSettings.updateAndSave(() -> PickupFeedSettings.get().durationMs += direction * (isShiftDown() ? 250 : 500));
-                return true;
-            }
-            if (containsBox(click.x(), click.y(), layout.pickupLines())) {
-                PickupFeedSettings.updateAndSave(() -> PickupFeedSettings.get().maxLines += direction * (isShiftDown() ? 1 : 2));
-                return true;
-            }
-            if (containsBox(click.x(), click.y(), layout.pickupIcon())) {
-                PickupFeedSettings.updateAndSave(() -> PickupFeedSettings.get().iconScale += direction * (isShiftDown() ? 0.05f : 0.1f));
-                return true;
-            }
-            if (containsBox(click.x(), click.y(), layout.pickupDirection())) {
-                PickupFeedSettings.updateAndSave(() -> {
-                    PickupFeedSettings.Direction current = PickupFeedSettings.get().direction;
-                    PickupFeedSettings.get().direction = (current == PickupFeedSettings.Direction.UP)
-                            ? PickupFeedSettings.Direction.DOWN
-                            : PickupFeedSettings.Direction.UP;
-                });
-                return true;
-            }
-        }
-        if (containsBox(click.x(), click.y(), layout.bgInput())) {
-            if (!forward) {
-                openColorPicker(true, layout.bgInput().right() + 8, layout.bgInput().y() - 6);
-                return true;
-            }
-            advancedBgColorFocused = true;
-            advancedBorderColorFocused = false;
-            advancedTextFocused = false;
-            advancedActionFocused = false;
-            advancedBgSelectionAnchor = -1;
-            advancedBgCursor = cursorIndexFromPoint(advancedBgColor, (int) (click.x() - (layout.bgInput().x() + 4)), 0, 9);
-            beginModalSelectionDrag(ModalDragSelectionField.ADVANCED_BG);
-            return true;
-        }
-        if (containsBox(click.x(), click.y(), layout.txInput())) {
-            if (!forward) {
-                openColorPicker(false, layout.txInput().right() + 8, layout.txInput().y() - 6);
-                return true;
-            }
-            advancedBgColorFocused = false;
-            advancedBorderColorFocused = true;
-            advancedTextFocused = false;
-            advancedActionFocused = false;
-            advancedBorderSelectionAnchor = -1;
-            advancedBorderCursor = cursorIndexFromPoint(advancedBorderColor, (int) (click.x() - (layout.txInput().x() + 4)), 0, 9);
-            beginModalSelectionDrag(ModalDragSelectionField.ADVANCED_BORDER);
-            return true;
-        }
-        MacroWorkbenchAdvancedClickSupport.handleApplyCancel(
-                click,
-                layout.apply(),
-                layout.cancel(),
-                clickOps,
-                this::applyAdvancedAndClose,
-                this::closeAdvancedModal);
-        return true;
     }
 
     private void updateDragging(int mouseX, int mouseY) {
@@ -2789,6 +2268,16 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
             return;
         }
 
+        if (isMinimapProxy(element) && MinimapModule.INSTANCE.isEnabled() && MapTracker.currentKey() != null) {
+            // The real minimap, so that size and style can be judged while editing.
+            HudCanvasDataHandler.HudCanvasElement preview = new HudCanvasDataHandler.HudCanvasElement();
+            applyProxyToExternalCanvas(element, preview);
+            preview.padding = getMutableExternalCanvasElement(element).padding;
+            MinimapRenderer.render(context, x1, y1, element.width, element.height, preview, 1.0f);
+            drawSelectedOutline(context, x1, y1, x2, y2, selectedElementIds.contains(element.id));
+            return;
+        }
+
         List<String> lines;
         if (isSecondaryChatProxy(element)) {
             lines = buildExternalProxyPreviewLines(element, "Secondary Chat");
@@ -2798,6 +2287,8 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
             lines = buildExternalProxyPreviewLines(element, "Pick-up Notifier");
         } else if (isNbtInspectorProxy(element)) {
             lines = buildExternalProxyPreviewLines(element, "NBT Inspector");
+        } else if (isMinimapProxy(element)) {
+            lines = buildExternalProxyPreviewLines(element, "Minimap");
         } else if (element.type == MacroHudDataHandler.ElementType.MACRO_KEYBINDS) {
             lines = buildMacroKeybindPreviewLines(element);
         } else {
@@ -3612,7 +3103,8 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
                     ? "Secondary Chat"
                     : (isMacroKeybindProxy(selected)
                        ? "Macro Keybinds"
-                       : (isPickupNotifierProxy(selected) ? "Pick-up Notifier" : "NBT Inspector"));
+                       : (isPickupNotifierProxy(selected) ? "Pick-up Notifier"
+                       : (isMinimapProxy(selected) ? "Minimap" : "NBT Inspector")));
             quickField.setValue(proxyName + " (edit style/pos/size)" + (externalState == ExternalProxyRenderState.MODULE_DISABLED ? " [DISABLED]" : ""));
             macroField.setEditable(false);
             macroField.setValue("");
@@ -3646,7 +3138,8 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
     }
 
     private void applyQuickEdit() {
-        if (selected == null || quickField == null || macroField == null || actionField == null) {
+        // The panel edits the element directly; the quick fields would overwrite that with their old text.
+        if (inspector != null || selected == null || quickField == null || macroField == null || actionField == null) {
             return;
         }
         if (isExternalCanvasProxy(selected) || isVanillaHudProxy(selected)) {
@@ -3874,7 +3367,7 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
         this.selectedElementIds.clear();
         this.dragging = false;
         this.resizing = false;
-        closeAdvancedModal();
+        closeInspector();
         syncCanvasFields();
         syncPresetControls();
     }
@@ -3912,822 +3405,6 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
         CENTER_LINES_ENABLED_PREF = centerLinesEnabled;
     }
 
-    private void openAdvancedModal() {
-        if (selected == null || isVanillaHudProxy(selected)) {
-            return;
-        }
-
-        applyQuickEdit();
-        this.advancedOpen = true;
-        this.advancedTextFocused = true;
-        this.advancedTextScrollLine = 0;
-        this.advancedTextManualScroll = false;
-        this.advancedActionFocused = false;
-        this.advancedBgColorFocused = false;
-        this.advancedBorderColorFocused = false;
-        this.advancedVisibilityScreenTypeFocused = false;
-        this.advancedText = selected.type == MacroHudDataHandler.ElementType.BUTTON
-                ? StringUtils.preserve(selected.buttonAction)
-                : (selected.type == MacroHudDataHandler.ElementType.TEXT ? StringUtils.preserve(selected.text) : StringUtils.preserve(selected.label));
-        this.advancedAction = selected.type == MacroHudDataHandler.ElementType.BUTTON ? StringUtils.preserve(selected.label) : StringUtils.preserve(selected.sourceToken);
-        this.advancedVisibilityScreenType = StringUtils.preserve(selected.visibilityScreenType);
-        this.advancedBgColor = ColorUtils.formatColor(selected.backgroundColor);
-        this.advancedBorderColor = ColorUtils.formatColor(selected.borderColor);
-        this.advancedCursor = this.advancedText.length();
-        this.advancedActionCursor = this.advancedAction.length();
-        this.advancedVisibilityScreenTypeCursor = this.advancedVisibilityScreenType.length();
-        this.advancedActionSuggestionIndex = -1;
-        this.advancedActionSuggestionScroll = 0;
-        this.activeDragSelectionField = ModalDragSelectionField.NONE;
-        this.advancedSelectionAnchor = -1;
-        this.advancedActionSelectionAnchor = -1;
-        this.advancedBgSelectionAnchor = -1;
-        this.advancedBorderSelectionAnchor = -1;
-        this.advancedVisibilityScreenTypeSelectionAnchor = -1;
-        this.advancedBgCursor = this.advancedBgColor.length();
-        this.advancedBorderCursor = this.advancedBorderColor.length();
-        this.advancedActionSuggestionIndex = -1;
-        if (isSecondaryChatProxy(selected)) {
-            SecondaryChatSettings.Data settings = SecondaryChatSettings.get();
-            this.advancedText = String.join("\n", settings.regexList == null ? List.of() : settings.regexList);
-            this.advancedAction = settings.outgoingRegex == null ? "" : settings.outgoingRegex;
-            this.advancedBgColor = ColorUtils.formatColor(selected.backgroundColor);
-            this.advancedBorderColor = ColorUtils.formatColor(selected.textColor);
-            this.advancedBgCursor = this.advancedBgColor.length();
-            this.advancedBorderCursor = this.advancedBorderColor.length();
-            this.advancedSecondaryShowWhileGuiOpen = settings.showWhileGuiOpen;
-            this.advancedSecondaryFadeEnabled = settings.fadeEnabled;
-            this.advancedSecondaryResetTransparencyOnHover = settings.resetTransparencyWhenHovered;
-            this.advancedSecondaryNoTransparencyWhenChatOpen = settings.noTransparencyWhenChatOpen;
-            this.advancedSecondaryFadeDurationMs = settings.fadeDurationMs;
-            this.advancedSecondaryMinAlpha = settings.minAlpha;
-            this.advancedSecondaryMaxLines = settings.maxLines;
-            this.advancedSecondaryScale = Math.max(0.1, selected.fontScale);
-            this.advancedSecondaryLineHeight = Math.max(1, selected.lineHeight);
-            this.advancedSecondaryInterceptMode = settings.interceptMode;
-        } else if (isNbtInspectorProxy(selected) || isMacroKeybindProxy(selected) || isPickupNotifierProxy(selected)) {
-            this.advancedText = "";
-            this.advancedAction = "";
-            this.advancedBgColor = ColorUtils.formatColor(selected.backgroundColor);
-            this.advancedBorderColor = ColorUtils.formatColor(selected.textColor);
-            this.advancedBgCursor = this.advancedBgColor.length();
-            this.advancedBorderCursor = this.advancedBorderColor.length();
-        } else if (isCustomWidgetType(selected)) {
-            this.advancedText = StringUtils.safe(selected.label);
-            this.advancedAction = switch (selected.type) {
-                case ICON -> StringUtils.safe(selected.iconId);
-                case INVENTORY -> (selected.inventoryDisplayMode == null
-                        ? MacroHudDataHandler.InventoryDisplayMode.HOTBAR
-                        : selected.inventoryDisplayMode).name();
-                default -> StringUtils.safe(selected.sourceToken);
-            };
-            this.advancedCursor = this.advancedText.length();
-            this.advancedActionCursor = this.advancedAction.length();
-            if (selected.type == MacroHudDataHandler.ElementType.BAR) {
-                this.advancedBgColor = String.format(Locale.ROOT, "%.2f,%.2f", selected.minValue, selected.maxValue);
-                this.advancedBorderColor = Integer.toString(selected.segments);
-                this.advancedBgCursor = this.advancedBgColor.length();
-                this.advancedBorderCursor = this.advancedBorderColor.length();
-            } else if (selected.type == MacroHudDataHandler.ElementType.VALUE) {
-                this.advancedBgColor = selected.prefix == null ? "" : selected.prefix;
-                this.advancedBorderColor = selected.suffix == null ? "" : selected.suffix;
-                this.advancedBgCursor = this.advancedBgColor.length();
-                this.advancedBorderCursor = this.advancedBorderColor.length();
-            } else if (selected.type == MacroHudDataHandler.ElementType.STATE_BADGE) {
-                this.advancedBgColor = selected.stateTrueValues == null ? "" : selected.stateTrueValues;
-                this.advancedBorderColor = selected.stateFalseValues == null ? "" : selected.stateFalseValues;
-                this.advancedBgCursor = this.advancedBgColor.length();
-                this.advancedBorderCursor = this.advancedBorderColor.length();
-            }
-        }
-        normalizeAdvancedModalInputState();
-        ensureVisibleBackground(selected);
-    }
-
-    private void renderAdvancedModal(GuiGraphicsExtractor context, int mouseX, int mouseY) {
-        int boxX = modalX();
-        int boxY = modalY();
-        StandardAdvancedLayout layout = standardAdvancedLayout(boxX, boxY);
-        UiRect textArea = layout.textArea();
-        UiRect actionField = layout.actionField();
-
-        int modalW = modalWidth();
-        int modalH = modalHeight();
-        context.fill(0, 0, this.width, this.height, 0x88000000);
-        GuiSystem.drawPanel(context, boxX, boxY, modalW, modalH);
-
-        if (isSecondaryChatProxy(selected)) {
-            renderSecondaryChatAdvancedModal(context, mouseX, mouseY, boxX, boxY);
-            return;
-        }
-        if (isNbtInspectorProxy(selected) || isMacroKeybindProxy(selected) || isPickupNotifierProxy(selected)) {
-            renderNbtInspectorAdvancedModal(context, mouseX, mouseY, boxX, boxY);
-            return;
-        }
-        if (isCustomWidgetType(selected)) {
-            renderCustomWidgetAdvancedModal(context, mouseX, mouseY, boxX, boxY);
-            return;
-        }
-
-        context.text(this.font, "Edit", boxX + 12, boxY + 12, 0xFFFFFFFF);
-
-        context.fill(textArea.x(), textArea.y(), textArea.right(), textArea.bottom(), advancedTextFocused ? 0xFF0F0F0F : 0xFF141414);
-        context.fill(textArea.x(), textArea.y(), textArea.right(), textArea.y() + 1, 0x60FFFFFF);
-
-        List<String> lines = splitLinesRaw(advancedText);
-        int maxVisible = Math.max(1, (textArea.height() - 8) / 9);
-        int maxScroll = Math.max(0, lines.size() - maxVisible);
-        advancedTextScrollLine = Math.clamp(advancedTextScrollLine, 0, maxScroll);
-        if (advancedTextFocused && !advancedTextManualScroll) {
-            int cursorLine = cursorLineIndex(advancedText, advancedCursor);
-            if (cursorLine < advancedTextScrollLine) {
-                advancedTextScrollLine = cursorLine;
-            } else if (cursorLine >= advancedTextScrollLine + maxVisible) {
-                advancedTextScrollLine = cursorLine - maxVisible + 1;
-            }
-        }
-
-        drawMultilineSelectionWithScroll(
-                context,
-                textArea.x() + 4,
-                textArea.y() + 4,
-                textArea.bottom() - 12,
-                advancedText,
-                advancedSelectionAnchor,
-                advancedCursor,
-                9,
-                advancedTextScrollLine
-        );
-
-        int y = textArea.y() + 4;
-        for (int i = advancedTextScrollLine; i < lines.size(); i++) {
-            if (y > textArea.bottom() - 12) {
-                break;
-            }
-            String line = lines.get(i);
-            if (shouldHighlightButtonScript()) {
-                drawButtonScriptHighlightedLine(context, line, textArea.x() + 4, y);
-            } else {
-                context.text(this.font, line, textArea.x() + 4, y, 0xFFEAEAEA);
-            }
-            y += 9;
-        }
-
-        if (advancedTextFocused && (System.currentTimeMillis() / 500L) % 2L == 0L) {
-            int[] cursor = cursorPixelWithScroll(textArea.x() + 4, textArea.y() + 4, advancedText, advancedCursor, advancedTextScrollLine);
-            if (cursor[1] >= textArea.y() + 4 && cursor[1] <= textArea.bottom() - 12) {
-                context.fill(cursor[0], cursor[1], cursor[0] + 1, cursor[1] + 9, 0xFFFFFFFF);
-            }
-        }
-
-        if (selected != null && selected.type == MacroHudDataHandler.ElementType.BUTTON) {
-            context.text(this.font, "Command / Script (multi-line)", textArea.x(), textArea.y() - 10, 0xFFB8B8B8);
-            context.text(this.font, "Label (single-line)", actionField.x(), actionField.y() - 10, 0xFFB8B8B8);
-        } else {
-            context.text(this.font, "Button Action (cmd:/ msg:/ copy:/ etc)", actionField.x(), actionField.y() - 10, 0xFFB8B8B8);
-        }
-        int actionBg = advancedActionFocused ? 0xFF0F0F0F : 0xFF161616;
-        context.fill(actionField.x(), actionField.y(), actionField.right(), actionField.bottom(), actionBg);
-        context.fill(actionField.x(), actionField.y(), actionField.right(), actionField.y() + 1, 0x60FFFFFF);
-        drawSingleLineSelection(context, actionField.x() + 4, actionField.y() + 5, advancedAction, advancedActionSelectionAnchor, advancedActionCursor);
-        context.text(this.font, advancedAction, actionField.x() + 4, actionField.y() + 5, 0xFFEAEAEA);
-        if (advancedActionFocused && (System.currentTimeMillis() / 500L) % 2L == 0L) {
-            int ax = actionField.x() + 4 + this.font.width(advancedAction.substring(0, Math.clamp(advancedActionCursor, 0, advancedAction.length())));
-            context.fill(ax, actionField.y() + 4, ax + 1, actionField.y() + 13, 0xFFFFFFFF);
-        }
-        drawModalButton(context, layout.bgToggle().x(), layout.bgToggle().y(), layout.bgToggle().width(), layout.bgToggle().height(), backgroundLabel(selected), layout.bgToggle().contains(mouseX, mouseY));
-        drawModalButton(context, layout.bgOpaque().x(), layout.bgOpaque().y(), layout.bgOpaque().width(), layout.bgOpaque().height(),
-                "Opaque: " + (selected != null && selected.backgroundOpaque ? "ON" : "OFF"), layout.bgOpaque().contains(mouseX, mouseY));
-        drawModalButton(context, layout.borderToggle().x(), layout.borderToggle().y(), layout.borderToggle().width(), layout.borderToggle().height(), borderModeLabel(selected), layout.borderToggle().contains(mouseX, mouseY));
-        drawModalButton(context, layout.hAlign().x(), layout.hAlign().y(), layout.hAlign().width(), layout.hAlign().height(), "H: " + (selected != null ? selected.horizontalAlign.name() : "-"), layout.hAlign().contains(mouseX, mouseY));
-        drawModalButton(context, layout.vAlign().x(), layout.vAlign().y(), layout.vAlign().width(), layout.vAlign().height(), "V: " + (selected != null ? selected.verticalAlign.name() : "-"), layout.vAlign().contains(mouseX, mouseY));
-        drawModalButton(context, layout.anchor().x(), layout.anchor().y(), layout.anchor().width(), layout.anchor().height(), "Anchor: " + (selected != null ? MacroWorkbenchCanvasUtils.shortAnchor(selected.anchor) : "-"), layout.anchor().contains(mouseX, mouseY));
-
-        drawModalButton(context, layout.lineMinus().x(), layout.lineMinus().y(), layout.lineMinus().width(), layout.lineMinus().height(), "LH-", layout.lineMinus().contains(mouseX, mouseY));
-        drawModalButton(context, layout.linePlus().x(), layout.linePlus().y(), layout.linePlus().width(), layout.linePlus().height(), "LH+", layout.linePlus().contains(mouseX, mouseY));
-        drawModalButton(context, layout.fontMinus().x(), layout.fontMinus().y(), layout.fontMinus().width(), layout.fontMinus().height(), "FS-", layout.fontMinus().contains(mouseX, mouseY));
-        drawModalButton(context, layout.fontPlus().x(), layout.fontPlus().y(), layout.fontPlus().width(), layout.fontPlus().height(), "FS+", layout.fontPlus().contains(mouseX, mouseY));
-        drawModalButton(context, layout.visibility().x(), layout.visibility().y(), layout.visibility().width(), layout.visibility().height(), "Visibility: " + (selected != null ? MacroWorkbenchCanvasUtils.shortVisibility(selected.visibilityMode) : "-"), layout.visibility().contains(mouseX, mouseY));
-        if (selected != null && selected.type == MacroHudDataHandler.ElementType.BUTTON) {
-            drawModalButton(context, layout.execution().x(), layout.execution().y(), layout.execution().width(), layout.execution().height(),
-                    "Exec: " + MacroWorkbenchCanvasUtils.shortExecutionMode(selected.buttonExecutionMode),
-                    layout.execution().contains(mouseX, mouseY));
-            drawModalButton(context, layout.asyncToggle().x(), layout.asyncToggle().y(), layout.asyncToggle().width(), layout.asyncToggle().height(),
-                    "Async: " + (selected.runScriptsAsync ? "ON" : "OFF"),
-                    layout.asyncToggle().contains(mouseX, mouseY));
-        }
-        drawModalButton(context, layout.bgMinus().x(), layout.bgMinus().y(), layout.bgMinus().width(), layout.bgMinus().height(), "BG-", layout.bgMinus().contains(mouseX, mouseY));
-        drawModalButton(context, layout.bgPlus().x(), layout.bgPlus().y(), layout.bgPlus().width(), layout.bgPlus().height(), "BG+", layout.bgPlus().contains(mouseX, mouseY));
-        drawModalButton(context, layout.alphaMinus().x(), layout.alphaMinus().y(), layout.alphaMinus().width(), layout.alphaMinus().height(), "Opacity-", layout.alphaMinus().contains(mouseX, mouseY));
-        drawModalButton(context, layout.alphaPlus().x(), layout.alphaPlus().y(), layout.alphaPlus().width(), layout.alphaPlus().height(), "Opacity+", layout.alphaPlus().contains(mouseX, mouseY));
-        drawModalButton(context, layout.borderMinus().x(), layout.borderMinus().y(), layout.borderMinus().width(), layout.borderMinus().height(), "BR-", layout.borderMinus().contains(mouseX, mouseY));
-        drawModalButton(context, layout.borderPlus().x(), layout.borderPlus().y(), layout.borderPlus().width(), layout.borderPlus().height(), "BR+", layout.borderPlus().contains(mouseX, mouseY));
-        drawModalButton(context, layout.zMinus().x(), layout.zMinus().y(), layout.zMinus().width(), layout.zMinus().height(), "Z-", layout.zMinus().contains(mouseX, mouseY));
-        drawModalButton(context, layout.zPlus().x(), layout.zPlus().y(), layout.zPlus().width(), layout.zPlus().height(), "Z+", layout.zPlus().contains(mouseX, mouseY));
-        int bgPct = selected == null ? 0 : Math.round((Math.clamp(selected.backgroundAlpha, 0, 255) / 255.0f) * 100.0f);
-        context.text(this.font,
-                "Line: " + (selected != null ? selected.lineHeight : 9) + "   Scale: " + (selected != null ? String.format("%.1f", selected.fontScale) : "1.0") + "   BG: " + bgPct + "%   Z: " + (selected != null ? selected.zIndex : 0),
-                layout.bgHex().x(), layout.bgHex().y() - 10, 0xFFEAEAEA);
-        int labelLeftBound = boxX + 12;
-        context.text(this.font, "BG",
-                Math.max(labelLeftBound, layout.bgHex().x() - this.font.width("BG") - 8),
-                layout.bgHex().y() + 4, 0xFFEAEAEA);
-        context.text(this.font, "BR",
-                Math.max(labelLeftBound, layout.borderHex().x() - this.font.width("BR") - 8),
-                layout.borderHex().y() + 4, 0xFFEAEAEA);
-        context.text(this.font, ThemeDraw.fit(this.font, "Use Opacity +/- for transparency. Right-click BR hex to open picker.", layout.apply().x() - layout.bgHex().x() - 8),
-                layout.bgHex().x(), layout.bgHex().bottom() + 2, Theme.TEXT_DIM, false);
-
-        int bgInputBg = advancedBgColorFocused ? 0xFF0F0F0F : 0xFF161616;
-        context.fill(layout.bgHex().x(), layout.bgHex().y(), layout.bgHex().right(), layout.bgHex().bottom(), bgInputBg);
-        context.fill(layout.bgHex().x(), layout.bgHex().y(), layout.bgHex().right(), layout.bgHex().y() + 1, 0x60FFFFFF);
-        drawSingleLineSelection(context, layout.bgHex().x() + 4, layout.bgHex().y() + 5, advancedBgColor, advancedBgSelectionAnchor, advancedBgCursor);
-        context.text(this.font, advancedBgColor, layout.bgHex().x() + 4, layout.bgHex().y() + 5, 0xFFEAEAEA);
-
-        int borderInputBg = advancedBorderColorFocused ? 0xFF0F0F0F : 0xFF161616;
-        context.fill(layout.borderHex().x(), layout.borderHex().y(), layout.borderHex().right(), layout.borderHex().bottom(), borderInputBg);
-        context.fill(layout.borderHex().x(), layout.borderHex().y(), layout.borderHex().right(), layout.borderHex().y() + 1, 0x60FFFFFF);
-        drawSingleLineSelection(context, layout.borderHex().x() + 4, layout.borderHex().y() + 5, advancedBorderColor, advancedBorderSelectionAnchor, advancedBorderCursor);
-        context.text(this.font, advancedBorderColor, layout.borderHex().x() + 4, layout.borderHex().y() + 5, 0xFFEAEAEA);
-
-        if (selected != null && selected.visibilityMode == MacroHudDataHandler.VisibilityMode.SCREEN) {
-            int visTypeX = layout.visibilityType().x();
-            int visTypeY = layout.visibilityType().y();
-            int visTypeW = layout.visibilityType().width();
-            context.text(this.font, "Visibility Screen Type", visTypeX, visTypeY - 10, 0xFFB8B8B8);
-            int visTypeBg = advancedVisibilityScreenTypeFocused ? 0xFF0F0F0F : 0xFF161616;
-            context.fill(visTypeX, visTypeY, visTypeX + visTypeW, visTypeY + 18, visTypeBg);
-            context.fill(visTypeX, visTypeY, visTypeX + visTypeW, visTypeY + 1, 0x60FFFFFF);
-            drawSingleLineSelection(context, visTypeX + 4, visTypeY + 5, advancedVisibilityScreenType,
-                    advancedVisibilityScreenTypeSelectionAnchor, advancedVisibilityScreenTypeCursor);
-            context.text(this.font, advancedVisibilityScreenType, visTypeX + 4, visTypeY + 5, 0xFFEAEAEA);
-            if (advancedVisibilityScreenTypeFocused && (System.currentTimeMillis() / 500L) % 2L == 0L) {
-                int cx = visTypeX + 4 + this.font.width(advancedVisibilityScreenType.substring(0,
-                        Math.clamp(advancedVisibilityScreenTypeCursor, 0, advancedVisibilityScreenType.length())));
-                context.fill(cx, visTypeY + 4, cx + 1, visTypeY + 13, 0xFFFFFFFF);
-            }
-        }
-
-        if (advancedBgColorFocused && (System.currentTimeMillis() / 500L) % 2L == 0L) {
-            int cx = layout.bgHex().x() + 4 + this.font.width(advancedBgColor.substring(0, Math.clamp(advancedBgCursor, 0, advancedBgColor.length())));
-            context.fill(cx, layout.bgHex().y() + 4, cx + 1, layout.bgHex().y() + 13, 0xFFFFFFFF);
-        }
-        if (advancedBorderColorFocused && (System.currentTimeMillis() / 500L) % 2L == 0L) {
-            int cx = layout.borderHex().x() + 4 + this.font.width(advancedBorderColor.substring(0, Math.clamp(advancedBorderCursor, 0, advancedBorderColor.length())));
-            context.fill(cx, layout.borderHex().y() + 4, cx + 1, layout.borderHex().y() + 13, 0xFFFFFFFF);
-        }
-
-        drawModalButton(context, layout.apply().x(), layout.apply().y(), layout.apply().width(), layout.apply().height(), "Apply", layout.apply().contains(mouseX, mouseY));
-        drawModalButton(context, layout.cancel().x(), layout.cancel().y(), layout.cancel().width(), layout.cancel().height(), "Cancel", layout.cancel().contains(mouseX, mouseY));
-    }
-
-    private StandardAdvancedLayout standardAdvancedLayout(int boxX, int boxY) {
-        return MacroWorkbenchAdvancedLayouts.standard(boxX, boxY, modalWidth(), modalHeight());
-    }
-
-    private int[] cursorPixelWithScroll(int baseX, int baseY, String text, int cursorIndex, int scrollLine) {
-        return GuiTextEditingUtils.cursorPixelWithScroll(this.font, baseX, baseY, text, cursorIndex, scrollLine);
-    }
-
-    private static int cursorLineIndex(String text, int cursorIndex) {
-        return GuiTextEditingUtils.cursorLineIndex(text, cursorIndex);
-    }
-
-    private void renderSecondaryChatAdvancedModal(GuiGraphicsExtractor context, int mouseX, int mouseY, int boxX, int boxY) {
-        SecondaryAdvancedLayout layout = secondaryAdvancedLayout(boxX, boxY);
-        MacroWorkbenchProxyAdvancedModalRenderer.renderSecondary(
-                context,
-                this.font,
-                selected,
-                layout,
-                boxX,
-                boxY,
-                mouseX,
-                mouseY,
-                advancedSecondaryShowWhileGuiOpen,
-                advancedSecondaryFadeEnabled,
-                advancedSecondaryResetTransparencyOnHover,
-                advancedSecondaryNoTransparencyWhenChatOpen,
-                advancedSecondaryInterceptMode,
-                advancedSecondaryScale,
-                advancedSecondaryLineHeight,
-                advancedText,
-                advancedTextFocused,
-                advancedSelectionAnchor,
-                advancedCursor,
-                advancedAction,
-                advancedActionFocused,
-                advancedActionSelectionAnchor,
-                advancedActionCursor,
-                advancedSecondaryFadeDurationMs,
-                advancedSecondaryMinAlpha,
-                advancedSecondaryMaxLines,
-                advancedBgColor,
-                advancedBgColorFocused,
-                advancedBgSelectionAnchor,
-                advancedBgCursor,
-                advancedBorderColor,
-                advancedBorderColorFocused,
-                advancedBorderSelectionAnchor,
-                advancedBorderCursor
-        );
-    }
-
-    private void renderNbtInspectorAdvancedModal(GuiGraphicsExtractor context, int mouseX, int mouseY, int boxX, int boxY) {
-        String title = isMacroKeybindProxy(selected)
-                ? "Macro Keybinds Settings"
-                : (isPickupNotifierProxy(selected) ? "Pick-up Notifier Settings" : "NBT Inspector Settings");
-        ProxyAdvancedLayout layout = proxyAdvancedLayout(boxX, boxY, isPickupNotifierProxy(selected));
-        MacroWorkbenchProxyAdvancedModalRenderer.renderProxy(
-                context,
-                this.font,
-                selected,
-                layout,
-                boxX,
-                boxY,
-                mouseX,
-                mouseY,
-                title,
-                backgroundLabel(selected),
-                borderModeLabel(selected),
-                advancedBgColor,
-                advancedBgColorFocused,
-                advancedBgSelectionAnchor,
-                advancedBgCursor,
-                advancedBorderColor,
-                advancedBorderColorFocused,
-                advancedBorderSelectionAnchor,
-                advancedBorderCursor,
-                isPickupNotifierProxy(selected)
-        );
-    }
-
-    private ProxyAdvancedLayout proxyAdvancedLayout(int boxX, int boxY, boolean pickup) {
-        return MacroWorkbenchAdvancedLayouts.proxy(boxX, boxY, modalWidth(), modalHeight(), pickup);
-    }
-
-    private SecondaryAdvancedLayout secondaryAdvancedLayout(int boxX, int boxY) {
-        return MacroWorkbenchAdvancedLayouts.secondary(boxX, boxY, modalWidth(), modalHeight());
-    }
-
-    private CustomWidgetAdvancedLayout customWidgetAdvancedLayout(int boxX, int boxY) {
-        return MacroWorkbenchAdvancedLayouts.custom(boxX, boxY, modalWidth(), modalHeight());
-    }
-
-    private static UiRect slot(List<UiRect> row, int index) {
-        if (row == null || index < 0 || index >= row.size()) {
-            return new UiRect(0, 0, 0, 0);
-        }
-        return row.get(index);
-    }
-
-    private void renderCustomWidgetAdvancedModal(GuiGraphicsExtractor context, int mouseX, int mouseY, int boxX, int boxY) {
-        if (selected == null) {
-            return;
-        }
-        CustomWidgetAdvancedLayout layout = customWidgetAdvancedLayout(boxX, boxY);
-        List<String> suggestions = advancedActionSuggestions();
-        int rowH = 10;
-        int maxVisible = Math.clamp(Math.max(1, layout.suggestionArea().height() / rowH), 1, Math.max(1, suggestions.size()));
-        int maxScroll = Math.max(0, suggestions.size() - maxVisible);
-        advancedActionSuggestionScroll = Math.clamp(advancedActionSuggestionScroll, 0, maxScroll);
-        MacroWorkbenchCustomWidgetAdvancedModalRenderer.extractRenderState(
-                context,
-                this.font,
-                selected,
-                layout,
-                mouseX,
-                mouseY,
-                boxX,
-                boxY,
-                advancedText,
-                advancedTextFocused,
-                advancedSelectionAnchor,
-                advancedCursor,
-                advancedAction,
-                advancedActionFocused,
-                advancedActionSelectionAnchor,
-                advancedActionCursor,
-                suggestions,
-                advancedActionSuggestionScroll,
-                advancedActionSuggestionIndex,
-                advancedBgColor,
-                advancedBgSelectionAnchor,
-                advancedBgCursor,
-                advancedBgColorFocused,
-                advancedBorderColor,
-                advancedBorderSelectionAnchor,
-                advancedBorderCursor,
-                advancedBorderColorFocused,
-                backgroundLabel(selected),
-                borderModeLabel(selected)
-        );
-    }
-
-    private boolean onCustomWidgetAdvancedClick(MouseButtonEvent click, int boxX, int boxY) {
-        if (click.button() != InputConstants.MOUSE_BUTTON_LEFT && click.button() != InputConstants.MOUSE_BUTTON_RIGHT) {
-            return true;
-        }
-        boolean forward = click.button() != InputConstants.MOUSE_BUTTON_RIGHT;
-        if (selected == null) {
-            return true;
-        }
-        CustomWidgetAdvancedLayout layout = customWidgetAdvancedLayout(boxX, boxY);
-        UiRect labelInput = layout.labelInput();
-        UiRect sourceInput = layout.sourceInput();
-        UiRect suggestionsArea = layout.suggestionArea();
-        List<UiRect> baseRow = layout.baseRow();
-        List<UiRect> generalRow1 = layout.generalRow1();
-        List<UiRect> generalRow2 = layout.generalRow2();
-
-        List<String> suggestions = advancedActionSuggestions();
-        if (handleAdvancedSuggestionClick(click, suggestionsArea, suggestions)) {
-            return true;
-        }
-
-        if (containsBox(click.x(), click.y(), layout.apply())) {
-            applyAdvancedAndClose();
-            return true;
-        }
-        if (containsBox(click.x(), click.y(), layout.cancel())) {
-            closeAdvancedModal();
-            return true;
-        }
-
-        if (handleCustomWidgetGeneralRowClick(click, generalRow1, generalRow2, forward)) {
-            return true;
-        }
-
-        if (handleCustomWidgetBaseRowClick(click, baseRow, forward)) {
-            return true;
-        }
-
-        if (handleCustomWidgetTypeClick(click, layout, forward)) {
-            return true;
-        }
-
-        if (handleCustomWidgetTypeInputFocus(click, layout)) {
-            return true;
-        }
-
-        if (focusAdvancedLabelInput(click, labelInput)) {
-            return true;
-        }
-
-        if (focusAdvancedSourceInput(click, sourceInput)) {
-            return true;
-        }
-
-        return true;
-    }
-
-    private boolean handleAdvancedSuggestionClick(MouseButtonEvent click, UiRect suggestionsArea, List<String> suggestions) {
-        return MacroWorkbenchCustomWidgetAdvancedClickHandler.handleSuggestionClick(click, suggestionsArea, suggestions, customWidgetAdvancedClickOpsBridge);
-    }
-
-    private boolean handleCustomWidgetGeneralRowClick(MouseButtonEvent click, List<UiRect> generalRow1, List<UiRect> generalRow2, boolean forward) {
-        return MacroWorkbenchCustomWidgetAdvancedClickHandler.handleGeneralRowClick(
-                click,
-                generalRow1,
-                generalRow2,
-                forward,
-                selected,
-                MacroPlaceholderCatalog.BAR_VALUE_SOURCE_PRESETS,
-                MacroPlaceholderCatalog.LIST_SOURCE_PRESETS,
-                MacroPlaceholderCatalog.STATE_SOURCE_PRESETS,
-                customWidgetAdvancedClickOpsBridge
-        );
-    }
-
-    private boolean handleCustomWidgetBaseRowClick(MouseButtonEvent click, List<UiRect> baseRow, boolean forward) {
-        return MacroWorkbenchCustomWidgetAdvancedClickHandler.handleBaseRowClick(
-                click,
-                baseRow,
-                forward,
-                selected,
-                customWidgetAdvancedClickOpsBridge
-        );
-    }
-
-    private MacroWorkbenchAdvancedClickSupport.Ops advancedClickSupportOps() {
-        return new MacroWorkbenchAdvancedClickSupport.Ops() {
-            @Override
-            public boolean contains(MouseButtonEvent click, UiRect rect) {
-                return containsBox(click.x(), click.y(), rect);
-            }
-
-            @Override
-            public int stepInt(int base) {
-                return MacroWorkbenchScreen.this.stepInt(base);
-            }
-
-            @Override
-            public int cycleStyleColor(int current, boolean forward) {
-                return MacroWorkbenchScreen.cycleStyleColor(current, forward);
-            }
-
-            @Override
-            public void adjustBackgroundAlpha(MacroHudDataHandler.HudElement element, int delta) {
-                MacroWorkbenchScreen.adjustBackgroundAlpha(element, delta);
-            }
-        };
-    }
-
-    boolean cwContains(MouseButtonEvent click, UiRect rect) {
-        return containsBox(click.x(), click.y(), rect);
-    }
-
-    boolean cwContains(double x, double y, int boxX, int boxY, int boxW, int boxH) {
-        return containsBox(x, y, boxX, boxY, boxW, boxH);
-    }
-
-    int cwStepInt(int base) {
-        return this.stepInt(base);
-    }
-
-    double cwStepDouble(double base) {
-        return this.stepDouble(base);
-    }
-
-    int cwCycleStyleColor(int current, boolean forward) {
-        return cycleStyleColor(current, forward);
-    }
-
-    void cwAdjustBackgroundAlpha(MacroHudDataHandler.HudElement element, int delta) {
-        adjustBackgroundAlpha(element, delta);
-    }
-
-    void cwAdjustZIndex(MacroHudDataHandler.HudElement element, int delta) {
-        element.zIndex = Math.clamp(element.zIndex + delta, -9999, 9999);
-    }
-
-    String cwCyclePreset(String current, String[] presets, boolean forward) {
-        return cyclePreset(current, presets, forward);
-    }
-
-    String[] cwIconIdSuggestionsForKind(String kind) {
-        return iconIdSuggestionsForKind(kind);
-    }
-
-    MacroHudDataHandler.HorizontalAlign cwCycleHorizontalAlign(MacroHudDataHandler.HorizontalAlign current, boolean forward) {
-        return cycleHorizontalAlign(current, forward);
-    }
-
-    MacroHudDataHandler.VerticalAlign cwCycleVerticalAlign(MacroHudDataHandler.VerticalAlign current, boolean forward) {
-        return cycleVerticalAlign(current, forward);
-    }
-
-    MacroHudDataHandler.Anchor cwCycleAnchor(MacroHudDataHandler.Anchor current, boolean forward) {
-        return cycleAnchor(current, forward);
-    }
-
-    void cwCycleBorderSetting(MacroHudDataHandler.HudElement element, boolean forward) {
-        cycleBorderSetting(element, forward);
-    }
-
-    void cwEnsureVisibleBackground(MacroHudDataHandler.HudElement element) {
-        ensureVisibleBackground(element);
-    }
-
-    int cwResolveElementX(MacroHudDataHandler.HudElement element) {
-        return resolveElementX(element);
-    }
-
-    int cwResolveElementY(MacroHudDataHandler.HudElement element) {
-        return resolveElementY(element);
-    }
-
-    void cwSetElementScreenPosition(MacroHudDataHandler.HudElement element, int screenX, int screenY) {
-        setElementScreenPosition(element, screenX, screenY);
-    }
-
-    void cwClampElementToCanvas(MacroHudDataHandler.HudElement element) {
-        clampElementToCanvas(element);
-    }
-
-    String cwGetAdvancedAction() {
-        return advancedAction;
-    }
-
-    void cwSetAdvancedAction(String value) {
-        advancedAction = value;
-    }
-
-    void cwSetAdvancedActionCursor(int value) {
-        advancedActionCursor = value;
-    }
-
-    int cwGetAdvancedActionSuggestionScroll() {
-        return advancedActionSuggestionScroll;
-    }
-
-    void cwSetAdvancedActionSuggestionScroll(int value) {
-        advancedActionSuggestionScroll = value;
-    }
-
-    void cwSetAdvancedActionSuggestionIndex(int value) {
-        advancedActionSuggestionIndex = value;
-    }
-
-    void cwOpenColorPicker(java.util.function.IntConsumer onPick, String title, int x, int y) {
-        openColorPicker(onPick, title, x, y);
-    }
-
-    private boolean focusAdvancedLabelInput(MouseButtonEvent click, UiRect labelInput) {
-        if (!containsBox(click.x(), click.y(), labelInput)) {
-            advancedTextFocused = false;
-            return false;
-        }
-        advancedTextFocused = true;
-        advancedActionFocused = false;
-        advancedBgColorFocused = false;
-        advancedBorderColorFocused = false;
-        advancedSelectionAnchor = -1;
-        advancedCursor = cursorIndexFromPoint(advancedText, (int) (click.x() - (labelInput.x() + 4)), 0, 9);
-        beginModalSelectionDrag(ModalDragSelectionField.ADVANCED_TEXT);
-        return true;
-    }
-
-    private boolean focusAdvancedSourceInput(MouseButtonEvent click, UiRect sourceInput) {
-        if (!containsBox(click.x(), click.y(), sourceInput)) {
-            advancedActionFocused = false;
-            return false;
-        }
-        advancedActionFocused = true;
-        advancedTextFocused = false;
-        advancedBgColorFocused = false;
-        advancedBorderColorFocused = false;
-        advancedActionSelectionAnchor = -1;
-        advancedActionCursor = cursorIndexFromPoint(advancedAction, (int) (click.x() - (sourceInput.x() + 4)), 0, 9);
-        beginModalSelectionDrag(ModalDragSelectionField.ADVANCED_ACTION);
-        return true;
-    }
-
-    private boolean handleCustomWidgetTypeClick(MouseButtonEvent click, CustomWidgetAdvancedLayout layout, boolean forward) {
-        if (selected == null) {
-            return false;
-        }
-        return MacroWorkbenchCustomWidgetTypeClickHandler.handleTypeClick(
-                click,
-                layout,
-                forward,
-                selected,
-                MacroPlaceholderCatalog.ICON_KIND_PRESETS,
-                MacroPlaceholderCatalog.LIST_SOURCE_PRESETS,
-                MacroPlaceholderCatalog.STATE_SOURCE_PRESETS,
-                MacroPlaceholderCatalog.SHAPE_TYPE_PRESETS,
-                new MacroWorkbenchCustomWidgetTypeClickHandler.Ops() {
-                    @Override
-                    public boolean contains(MouseButtonEvent valueClick, UiRect rect) {
-                        return containsBox(valueClick.x(), valueClick.y(), rect);
-                    }
-
-                    @Override
-                    public int stepInt(int base) {
-                        return MacroWorkbenchScreen.this.stepInt(base);
-                    }
-
-                    @Override
-                    public double stepDouble(double base) {
-                        return MacroWorkbenchScreen.this.stepDouble(base);
-                    }
-
-                    @Override
-                    public String cyclePreset(String current, String[] presets, boolean valueForward) {
-                        return MacroWorkbenchScreen.cyclePreset(current, presets, valueForward);
-                    }
-
-                    @Override
-                    public int cycleStyleColor(int current, boolean valueForward) {
-                        return MacroWorkbenchScreen.cycleStyleColor(current, valueForward);
-                    }
-
-                    @Override
-                    public String[] iconIdSuggestionsForKind(String kind) {
-                        return MacroWorkbenchScreen.iconIdSuggestionsForKind(kind);
-                    }
-
-                    @Override
-                    public String getAdvancedAction() {
-                        return advancedAction;
-                    }
-
-                    @Override
-                    public void setAdvancedAction(String value) {
-                        advancedAction = value;
-                    }
-
-                    @Override
-                    public void setAdvancedActionCursor(int value) {
-                        advancedActionCursor = value;
-                    }
-
-                    @Override
-                    public void setAdvancedActionSuggestionScroll(int value) {
-                        advancedActionSuggestionScroll = value;
-                    }
-
-                    @Override
-                    public void openColorPicker(java.util.function.IntConsumer onPick, String title, int x, int y) {
-                        MacroWorkbenchScreen.this.openColorPicker(onPick, title, x, y);
-                    }
-                }
-        );
-    }
-
-    private boolean handleCustomWidgetTypeInputFocus(MouseButtonEvent click, CustomWidgetAdvancedLayout layout) {
-        if (selected == null) {
-            return false;
-        }
-        if (selected.type == MacroHudDataHandler.ElementType.BAR) {
-            UiRect rangeInput = layout.typeInputLeft();
-            UiRect segInput = layout.typeInputRight();
-            if (focusAdvancedTypeInputField(click, rangeInput, ModalDragSelectionField.ADVANCED_BG, false)) {
-                return true;
-            }
-            return focusAdvancedTypeInputField(click, segInput, ModalDragSelectionField.ADVANCED_BORDER, false);
-        }
-        if (selected.type == MacroHudDataHandler.ElementType.VALUE || selected.type == MacroHudDataHandler.ElementType.STATE_BADGE) {
-            if (focusAdvancedTypeInputField(click, layout.typeInputLeft(), ModalDragSelectionField.ADVANCED_BG, true)) {
-                return true;
-            }
-            return focusAdvancedTypeInputField(click, layout.typeInputRight(), ModalDragSelectionField.ADVANCED_BORDER, true);
-        }
-        return false;
-    }
-
-    private boolean focusAdvancedTypeInputField(MouseButtonEvent click, UiRect input, ModalDragSelectionField field, boolean resetSelectionAnchor) {
-        if (!containsBox(click.x(), click.y(), input)) {
-            return false;
-        }
-        boolean bgField = field == ModalDragSelectionField.ADVANCED_BG;
-        advancedBgColorFocused = bgField;
-        advancedBorderColorFocused = !bgField;
-        advancedTextFocused = false;
-        advancedActionFocused = false;
-        if (bgField) {
-            if (resetSelectionAnchor) {
-                advancedBgSelectionAnchor = -1;
-            }
-            advancedBgCursor = cursorIndexFromPoint(advancedBgColor, (int) (click.x() - (input.x() + 4)), 0, 9);
-        } else {
-            if (resetSelectionAnchor) {
-                advancedBorderSelectionAnchor = -1;
-            }
-            advancedBorderCursor = cursorIndexFromPoint(advancedBorderColor, (int) (click.x() - (input.x() + 4)), 0, 9);
-        }
-        beginModalSelectionDrag(field);
-        return true;
-    }
-
-    private static boolean isCustomWidgetType(MacroHudDataHandler.HudElement element) {
-        if (element == null) {
-            return false;
-        }
-        return element.type == MacroHudDataHandler.ElementType.ICON
-                || element.type == MacroHudDataHandler.ElementType.BAR
-                || element.type == MacroHudDataHandler.ElementType.VALUE
-                || element.type == MacroHudDataHandler.ElementType.LIST
-                || element.type == MacroHudDataHandler.ElementType.INVENTORY
-                || element.type == MacroHudDataHandler.ElementType.SHAPE
-                || element.type == MacroHudDataHandler.ElementType.STATE_BADGE
-                || element.type == MacroHudDataHandler.ElementType.REDSTONE_TIMELINE
-                || element.type == MacroHudDataHandler.ElementType.STATUS;
-    }
-
-    private int stepInt(int base) {
-        return base * (isShiftDown() ? 10 : 1);
-    }
-
-    private boolean isControlPressed() {
-        if (this.minecraft == null) {
-            return false;
-        }
-        var window = this.minecraft.getWindow();
-        return InputConstants.isKeyDown(InputConstants.KEY_LCONTROL)
-                || InputConstants.isKeyDown(InputConstants.KEY_RCONTROL);
-    }
-
-    private double stepDouble(double base) {
-        return base * (isShiftDown() ? 10.0 : 1.0);
-    }
-
-    private List<String> advancedActionSuggestions() {
-        return MacroWorkbenchActionSuggestions.forAction(selected, advancedAction);
-    }
-
-    private static String[] iconIdSuggestionsForKind(String kind) {
-        return MacroWorkbenchActionSuggestions.iconIdSuggestionsForKind(kind);
-    }
-
-    private static MacroHudDataHandler.HorizontalAlign cycleHorizontalAlign(MacroHudDataHandler.HorizontalAlign current, boolean forward) {
-        return MacroWorkbenchUiOps.cycleHorizontalAlign(current, forward);
-    }
-
-    private static MacroHudDataHandler.VerticalAlign cycleVerticalAlign(MacroHudDataHandler.VerticalAlign current, boolean forward) {
-        return MacroWorkbenchUiOps.cycleVerticalAlign(current, forward);
-    }
-
     private static void cycleBorderSetting(MacroHudDataHandler.HudElement element, boolean forward) {
         MacroWorkbenchUiOps.cycleBorderSetting(element, forward);
     }
@@ -4740,137 +3417,8 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
         return MacroWorkbenchUiOps.backgroundLabel(element);
     }
 
-    private static void adjustBackgroundAlpha(MacroHudDataHandler.HudElement element, int delta) {
-        MacroWorkbenchUiOps.adjustBackgroundAlpha(element, delta);
-    }
-
-    private static MacroHudDataHandler.Anchor cycleAnchor(MacroHudDataHandler.Anchor current, boolean forward) {
-        return MacroWorkbenchUiOps.cycleAnchor(current, forward);
-    }
-
     private static String cyclePreset(String current, String[] presets, boolean forward) {
         return MacroWorkbenchUiOps.cyclePreset(current, presets, forward);
-    }
-
-    private static MacroHudDataHandler.InventoryDisplayMode parseInventoryDisplayMode(
-            String raw,
-            MacroHudDataHandler.InventoryDisplayMode fallback
-    ) {
-        String value = StringUtils.safe(raw).trim();
-        if (value.isEmpty()) {
-            return fallback == null ? MacroHudDataHandler.InventoryDisplayMode.HOTBAR : fallback;
-        }
-        try {
-            return MacroHudDataHandler.InventoryDisplayMode.valueOf(value.toUpperCase(Locale.ROOT));
-        } catch (IllegalArgumentException ignored) {
-            return fallback == null ? MacroHudDataHandler.InventoryDisplayMode.HOTBAR : fallback;
-        }
-    }
-
-    private void applyAdvancedAndClose() {
-        if (selected != null) {
-            boolean colorHexFields = !isCustomWidgetType(selected);
-            if (colorHexFields) {
-                applyAdvancedColorFieldsToSelection();
-            }
-            if (isSecondaryChatProxy(selected)) {
-                final boolean showWhileGui = advancedSecondaryShowWhileGuiOpen;
-                final boolean fadeEnabled = advancedSecondaryFadeEnabled;
-                final boolean hoverReset = advancedSecondaryResetTransparencyOnHover;
-                final boolean noTransparencyChatOpen = advancedSecondaryNoTransparencyWhenChatOpen;
-                final int fadeMs = Math.max(1000, advancedSecondaryFadeDurationMs);
-                final int minAlpha = Math.clamp(advancedSecondaryMinAlpha, 0, 255);
-                final int maxLines = Math.max(10, advancedSecondaryMaxLines);
-                final double scale = Math.max(0.1, advancedSecondaryScale);
-                final int lineHeight = Math.max(1, advancedSecondaryLineHeight);
-                final SecondaryChatSettings.InterceptMode interceptMode = advancedSecondaryInterceptMode == null
-                        ? SecondaryChatSettings.InterceptMode.COPY
-                        : advancedSecondaryInterceptMode;
-                final List<String> regexList = splitLinesRaw(advancedText).stream()
-                        .map(String::trim)
-                        .filter(s -> !s.isEmpty())
-                        .toList();
-                final String outgoingRegex = StringUtils.safe(advancedAction);
-                SecondaryChatSettings.updateAndSave(() -> {
-                    SecondaryChatSettings.get().showWhileGuiOpen = showWhileGui;
-                    SecondaryChatSettings.get().fadeEnabled = fadeEnabled;
-                    SecondaryChatSettings.get().resetTransparencyWhenHovered = hoverReset;
-                    SecondaryChatSettings.get().noTransparencyWhenChatOpen = noTransparencyChatOpen;
-                    SecondaryChatSettings.get().fadeDurationMs = fadeMs;
-                    SecondaryChatSettings.get().minAlpha = minAlpha;
-                    SecondaryChatSettings.get().maxLines = maxLines;
-                    SecondaryChatSettings.get().interceptMode = interceptMode;
-                    SecondaryChatSettings.get().regexList = new ArrayList<>(regexList);
-                    SecondaryChatSettings.get().outgoingRegex = outgoingRegex;
-                });
-                selected.fontScale = (float) Math.max(0.1, scale);
-                selected.lineHeight = Math.max(1, lineHeight);
-                HudCanvasDataHandler.save();
-            } else if (isExternalCanvasProxy(selected)) {
-                // External canvas elements only use size/position/style edits.
-            } else if (isCustomWidgetType(selected)) {
-                selected.label = StringUtils.safe(advancedText);
-                if (selected.type == MacroHudDataHandler.ElementType.ICON) {
-                    selected.iconId = StringUtils.safe(advancedAction);
-                    selected.sourceToken = "";
-                } else if (selected.type == MacroHudDataHandler.ElementType.INVENTORY) {
-                    selected.inventoryDisplayMode = parseInventoryDisplayMode(advancedAction, selected.inventoryDisplayMode);
-                    selected.sourceToken = "";
-                } else {
-                    selected.sourceToken = StringUtils.safe(advancedAction);
-                }
-                if (selected.type == MacroHudDataHandler.ElementType.BAR) {
-                    try {
-                        String[] parts = StringUtils.safe(advancedBgColor).split(",");
-                        if (parts.length >= 2) {
-                            selected.minValue = Double.parseDouble(parts[0].trim());
-                            selected.maxValue = Double.parseDouble(parts[1].trim());
-                        }
-                    } catch (Exception ignored) {
-                        // keep previous values when parse fails
-                    }
-                    try {
-                        selected.segments = Math.clamp(Integer.parseInt(StringUtils.safe(advancedBorderColor).trim()), 1, 120);
-                    } catch (Exception ignored) {
-                        // keep previous segment value when parse fails
-                    }
-                } else if (selected.type == MacroHudDataHandler.ElementType.VALUE) {
-                    selected.prefix = advancedBgColor == null ? "" : advancedBgColor;
-                    selected.suffix = advancedBorderColor == null ? "" : advancedBorderColor;
-                } else if (selected.type == MacroHudDataHandler.ElementType.STATE_BADGE) {
-                    selected.stateTrueValues = StringUtils.safe(advancedBgColor);
-                    selected.stateFalseValues = StringUtils.safe(advancedBorderColor);
-                }
-            } else if (selected.type == MacroHudDataHandler.ElementType.BUTTON) {
-                selected.buttonAction = advancedText;
-                selected.label = advancedAction;
-                selected.visibilityScreenType = StringUtils.safe(advancedVisibilityScreenType);
-            } else {
-                selected.text = advancedText;
-            }
-        }
-        syncCanvasFields();
-        closeAdvancedModal();
-    }
-
-    private void closeAdvancedModal() {
-        this.advancedOpen = false;
-        this.advancedModalDragging = false;
-        this.colorPickerDragging = false;
-        this.advancedTextFocused = false;
-        this.advancedActionFocused = false;
-        this.advancedBgColorFocused = false;
-        this.advancedBorderColorFocused = false;
-        this.advancedVisibilityScreenTypeFocused = false;
-        this.advancedTextScrollLine = 0;
-        this.advancedTextManualScroll = false;
-        this.colorPickerOpen = false;
-        this.colorPickerApply = null;
-        this.colorPickerTitle = "Pick Color";
-        this.activeDragSelectionField = ModalDragSelectionField.NONE;
-        this.modalDragStartMouseX = Integer.MIN_VALUE;
-        this.modalDragStartMouseY = Integer.MIN_VALUE;
-        this.modalDragSelectionStarted = false;
     }
 
     private void openKeyboardCommandsModal() {
@@ -4998,63 +3546,90 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
         return true;
     }
 
-    private void renderAddElementModal(GuiGraphicsExtractor context, int mouseX, int mouseY) {
-        int boxX = this.width / 2 - 160;
-        int boxY = this.height / 2 - 110;
-        int boxW = 320;
-        int boxH = 220;
-        context.fill(0, 0, this.width, this.height, 0x88000000);
-        GuiSystem.drawPanel(context, boxX, boxY, boxW, boxH);
-        context.text(this.font, "Add Element", boxX + 12, boxY + 10, 0xFFFFFFFF);
-        context.text(this.font, "Pick element type", boxX + 12, boxY + 22, 0xFFB0B0B0);
+    private record ElementChoice(MacroHudDataHandler.ElementType type, String description) {
+    }
 
-        String[] labels = {"Button", "Text", "Macro List", "Icon", "Bar", "Value", "List", "Inventory", "Shape", "State Badge", "Redstone Timeline", "Status"};
-        for (int i = 0; i < labels.length; i++) {
-            int row = i / 3;
-            int col = i % 3;
-            int bx = boxX + 12 + col * 100;
-            int by = boxY + 42 + row * 26;
-            drawModalButton(context, bx, by, 92, 20, labels[i], containsBox(mouseX, mouseY, bx, by, 92, 20));
+    private static final List<ElementChoice> ELEMENT_CHOICES = List.of(
+            new ElementChoice(MacroHudDataHandler.ElementType.BUTTON, "Runs commands or a script"),
+            new ElementChoice(MacroHudDataHandler.ElementType.TEXT, "Text with live placeholders"),
+            new ElementChoice(MacroHudDataHandler.ElementType.VALUE, "One value with warnings"),
+            new ElementChoice(MacroHudDataHandler.ElementType.BAR, "A value as a filling bar"),
+            new ElementChoice(MacroHudDataHandler.ElementType.STATE_BADGE, "On / off indicator"),
+            new ElementChoice(MacroHudDataHandler.ElementType.LIST, "Entries, one per line"),
+            new ElementChoice(MacroHudDataHandler.ElementType.ICON, "Item, block or entity"),
+            new ElementChoice(MacroHudDataHandler.ElementType.INVENTORY, "Hotbar, inventory or armor"),
+            new ElementChoice(MacroHudDataHandler.ElementType.STATUS, "Durability and effects"),
+            new ElementChoice(MacroHudDataHandler.ElementType.MACRO_KEYBINDS, "Your macros and their keys"),
+            new ElementChoice(MacroHudDataHandler.ElementType.REDSTONE_TIMELINE, "Recorded redstone signals"),
+            new ElementChoice(MacroHudDataHandler.ElementType.SHAPE, "Boxes, circles and lines"));
+
+    private static final int CARD_H = 28;
+
+    private UiRect addElementPanel() {
+        int w = Math.min(360, this.width - 16);
+        int h = Math.min(34 + (ELEMENT_CHOICES.size() / 2) * (CARD_H + 3) + 28, this.height - 8);
+        return new UiRect((this.width - w) / 2, (this.height - h) / 2, w, h);
+    }
+
+    private UiRect addElementCard(int index) {
+        UiRect panel = addElementPanel();
+        int rows = ELEMENT_CHOICES.size() / 2;
+        int cardH = Math.min(CARD_H, (panel.height() - 34 - 28) / rows - 3);
+        int cardW = (panel.width() - 16 - 4) / 2;
+        return new UiRect(panel.x() + 8 + (index % 2) * (cardW + 4),
+                panel.y() + 34 + (index / 2) * (cardH + 3), cardW, cardH);
+    }
+
+    private UiRect addElementClose() {
+        UiRect panel = addElementPanel();
+        return new UiRect(panel.right() - 68, panel.bottom() - 24, 60, 18);
+    }
+
+    private void renderAddElementModal(GuiGraphicsExtractor context, int mouseX, int mouseY) {
+        UiRect panel = addElementPanel();
+        context.fill(0, 0, this.width, this.height, 0x88000000);
+        ThemeDraw.box(context, panel.x(), panel.y(), panel.width(), panel.height(), Theme.SURFACE);
+        ThemeDraw.outline(context, panel.x(), panel.y(), panel.width(), panel.height(), Theme.BORDER_STRONG);
+        context.text(this.font, "Add element", panel.x() + 8, panel.y() + 8, Theme.TEXT, false);
+        context.text(this.font, "It appears in the middle of the screen with its settings open",
+                panel.x() + 8, panel.y() + 20, Theme.TEXT_DIM, false);
+
+        for (int i = 0; i < ELEMENT_CHOICES.size(); i++) {
+            ElementChoice choice = ELEMENT_CHOICES.get(i);
+            UiRect card = addElementCard(i);
+            boolean hovered = card.contains(mouseX, mouseY);
+            ThemeDraw.box(context, card.x(), card.y(), card.width(), card.height(),
+                    hovered ? Theme.SURFACE_HOVER : Theme.SURFACE_RAISED);
+            if (hovered) {
+                ThemeDraw.outline(context, card.x(), card.y(), card.width(), card.height(), Theme.ACCENT);
+            }
+            boolean twoLines = card.height() >= 22;
+            int top = card.y() + (twoLines ? (card.height() - 18) / 2 : (card.height() - 8) / 2);
+            context.text(this.font, ElementInspectorModel.typeName(choice.type()), card.x() + 6, top, Theme.TEXT, false);
+            if (twoLines) {
+                context.text(this.font, ThemeDraw.fit(this.font, choice.description(), card.width() - 12),
+                        card.x() + 6, top + 10, Theme.TEXT_MUTED, false);
+            }
         }
-        drawModalButton(context, boxX + boxW - 70, boxY + boxH - 24, 58, 18, "Close", containsBox(mouseX, mouseY, boxX + boxW - 70, boxY + boxH - 24, 58, 18));
+        UiRect close = addElementClose();
+        drawModalButton(context, close.x(), close.y(), close.width(), close.height(), "Cancel",
+                close.contains(mouseX, mouseY));
     }
 
     private boolean onAddElementModalClick(MouseButtonEvent click) {
         if (click.button() != InputConstants.MOUSE_BUTTON_LEFT) {
             return true;
         }
-        int boxX = this.width / 2 - 160;
-        int boxY = this.height / 2 - 110;
-        int boxW = 320;
-        int boxH = 220;
-        if (containsBox(click.x(), click.y(), boxX + boxW - 70, boxY + boxH - 24, 58, 18)) {
+        if (addElementClose().contains(click.x(), click.y())
+                || !addElementPanel().contains(click.x(), click.y())) {
             addElementModalOpen = false;
             return true;
         }
-
-        MacroHudDataHandler.ElementType[] types = {
-                MacroHudDataHandler.ElementType.BUTTON,
-                MacroHudDataHandler.ElementType.TEXT,
-                MacroHudDataHandler.ElementType.MACRO_KEYBINDS,
-                MacroHudDataHandler.ElementType.ICON,
-                MacroHudDataHandler.ElementType.BAR,
-                MacroHudDataHandler.ElementType.VALUE,
-                MacroHudDataHandler.ElementType.LIST,
-                MacroHudDataHandler.ElementType.INVENTORY,
-                MacroHudDataHandler.ElementType.SHAPE,
-                MacroHudDataHandler.ElementType.STATE_BADGE,
-                MacroHudDataHandler.ElementType.REDSTONE_TIMELINE,
-                MacroHudDataHandler.ElementType.STATUS
-        };
-
-        for (int i = 0; i < types.length; i++) {
-            int row = i / 3;
-            int col = i % 3;
-            int bx = boxX + 12 + col * 100;
-            int by = boxY + 42 + row * 26;
-            if (containsBox(click.x(), click.y(), bx, by, 92, 20)) {
-                createCanvasElement(types[i]);
+        for (int i = 0; i < ELEMENT_CHOICES.size(); i++) {
+            if (addElementCard(i).contains(click.x(), click.y())) {
                 addElementModalOpen = false;
+                createCanvasElement(ELEMENT_CHOICES.get(i).type());
+                openAdvancedModal();
                 return true;
             }
         }
@@ -5239,780 +3814,6 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
         } catch (Exception ignored) {
         }
         return fallback;
-    }
-
-    private boolean handleAdvancedTextKey(int keyCode) {
-        if (isCtrlDown() && keyCode == InputConstants.KEY_A) {
-            advancedSelectionAnchor = 0;
-            advancedCursor = advancedText.length();
-            advancedTextManualScroll = false;
-            return true;
-        }
-        if (keyCode == InputConstants.KEY_BACKSPACE) {
-            if (hasSelection(advancedSelectionAnchor, advancedCursor)) {
-                int start = selectionStart(advancedSelectionAnchor, advancedCursor);
-                int end = selectionEnd(advancedSelectionAnchor, advancedCursor);
-                advancedText = advancedText.substring(0, start) + advancedText.substring(end);
-                advancedCursor = start;
-                advancedSelectionAnchor = -1;
-                advancedTextManualScroll = false;
-                return true;
-            }
-            if (advancedCursor > 0) {
-                advancedText = advancedText.substring(0, advancedCursor - 1) + advancedText.substring(advancedCursor);
-                advancedCursor--;
-            }
-            advancedSelectionAnchor = -1;
-            advancedTextManualScroll = false;
-            return true;
-        }
-        if (keyCode == InputConstants.KEY_DELETE) {
-            if (hasSelection(advancedSelectionAnchor, advancedCursor)) {
-                int start = selectionStart(advancedSelectionAnchor, advancedCursor);
-                int end = selectionEnd(advancedSelectionAnchor, advancedCursor);
-                advancedText = advancedText.substring(0, start) + advancedText.substring(end);
-                advancedCursor = start;
-                advancedSelectionAnchor = -1;
-                advancedTextManualScroll = false;
-                return true;
-            }
-            if (advancedCursor < advancedText.length()) {
-                advancedText = advancedText.substring(0, advancedCursor) + advancedText.substring(advancedCursor + 1);
-            }
-            advancedSelectionAnchor = -1;
-            advancedTextManualScroll = false;
-            return true;
-        }
-        if (keyCode == InputConstants.KEY_LEFT) {
-            int old = advancedCursor;
-            advancedCursor = Math.max(0, advancedCursor - 1);
-            advancedSelectionAnchor = updateSelectionAnchor(advancedSelectionAnchor, old, advancedCursor, isShiftDown());
-            advancedTextManualScroll = false;
-            return true;
-        }
-        if (keyCode == InputConstants.KEY_RIGHT) {
-            int old = advancedCursor;
-            advancedCursor = Math.min(advancedText.length(), advancedCursor + 1);
-            advancedSelectionAnchor = updateSelectionAnchor(advancedSelectionAnchor, old, advancedCursor, isShiftDown());
-            advancedTextManualScroll = false;
-            return true;
-        }
-        if (keyCode == InputConstants.KEY_HOME) {
-            int old = advancedCursor;
-            advancedCursor = lineStart(advancedText, advancedCursor);
-            advancedSelectionAnchor = updateSelectionAnchor(advancedSelectionAnchor, old, advancedCursor, isShiftDown());
-            advancedTextManualScroll = false;
-            return true;
-        }
-        if (keyCode == InputConstants.KEY_END) {
-            int old = advancedCursor;
-            advancedCursor = lineEnd(advancedText, advancedCursor);
-            advancedSelectionAnchor = updateSelectionAnchor(advancedSelectionAnchor, old, advancedCursor, isShiftDown());
-            advancedTextManualScroll = false;
-            return true;
-        }
-        if (keyCode == InputConstants.KEY_UP) {
-            int old = advancedCursor;
-            advancedCursor = moveCursorVertical(advancedText, advancedCursor, -1);
-            advancedSelectionAnchor = updateSelectionAnchor(advancedSelectionAnchor, old, advancedCursor, isShiftDown());
-            advancedTextManualScroll = false;
-            return true;
-        }
-        if (keyCode == InputConstants.KEY_DOWN) {
-            int old = advancedCursor;
-            advancedCursor = moveCursorVertical(advancedText, advancedCursor, 1);
-            advancedSelectionAnchor = updateSelectionAnchor(advancedSelectionAnchor, old, advancedCursor, isShiftDown());
-            advancedTextManualScroll = false;
-            return true;
-        }
-        if (keyCode == InputConstants.KEY_RETURN || keyCode == InputConstants.KEY_NUMPADENTER) {
-            insertAtCursor("\n");
-            return true;
-        }
-        if (isCtrlDown() && keyCode == InputConstants.KEY_V && this.minecraft != null) {
-            insertAtCursor(this.minecraft.keyboardHandler.getClipboard());
-            advancedActionSuggestionIndex = -1;
-            return true;
-        }
-        if (isCtrlDown() && keyCode == InputConstants.KEY_C && this.minecraft != null) {
-            this.minecraft.keyboardHandler.setClipboard(hasSelection(advancedSelectionAnchor, advancedCursor)
-                    ? selectedText(advancedText, advancedSelectionAnchor, advancedCursor)
-                    : advancedText);
-            return true;
-        }
-        if (isCtrlDown() && keyCode == InputConstants.KEY_X && this.minecraft != null) {
-            this.minecraft.keyboardHandler.setClipboard(hasSelection(advancedSelectionAnchor, advancedCursor)
-                    ? selectedText(advancedText, advancedSelectionAnchor, advancedCursor)
-                    : advancedText);
-            if (hasSelection(advancedSelectionAnchor, advancedCursor)) {
-                int start = selectionStart(advancedSelectionAnchor, advancedCursor);
-                int end = selectionEnd(advancedSelectionAnchor, advancedCursor);
-                advancedText = advancedText.substring(0, start) + advancedText.substring(end);
-                advancedCursor = start;
-            } else {
-                advancedText = "";
-                advancedCursor = 0;
-            }
-            advancedSelectionAnchor = -1;
-            advancedTextManualScroll = false;
-            return true;
-        }
-        if (keyCode == InputConstants.KEY_ESCAPE) {
-            closeAdvancedModal();
-            return true;
-        }
-        return false;
-    }
-
-    private boolean handleAdvancedActionKey(int keyCode) {
-        if (isCtrlDown() && keyCode == InputConstants.KEY_A) {
-            advancedActionSelectionAnchor = 0;
-            advancedActionCursor = advancedAction.length();
-            return true;
-        }
-        if (!isShiftDown() && (keyCode == InputConstants.KEY_UP || keyCode == InputConstants.KEY_DOWN)) {
-            List<String> suggestions = advancedActionSuggestions();
-            if (!suggestions.isEmpty()) {
-                int dir = keyCode == InputConstants.KEY_UP ? -1 : 1;
-                int start = advancedActionSuggestionIndex < 0
-                        ? suggestions.indexOf(advancedAction)
-                        : advancedActionSuggestionIndex;
-                int next = nextSelectableSuggestionIndex(suggestions, start, dir);
-                if (next < 0) {
-                    return true;
-                }
-                advancedActionSuggestionIndex = next;
-                advancedAction = MacroWorkbenchActionSuggestions.value(suggestions.get(next));
-                advancedActionCursor = advancedAction.length();
-                ensureSuggestionVisible(suggestions.size(), next);
-                return true;
-            }
-        }
-        if (keyCode == InputConstants.KEY_BACKSPACE) {
-            if (hasSelection(advancedActionSelectionAnchor, advancedActionCursor)) {
-                int start = selectionStart(advancedActionSelectionAnchor, advancedActionCursor);
-                int end = selectionEnd(advancedActionSelectionAnchor, advancedActionCursor);
-                advancedAction = advancedAction.substring(0, start) + advancedAction.substring(end);
-                advancedActionCursor = start;
-                advancedActionSelectionAnchor = -1;
-                advancedActionSuggestionIndex = -1;
-                return true;
-            }
-            if (advancedActionCursor > 0) {
-                advancedAction = advancedAction.substring(0, advancedActionCursor - 1) + advancedAction.substring(advancedActionCursor);
-                advancedActionCursor--;
-                advancedActionSuggestionIndex = -1;
-            }
-            advancedActionSelectionAnchor = -1;
-            return true;
-        }
-        if (keyCode == InputConstants.KEY_DELETE) {
-            if (hasSelection(advancedActionSelectionAnchor, advancedActionCursor)) {
-                int start = selectionStart(advancedActionSelectionAnchor, advancedActionCursor);
-                int end = selectionEnd(advancedActionSelectionAnchor, advancedActionCursor);
-                advancedAction = advancedAction.substring(0, start) + advancedAction.substring(end);
-                advancedActionCursor = start;
-                advancedActionSelectionAnchor = -1;
-                advancedActionSuggestionIndex = -1;
-                return true;
-            }
-            if (advancedActionCursor < advancedAction.length()) {
-                advancedAction = advancedAction.substring(0, advancedActionCursor) + advancedAction.substring(advancedActionCursor + 1);
-                advancedActionSuggestionIndex = -1;
-            }
-            advancedActionSelectionAnchor = -1;
-            return true;
-        }
-        if (keyCode == InputConstants.KEY_LEFT) {
-            int old = advancedActionCursor;
-            advancedActionCursor = Math.max(0, advancedActionCursor - 1);
-            advancedActionSelectionAnchor = updateSelectionAnchor(advancedActionSelectionAnchor, old, advancedActionCursor, isShiftDown());
-            return true;
-        }
-        if (keyCode == InputConstants.KEY_RIGHT) {
-            int old = advancedActionCursor;
-            advancedActionCursor = Math.min(advancedAction.length(), advancedActionCursor + 1);
-            advancedActionSelectionAnchor = updateSelectionAnchor(advancedActionSelectionAnchor, old, advancedActionCursor, isShiftDown());
-            return true;
-        }
-        if (keyCode == InputConstants.KEY_HOME) {
-            int old = advancedActionCursor;
-            advancedActionCursor = 0;
-            advancedActionSelectionAnchor = updateSelectionAnchor(advancedActionSelectionAnchor, old, advancedActionCursor, isShiftDown());
-            return true;
-        }
-        if (keyCode == InputConstants.KEY_END) {
-            int old = advancedActionCursor;
-            advancedActionCursor = advancedAction.length();
-            advancedActionSelectionAnchor = updateSelectionAnchor(advancedActionSelectionAnchor, old, advancedActionCursor, isShiftDown());
-            return true;
-        }
-        if (keyCode == InputConstants.KEY_TAB) {
-            List<String> suggestions = advancedActionSuggestions();
-            if (!suggestions.isEmpty()) {
-                int dir = isShiftDown() ? -1 : 1;
-                int start = advancedActionSuggestionIndex < 0
-                        ? suggestions.indexOf(advancedAction)
-                        : advancedActionSuggestionIndex;
-                int next = nextSelectableSuggestionIndex(suggestions, start, dir);
-                if (next < 0) {
-                    return true;
-                }
-                advancedActionSuggestionIndex = next;
-                advancedAction = MacroWorkbenchActionSuggestions.value(suggestions.get(next));
-                advancedActionCursor = advancedAction.length();
-                advancedActionSelectionAnchor = -1;
-                ensureSuggestionVisible(suggestions.size(), next);
-            }
-            return true;
-        }
-        if (isCtrlDown() && keyCode == InputConstants.KEY_V && this.minecraft != null) {
-            insertAtAdvancedActionCursor(this.minecraft.keyboardHandler.getClipboard());
-            advancedActionSuggestionIndex = -1;
-            return true;
-        }
-        if (isCtrlDown() && keyCode == InputConstants.KEY_C && this.minecraft != null) {
-            this.minecraft.keyboardHandler.setClipboard(hasSelection(advancedActionSelectionAnchor, advancedActionCursor)
-                    ? selectedText(advancedAction, advancedActionSelectionAnchor, advancedActionCursor)
-                    : advancedAction);
-            return true;
-        }
-        if (isCtrlDown() && keyCode == InputConstants.KEY_X && this.minecraft != null) {
-            this.minecraft.keyboardHandler.setClipboard(hasSelection(advancedActionSelectionAnchor, advancedActionCursor)
-                    ? selectedText(advancedAction, advancedActionSelectionAnchor, advancedActionCursor)
-                    : advancedAction);
-            if (hasSelection(advancedActionSelectionAnchor, advancedActionCursor)) {
-                int start = selectionStart(advancedActionSelectionAnchor, advancedActionCursor);
-                int end = selectionEnd(advancedActionSelectionAnchor, advancedActionCursor);
-                advancedAction = advancedAction.substring(0, start) + advancedAction.substring(end);
-                advancedActionCursor = start;
-            } else {
-                advancedAction = "";
-                advancedActionCursor = 0;
-            }
-            advancedActionSelectionAnchor = -1;
-            advancedActionSuggestionIndex = -1;
-            return true;
-        }
-        if (keyCode == InputConstants.KEY_ESCAPE) {
-            closeAdvancedModal();
-            return true;
-        }
-        return false;
-    }
-
-    private static int nextSelectableSuggestionIndex(List<String> suggestions, int start, int direction) {
-        return MacroWorkbenchActionSuggestions.nextSelectableIndex(suggestions, start, direction);
-    }
-
-    private boolean handleAdvancedBgKey(int keyCode) {
-        return handleAdvancedColorKey(keyCode, true);
-    }
-
-    private boolean handleAdvancedBorderKey(int keyCode) {
-        return handleAdvancedColorKey(keyCode, false);
-    }
-
-    private boolean handleAdvancedVisibilityScreenTypeKey(int keyCode) {
-        String value = advancedVisibilityScreenType;
-        int cursor = advancedVisibilityScreenTypeCursor;
-        int selectionAnchor = advancedVisibilityScreenTypeSelectionAnchor;
-
-        if (isCtrlDown() && keyCode == InputConstants.KEY_A) {
-            advancedVisibilityScreenTypeSelectionAnchor = 0;
-            advancedVisibilityScreenTypeCursor = value.length();
-            return true;
-        }
-        if (keyCode == InputConstants.KEY_BACKSPACE) {
-            if (hasSelection(selectionAnchor, cursor)) {
-                int start = selectionStart(selectionAnchor, cursor);
-                int end = selectionEnd(selectionAnchor, cursor);
-                advancedVisibilityScreenType = value.substring(0, start) + value.substring(end);
-                advancedVisibilityScreenTypeCursor = start;
-            } else if (cursor > 0) {
-                advancedVisibilityScreenType = value.substring(0, cursor - 1) + value.substring(cursor);
-                advancedVisibilityScreenTypeCursor = cursor - 1;
-            }
-            advancedVisibilityScreenTypeSelectionAnchor = -1;
-            return true;
-        }
-        if (keyCode == InputConstants.KEY_DELETE) {
-            if (hasSelection(selectionAnchor, cursor)) {
-                int start = selectionStart(selectionAnchor, cursor);
-                int end = selectionEnd(selectionAnchor, cursor);
-                advancedVisibilityScreenType = value.substring(0, start) + value.substring(end);
-                advancedVisibilityScreenTypeCursor = start;
-            } else if (cursor < value.length()) {
-                advancedVisibilityScreenType = value.substring(0, cursor) + value.substring(cursor + 1);
-            }
-            advancedVisibilityScreenTypeSelectionAnchor = -1;
-            return true;
-        }
-        if (keyCode == InputConstants.KEY_LEFT) {
-            int old = cursor;
-            int next = Math.max(0, cursor - 1);
-            advancedVisibilityScreenTypeCursor = next;
-            advancedVisibilityScreenTypeSelectionAnchor = updateSelectionAnchor(selectionAnchor, old, next, isShiftDown());
-            return true;
-        }
-        if (keyCode == InputConstants.KEY_RIGHT) {
-            int old = cursor;
-            int next = Math.min(value.length(), cursor + 1);
-            advancedVisibilityScreenTypeCursor = next;
-            advancedVisibilityScreenTypeSelectionAnchor = updateSelectionAnchor(selectionAnchor, old, next, isShiftDown());
-            return true;
-        }
-        if (keyCode == InputConstants.KEY_HOME) {
-            int old = cursor;
-            advancedVisibilityScreenTypeCursor = 0;
-            advancedVisibilityScreenTypeSelectionAnchor = updateSelectionAnchor(selectionAnchor, old, 0, isShiftDown());
-            return true;
-        }
-        if (keyCode == InputConstants.KEY_END) {
-            int old = cursor;
-            int next = value.length();
-            advancedVisibilityScreenTypeCursor = next;
-            advancedVisibilityScreenTypeSelectionAnchor = updateSelectionAnchor(selectionAnchor, old, next, isShiftDown());
-            return true;
-        }
-        if (isCtrlDown() && keyCode == InputConstants.KEY_V && this.minecraft != null) {
-            insertAtAdvancedVisibilityScreenTypeCursor(this.minecraft.keyboardHandler.getClipboard());
-            return true;
-        }
-        if (isCtrlDown() && keyCode == InputConstants.KEY_C && this.minecraft != null) {
-            this.minecraft.keyboardHandler.setClipboard(hasSelection(selectionAnchor, cursor)
-                    ? selectedText(value, selectionAnchor, cursor)
-                    : value);
-            return true;
-        }
-        if (isCtrlDown() && keyCode == InputConstants.KEY_X && this.minecraft != null) {
-            this.minecraft.keyboardHandler.setClipboard(hasSelection(selectionAnchor, cursor)
-                    ? selectedText(value, selectionAnchor, cursor)
-                    : value);
-            if (hasSelection(selectionAnchor, cursor)) {
-                int start = selectionStart(selectionAnchor, cursor);
-                int end = selectionEnd(selectionAnchor, cursor);
-                advancedVisibilityScreenType = value.substring(0, start) + value.substring(end);
-                advancedVisibilityScreenTypeCursor = start;
-            } else {
-                advancedVisibilityScreenType = "";
-                advancedVisibilityScreenTypeCursor = 0;
-            }
-            advancedVisibilityScreenTypeSelectionAnchor = -1;
-            return true;
-        }
-        if (keyCode == InputConstants.KEY_ESCAPE) {
-            closeAdvancedModal();
-            return true;
-        }
-        return false;
-    }
-
-    private boolean handleAdvancedColorKey(int keyCode, boolean background) {
-        String value = background ? advancedBgColor : advancedBorderColor;
-        int cursor = background ? advancedBgCursor : advancedBorderCursor;
-        int selectionAnchor = background ? advancedBgSelectionAnchor : advancedBorderSelectionAnchor;
-
-        if (isCtrlDown() && keyCode == InputConstants.KEY_A) {
-            if (background) {
-                advancedBgSelectionAnchor = 0;
-                advancedBgCursor = value.length();
-            } else {
-                advancedBorderSelectionAnchor = 0;
-                advancedBorderCursor = value.length();
-            }
-            return true;
-        }
-
-        if (keyCode == InputConstants.KEY_BACKSPACE) {
-            if (hasSelection(selectionAnchor, cursor)) {
-                int start = selectionStart(selectionAnchor, cursor);
-                int end = selectionEnd(selectionAnchor, cursor);
-                value = value.substring(0, start) + value.substring(end);
-                setAdvancedColorState(background, value, start);
-                if (background) {
-                    advancedBgSelectionAnchor = -1;
-                } else {
-                    advancedBorderSelectionAnchor = -1;
-                }
-                return true;
-            }
-            if (cursor > 0) {
-                value = value.substring(0, cursor - 1) + value.substring(cursor);
-                cursor--;
-            }
-            setAdvancedColorState(background, value, cursor);
-            if (background) {
-                advancedBgSelectionAnchor = -1;
-            } else {
-                advancedBorderSelectionAnchor = -1;
-            }
-            return true;
-        }
-        if (keyCode == InputConstants.KEY_DELETE) {
-            if (hasSelection(selectionAnchor, cursor)) {
-                int start = selectionStart(selectionAnchor, cursor);
-                int end = selectionEnd(selectionAnchor, cursor);
-                value = value.substring(0, start) + value.substring(end);
-                setAdvancedColorState(background, value, start);
-                if (background) {
-                    advancedBgSelectionAnchor = -1;
-                } else {
-                    advancedBorderSelectionAnchor = -1;
-                }
-                return true;
-            }
-            if (cursor < value.length()) {
-                value = value.substring(0, cursor) + value.substring(cursor + 1);
-            }
-            setAdvancedColorState(background, value, cursor);
-            if (background) {
-                advancedBgSelectionAnchor = -1;
-            } else {
-                advancedBorderSelectionAnchor = -1;
-            }
-            return true;
-        }
-        if (keyCode == InputConstants.KEY_LEFT) {
-            int old = cursor;
-            int next = Math.max(0, cursor - 1);
-            setAdvancedColorState(background, value, next);
-            if (background) {
-                advancedBgSelectionAnchor = updateSelectionAnchor(advancedBgSelectionAnchor, old, next, isShiftDown());
-            } else {
-                advancedBorderSelectionAnchor = updateSelectionAnchor(advancedBorderSelectionAnchor, old, next, isShiftDown());
-            }
-            return true;
-        }
-        if (keyCode == InputConstants.KEY_RIGHT) {
-            int old = cursor;
-            int next = Math.min(value.length(), cursor + 1);
-            setAdvancedColorState(background, value, next);
-            if (background) {
-                advancedBgSelectionAnchor = updateSelectionAnchor(advancedBgSelectionAnchor, old, next, isShiftDown());
-            } else {
-                advancedBorderSelectionAnchor = updateSelectionAnchor(advancedBorderSelectionAnchor, old, next, isShiftDown());
-            }
-            return true;
-        }
-        if (keyCode == InputConstants.KEY_HOME) {
-            int old = cursor;
-            setAdvancedColorState(background, value, 0);
-            if (background) {
-                advancedBgSelectionAnchor = updateSelectionAnchor(advancedBgSelectionAnchor, old, 0, isShiftDown());
-            } else {
-                advancedBorderSelectionAnchor = updateSelectionAnchor(advancedBorderSelectionAnchor, old, 0, isShiftDown());
-            }
-            return true;
-        }
-        if (keyCode == InputConstants.KEY_END) {
-            int old = cursor;
-            int next = value.length();
-            setAdvancedColorState(background, value, next);
-            if (background) {
-                advancedBgSelectionAnchor = updateSelectionAnchor(advancedBgSelectionAnchor, old, next, isShiftDown());
-            } else {
-                advancedBorderSelectionAnchor = updateSelectionAnchor(advancedBorderSelectionAnchor, old, next, isShiftDown());
-            }
-            return true;
-        }
-        if (isCtrlDown() && keyCode == InputConstants.KEY_V && this.minecraft != null) {
-            if (background) {
-                insertAtAdvancedBgCursor(this.minecraft.keyboardHandler.getClipboard());
-            } else {
-                insertAtAdvancedBorderCursor(this.minecraft.keyboardHandler.getClipboard());
-            }
-            return true;
-        }
-        if (isCtrlDown() && keyCode == InputConstants.KEY_C && this.minecraft != null) {
-            this.minecraft.keyboardHandler.setClipboard(hasSelection(selectionAnchor, cursor)
-                    ? selectedText(value, selectionAnchor, cursor)
-                    : value);
-            return true;
-        }
-        if (isCtrlDown() && keyCode == InputConstants.KEY_X && this.minecraft != null) {
-            this.minecraft.keyboardHandler.setClipboard(hasSelection(selectionAnchor, cursor)
-                    ? selectedText(value, selectionAnchor, cursor)
-                    : value);
-            if (hasSelection(selectionAnchor, cursor)) {
-                int start = selectionStart(selectionAnchor, cursor);
-                int end = selectionEnd(selectionAnchor, cursor);
-                value = value.substring(0, start) + value.substring(end);
-                setAdvancedColorState(background, value, start);
-            } else {
-                setAdvancedColorState(background, "", 0);
-            }
-            if (background) {
-                advancedBgSelectionAnchor = -1;
-            } else {
-                advancedBorderSelectionAnchor = -1;
-            }
-            return true;
-        }
-        if (keyCode == InputConstants.KEY_ESCAPE) {
-            closeAdvancedModal();
-            return true;
-        }
-        return false;
-    }
-
-    private void setAdvancedColorState(boolean background, String value, int cursor) {
-        if (background) {
-            advancedBgColor = value;
-            advancedBgCursor = Math.clamp(cursor, 0, advancedBgColor.length());
-        } else {
-            advancedBorderColor = value;
-            advancedBorderCursor = Math.clamp(cursor, 0, advancedBorderColor.length());
-        }
-    }
-
-    private void insertAtCursor(String s) {
-        normalizeAdvancedModalInputState();
-        String normalizedInput = normalizeMultilineInput(s);
-        if (normalizedInput.isEmpty()) {
-            return;
-        }
-        if (hasSelection(advancedSelectionAnchor, advancedCursor)) {
-            int start = selectionStart(advancedSelectionAnchor, advancedCursor);
-            int end = selectionEnd(advancedSelectionAnchor, advancedCursor);
-            this.advancedText = advancedText.substring(0, start) + advancedText.substring(end);
-            this.advancedCursor = start;
-        }
-        this.advancedText = advancedText.substring(0, advancedCursor) + normalizedInput + advancedText.substring(advancedCursor);
-        this.advancedCursor += normalizedInput.length();
-        this.advancedSelectionAnchor = -1;
-        this.advancedActionSuggestionScroll = 0;
-        this.advancedTextManualScroll = false;
-    }
-
-    private void insertAtAdvancedActionCursor(String s) {
-        normalizeAdvancedModalInputState();
-        String normalizedInput = normalizeSingleLineInput(s);
-        if (normalizedInput.isEmpty()) {
-            return;
-        }
-        if (hasSelection(advancedActionSelectionAnchor, advancedActionCursor)) {
-            int start = selectionStart(advancedActionSelectionAnchor, advancedActionCursor);
-            int end = selectionEnd(advancedActionSelectionAnchor, advancedActionCursor);
-            this.advancedAction = advancedAction.substring(0, start) + advancedAction.substring(end);
-            this.advancedActionCursor = start;
-        }
-        this.advancedAction = advancedAction.substring(0, advancedActionCursor) + normalizedInput + advancedAction.substring(advancedActionCursor);
-        this.advancedActionCursor += normalizedInput.length();
-        this.advancedActionSelectionAnchor = -1;
-        this.advancedActionSuggestionIndex = -1;
-        this.advancedActionSuggestionScroll = 0;
-    }
-
-    private void insertAtAdvancedBgCursor(String s) {
-        normalizeAdvancedModalInputState();
-        if (s == null || s.isEmpty()) {
-            return;
-        }
-        if (hasSelection(advancedBgSelectionAnchor, advancedBgCursor)) {
-            int start = selectionStart(advancedBgSelectionAnchor, advancedBgCursor);
-            int end = selectionEnd(advancedBgSelectionAnchor, advancedBgCursor);
-            this.advancedBgColor = advancedBgColor.substring(0, start) + advancedBgColor.substring(end);
-            this.advancedBgCursor = start;
-        }
-        this.advancedBgColor = advancedBgColor.substring(0, advancedBgCursor) + s + advancedBgColor.substring(advancedBgCursor);
-        this.advancedBgCursor += s.length();
-        this.advancedBgSelectionAnchor = -1;
-    }
-
-    private void insertAtAdvancedBorderCursor(String s) {
-        normalizeAdvancedModalInputState();
-        if (s == null || s.isEmpty()) {
-            return;
-        }
-        if (hasSelection(advancedBorderSelectionAnchor, advancedBorderCursor)) {
-            int start = selectionStart(advancedBorderSelectionAnchor, advancedBorderCursor);
-            int end = selectionEnd(advancedBorderSelectionAnchor, advancedBorderCursor);
-            this.advancedBorderColor = advancedBorderColor.substring(0, start) + advancedBorderColor.substring(end);
-            this.advancedBorderCursor = start;
-        }
-        this.advancedBorderColor = advancedBorderColor.substring(0, advancedBorderCursor) + s + advancedBorderColor.substring(advancedBorderCursor);
-        this.advancedBorderCursor += s.length();
-        this.advancedBorderSelectionAnchor = -1;
-    }
-
-    private void insertAtAdvancedVisibilityScreenTypeCursor(String s) {
-        normalizeAdvancedModalInputState();
-        String normalizedInput = normalizeSingleLineInput(s);
-        if (normalizedInput.isEmpty()) {
-            return;
-        }
-        if (hasSelection(advancedVisibilityScreenTypeSelectionAnchor, advancedVisibilityScreenTypeCursor)) {
-            int start = selectionStart(advancedVisibilityScreenTypeSelectionAnchor, advancedVisibilityScreenTypeCursor);
-            int end = selectionEnd(advancedVisibilityScreenTypeSelectionAnchor, advancedVisibilityScreenTypeCursor);
-            this.advancedVisibilityScreenType = advancedVisibilityScreenType.substring(0, start) + advancedVisibilityScreenType.substring(end);
-            this.advancedVisibilityScreenTypeCursor = start;
-        }
-        this.advancedVisibilityScreenType = advancedVisibilityScreenType.substring(0, advancedVisibilityScreenTypeCursor)
-                + normalizedInput
-                + advancedVisibilityScreenType.substring(advancedVisibilityScreenTypeCursor);
-        this.advancedVisibilityScreenTypeCursor += normalizedInput.length();
-        this.advancedVisibilityScreenTypeSelectionAnchor = -1;
-    }
-
-    private void normalizeAdvancedModalInputState() {
-        this.advancedText = StringUtils.preserve(this.advancedText);
-        this.advancedAction = StringUtils.preserve(this.advancedAction);
-        this.advancedBgColor = StringUtils.preserve(this.advancedBgColor);
-        this.advancedBorderColor = StringUtils.preserve(this.advancedBorderColor);
-        this.advancedVisibilityScreenType = StringUtils.preserve(this.advancedVisibilityScreenType);
-
-        this.advancedCursor = clampTextIndex(this.advancedText, this.advancedCursor);
-        this.advancedActionCursor = clampTextIndex(this.advancedAction, this.advancedActionCursor);
-        this.advancedBgCursor = clampTextIndex(this.advancedBgColor, this.advancedBgCursor);
-        this.advancedBorderCursor = clampTextIndex(this.advancedBorderColor, this.advancedBorderCursor);
-        this.advancedVisibilityScreenTypeCursor = clampTextIndex(this.advancedVisibilityScreenType, this.advancedVisibilityScreenTypeCursor);
-
-        this.advancedSelectionAnchor = clampSelectionAnchor(this.advancedText, this.advancedSelectionAnchor);
-        this.advancedActionSelectionAnchor = clampSelectionAnchor(this.advancedAction, this.advancedActionSelectionAnchor);
-        this.advancedBgSelectionAnchor = clampSelectionAnchor(this.advancedBgColor, this.advancedBgSelectionAnchor);
-        this.advancedBorderSelectionAnchor = clampSelectionAnchor(this.advancedBorderColor, this.advancedBorderSelectionAnchor);
-        this.advancedVisibilityScreenTypeSelectionAnchor = clampSelectionAnchor(this.advancedVisibilityScreenType, this.advancedVisibilityScreenTypeSelectionAnchor);
-    }
-
-    private void applyAdvancedColorFieldsToSelection() {
-        if (selected == null) {
-            return;
-        }
-        Integer parsedBg = parseArgb(advancedBgColor);
-        if (parsedBg != null) {
-            selected.backgroundColor = parsedBg;
-            selected.backgroundAlpha = (parsedBg >>> 24) & 0xFF;
-        }
-        Integer parsedBorder = parseArgb(advancedBorderColor);
-        if (parsedBorder != null) {
-            if (isSecondaryChatProxy(selected) || isNbtInspectorProxy(selected) || isMacroKeybindProxy(selected) || isPickupNotifierProxy(selected)) {
-                selected.textColor = parsedBorder;
-            } else {
-                selected.borderColor = parsedBorder;
-            }
-        }
-        advancedBgColor = ColorUtils.formatColor(selected.backgroundColor);
-        advancedBorderColor = ColorUtils.formatColor((isSecondaryChatProxy(selected) || isNbtInspectorProxy(selected) || isMacroKeybindProxy(selected) || isPickupNotifierProxy(selected)) ? selected.textColor : selected.borderColor);
-        advancedBgCursor = Math.clamp(advancedBgCursor, 0, advancedBgColor.length());
-        advancedBorderCursor = Math.clamp(advancedBorderCursor, 0, advancedBorderColor.length());
-    }
-
-    private void openColorPicker(boolean forBackground, int anchorX, int anchorY) {
-        IntConsumer apply = forBackground
-                ? color -> {
-            advancedBgColor = ColorUtils.formatColor(color);
-            advancedBgCursor = advancedBgColor.length();
-            if (selected != null) {
-                selected.backgroundColor = color;
-                selected.backgroundAlpha = (color >>> 24) & 0xFF;
-            }
-        }
-                : color -> {
-            advancedBorderColor = ColorUtils.formatColor(color);
-            advancedBorderCursor = advancedBorderColor.length();
-            if (selected != null) {
-                if (isSecondaryChatProxy(selected) || isNbtInspectorProxy(selected) || isMacroKeybindProxy(selected) || isPickupNotifierProxy(selected)) {
-                    selected.textColor = color;
-                } else {
-                    selected.borderColor = color;
-                }
-            }
-        };
-        openColorPicker(apply, forBackground ? "Pick BG" : "Pick Color", anchorX, anchorY);
-    }
-
-    private void openColorPicker(IntConsumer apply, String title, int anchorX, int anchorY) {
-        colorPickerApply = apply;
-        colorPickerTitle = StringUtils.safe(title).isBlank() ? "Pick Color" : StringUtils.safe(title);
-        int pickerW = 140;
-        int pickerH = 86;
-        colorPickerX = Math.clamp(anchorX, 6, Math.max(6, this.width - pickerW - 6));
-        colorPickerY = Math.clamp(anchorY, 26, Math.max(26, this.height - pickerH - 6));
-        colorPickerDragging = false;
-        colorPickerOpen = true;
-    }
-
-    private boolean handleColorPickerClick(MouseButtonEvent click) {
-        int pickerW = 140;
-        int pickerH = 86;
-        int headerH = 18;
-        if (!containsBox(click.x(), click.y(), colorPickerX, colorPickerY, pickerW, pickerH)) {
-            colorPickerDragging = false;
-            colorPickerOpen = false;
-            return true;
-        }
-        int closeX = colorPickerX + pickerW - 16;
-        int closeY = colorPickerY + 4;
-        if (containsBox(click.x(), click.y(), closeX, closeY, 12, 12)) {
-            colorPickerDragging = false;
-            colorPickerOpen = false;
-            return true;
-        }
-        if (containsBox(click.x(), click.y(), colorPickerX, colorPickerY, pickerW, headerH)) {
-            colorPickerDragging = true;
-            colorPickerDragOffsetX = (int) click.x() - colorPickerX;
-            colorPickerDragOffsetY = (int) click.y() - colorPickerY;
-            return true;
-        }
-        int swX = colorPickerX + 8;
-        int swY = colorPickerY + 20;
-        int sw = 12;
-        int gap = 4;
-        for (int i = 0; i < COLOR_PICKER_PRESETS.length; i++) {
-            int col = i % 8;
-            int row = i / 8;
-            int x = swX + col * (sw + gap);
-            int y = swY + row * (sw + gap);
-            if (containsBox(click.x(), click.y(), x, y, sw, sw)) {
-                applyColorPickerSelection(COLOR_PICKER_PRESETS[i]);
-                return true;
-            }
-        }
-        return true;
-    }
-
-    private void applyColorPickerSelection(int color) {
-        if (colorPickerApply != null) {
-            colorPickerApply.accept(color);
-        }
-    }
-
-    private void renderColorPickerPopup(GuiGraphicsExtractor context, int mouseX, int mouseY) {
-        if (!colorPickerOpen) {
-            return;
-        }
-        int pickerW = 140;
-        int pickerH = 60;
-        GuiSystem.drawPanel(context, colorPickerX, colorPickerY, pickerW, pickerH);
-        context.text(this.font, colorPickerTitle, colorPickerX + 8, colorPickerY + 6, 0xFFFFFFFF);
-        drawModalButton(context, colorPickerX + pickerW - 16, colorPickerY + 4, 12, 12, "x",
-                containsBox(mouseX, mouseY, colorPickerX + pickerW - 16, colorPickerY + 4, 12, 12));
-
-        int swX = colorPickerX + 8;
-        int swY = colorPickerY + 20;
-        int sw = 12;
-        int gap = 4;
-        for (int i = 0; i < COLOR_PICKER_PRESETS.length; i++) {
-            int col = i % 8;
-            int row = i / 8;
-            int x = swX + col * (sw + gap);
-            int y = swY + row * (sw + gap);
-            int color = COLOR_PICKER_PRESETS[i];
-            context.fill(x, y, x + sw, y + sw, color);
-            context.fill(x, y, x + sw, y + 1, 0x90FFFFFF);
-            context.fill(x, y + sw - 1, x + sw, y + sw, 0x90000000);
-            if (containsBox(mouseX, mouseY, x, y, sw, sw)) {
-                context.fill(x - 1, y - 1, x + sw + 1, y, 0xFFFFFFFF);
-                context.fill(x - 1, y + sw, x + sw + 1, y + sw + 1, 0xFFFFFFFF);
-                context.fill(x - 1, y, x, y + sw, 0xFFFFFFFF);
-                context.fill(x + sw, y, x + sw + 1, y + sw, 0xFFFFFFFF);
-            }
-        }
-    }
-
-    private static Integer parseArgb(String raw) {
-        return ColorUtils.parseArgb(raw);
     }
 
     private int[] cursorPixel(int x, int y, String text, int cursorIndex) {
@@ -6371,9 +4172,7 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
 
     private void saveAll() {
         applyQuickEdit();
-        if (advancedOpen) {
-            applyAdvancedAndClose();
-        }
+        closeInspector();
         persistVanillaCanvasElements();
         if (this.tab == Tab.KEYBOARD) {
             saveKeyboardMacro();
@@ -6434,6 +4233,12 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
                 HudCanvasDataHandler.ELEMENT_PICKUP_NOTIFIER,
                 "Pick-up Notifier",
                 MacroWorkbenchExternalProxies::defaultPickupNotifierCanvas
+        );
+        syncExternalProxy(
+                EXTERNAL_MINIMAP_ID,
+                HudCanvasDataHandler.ELEMENT_MINIMAP,
+                "Minimap",
+                MacroWorkbenchExternalProxies::defaultMinimapCanvas
         );
     }
 
@@ -6786,7 +4591,8 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
     }
 
     private boolean isExternalCanvasProxy(MacroHudDataHandler.HudElement element) {
-        return isSecondaryChatProxy(element) || isNbtInspectorProxy(element) || isMacroKeybindProxy(element) || isPickupNotifierProxy(element);
+        return isSecondaryChatProxy(element) || isNbtInspectorProxy(element) || isMacroKeybindProxy(element)
+                || isPickupNotifierProxy(element) || isMinimapProxy(element);
     }
 
     private void syncExternalProxy(String proxyId,
@@ -6819,6 +4625,9 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
     }
 
     private HudCanvasDataHandler.HudCanvasElement getMutableExternalCanvasElement(MacroHudDataHandler.HudElement proxy) {
+        if (isMinimapProxy(proxy)) {
+            return HudCanvasDataHandler.getMutableElement(HudCanvasDataHandler.ELEMENT_MINIMAP, MacroWorkbenchExternalProxies::defaultMinimapCanvas);
+        }
         if (isSecondaryChatProxy(proxy)) {
             return HudCanvasDataHandler.getMutableElement(HudCanvasDataHandler.ELEMENT_SECONDARY_CHAT, MacroWorkbenchExternalProxies::defaultSecondaryChatCanvas);
         }
@@ -6852,6 +4661,11 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
         if (isMacroKeybindProxy(element)) {
             boolean active = MacroKeybindHudModule.INSTANCE.isEnabled() && ModConfig.showMacroKeybindOverlay;
             return active ? ExternalProxyRenderState.ACTIVE : ExternalProxyRenderState.MODULE_DISABLED;
+        }
+        if (isMinimapProxy(element)) {
+            return MinimapModule.INSTANCE.isEnabled()
+                    ? ExternalProxyRenderState.ACTIVE
+                    : ExternalProxyRenderState.MODULE_DISABLED;
         }
         if (isPickupNotifierProxy(element)) {
             return ItemPickupNotifierModule.INSTANCE.isEnabled()
@@ -7150,18 +4964,6 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
         return TextSelectionUtils.selectionEnd(anchor, cursor);
     }
 
-    private static int clampTextIndex(String text, int index) {
-        return TextSelectionUtils.clampTextIndex(text, index);
-    }
-
-    private static int clampSelectionAnchor(String text, int anchor) {
-        return anchor < 0 ? -1 : clampTextIndex(text, anchor);
-    }
-
-    private static int[] clampedSelectionRange(String text, int anchor, int cursor) {
-        return TextSelectionUtils.clampedSelectionRange(text, anchor, cursor);
-    }
-
     private static String selectedText(String text, int anchor, int cursor) {
         return TextSelectionUtils.selectedText(text, anchor, cursor);
     }
@@ -7178,124 +4980,38 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
     }
 
     private void updateModalDragSelection(int mouseX, int mouseY) {
-        if (this.minecraft == null || activeDragSelectionField == ModalDragSelectionField.NONE) {
+        if (activeDragSelectionField != ModalDragSelectionField.KB_COMMANDS) {
             return;
         }
-
-        if ((activeDragSelectionField == ModalDragSelectionField.ADVANCED_TEXT && !advancedTextFocused)
-                || (activeDragSelectionField == ModalDragSelectionField.ADVANCED_ACTION && !advancedActionFocused)
-                || (activeDragSelectionField == ModalDragSelectionField.ADVANCED_BG && !advancedBgColorFocused)
-                || (activeDragSelectionField == ModalDragSelectionField.ADVANCED_BORDER && !advancedBorderColorFocused)
-                || (activeDragSelectionField == ModalDragSelectionField.KB_COMMANDS && !kbCommandsFocused)) {
-            activeDragSelectionField = ModalDragSelectionField.NONE;
-            return;
-        }
-
-        long window = this.minecraft.getWindow().handle();
-        if (!this.leftMouseDown) {
+        if (!kbCommandsFocused || !this.leftMouseDown) {
             activeDragSelectionField = ModalDragSelectionField.NONE;
             modalDragStartMouseX = Integer.MIN_VALUE;
             modalDragStartMouseY = Integer.MIN_VALUE;
             modalDragSelectionStarted = false;
             return;
         }
-
         if (modalDragStartMouseX == Integer.MIN_VALUE || modalDragStartMouseY == Integer.MIN_VALUE) {
             modalDragStartMouseX = mouseX;
             modalDragStartMouseY = mouseY;
             return;
         }
-
         if (!modalDragSelectionStarted) {
-            int dx = Math.abs(mouseX - modalDragStartMouseX);
-            int dy = Math.abs(mouseY - modalDragStartMouseY);
-            if (dx < 2 && dy < 2) {
+            if (Math.abs(mouseX - modalDragStartMouseX) < 2 && Math.abs(mouseY - modalDragStartMouseY) < 2) {
                 return;
             }
             modalDragSelectionStarted = true;
         }
-
-        int boxX = modalX();
-        int boxY = modalY();
-        switch (activeDragSelectionField) {
-            case ADVANCED_TEXT -> {
-                int textLeft = boxX + 16;
-                int textTop = boxY + 38;
-                if (isCustomWidgetType(selected)) {
-                    textTop = boxY + 49;
-                } else if (isSecondaryChatProxy(selected)) {
-                    textTop = boxY + 116;
-                }
-                int cursor = cursorIndexFromPoint(advancedText, mouseX - textLeft, mouseY - textTop, 9);
-                if (advancedSelectionAnchor < 0) {
-                    advancedSelectionAnchor = advancedCursor;
-                }
-                advancedCursor = cursor;
-            }
-            case ADVANCED_ACTION -> {
-                int actionLeft = boxX + 16;
-                if (isSecondaryChatProxy(selected)) {
-                    actionLeft = boxX + 16;
-                }
-                int cursor = cursorIndexFromPoint(advancedAction, mouseX - actionLeft, 0, 9);
-                if (advancedActionSelectionAnchor < 0) {
-                    advancedActionSelectionAnchor = advancedActionCursor;
-                }
-                advancedActionCursor = Math.clamp(cursor, 0, advancedAction.length());
-            }
-            case ADVANCED_BG -> {
-                int cursor = cursorIndexFromPoint(advancedBgColor, mouseX - (boxX + 242), 0, 9);
-                if (advancedBgSelectionAnchor < 0) {
-                    advancedBgSelectionAnchor = advancedBgCursor;
-                }
-                advancedBgCursor = Math.clamp(cursor, 0, advancedBgColor.length());
-            }
-            case ADVANCED_BORDER -> {
-                int cursor = cursorIndexFromPoint(advancedBorderColor, mouseX - (boxX + 360), 0, 9);
-                if (advancedBorderSelectionAnchor < 0) {
-                    advancedBorderSelectionAnchor = advancedBorderCursor;
-                }
-                advancedBorderCursor = Math.clamp(cursor, 0, advancedBorderColor.length());
-            }
-            case KB_COMMANDS -> {
-                int cursor = cursorIndexFromPoint(kbCommandsText, mouseX - (boxX + 16), mouseY - (boxY + 38), 9);
-                if (kbCommandsSelectionAnchor < 0) {
-                    kbCommandsSelectionAnchor = kbCommandsCursor;
-                }
-                kbCommandsCursor = cursor;
-            }
-            case NONE -> {
-                // no-op
-            }
+        int boxX = this.width / 2 - (modalWidth() / 2);
+        int boxY = this.height / 2 - (modalHeight() / 2);
+        int cursor = cursorIndexFromPoint(kbCommandsText, mouseX - (boxX + 16), mouseY - (boxY + 38), 9);
+        if (kbCommandsSelectionAnchor < 0) {
+            kbCommandsSelectionAnchor = kbCommandsCursor;
         }
-    }
-
-    private void ensureSuggestionVisible(int totalSuggestions, int selectedIndex) {
-        CustomWidgetAdvancedLayout layout = customWidgetAdvancedLayout(modalX(), modalY());
-        UiRect suggestionArea = layout.suggestionArea();
-        int rowH = 10;
-        int visible = Math.clamp(Math.max(1, suggestionArea.height() / rowH), 1, Math.max(1, totalSuggestions));
-        if (selectedIndex < advancedActionSuggestionScroll) {
-            advancedActionSuggestionScroll = selectedIndex;
-            return;
-        }
-        int lastVisible = advancedActionSuggestionScroll + visible - 1;
-        if (selectedIndex > lastVisible) {
-            advancedActionSuggestionScroll = selectedIndex - visible + 1;
-        }
-    }
-
-    private void drawSingleLineSelection(GuiGraphicsExtractor context, int textX, int textY, String text, int anchor, int cursor) {
-        GuiTextEditingUtils.drawSingleLineSelection(context, this.font, textX, textY, text, anchor, cursor);
+        kbCommandsCursor = cursor;
     }
 
     private void drawMultilineSelection(GuiGraphicsExtractor context, int textX, int textY, int maxY, String text, int anchor, int cursor, int lineHeight) {
         GuiTextEditingUtils.drawMultilineSelection(context, this.font, textX, textY, maxY, text, anchor, cursor, lineHeight);
-    }
-
-    private void drawMultilineSelectionWithScroll(GuiGraphicsExtractor context, int textX, int textY, int maxY,
-                                                  String text, int anchor, int cursor, int lineHeight, int scrollLines) {
-        GuiTextEditingUtils.drawMultilineSelectionWithScroll(context, this.font, textX, textY, maxY, text, anchor, cursor, lineHeight, scrollLines);
     }
 
     private static boolean containsBox(double x, double y, int boxX, int boxY, int boxW, int boxH) {
@@ -7312,14 +5028,6 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
 
     private static List<String> splitLinesRaw(String raw) {
         return StringUtils.splitLinesRaw(raw);
-    }
-
-    private static String normalizeMultilineInput(String raw) {
-        return StringUtils.normalizeMultilineInput(raw);
-    }
-
-    private static String normalizeSingleLineInput(String raw) {
-        return StringUtils.normalizeSingleLineInput(raw);
     }
 
     private static List<String> splitLines(String raw) {
@@ -7351,28 +5059,6 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
         }
 
         context.pose().popMatrix();
-    }
-
-    private boolean shouldHighlightButtonScript() {
-        return selected != null
-                && selected.type == MacroHudDataHandler.ElementType.BUTTON
-                && selected.buttonExecutionMode != MacroHudDataHandler.ButtonExecutionMode.COMMAND;
-    }
-
-    private void drawButtonScriptHighlightedLine(GuiGraphicsExtractor context, String line, int x, int y) {
-        List<ScriptTokenSpan> spans = tokenizeButtonScriptLine(line);
-        if (spans.isEmpty()) {
-            return;
-        }
-        int drawX = x;
-        for (ScriptTokenSpan span : spans) {
-            if (span.end() <= span.start() || span.start() < 0 || span.end() > line.length()) {
-                continue;
-            }
-            String part = line.substring(span.start(), span.end());
-            context.text(this.font, part, drawX, y, span.color(), false);
-            drawX += this.font.width(part);
-        }
     }
 
     private int cursorIndexFromPoint(String text, int localX, int localY, int lineHeight) {
@@ -7547,34 +5233,8 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
         return ColorUtils.blendColor(c1, c2, t);
     }
 
-    private static MacroHudDataHandler.VisibilityMode cycleVisibilityMode(MacroHudDataHandler.VisibilityMode mode, boolean forward) {
-        return MacroWorkbenchUiOps.cycleVisibilityMode(mode, forward);
-    }
-
-    private static MacroHudDataHandler.ButtonExecutionMode cycleButtonExecutionMode(MacroHudDataHandler.ButtonExecutionMode mode, boolean forward) {
-        return MacroWorkbenchUiOps.cycleButtonExecutionMode(mode, forward);
-    }
-
     private static void ensureVisibleBackground(MacroHudDataHandler.HudElement e) {
         MacroWorkbenchUiOps.ensureVisibleBackground(e);
-    }
-
-    private static int cycleStyleColor(int current, boolean forward) {
-        return MacroWorkbenchUiOps.cycleStyleColor(current, forward, STYLE_COLOR_PALETTE);
-    }
-
-    private int modalX() {
-        int modalW = modalWidth();
-        int defaultX = this.width / 2 - (modalW / 2);
-        int x = advancedModalPosX == null ? defaultX : advancedModalPosX;
-        return Math.clamp(x, 0, Math.max(0, this.width - modalW));
-    }
-
-    private int modalY() {
-        int modalH = modalHeight();
-        int defaultY = this.height / 2 - (modalH / 2);
-        int y = advancedModalPosY == null ? defaultY : advancedModalPosY;
-        return Math.clamp(y, 0, Math.max(0, this.height - modalH));
     }
 
     /** Size the editor modals are designed for; smaller windows render them scaled down to this size. */
@@ -7583,7 +5243,7 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
 
     /** Scale applied to the editor modals so they keep their designed layout on small windows. */
     private float modalSpaceScale() {
-        if (!(advancedOpen || kbCommandsModalOpen)) {
+        if (!kbCommandsModalOpen) {
             return 1f;
         }
         float scale = Math.min((this.width - 16) / (float) MODAL_MIN_W, (this.height - 16) / (float) MODAL_MIN_H);
@@ -7612,37 +5272,9 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
     }
 
     private void renderModals(GuiGraphicsExtractor context, int mouseX, int mouseY) {
-        if (advancedOpen && advancedModalDragging && this.minecraft != null) {
-            long window = this.minecraft.getWindow().handle();
-            if (this.leftMouseDown) {
-                this.advancedModalPosX = mouseX - advancedModalDragOffsetX;
-                this.advancedModalPosY = mouseY - advancedModalDragOffsetY;
-            } else {
-                this.advancedModalDragging = false;
-            }
-        }
-        if (colorPickerOpen && colorPickerDragging && this.minecraft != null) {
-            long window = this.minecraft.getWindow().handle();
-            if (this.leftMouseDown) {
-                int pickerW = 140;
-                int pickerH = 86;
-                this.colorPickerX = Math.clamp(mouseX - colorPickerDragOffsetX, 6, Math.max(6, this.width - pickerW - 6));
-                this.colorPickerY = Math.clamp(mouseY - colorPickerDragOffsetY, 26, Math.max(26, this.height - pickerH - 6));
-            } else {
-                this.colorPickerDragging = false;
-            }
-        }
-
-        if (advancedOpen) {
-            renderAdvancedModal(context, mouseX, mouseY);
-            updateModalDragSelection(mouseX, mouseY);
-        }
         if (kbCommandsModalOpen) {
             renderKeyboardCommandsModal(context, mouseX, mouseY);
             updateModalDragSelection(mouseX, mouseY);
-        }
-        if (advancedOpen && colorPickerOpen) {
-            renderColorPickerPopup(context, mouseX, mouseY);
         }
     }
 
@@ -7688,7 +5320,7 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen {
 
     @Override
     public void onClose() {
-        closeAdvancedModal();
+        closeInspector();
         persistGridPrefs();
         if (this.minecraft != null) {
             this.minecraft.gui.setScreen(parent);

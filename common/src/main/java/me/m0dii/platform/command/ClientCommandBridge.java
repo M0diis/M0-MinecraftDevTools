@@ -19,6 +19,9 @@ import java.util.function.Predicate;
  * every execution, requirement check and suggestion request.
  */
 public final class ClientCommandBridge {
+    /** The tree built by the last {@link #register}, for {@link #addSuggestions}. */
+    private static volatile CommandDispatcher<ClientCommandSource> registered;
+
     private ClientCommandBridge() {
     }
 
@@ -28,7 +31,32 @@ public final class ClientCommandBridge {
         for (ClientCommandRegistrationCallback callback : ClientCommandRegistrationCallback.EVENT.listeners()) {
             callback.register(neutral, registryAccess);
         }
+        registered = neutral;
         copy(neutral, target, adapter);
+    }
+
+    /**
+     * Makes sure every client command can be tab completed in the dispatcher built from the server's command tree.
+     * The loaders add client commands to it, but drop all sub commands of a command whose name the server also uses
+     * (vanilla's {@code /waypoint}), because the new node is merged away before its children are attached.
+     */
+    public static <S> void addSuggestions(CommandDispatcher<S> serverTree) {
+        CommandDispatcher<ClientCommandSource> tree = registered;
+        if (tree != null) {
+            addMissing(tree.getRoot(), serverTree.getRoot(), source -> LocalCommandSource.INSTANCE);
+        }
+    }
+
+    static <S> void addMissing(CommandNode<ClientCommandSource> from, CommandNode<S> to,
+                               Function<S, ClientCommandSource> adapter) {
+        for (CommandNode<ClientCommandSource> child : from.getChildren()) {
+            CommandNode<S> existing = to.getChild(child.getName());
+            if (existing == null) {
+                to.addChild(copyNode(child, adapter));
+            } else {
+                addMissing(child, existing, adapter);
+            }
+        }
     }
 
     static <S> void copy(CommandDispatcher<ClientCommandSource> from, CommandDispatcher<S> to,

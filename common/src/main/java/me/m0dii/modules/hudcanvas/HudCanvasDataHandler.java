@@ -20,6 +20,7 @@ public final class HudCanvasDataHandler {
     public static final String ELEMENT_SECONDARY_CHAT = "secondary_chat";
     public static final String ELEMENT_MACRO_KEYBINDS = "macro_keybinds";
     public static final String ELEMENT_PICKUP_NOTIFIER = "pickup_notifier";
+    public static final String ELEMENT_MINIMAP = "minimap";
 
     private static final Path CONFIG_FILE = Platform.configDir().resolve("m0-dev-tools-hud-canvas.json");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();

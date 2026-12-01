@@ -103,6 +103,9 @@ public final class ShowcaseTest implements FabricClientGameTest {
             scene("hud", this::customHud);
             scene("clickhud", this::clickHud);
             scene("waypoints", this::waypoints);
+            scene("maps", this::maps);
+            scene("inspector", this::inspector);
+            scene("overlays", this::overlays);
             scene("ranges", this::ranges);
             scene("borders", this::borders);
             scene("freecam", this::freecam);
@@ -411,6 +414,522 @@ public final class ShowcaseTest implements FabricClientGameTest {
             run("waypoint delete " + id);
         }
         enable(me.m0dii.modules.waypoints.WaypointModule.INSTANCE, false);
+    }
+
+    /** Minimap and world map: records an area, then checks death points, the map menu, export and cave mode. */
+    private void maps() {
+        int x = village.getX();
+        int z = village.getZ();
+        var minimap = me.m0dii.modules.map.MinimapModule.INSTANCE;
+        enable(me.m0dii.modules.map.WorldMapModule.INSTANCE, true);
+        enable(minimap, true);
+        emptyHand();
+        // Explore a block of land so that the world map has something to show.
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                view(x + dx * 300, 170, z + dz * 300, 0, 60);
+                context.waitTicks(130);
+            }
+        }
+        // A real death: the marker must appear.
+        int deathX = x + 46;
+        int deathZ = z + 70;
+        fly(false);
+        run("gamemode survival");
+        tp(deathX, ground(deathX, deathZ), deathZ, 0, 0);
+        context.waitTicks(20);
+        server.runCommand("kill @a");
+        context.waitTicks(30);
+        context.runOnClient(client -> client.player.respawn());
+        context.waitTicks(40);
+        context.setScreen(() -> null);
+        creative();
+        context.runOnClient(client -> {
+            if (WaypointHandler.getWaypoints().stream().noneMatch(w -> w.death)) {
+                throw new AssertionError("No death waypoint after dying");
+            }
+        });
+
+        String[] names = {"Home Base", "Iron Farm", "Nether Portal", "Outpost"};
+        int[][] at = {{-20, 18}, {38, 12}, {-190, 120}, {330, -160}};
+        context.runOnClient(client -> {
+            for (int i = 0; i < names.length; i++) {
+                WaypointHandler.addWaypointAt(names[i], new Vec3(x + at[i][0], 80, z + at[i][1]), "minecraft:overworld");
+            }
+        });
+        String[] mobs = {"cow", "pig", "sheep", "chicken", "villager", "creeper", "zombie", "skeleton", "spider",
+                "enderman", "slime", "wolf", "horse"};
+        for (int i = 0; i < mobs.length; i++) {
+            int mx = x - 24 + (i % 7) * 8;
+            int mz = i < 7 ? z + 10 : z - 14;
+            server.runCommand("summon %s %d %d %d {NoAI:1b,PersistenceRequired:1b}".formatted(mobs[i], mx,
+                    ground(mx, mz), mz));
+        }
+        context.runOnClient(client -> {
+            // The server sends vanilla's /waypoint too; ours must still be completed.
+            var commands = client.getConnection().getCommands();
+            var suggestions = commands.getCompletionSuggestions(
+                    commands.parse("waypoint ", client.getConnection().getSuggestionsProvider())).join();
+            var texts = suggestions.getList().stream().map(s -> s.getText()).toList();
+            if (!texts.contains("delete") || !texts.contains("modify")) {
+                throw new AssertionError("/waypoint suggestions: " + texts);
+            }
+            var ids = commands.getCompletionSuggestions(
+                    commands.parse("waypoint delete ", client.getConnection().getSuggestionsProvider())).join();
+            if (ids.getList().size() < 4) {
+                throw new AssertionError("No waypoint ids suggested: " + ids.getList());
+            }
+        });
+        view(x, ground(x, z - 16) + 12, z - 18, 0, 18);
+        context.waitTicks(150);
+        cleanShot("minimap");
+
+        minimapStyle("{\"mobHeads\":true,\"iconSize\":10,\"zoom\":3}");
+        context.waitTicks(60);
+        cleanShot("minimap-heads");
+        minimapStyle("{\"shape\":\"HEXAGON\",\"compass\":\"NORTH\",\"zoom\":2}");
+        context.waitTicks(10);
+        cleanShot("minimap-hexagon");
+        minimapStyle("{\"shape\":\"ROUNDED\",\"compass\":\"OFF\"}");
+        context.waitTicks(10);
+        cleanShot("minimap-rounded");
+        minimapStyle("{\"shape\":\"CIRCLE\",\"compass\":\"ALL\"}");
+
+        context.setScreen(() -> new MacroWorkbenchScreen(null, MacroWorkbenchScreen.Tab.CANVAS));
+        context.waitTicks(10);
+        // Toolbar away, minimap selected.
+        context.getInput().pressKey(InputConstants.KEY_F1);
+        context.waitTicks(3);
+        click(2378, 183);
+        cleanShot("minimap-canvas");
+        context.setScreen(() -> null);
+
+        context.runOnClient(client -> me.m0dii.modules.map.WorldMapModule.INSTANCE.open());
+        context.waitTicks(10);
+        context.getInput().setCursorPos(1280, 720);
+        for (int i = 0; i < 3; i++) {
+            context.getInput().scroll(-1);
+            context.waitTicks(2);
+        }
+        button("Waypoints");
+        context.getInput().setCursorPos(900, 900);
+        context.waitTicks(60);
+        cleanShot("world-map");
+
+        button("Waypoints");
+        context.getInput().setCursorPos(1560, 860);
+        context.waitTick();
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+        context.waitTicks(5);
+        context.getInput().setCursorPos(1620, 880);
+        cleanShot("world-map-menu");
+        // The first entry creates a waypoint, named in a box that is confirmed with Enter.
+        int before = context.computeOnClient(client -> WaypointHandler.getWaypoints().size());
+        click(1620, 887);
+        context.getInput().pressKey(InputConstants.KEY_RETURN);
+        context.waitTicks(3);
+        context.runOnClient(client -> {
+            if (WaypointHandler.getWaypoints().size() != before + 1) {
+                throw new AssertionError("Map menu did not create a waypoint");
+            }
+            var added = WaypointHandler.getWaypoints().getLast();
+            WaypointHandler.removeWaypoints(w -> w == added);
+        });
+        // Dragging pans the map.
+        double startX = context.computeOnClient(client -> mapCenterX(client.gui.screen()));
+        context.getInput().setCursorPos(1280, 720);
+        context.waitTick();
+        context.getInput().holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitTick();
+        context.getInput().setCursorPos(1580, 720);
+        context.waitTicks(3);
+        context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitTicks(3);
+        context.runOnClient(client -> {
+            if (mapCenterX(client.gui.screen()) >= startX) {
+                throw new AssertionError("Dragging did not pan the map");
+            }
+        });
+        button("Center");
+        context.runOnClient(client -> me.m0dii.modules.map.WorldMapModule.INSTANCE.setGrid(true));
+        context.getInput().setCursorPos(1280, 720);
+        for (int i = 0; i < 4; i++) {
+            context.getInput().scroll(1);
+            context.waitTicks(2);
+        }
+        context.waitTicks(30);
+        cleanShot("world-map-grid");
+        context.runOnClient(client -> me.m0dii.modules.map.WorldMapModule.INSTANCE.setGrid(false));
+        button("View: Map");
+        context.waitTicks(60);
+        cleanShot("world-map-textured");
+        context.getInput().setCursorPos(1280, 720);
+        for (int i = 0; i < 4; i++) {
+            context.getInput().scroll(1);
+            context.waitTicks(2);
+        }
+        context.waitTicks(60);
+        cleanShot("world-map-textured-close");
+        for (int i = 0; i < 9; i++) {
+            context.getInput().scroll(-1);
+            context.waitTicks(2);
+        }
+        context.waitTicks(60);
+        cleanShot("world-map-textured-far");
+        button("View: Textured");
+        button("Export PNG");
+        context.waitTicks(100);
+        context.runOnClient(client -> {
+            String[] files = client.gameDirectory.toPath().resolve("screenshots").toFile()
+                    .list((dir, name) -> name.startsWith("m0-map-"));
+            if (files == null || files.length == 0) {
+                throw new AssertionError("Map export wrote no file");
+            }
+        });
+        context.setScreen(() -> null);
+
+        // Cave mode, in a carved-out cavern with ores, water and lava.
+        int cx = x + 120;
+        int cz = z + 20;
+        view(cx, 120, cz, 0, 45);
+        String[] rooms = {"-26 -4 18 4", "-4 -28 4 28", "10 -20 26 -8", "-24 10 -8 26", "12 12 24 24", "-30 -24 -12 -12"};
+        for (String room : rooms) {
+            String[] r = room.split(" ");
+            server.runCommand("fill %d 20 %d %d 25 %d air".formatted(cx + Integer.parseInt(r[0]),
+                    cz + Integer.parseInt(r[1]), cx + Integer.parseInt(r[2]), cz + Integer.parseInt(r[3])));
+        }
+        server.runCommand("fill %d 19 %d %d 19 %d water".formatted(cx + 14, cz - 18, cx + 22, cz - 11));
+        server.runCommand("fill %d 19 %d %d 19 %d lava".formatted(cx - 22, cz + 13, cx - 12, cz + 22));
+        server.runCommand("fill %d 19 %d %d 19 %d diamond_ore".formatted(cx + 16, cz + 16, cx + 19, cz + 18));
+        server.runCommand("fill %d 19 %d %d 19 %d moss_block".formatted(cx - 28, cz - 22, cx - 16, cz - 15));
+        for (int i = -24; i <= 16; i += 8) {
+            server.runCommand("setblock %d 20 %d torch".formatted(cx + i, cz + 2));
+        }
+        view(cx, 21, cz, -90, 10);
+        context.waitTicks(200);
+        context.runOnClient(client -> {
+            var key = me.m0dii.modules.map.MapTracker.currentKey();
+            if (key == null || !key.cave()) {
+                throw new AssertionError("Cave mode did not switch on underground: " + key);
+            }
+        });
+        cleanShot("minimap-cave");
+        context.runOnClient(client -> me.m0dii.modules.map.WorldMapModule.INSTANCE.open());
+        context.waitTicks(10);
+        context.getInput().setCursorPos(1280, 720);
+        for (int i = 0; i < 5; i++) {
+            context.getInput().scroll(1);
+            context.waitTicks(2);
+        }
+        context.waitTicks(30);
+        cleanShot("world-map-cave");
+        context.setScreen(() -> null);
+
+        server.runCommand("kill @e[type=!player]");
+        for (String id : context.computeOnClient(client -> WaypointHandler.getWaypoints().stream().map(w -> w.id).toList())) {
+            run("waypoint delete " + id);
+        }
+        enable(minimap, false);
+    }
+
+    /** The canvas element settings panel, driven with real clicks (window 2560x1440 at GUI scale 3). */
+    private void inspector() {
+        var minimap = me.m0dii.modules.map.MinimapModule.INSTANCE;
+        enable(me.m0dii.modules.map.WorldMapModule.INSTANCE, true);
+        enable(minimap, true);
+        view(village.getX(), ground(village.getX(), village.getZ() - 16) + 12, village.getZ() - 18, 0, 18);
+        context.waitTicks(60);
+        context.setScreen(() -> new MacroWorkbenchScreen(null, MacroWorkbenchScreen.Tab.CANVAS));
+        context.waitTicks(5);
+        button("+ Add");
+        shot("inspector-add");
+        // The first card is the button.
+        click(3 * 340, 3 * 150);
+        context.waitTicks(5);
+        shot("inspector-button");
+        // Label field: type at its end.
+        click(3 * 700, 3 * 74);
+        context.getInput().pressKey(InputConstants.KEY_END);
+        context.getInput().typeChars(" heal");
+        context.waitTicks(3);
+        expectSelected(e -> e.label.endsWith(" heal"), "typing did not change the label");
+        context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+        // Layout tab, bottom right anchor.
+        click(3 * 805, 3 * 40);
+        int[] before = context.computeOnClient(client -> screenPosition(client.gui.screen()));
+        click(3 * 828, 3 * 114);
+        expectSelected(e -> e.anchor == MacroHudDataHandler.Anchor.BOTTOM_RIGHT, "anchor did not change");
+        context.runOnClient(client -> {
+            int[] after = screenPosition(client.gui.screen());
+            if (after[0] != before[0] || after[1] != before[1]) {
+                throw new AssertionError("Changing the anchor moved the element");
+            }
+        });
+        shot("inspector-layout");
+        // Style tab with the colour picker open.
+        click(3 * 733, 3 * 40);
+        click(3 * 790, 3 * 84);
+        shot("inspector-color");
+        // Revert, then Done.
+        click(3 * 650, 3 * 462);
+        expectSelected(e -> !e.label.endsWith(" heal") && e.anchor != MacroHudDataHandler.Anchor.BOTTOM_RIGHT,
+                "revert did not restore the element");
+        click(3 * 808, 3 * 462);
+        context.runOnClient(client -> {
+            if (screenField(client.gui.screen(), "inspector") != null) {
+                throw new AssertionError("Done did not close the panel");
+            }
+        });
+
+        context.setScreen(() -> new MacroWorkbenchScreen(null, MacroWorkbenchScreen.Tab.CANVAS));
+        context.waitTicks(5);
+        // Select the minimap by clicking it (the toolbar is hidden with F1 first), then open it.
+        context.getInput().pressKey(InputConstants.KEY_F1);
+        context.waitTicks(2);
+        click(3 * (853 - 61), 3 * 50);
+        context.runOnClient(client -> invoke(client.gui.screen(), "openAdvancedModal"));
+        context.waitTicks(10);
+        shot("inspector-minimap");
+        // The panel is on the left for an element on the right: the shape cycler's ">".
+        click(3 * (4 + 8 + 200), 3 * 84);
+        context.runOnClient(client -> {
+            if (minimap.getShape() != me.m0dii.modules.map.MapShape.ROUNDED) {
+                throw new AssertionError("Shape not changed: " + minimap.getShape());
+            }
+        });
+        click(3 * 37, 3 * 462);
+        context.runOnClient(client -> {
+            if (minimap.getShape() != me.m0dii.modules.map.MapShape.CIRCLE) {
+                throw new AssertionError("Revert did not restore the minimap shape: " + minimap.getShape());
+            }
+        });
+        context.setScreen(() -> null);
+        enable(minimap, false);
+    }
+
+    /** World map overlays: predictions compared with the real world, then screenshots. */
+    private void overlays() {
+        var map = me.m0dii.modules.map.WorldMapModule.INSTANCE;
+        enable(map, true);
+        int x = village.getX();
+        int z = village.getZ();
+        view(x, 170, z, 0, 60);
+        context.waitTicks(150);
+
+        // What the game's own search finds nearby.
+        List<me.m0dii.modules.map.OverlayProbe.Spot> located = server.computeOnServer(s -> {
+            var level = s.overworld();
+            var structures = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.STRUCTURE);
+            List<me.m0dii.modules.map.OverlayProbe.Spot> spots = new ArrayList<>();
+            for (String id : new String[]{"village_plains", "mineshaft", "ruined_portal", "stronghold",
+                    "pillager_outpost", "trial_chambers", "shipwreck", "ocean_ruin_cold", "ancient_city"}) {
+                var holder = structures.get(net.minecraft.resources.Identifier.withDefaultNamespace(id)).orElseThrow();
+                var found = level.getChunkSource().getGenerator().findNearestMapStructure(level,
+                        net.minecraft.core.HolderSet.direct(holder), new BlockPos(x, 64, z), 40, false);
+                if (found != null) {
+                    spots.add(new me.m0dii.modules.map.OverlayProbe.Spot("minecraft:" + id,
+                            (found.getFirst().getX() & ~15) + 8, (found.getFirst().getZ() & ~15) + 8));
+                }
+            }
+            return spots;
+        });
+        // A large area, then a small one in which even the densest kinds are searched.
+        for (int radius : new int[]{100, 20}) {
+            context.runOnClient(client -> me.m0dii.modules.map.OverlayProbe.start());
+            boolean done = false;
+            for (int i = 0; i < 2400 && !done; i++) {
+                context.waitTick();
+                done = context.computeOnClient(client ->
+                        me.m0dii.modules.map.OverlayProbe.step(x >> 4, z >> 4, radius));
+            }
+            if (!done) {
+                throw new AssertionError("The structure search did not finish");
+            }
+            context.runOnClient(client -> me.m0dii.modules.map.OverlayProbe.verify(located, x >> 4, z >> 4, radius));
+        }
+
+        context.runOnClient(client -> {
+            map.setStructures(true);
+            map.setSlimeChunks(true);
+            map.setWorldSpawn(true);
+            map.setBiomes(me.m0dii.modules.map.WorldMapModule.Biomes.UNEXPLORED);
+            map.open();
+        });
+        context.waitTicks(10);
+        context.getInput().setCursorPos(1280, 720);
+        for (int i = 0; i < 4; i++) {
+            context.getInput().scroll(-1);
+            context.waitTicks(2);
+        }
+        context.waitTicks(200);
+        cleanShot("overlay-structures");
+        // Right click the village marker and make it a waypoint.
+        double[] marker = context.computeOnClient(client -> {
+            double zoom = mapNumber(client.gui.screen(), "zoom") * client.getWindow().getGuiScale();
+            var found = ((me.m0dii.modules.map.OverlayProbe.Spot) located.getFirst());
+            return new double[]{1280 + (found.x() - mapNumber(client.gui.screen(), "centerX")) * zoom,
+                    720 + (found.z() - mapNumber(client.gui.screen(), "centerZ")) * zoom};
+        });
+        int waypoints = context.computeOnClient(client -> WaypointHandler.getWaypoints().size());
+        context.getInput().setCursorPos(marker[0], marker[1]);
+        context.waitTicks(3);
+        shot("overlay-tooltip");
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+        context.waitTicks(3);
+        shot("overlay-menu");
+        click(marker[0] + 60, marker[1] + 27);
+        context.runOnClient(client -> {
+            var all = WaypointHandler.getWaypoints();
+            if (all.size() != waypoints + 1 || !all.getLast().name.startsWith("Village")) {
+                throw new AssertionError("The structure menu did not add a waypoint: "
+                        + all.stream().map(w -> w.name).toList());
+            }
+            var added = all.getLast();
+            WaypointHandler.removeWaypoints(w -> w == added);
+        });
+        button("Overlays");
+        context.waitTicks(5);
+        click(441, 204);
+        context.waitTicks(40);
+        cleanShot("overlay-panel");
+        context.runOnClient(client -> {
+            map.setSlimeChunks(false);
+            map.setBiomes(me.m0dii.modules.map.WorldMapModule.Biomes.EVERYWHERE);
+        });
+        click(3 * 40, 204);
+        context.getInput().setCursorPos(1600, 720);
+        for (int i = 0; i < 3; i++) {
+            context.getInput().scroll(-1);
+            context.waitTicks(2);
+        }
+        context.waitTicks(200);
+        cleanShot("overlay-biomes");
+        context.runOnClient(client -> {
+            var spawn = client.level.getRespawnData().globalPos().pos();
+            setMapNumber(client.gui.screen(), "centerX", spawn.getX());
+            setMapNumber(client.gui.screen(), "centerZ", spawn.getZ());
+            setMapFlag(client.gui.screen(), "follow", false);
+        });
+        button("Overlays");
+        context.waitTicks(60);
+        cleanShot("overlay-spawn");
+        context.setScreen(() -> null);
+
+        // Mobs and spawn ranges, close up.
+        context.runOnClient(client -> {
+            map.setStructures(false);
+            map.setBiomes(me.m0dii.modules.map.WorldMapModule.Biomes.OFF);
+            map.setHostiles(true);
+            map.setPassives(true);
+            map.setSpawnRanges(true);
+            map.setSlimeChunks(true);
+        });
+        String[] mobs = {"cow", "pig", "sheep", "villager", "creeper", "zombie", "skeleton", "spider", "enderman"};
+        for (int i = 0; i < mobs.length; i++) {
+            int mx = x - 28 + (i % 5) * 14;
+            int mz = i < 5 ? z + 12 : z - 12;
+            server.runCommand("summon %s %d %d %d {NoAI:1b,PersistenceRequired:1b}".formatted(mobs[i], mx,
+                    ground(mx, mz), mz));
+        }
+        view(x, ground(x, z) + 20, z, 0, 60);
+        context.runOnClient(client -> map.open());
+        context.waitTicks(10);
+        context.getInput().setCursorPos(1280, 720);
+        for (int i = 0; i < 3; i++) {
+            context.getInput().scroll(1);
+            context.waitTicks(2);
+        }
+        context.waitTicks(60);
+        button("Overlays");
+        context.waitTicks(5);
+        cleanShot("overlay-mobs");
+        context.setScreen(() -> null);
+        server.runCommand("kill @e[type=!player]");
+        context.runOnClient(client -> {
+            map.setHostiles(false);
+            map.setPassives(false);
+            map.setSpawnRanges(false);
+            map.setSlimeChunks(false);
+            map.setWorldSpawn(false);
+        });
+    }
+
+    private static double mapNumber(Object screen, String name) {
+        try {
+            var field = screen.getClass().getDeclaredField(name);
+            field.setAccessible(true);
+            // "zoom" is shared between map openings, the centre belongs to the screen.
+            return ((java.lang.Number) field.get(screen)).doubleValue();
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private static void setMapNumber(Object screen, String name, double value) {
+        try {
+            var field = screen.getClass().getDeclaredField(name);
+            field.setAccessible(true);
+            field.setDouble(screen, value);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private static void setMapFlag(Object screen, String name, boolean value) {
+        try {
+            var field = screen.getClass().getDeclaredField(name);
+            field.setAccessible(true);
+            field.setBoolean(screen, value);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private static Object screenField(Object screen, String name) {
+        try {
+            var field = screen.getClass().getDeclaredField(name);
+            field.setAccessible(true);
+            return field.get(screen);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private static int[] screenPosition(Object screen) {
+        var element = (MacroHudDataHandler.HudElement) screenField(screen, "selected");
+        try {
+            var x = screen.getClass().getDeclaredMethod("resolveElementX", MacroHudDataHandler.HudElement.class);
+            var y = screen.getClass().getDeclaredMethod("resolveElementY", MacroHudDataHandler.HudElement.class);
+            x.setAccessible(true);
+            y.setAccessible(true);
+            return new int[]{(int) x.invoke(screen, element), (int) y.invoke(screen, element)};
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private void expectSelected(java.util.function.Predicate<MacroHudDataHandler.HudElement> check, String message) {
+        context.runOnClient(client -> {
+            var element = (MacroHudDataHandler.HudElement) screenField(client.gui.screen(), "selected");
+            if (element == null || !check.test(element)) {
+                throw new AssertionError(message);
+            }
+        });
+    }
+
+    private void minimapStyle(String json) {
+        context.runOnClient(client -> me.m0dii.modules.map.MinimapModule.INSTANCE.loadSettings(
+                com.google.gson.JsonParser.parseString(json).getAsJsonObject()));
+    }
+
+    private static double mapCenterX(Object screen) {
+        try {
+            var field = screen.getClass().getDeclaredField("centerX");
+            field.setAccessible(true);
+            return field.getDouble(screen);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
     }
 
     private void ranges() {

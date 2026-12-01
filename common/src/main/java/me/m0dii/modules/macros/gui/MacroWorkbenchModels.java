@@ -29,10 +29,6 @@ public final class MacroWorkbenchModels {
 
     public enum ModalDragSelectionField {
         NONE,
-        ADVANCED_TEXT,
-        ADVANCED_ACTION,
-        ADVANCED_BG,
-        ADVANCED_BORDER,
         KB_COMMANDS
     }
 

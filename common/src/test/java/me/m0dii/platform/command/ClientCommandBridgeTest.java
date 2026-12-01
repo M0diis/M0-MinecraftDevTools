@@ -2,6 +2,8 @@ package me.m0dii.platform.command;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.Suggestion;
 import net.minecraft.client.Minecraft;
@@ -45,6 +47,26 @@ class ClientCommandBridgeTest {
 
     private static NativeSource source(boolean operator) {
         return new NativeSource(new ArrayList<>(), operator);
+    }
+
+    @Test
+    void completesSubCommandsOfACommandTheServerAlsoHas() {
+        CommandDispatcher<ClientCommandSource> neutral = new CommandDispatcher<>();
+        neutral.register(ClientCommands.literal("waypoint")
+                .then(ClientCommands.literal("list").executes(context -> 1))
+                .then(ClientCommands.literal("delete")
+                        .then(ClientCommands.argument("id", StringArgumentType.word()).executes(context -> 1))));
+        CommandDispatcher<NativeSource> server = new CommandDispatcher<>();
+        server.register(LiteralArgumentBuilder.<NativeSource>literal("waypoint")
+                .then(LiteralArgumentBuilder.literal("list"))
+                .then(LiteralArgumentBuilder.literal("modify")));
+
+        ClientCommandBridge.addMissing(neutral.getRoot(), server.getRoot(), Adapter::new);
+
+        List<String> suggestions = server.getCompletionSuggestions(server.parse("waypoint ", source(false)))
+                .join().getList().stream().map(Suggestion::getText).sorted().toList();
+        assertEquals(List.of("delete", "list", "modify"), suggestions);
+        assertEquals(1, server.getRoot().getChild("waypoint").getChild("delete").getChildren().size());
     }
 
     @Test
