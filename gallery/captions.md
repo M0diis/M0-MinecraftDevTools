@@ -1,0 +1,61 @@
+# Modrinth gallery
+
+| Order | File | Title | Description |
+|---|---|---|---|
+| 1 | `01-clickhud.png` | ClickHUD | Keyboard-driven module menu drawn over the game, with per-module settings. |
+| 2 | `02-module-browser.png` | Module Browser | Search, toggle, favourite and configure every module with the mouse. |
+| 3 | `03-custom-hud.png` | Custom HUD | Build your own HUD: placeholders, bars, buttons, armor status, player model and inventory. |
+| 4 | `04-hud-canvas-editor.png` | HUD Canvas Editor | Drag elements around, edit their actions and save presets. |
+| 5 | `05-structure-boxes.png` | Structure Bounding Boxes | Villages, mineshafts and other structures outlined with their pieces (singleplayer). |
+| 6 | `06-xray.png` | X-Ray | Chosen blocks outlined through walls, each in its own colour (needs server opt-in). |
+| 7 | `07-redstone-overlay.png` | Redstone Overlay | Wire power, repeater delay, comparator mode and torch states at a glance. |
+| 8 | `08-redstone-timeline.png` | Redstone Timeline | A logic analyser for contraptions: record, measure, freeze and step tick by tick. |
+| 9 | `09-light-overlay.png` | Light Overlay: Spawn Spots | Marks the blocks where hostile mobs can spawn. |
+| 10 | `10-chunk-borders.png` | Chunk Borders | Chunk and region file borders. |
+| 11 | `11-mob-spawn-spheres.png` | Mob Spawn Spheres | 24 / 32 / 128 block spawn and despawn ranges, pinnable at your AFK spot. |
+| 12 | `12-beacon-range.png` | Beacon Range | See exactly what a beacon covers. |
+| 13 | `13-entity-glow-health.png` | Health Bars and Glow | Entity health bars plus client-side coloured outlines with /glow. |
+| 14 | `14-mob-ai.png` | Mob AI Visualizer | Active goals, tasks, targets and paths. |
+| 15 | `15-entity-radar.png` | Entity Radar | Every nearby entity with its distance, click to teleport. |
+| 16 | `16-debug-views.png` | Debug Views | Collision shapes, fluid levels and block entity counts. |
+| 17 | `17-debug-draw.png` | Debug Draw | Spheres, boxes, pyramids, circles and lines with /draw. |
+| 18 | `18-ruler.png` | Ruler | Size, block count, area and distance between two points. |
+| 19 | `19-block-inspector.png` | Block Inspector | Position, light, biome, block states and NBT of the block you look at. |
+| 20 | `20-chest-finder-world.png` | Chest Finder: Locate | /finditem points you to the container, even through walls. |
+| 21 | `21-chest-finder-detail.png` | Chest Finder: Search | Everything you have stored, per item and per container. |
+| 22 | `22-shulker-preview.png` | Shulker Preview | Shulker box contents in the tooltip. |
+| 23 | `23-waypoints.png` | Waypoints | Beams in the world and a tracking arrow on the HUD. |
+| 24 | `24-freecam.png` | Freecam | Move the camera away from your player (needs server opt-in). |
+| 25 | `25-held-light.png` | Held Light | Dynamic light from the torch in your hand. |
+| 26 | `26-workbench-keyboard.png` | Macro Keyboard | See and edit macro key bindings on a keyboard layout. |
+| 27 | `27-workbench-automation.png` | Automation Rules | React to chat, health, death and other game events. |
+| 28 | `28-workbench-placeholders.png` | Placeholders | Searchable list of every dynamic value; click to copy. |
+| 29 | `29-script-editor.png` | Script Editor | Groovy, Kotlin and JavaScript with highlighting, completion and a console. |
+| 30 | `30-workbench-scripts.png` | Script Library | Preview, run and key-bind your scripts. |
+| 31 | `31-data-browser.png` | Entity Data Browser | /getdata browses and edits entity and block NBT. |
+| 32 | `32-snbt-editor.png` | SNBT Editor | Raw editing with formatting, undo/redo and validation. |
+| 33 | `33-quick-edit.png` | Quick Edit | Change entity flags and see the exact command before it is sent. |
+| 34 | `34-item-data-editor.png` | Item Data Editor | Inspect and edit item components with hints and templates. |
+| 35 | `35-command-block.png` | Better Command Block UI | Multi-line, highlighted command editing. |
+| 36 | `36-packet-inspector.png` | Packet Inspector | Browse packets with filters, sizes and bandwidth graphs. |
+| 37 | `37-secondary-chat.png` | Secondary Chat | A movable chat window with tabs, regex routing and unread counts. |
+| 38 | `38-chat-highlights.png` | Chat Highlights | Colour words, regex matches and mentions of your name. |
+| 39 | `39-watson.png` | Watson / CoreProtect | Visualise CoreProtect lookups as numbered boxes and vectors. |
+| 40 | `40-block-scanner.png` | Block Scanner | /scanblocks counts blocks, outlines matches and points to the nearest. |
+| 41 | `41-pickup-notifier.png` | Pick-up Notifier | A feed of the items you just picked up. |
+| 42 | `42-macro-huds.png` | Macro HUDs | Your macro key bindings and the macros still waiting to run. |
+| 43 | `43-hunger-overlay.png` | Hunger Tweaks: HUD | Saturation and held-food preview on the hunger bar. |
+| 44 | `44-food-tooltip.png` | Hunger Tweaks: Tooltip | Food and saturation values on items. |
+| 45 | `45-nbt-tooltip.png` | NBT Tooltip | Item components shown in the tooltip. |
+| 46 | `46-ui-utilities.png` | UI Utilities | Packet and screen controls next to any container. |
+| 47 | `47-zoom.png` | Zoom | Hold Z to zoom. |
+| 48 | `48-fullbright.png` | Fullbright | See at night without torches. |
+| 49 | `49-freelook.png` | Freelook | Orbit the camera while your player keeps facing the same way. |
+| 50 | `50-biome-borders.png` | Biome Borders | Walls where one biome meets another. |
+| 51 | `51-update-order.png` | Redstone Update Order | The order in which redstone dust updates its neighbours. |
+| 52 | `52-history-search.png` | Command History Search | Ctrl+R in chat searches earlier commands. |
+| 53 | `53-nbt-completion.png` | NBT Completion | Key and value suggestions inside /summon and /data. |
+| 54 | `54-math.png` | Math | /math with variables and Minecraft units. |
+| 55 | `55-farm-rate.png` | Farm Rate Meter | Count the items a farm produces. |
+| 56 | `56-tick-freeze.png` | Tick Controls | Freeze, step and slow the game from keybinds. |
+| 57 | `57-portal-linker.png` | Portal Linker | Shows where the portal you stand in leads. |
