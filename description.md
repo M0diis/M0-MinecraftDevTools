@@ -12,6 +12,10 @@ This started as a personal project and I decided to release it publicly. It may 
 
 Things can change with any update, and I may not be able to provide support for every issue.
 
+# Updates
+
+See version changelog for the full list.
+
 ## What's new in 2.3.0-BETA
 
 - **Schematics**: load `.litematic` and `.schem` files, adjust them in the world, and build them with paste, easy place or the printer.
@@ -34,8 +38,6 @@ Things can change with any update, and I may not be able to provide support for 
 - **Safer**: slow chat highlight rules are skipped instead of freezing the game, and config files are written atomically.
 - **Fixes**: JavaScript scripts on the shared engine, `m0.print`, typing in the SNBT editor on 26.3.
 
-See version changelog for the full list.
-
 ## What's new in 2.0.0-BETA
 
 - **Minecraft 26.3.** Macros and script key bindings saved by 1.21.x versions are converted automatically (a backup is kept).
@@ -46,8 +48,6 @@ See version changelog for the full list.
 - **Script editor upgraded to a small IDE**, plus async scripts, a script console and a Scripts tab in the Macro Workbench.
 - **Fixes**: Redstone Overlay labels on repeaters and comparators, Structure Bounding Boxes, Held Light lag, Freecam "Show Player Model".
 - **Default keys** no longer clash with vanilla 26.3. See [Default keybindings](#default-keybindings).
-
-See version changelog for the full list.
 
 ## Default keybindings
 

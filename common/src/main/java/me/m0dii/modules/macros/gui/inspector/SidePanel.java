@@ -741,6 +741,7 @@ public abstract class SidePanel {
         unfocus();
         focused = id;
         editor = new TextEditor(value, multiline);
+        textInput(true);
         textScrollX = 0;
         textScrollLine = 0;
         typed = false;
@@ -758,9 +759,22 @@ public abstract class SidePanel {
                 // keep the old value
             }
         }
+        boolean wasTyping = editor != null;
         focused = null;
         editor = null;
         selectingText = false;
+        if (wasTyping) {
+            textInput(false);
+        }
+    }
+
+    /** Minecraft only delivers character events while text input is on; vanilla EditBoxes do this on focus. */
+    private static void textInput(boolean on) {
+        Minecraft client = Minecraft.getInstance();
+        var screen = client.gui.screen();
+        if (screen != null) {
+            client.onTextInputFocusChange(screen, on);
+        }
     }
 
     /** Keeps the cursor of the focused field in view. */
