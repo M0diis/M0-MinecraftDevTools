@@ -110,6 +110,7 @@ public final class M0DevToolsClient {
         me.m0dii.utils.KeybindCommands.register();
         me.m0dii.modules.fastquit.FastQuitModule.INSTANCE.register();
         me.m0dii.modules.fastjoin.FastJoinModule.INSTANCE.register();
+        me.m0dii.modules.updatecheck.UpdateNotifierModule.INSTANCE.register();
         me.m0dii.modules.pregen.PregenModule.INSTANCE.register();
         me.m0dii.modules.worlddl.WorldDownloader.register();
         me.m0dii.modules.chunkkeep.KeepChunksModule.INSTANCE.register();

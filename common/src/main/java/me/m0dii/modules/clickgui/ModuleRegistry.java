@@ -141,6 +141,7 @@ public class ModuleRegistry {
         safeAdd(technical, me.m0dii.modules.performance.DynamicFpsModule.INSTANCE);
         safeAdd(technical, me.m0dii.modules.fastquit.FastQuitModule.INSTANCE);
         safeAdd(technical, me.m0dii.modules.fastjoin.FastJoinModule.INSTANCE);
+        safeAdd(technical, me.m0dii.modules.updatecheck.UpdateNotifierModule.INSTANCE);
         safeAdd(technical, me.m0dii.modules.pregen.PregenModule.INSTANCE);
         safeAdd(technical, me.m0dii.modules.worlddl.WorldDownloaderModule.INSTANCE);
         safeAdd(technical, me.m0dii.modules.chunkkeep.KeepChunksModule.INSTANCE);
