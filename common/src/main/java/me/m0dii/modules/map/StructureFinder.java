@@ -11,6 +11,7 @@ import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStruct
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 /**
@@ -20,8 +21,15 @@ import java.util.function.Consumer;
 final class StructureFinder {
     /** A set with more places to check than this in view is skipped; zooming in shows it. */
     private static final int MAX_CELLS = 2500;
-    private static final long SLICE_NANOS = 4_000_000L;
-    private static final long SUBMIT_INTERVAL_MS = 50L;
+    /** While an answer is still growing it is refreshed this often; the work is done on other threads. */
+    private static final long REFRESH_MS = 120L;
+    /**
+     * The checks touch world generation state (noise caches, the structure check) that is not safe to use from
+     * several threads, so they run where the world says they must: on the server thread for a real world, in short
+     * batches, and on its one background thread for an estimate.
+     */
+    private static final long SERVER_BATCH_NS = 3_000_000L;
+    private static final long BACKGROUND_BATCH_NS = 25_000_000L;
 
     record Found(String set, String structure, int x, int z) {
     }
@@ -40,12 +48,14 @@ final class StructureFinder {
     private final Map<Cell, List<Found>> results = new ConcurrentHashMap<>();
     private final Set<Cell> queued = ConcurrentHashMap.newKeySet();
     private final Deque<Task> queue = new ArrayDeque<>();
+    private final Set<Cell> running = ConcurrentHashMap.newKeySet();
+    private final AtomicBoolean scheduled = new AtomicBoolean();
     private BiomeResolver resolver;
-    private volatile boolean busy;
-    private long lastSubmit;
-    /** The last complete answer: asked for again every frame while nothing changes. */
+    /** The last answer: asked for again every frame, so it is reused while nothing changes. */
     private Area lastArea;
     private Result lastResult;
+    private boolean lastComplete;
+    private long lastComputed;
 
     private record Area(List<Holder<StructureSet>> sets, int minX, int minZ, int maxX, int maxZ) {
     }
@@ -61,7 +71,9 @@ final class StructureFinder {
     /** Structures of the given sets between two chunks (inclusive); unknown places are queued, nearest first. */
     Result find(List<Holder<StructureSet>> sets, int minChunkX, int minChunkZ, int maxChunkX, int maxChunkZ) {
         Area area = new Area(sets, minChunkX, minChunkZ, maxChunkX, maxChunkZ);
-        if (area.equals(lastArea)) {
+        long nowMs = System.currentTimeMillis();
+        if (area.equals(lastArea) && (lastComplete || nowMs - lastComputed < REFRESH_MS)) {
+            pump();
             return lastResult;
         }
         List<Found> found = new ArrayList<>();
@@ -114,29 +126,32 @@ final class StructureFinder {
                     }
                 } else {
                     pending++;
-                    if (!queued.contains(cell)) {
-                        missing.add(new Task(cell, biomes -> search(set, cell, biomes)));
-                    }
+                    missing.add(new Task(cell, biomes -> search(set, cell, biomes)));
                 }
             }
         }
 
-        if (!missing.isEmpty()) {
+        if (!area.equals(lastArea)) {
+            // A new view: whatever was still waiting for the old one is not wanted any more (only what is
+            // running is finished), so zooming in does not wait for the search made while zoomed out.
             missing.sort(Comparator.comparingDouble(task -> distances.getOrDefault(task.cell(), 0.0)));
             synchronized (queue) {
-                // What is wanted now goes ahead of what was queued for an earlier view.
-                for (int i = missing.size() - 1; i >= 0; i--) {
-                    queued.add(missing.get(i).cell());
-                    queue.addFirst(missing.get(i));
+                queue.clear();
+                queued.clear();
+                queued.addAll(running);
+                for (Task task : missing) {
+                    if (queued.add(task.cell())) {
+                        queue.addLast(task);
+                    }
                 }
             }
         }
         pump();
         Result result = new Result(found, pending, tooWide);
-        if (pending == 0) {
-            lastArea = area;
-            lastResult = result;
-        }
+        lastArea = area;
+        lastResult = result;
+        lastComplete = pending == 0;
+        lastComputed = nowMs;
         return result;
     }
 
@@ -173,42 +188,54 @@ final class StructureFinder {
         results.put(cell, found);
     }
 
-    /** Hands the next slice of work to the thread that has to do it. */
+    /** Asks the world's executor to work through the waiting tasks, one batch at a time. */
     private void pump() {
-        long now = System.currentTimeMillis();
+        boolean waiting;
         synchronized (queue) {
-            if (busy || queue.isEmpty() || now - lastSubmit < SUBMIT_INTERVAL_MS) {
-                return;
-            }
-            busy = true;
-            lastSubmit = now;
+            waiting = !queue.isEmpty();
         }
-        world.executor().execute(() -> {
+        if (waiting && scheduled.compareAndSet(false, true)) {
             try {
-                if (resolver == null) {
-                    resolver = world.biomes();
-                }
-                long deadline = System.nanoTime() + SLICE_NANOS;
-                do {
-                    Task task;
-                    synchronized (queue) {
-                        task = queue.pollFirst();
-                    }
-                    if (task == null) {
-                        break;
-                    }
-                    try {
-                        task.work().accept(resolver);
-                    } catch (RuntimeException e) {
-                        M0DevTools.LOGGER.warn("Structure search failed for {}: {}", task.cell(), e.toString());
-                        results.put(task.cell(), List.of());
-                    }
-                    queued.remove(task.cell());
-                } while (System.nanoTime() < deadline);
-            } finally {
-                busy = false;
+                world.executor().execute(this::drain);
+            } catch (RuntimeException e) {
+                scheduled.set(false);
             }
-        });
+        }
+    }
+
+    private void drain() {
+        try {
+            if (resolver == null && !world.exact()) {
+                resolver = world.biomes();
+            }
+            long end = System.nanoTime() + (world.exact() ? SERVER_BATCH_NS : BACKGROUND_BATCH_NS);
+            do {
+                Task task;
+                synchronized (queue) {
+                    task = queue.pollFirst();
+                    if (task != null) {
+                        running.add(task.cell());
+                    }
+                }
+                if (task == null) {
+                    break;
+                }
+                try {
+                    task.work().accept(resolver);
+                } catch (Exception e) {
+                    M0DevTools.LOGGER.warn("Structure search failed for {}: {}", task.cell(), e.toString());
+                    results.put(task.cell(), List.of());
+                } finally {
+                    running.remove(task.cell());
+                    queued.remove(task.cell());
+                }
+            } while (System.nanoTime() < end);
+        } catch (RuntimeException e) {
+            M0DevTools.LOGGER.warn("Structure search could not start: {}", e.toString());
+        } finally {
+            scheduled.set(false);
+        }
+        pump();
     }
 
     /** Drops what is still waiting, when the map is closed. */

@@ -123,7 +123,7 @@ final class SecondaryChatWindowLayout {
             frame.borderColor = canvas.borderColor;
             frame.drawBackground = canvas.drawBackground;
             frame.drawBorder = canvas.drawBorder;
-            frame.visible = canvas.visible && window.visible;
+            frame.visible = canvas.visible && canvas.placed && window.visible;
         } else {
             frame.x = window.x;
             frame.y = window.y;

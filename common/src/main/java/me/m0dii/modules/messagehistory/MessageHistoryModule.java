@@ -17,6 +17,7 @@ public class MessageHistoryModule extends Module {
         registerPressedKeybind(KeybindCatalog.MESSAGE_HISTORY.translationKey(),
                 InputConstants.Type.KEYBOARD,
                 KeybindCatalog.MESSAGE_HISTORY.defaultKey(),
-                client -> client.gui.setScreen(MessageHistoryScreen.create(client.gui.screen())));
+                client -> client.gui.setScreen(me.m0dii.modules.macros.gui.MacroWorkbenchScreen.create(
+                        client.gui.screen(), me.m0dii.modules.macros.gui.MacroWorkbenchScreen.Tab.MESSAGE_HISTORY)));
     }
 }

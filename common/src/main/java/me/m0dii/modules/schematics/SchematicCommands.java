@@ -72,23 +72,12 @@ final class SchematicCommands {
                             .executes(context -> say(context.getSource(), SchematicSession.setLayer(
                                     IntegerArgumentType.getInteger(context, "number") - 1)))));
             // Plain paste leaves existing blocks where the schematic has air.
-            root.then(simple("paste", () -> SchematicSession.paste(false))
-                    .then(simple("air", () -> SchematicSession.paste(true))));
-            root.then(ClientCommands.literal("materials").executes(context -> {
-                List<SchematicSession.Material> materials = SchematicSession.materials();
-                if (materials.isEmpty()) {
-                    return say(context.getSource(), "Load a schematic first.");
-                }
-                say(context.getSource(), "Materials (needed / placed / in inventory):");
-                materials.stream().limit(SHOWN_MATERIALS).forEach(material -> say(context.getSource(),
-                        "  " + material.item().getDefaultInstance().getHoverName().getString() + ": "
-                                + material.required() + " / " + material.placed() + " / " + material.inInventory()));
-                if (materials.size() > SHOWN_MATERIALS) {
-                    say(context.getSource(), "  … and " + (materials.size() - SHOWN_MATERIALS)
-                            + " more; the Schematics tab lists all.");
-                }
-                return 1;
-            }));
+            LiteralArgumentBuilder<ClientCommandSource> paste = simple("paste", () -> SchematicSession.paste(false))
+                    .then(simple("air", () -> SchematicSession.paste(true)));
+            SchematicToolsCommands.addPasteOptions(paste);
+            root.then(paste);
+            root.then(SchematicToolsCommands.materials());
+            SchematicToolsCommands.addTo(root);
             dispatcher.register(root);
         });
     }

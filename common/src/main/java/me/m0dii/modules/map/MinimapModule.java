@@ -65,10 +65,18 @@ public class MinimapModule extends Module implements PersistentSettings, Numeric
     }
 
     @Override
+    protected void onUserEnabled() {
+        me.m0dii.modules.hudcanvas.HudCanvasDataHandler.place(
+                me.m0dii.modules.hudcanvas.HudCanvasDataHandler.ELEMENT_MINIMAP, me.m0dii.modules.macros.gui.MacroWorkbenchExternalProxies::defaultMinimapCanvas);
+    }
+
+    @Override
     public void register() {
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT,
                 Identifier.fromNamespaceAndPath(M0DevToolsClient.MOD_ID, "minimap"),
-                this::onHudRender);
+                (ctx, tick) -> me.m0dii.modules.hudcanvas.HudDim.run(
+                        me.m0dii.modules.hudcanvas.HudCanvasDataHandler.ELEMENT_MINIMAP,
+                        me.m0dii.modules.macros.gui.MacroWorkbenchExternalProxies::defaultMinimapCanvas, () -> onHudRender(ctx, tick)));
 
         registerZoomKey(KeybindCatalog.MINIMAP_ZOOM_IN, 1);
         registerZoomKey(KeybindCatalog.MINIMAP_ZOOM_OUT, -1);
@@ -99,7 +107,7 @@ public class MinimapModule extends Module implements PersistentSettings, Numeric
         }
         HudCanvasDataHandler.HudCanvasElement canvas = HudCanvasDataHandler.getMutableElement(
                 HudCanvasDataHandler.ELEMENT_MINIMAP, MacroWorkbenchExternalProxies::defaultMinimapCanvas);
-        if (!canvas.visible) {
+        if (!canvas.visible || !canvas.placed) {
             return;
         }
         int screenWidth = client.getWindow().getGuiScaledWidth();

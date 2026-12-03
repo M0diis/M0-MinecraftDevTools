@@ -70,6 +70,11 @@ public final class HudCanvasDataHandler {
         public boolean drawBackground = true;
         public boolean drawBorder = false;
         public boolean visible = true;
+        /** Whether the element has been added to the canvas; removing it from the canvas switches it off in game. */
+        public boolean placed = true;
+        /** How visible the element is, in percent; shown fully while a screen in undimMask is open. */
+        public int opacity = 100;
+        public int undimMask = 0;
         // Position offsets are interpreted relative to this anchor.
         public Anchor anchor = Anchor.TOP_LEFT;
         // Text alignment inside the panel bounds.
@@ -104,6 +109,16 @@ public final class HudCanvasDataHandler {
             ConfigFileSafety.writeAtomically(CONFIG_FILE, GSON.toJson(sanitize(config)));
         } catch (IOException e) {
             M0DevTools.LOGGER.error("Failed to save HUD canvas config: {}", e.getMessage());
+        }
+    }
+
+    /** Puts an element on the canvas (and shows it) after it was removed from there. */
+    public static synchronized void place(@NotNull String id, @NotNull Supplier<HudCanvasElement> defaultFactory) {
+        HudCanvasElement element = getMutableElement(id, defaultFactory);
+        if (!element.placed || !element.visible) {
+            element.placed = true;
+            element.visible = true;
+            save();
         }
     }
 
@@ -163,6 +178,9 @@ public final class HudCanvasDataHandler {
         e.drawBackground = raw.drawBackground;
         e.drawBorder = raw.drawBorder;
         e.visible = raw.visible;
+        e.placed = raw.placed;
+        e.opacity = Math.clamp(raw.opacity, 0, 100);
+        e.undimMask = raw.undimMask & 7;
         e.anchor = raw.anchor == null ? HudCanvasElement.Anchor.TOP_LEFT : raw.anchor;
         e.horizontalAlign = raw.horizontalAlign == null ? HudCanvasElement.HorizontalAlign.LEFT : raw.horizontalAlign;
         e.verticalAlign = raw.verticalAlign == null ? HudCanvasElement.VerticalAlign.TOP : raw.verticalAlign;

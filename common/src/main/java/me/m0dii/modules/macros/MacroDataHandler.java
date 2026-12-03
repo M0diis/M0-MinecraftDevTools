@@ -39,6 +39,8 @@ public class MacroDataHandler {
         public final String modifierKey;
         public final int delayTicks;
         public final boolean showInOverlay;
+        /** Stored inverted so macros saved before this option keep allowing overlapping runs. */
+        public final boolean blockOverlap;
     }
 
     public static void loadMacros() {
@@ -113,6 +115,7 @@ public class MacroDataHandler {
                 .modifierKey(entry.modifierKey)
                 .delayTicks(entry.delayTicks)
                 .showInOverlay(entry.showInOverlay)
+                .blockOverlap(entry.blockOverlap)
                 .build();
     }
 
@@ -138,6 +141,7 @@ public class MacroDataHandler {
                                 @Nullable String modifierKey,
                                 int delayTicks,
                                 boolean showInOverlay) {
+        MacroEntry previous = macros.get(id);
         macros.put(id, MacroEntry.builder()
                 .name(name)
                 .commands(Optional.ofNullable(commands)
@@ -146,6 +150,7 @@ public class MacroDataHandler {
                 .modifierKey(modifierKey)
                 .delayTicks(delayTicks)
                 .showInOverlay(showInOverlay)
+                .blockOverlap(previous != null && previous.blockOverlap)
                 .build());
 
         saveMacros();

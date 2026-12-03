@@ -295,7 +295,7 @@ public final class DebugMap {
     }
 
     private static void planTour() {
-        for (String preset : new String[]{DebugHudPresets.BUILDER, DebugHudPresets.TECHNICAL}) {
+        for (String preset : new String[]{DebugHudPresets.BUILDER, DebugHudPresets.TECHNICAL, DebugHudPresets.SHOWCASE}) {
             run(() -> {
                 DebugHudPresets.install(preset);
                 server("gamemode creative @a");

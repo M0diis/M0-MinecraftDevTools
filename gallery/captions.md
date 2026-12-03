@@ -74,3 +74,7 @@
 | 70 | `70-world-map-overlays.png` | Map Overlays | Choose which structures and markers the map shows. |
 | 71 | `71-world-map-biomes.png` | Biome Map | Biomes and structures in land you have never visited. |
 | 72 | `72-world-map-mobs.png` | Mobs and Spawn Ranges | Mob heads and the 24 / 32 / 128 block spawn ranges. |
+| 73 | `73-workbench-autopilot.png` | Autopilot | Baritone pathing switches and the action recorder: record, replay, loop, walk to the start first. |
+| 74 | `74-workbench-profiler.png` | Profiler | Which entity types, block entities and chunks take the tick, live, with start and stop. |
+| 75 | `75-workbench-waypoints.png` | Waypoints Tab | Search, categories, colours, distance, track and teleport in one place. |
+| 76 | `76-loot-viewer.png` | Loot Viewer | Every entry of a loot table with chance, count range and 1000 simulated rolls. |

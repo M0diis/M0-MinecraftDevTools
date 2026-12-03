@@ -59,7 +59,48 @@ public final class ScriptValidation {
                 }
                 continue;
             }
-            if (c == '"' || c == '\'') {
+            // Comments hold apostrophes and brackets that are not code: "the script's result" is no string.
+            if (c == '/' && i + 1 < text.length() && text.charAt(i + 1) == '/') {
+                int end = text.indexOf('\n', i);
+                if (end < 0) {
+                    break;
+                }
+                i = end - 1;
+                continue;
+            }
+            if (c == '/' && i + 1 < text.length() && text.charAt(i + 1) == '*') {
+                int end = text.indexOf("*/", i + 2);
+                int stop = end < 0 ? text.length() : end + 1;
+                for (int k = i + 1; k < stop; k++) {
+                    if (text.charAt(k) == '\n') {
+                        line++;
+                    }
+                }
+                if (end < 0) {
+                    out.add(new Diagnostic("ERROR", "", line, 1, "Unclosed comment."));
+                    break;
+                }
+                i = end + 1;
+                continue;
+            }
+            // Triple-quoted strings (Groovy and Kotlin) may span lines and hold single quotes.
+            if ((c == '"' || c == '\'') && language != Language.JAVASCRIPT && text.startsWith("" + c + c + c, i)) {
+                String closer = "" + c + c + c;
+                int end = text.indexOf(closer, i + 3);
+                int stop = end < 0 ? text.length() : end;
+                for (int k = i + 1; k < stop; k++) {
+                    if (text.charAt(k) == '\n') {
+                        line++;
+                    }
+                }
+                if (end < 0) {
+                    out.add(new Diagnostic("ERROR", "", line, 1, "Unclosed string literal."));
+                    break;
+                }
+                i = end + 2;
+                continue;
+            }
+            if (c == '"' || c == '\'' || c == '`' && language == Language.JAVASCRIPT) {
                 inString = true;
                 quote = c;
                 stringLine = line;

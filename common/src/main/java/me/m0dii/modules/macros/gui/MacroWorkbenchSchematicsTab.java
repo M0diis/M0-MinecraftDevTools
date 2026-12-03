@@ -37,7 +37,7 @@ final class MacroWorkbenchSchematicsTab {
     private final MacroWorkbenchScreen owner;
     private final List<AbstractWidget> widgets;
     private final UiSelectionList files = new UiSelectionList(0, 0, 1, 1);
-    private final UiSelectionList materials = new UiSelectionList(0, 0, 1, 1);
+    private final me.m0dii.gui.local.MaterialTable materials = new me.m0dii.gui.local.MaterialTable();
     private final List<String> names = new ArrayList<>();
     private final List<Button> placementButtons = new ArrayList<>();
 
@@ -54,6 +54,8 @@ final class MacroWorkbenchSchematicsTab {
         this.widgets = widgets;
         this.files.setEmptyText("No .litematic or .schem files");
         this.materials.setEmptyText("");
+        this.materials.setSelectable(false);
+        this.files.setAllowNoSelection(true);
     }
 
     private <T extends AbstractWidget> T register(T widget) {
@@ -96,6 +98,13 @@ final class MacroWorkbenchSchematicsTab {
 
         List<Action> actions = new ArrayList<>(List.of(
                 action("Adjust", SchematicModule.INSTANCE::openAdjustScreen),
+                action("Tools", () -> {
+                    net.minecraft.client.Minecraft.getInstance().gui.setScreen(
+                            new me.m0dii.modules.schematics.SchematicToolsScreen(this.owner));
+                    return "";
+                }),
+                action("Undo", SchematicSession::undo),
+                action("Redo", SchematicSession::redo),
                 action("Here", SchematicSession::moveToPlayer),
                 action("Rotate", SchematicSession::rotate),
                 action("Mirror", SchematicSession::mirror),
@@ -219,9 +228,9 @@ final class MacroWorkbenchSchematicsTab {
         if (this.materialsAge-- <= 0) {
             this.materialsAge = 120;
             this.materials.setRows(SchematicSession.materials().stream()
-                    .map(material -> material.item().getDefaultInstance().getHoverName().getString()
-                            + "  " + material.placed() + "/" + material.required() + "  ·  have " + material.inInventory()
-                            + (material.missing() > 0 ? ", missing " + material.missing() : ""))
+                    .map(material -> me.m0dii.gui.local.MaterialTable.Row.item(material.item().getDefaultInstance(),
+                            material.item().getDefaultInstance().getHoverName().getString(), material.required(),
+                            material.placed(), material.inInventory(), material.missing(), -1, false))
                     .toList());
         }
         int listY = textY + 3;
@@ -232,6 +241,9 @@ final class MacroWorkbenchSchematicsTab {
     }
 
     boolean handleMouseClick(double mouseX, double mouseY, int button) {
+        if (button == InputConstants.MOUSE_BUTTON_LEFT && this.materials.handleMouseClick(mouseX, mouseY)) {
+            return true;
+        }
         if (button != InputConstants.MOUSE_BUTTON_LEFT || !this.files.handleMouseClick(mouseX, mouseY)) {
             return false;
         }

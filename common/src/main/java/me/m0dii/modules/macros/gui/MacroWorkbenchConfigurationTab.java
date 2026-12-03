@@ -178,6 +178,9 @@ final class MacroWorkbenchConfigurationTab {
     }
 
     void extractRenderState(GuiGraphicsExtractor context) {
+        if (this.editingStepper != null && this.editingStepper.editor != null && !this.editingStepper.editor.isFocused()) {
+            stopEditing();
+        }
         syncControls();
         Font font = this.owner.workbenchTextRenderer();
         int cardX = cardLeft();
@@ -354,7 +357,87 @@ final class MacroWorkbenchConfigurationTab {
         }
     }
 
-    private record Stepper(Button widget, NumericSetting setting) {
+    private static final class Stepper {
+        private final Button widget;
+        private final NumericSetting setting;
+        private EditBox editor;
+        private boolean editing;
+
+        private Stepper(Button widget, NumericSetting setting) {
+            this.widget = widget;
+            this.setting = setting;
+        }
+
+        private Button widget() {
+            return this.widget;
+        }
+
+        private NumericSetting setting() {
+            return this.setting;
+        }
+    }
+
+    private Stepper editingStepper;
+
+    /** Enter or Escape closes the typed-value box; true when one was open. */
+    boolean handleKeyPressed(int keyCode) {
+        if (this.editingStepper == null) {
+            return false;
+        }
+        if (keyCode == InputConstants.KEY_RETURN || keyCode == InputConstants.KEY_NUMPADENTER) {
+            applyTypedValue(this.editingStepper);
+            stopEditing();
+            return true;
+        }
+        if (keyCode == InputConstants.KEY_ESCAPE) {
+            stopEditing();
+            return true;
+        }
+        return false;
+    }
+
+    private void stopEditing() {
+        if (this.editingStepper != null) {
+            this.editingStepper.editing = false;
+            this.editingStepper = null;
+        }
+        syncControls();
+    }
+
+    /** Applies the text when it is a number inside the setting's limits. */
+    private static boolean applyTypedValue(Stepper stepper) {
+        if (stepper.editor == null) {
+            return false;
+        }
+        try {
+            double value = Double.parseDouble(stepper.editor.getValue().trim().replace(',', '.'));
+            if (Double.isNaN(value) || value < stepper.setting.min() || value > stepper.setting.max()) {
+                return false;
+            }
+            stepper.setting.setter().accept(Math.round(value * 10_000) / 10_000.0);
+            return true;
+        } catch (NumberFormatException e) {
+            return false;
+        }
+    }
+
+    private void beginEditing(Stepper stepper) {
+        if (stepper.editor == null) {
+            return;
+        }
+        if (this.editingStepper != null) {
+            this.editingStepper.editing = false;
+        }
+        this.editingStepper = stepper;
+        stepper.editing = true;
+        double value = stepper.setting.value();
+        stepper.editor.setValue(stepper.setting.decimals() == 0 ? Long.toString(Math.round(value))
+                : String.format(Locale.ROOT, "%." + stepper.setting.decimals() + "f", value));
+        stepper.editor.setFocused(true);
+        this.owner.setFocused(stepper.editor);
+        stepper.editor.moveCursorToEnd(false);
+        stepper.editor.setHighlightPos(0);
+        syncControls();
     }
 
     private static Field settingField(String name) {
@@ -405,10 +488,30 @@ final class MacroWorkbenchConfigurationTab {
 
         /** A number: click to raise it, right-click to lower it, ten steps at a time with Shift. */
         protected final void addNumber(NumericSetting setting, int rightX, int settingW, int rowIndex) {
+            Stepper[] holder = new Stepper[1];
             Button widget = addButton(() -> Component.literal(setting.label() + ": "
                             + String.format(Locale.ROOT, "%." + setting.decimals() + "f", setting.value())),
                     () -> step(setting, 1), rightX, settingW, rowIndex);
-            this.steppers.add(new Stepper(widget, setting));
+            widget.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
+                    "Click: raise \u00b7 Right-click: lower \u00b7 Shift: x10\nMiddle-click or Ctrl+click: type a value ("
+                            + String.format(Locale.ROOT, "%." + setting.decimals() + "f", setting.min()) + " to "
+                            + String.format(Locale.ROOT, "%." + setting.decimals() + "f", setting.max()) + ")")));
+            Stepper stepper = new Stepper(widget, setting);
+            holder[0] = stepper;
+            EditBox editor = new EditBox(owner.workbenchTextRenderer(), rightX, rowY(rowIndex), settingW, ROW_H,
+                    Component.literal(setting.label()));
+            editor.setMaxLength(12);
+            editor.setHint(Component.literal(setting.label() + "\u2026"));
+            editor.setResponder(v -> {
+                // Apply as soon as the text is a valid number in range (half-typed values are skipped).
+                if (stepper.editing && applyTypedValue(stepper)) {
+                    this.boundButtons.forEach(BoundButton::sync);
+                }
+            });
+            stepper.editor = editor;
+            this.positionedWidgets.add(new PositionedWidget(editor, rightX, rowY(rowIndex)));
+            setVisible(editor, false);
+            this.steppers.add(stepper);
         }
 
         /** A row for a {@link ModConfig} field, labelled and limited by its annotation. */
@@ -477,12 +580,17 @@ final class MacroWorkbenchConfigurationTab {
         }
 
         protected boolean handleMouseClick(double mouseX, double mouseY, int button) {
-            if (button != InputConstants.MOUSE_BUTTON_RIGHT) {
+            boolean ctrlLeft = button == InputConstants.MOUSE_BUTTON_LEFT && owner.isCtrlDownForInput();
+            if (button != InputConstants.MOUSE_BUTTON_RIGHT && button != InputConstants.MOUSE_BUTTON_MIDDLE && !ctrlLeft) {
                 return false;
             }
             for (Stepper stepper : this.steppers) {
-                if (contains(mouseX, mouseY, stepper.widget())) {
-                    step(stepper.setting(), -1);
+                if (stepper.widget().visible && contains(mouseX, mouseY, stepper.widget())) {
+                    if (button == InputConstants.MOUSE_BUTTON_MIDDLE || ctrlLeft) {
+                        beginEditing(stepper);
+                    } else {
+                        step(stepper.setting(), -1);
+                    }
                     return true;
                 }
             }
@@ -518,6 +626,17 @@ final class MacroWorkbenchConfigurationTab {
                 boolean inView = widget.getY() + widget.getHeight() > top && widget.getY() < bottom;
                 setVisible(widget, active && inView);
             }
+            for (Stepper stepper : this.steppers) {
+                if (stepper.editor == null) {
+                    continue;
+                }
+                boolean showEditor = stepper.editing && stepper.widget.visible;
+                setVisible(stepper.editor, showEditor);
+                if (showEditor) {
+                    setVisible(stepper.widget, false);
+                    stepper.widget.visible = false;
+                }
+            }
         }
 
         final void sync() {
@@ -543,8 +662,12 @@ final class MacroWorkbenchConfigurationTab {
         @Override
         protected void init(int rightX, int settingW) {
             this.macroOverlayToggleButton = addButton(
-                    () -> Component.literal("Macro Keybind HUD: " + (ModConfig.showMacroKeybindOverlay ? "ON" : "OFF")),
-                    () -> ModConfig.updateAndSave(() -> ModConfig.showMacroKeybindOverlay = !ModConfig.showMacroKeybindOverlay),
+                    () -> Component.literal("Macro Keybind HUD: " + (MacroKeybindHudModule.INSTANCE.isEnabled() && ModConfig.showMacroKeybindOverlay ? "ON" : "OFF")),
+                    () -> {
+                        boolean on = !(MacroKeybindHudModule.INSTANCE.isEnabled() && ModConfig.showMacroKeybindOverlay);
+                        MacroKeybindHudModule.INSTANCE.setEnabled(on);
+                        ModConfig.updateAndSave(() -> ModConfig.showMacroKeybindOverlay = on);
+                    },
                     rightX, settingW, 0
             );
             this.nbtHudToggleButton = addButton(
@@ -558,7 +681,6 @@ final class MacroWorkbenchConfigurationTab {
             addSetting("macroOverlayPadding", rightX, settingW, 5);
             addSetting("macroOverlayMarginX", rightX, settingW, 6);
             addSetting("macroOverlayMarginY", rightX, settingW, 7);
-            addSetting("pendingMacrosAnchor", rightX, settingW, 8);
         }
     }
 

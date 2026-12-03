@@ -18,6 +18,15 @@ public abstract class KeyboardInputMixin extends ClientInput {
             return;
         }
 
+        // A running replay of recorded actions replaces what the keys say.
+        Input replayed = me.m0dii.modules.recorder.RecorderModule.INSTANCE.overrideInput(this.keyPresses);
+        if (replayed != this.keyPresses) {
+            this.keyPresses = replayed;
+            float forward = (replayed.forward() ? 1f : 0f) - (replayed.backward() ? 1f : 0f);
+            float sideways = (replayed.left() ? 1f : 0f) - (replayed.right() ? 1f : 0f);
+            this.moveVector = new net.minecraft.world.phys.Vec2(sideways, forward).normalized();
+        }
+
         boolean sneak = this.keyPresses.shift() || TweaksModule.INSTANCE.permanentSneak();
         boolean sprint = this.keyPresses.sprint() || TweaksModule.INSTANCE.permanentSprint();
 

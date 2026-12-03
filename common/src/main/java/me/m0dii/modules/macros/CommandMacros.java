@@ -77,7 +77,7 @@ public class CommandMacros {
 
                 if (isPressed && modifierPressed && !wasPressed) {
                     MacroDataHandler.MacroEntry macro = MacroDataHandler.getMacro(macroId);
-                    if (macro != null) {
+                    if (macro != null && !(macro.blockOverlap && isPending(macro.name))) {
                         int delay = macro.delayTicks;
                         if (delay > 0) {
                             queuePendingRun(macro.name, macro.commands, delay, client.getConnection());
@@ -177,15 +177,27 @@ public class CommandMacros {
         return true;
     }
 
-    public static List<String> getPendingDisplayLines() {
+    /** Whether a run of the macro is still waiting (its delay or a wait step). */
+    public static boolean isPending(String name) {
+        for (PendingRun run : pendingRuns) {
+            if (run.name.equals(name)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Waiting runs (a delay or a wait step) by macro name: the ticks that remain for each, soonest first. */
+    public static Map<String, List<Integer>> pendingRunsByName() {
         if (pendingRuns.isEmpty()) {
-            return List.of();
+            return Map.of();
         }
-        List<String> lines = new ArrayList<>(pendingRuns.size());
+        Map<String, List<Integer>> pending = new HashMap<>();
         for (PendingRun pr : pendingRuns) {
-            lines.add(pr.name + " (" + pr.ticksRemaining + "t)");
+            pending.computeIfAbsent(pr.name, k -> new ArrayList<>()).add(pr.ticksRemaining);
         }
-        return lines;
+        pending.values().forEach(Collections::sort);
+        return pending;
     }
 
     public static boolean runMacroById(@NotNull String macroId) {
@@ -194,6 +206,9 @@ public class CommandMacros {
             return false;
         }
 
+        if (macro.blockOverlap && isPending(macro.name)) {
+            return false;
+        }
         int delay = Math.max(0, macro.delayTicks);
         List<String> commands = macro.commands == null ? List.of() : new ArrayList<>(macro.commands);
         if (delay > 0) {
@@ -225,7 +240,8 @@ public class CommandMacros {
             return;
         }
 
-        for (String raw : commands) {
+        for (int index = 0; index < commands.size(); index++) {
+            String raw = commands.get(index);
             if (raw == null) {
                 continue;
             }
@@ -233,6 +249,21 @@ public class CommandMacros {
             String expanded = MacroPlaceholders.expand(client, raw).trim();
             if (expanded.isEmpty()) {
                 continue;
+            }
+
+            // wait:<ticks> pauses the rest of the macro.
+            if (expanded.regionMatches(true, 0, "wait:", 0, 5)) {
+                int ticks;
+                try {
+                    ticks = Math.max(1, Integer.parseInt(expanded.substring(5).trim()));
+                } catch (NumberFormatException e) {
+                    ticks = 1;
+                }
+                List<String> rest = new ArrayList<>(commands.subList(index + 1, commands.size()));
+                if (!rest.isEmpty()) {
+                    queuePendingRun(macroName, rest, ticks, client.getConnection());
+                }
+                return;
             }
 
             // Conditional syntax support (safer separators):
@@ -270,7 +301,14 @@ public class CommandMacros {
                             neg = true;
                         }
 
-                        if (left != null && right != null) {
+                        boolean complex = cond.contains("&&") || cond.contains("||") || cond.contains("<")
+                                || cond.contains(">") || cond.contains("contains");
+                        if (complex) {
+                            String toRun = me.m0dii.modules.macros.hud.HudConditions.holds(cond) ? trueCmd : falseCmd;
+                            if (toRun != null && !toRun.isBlank()) {
+                                executeMacro(macroName, List.of(toRun.trim()));
+                            }
+                        } else if (left != null && right != null) {
                             // Expand placeholders inside left and right if present
                             String leftVal = MacroPlaceholders.expand(client, left);
                             String rightVal = MacroPlaceholders.expand(client, right);

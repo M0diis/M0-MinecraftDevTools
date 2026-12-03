@@ -69,6 +69,24 @@ public final class SchematicFiles {
         return folder.resolve(isSponge(trimmed) ? trimmed : trimmed + EXTENSION);
     }
 
+    /** A file kept next to a schematic ({@code castle.materials.json} for {@code castle}), or null for a bad name. */
+    public static @Nullable Path sidecar(Path folder, String name, String suffix) {
+        Path file = resolve(folder, name);
+        if (file == null) {
+            return null;
+        }
+        String fileName = file.getFileName().toString();
+        String lower = fileName.toLowerCase(Locale.ROOT);
+        int cut = lower.endsWith(EXTENSION) ? fileName.length() - EXTENSION.length()
+                : lower.endsWith(SPONGE_EXTENSION) ? fileName.length() - SPONGE_EXTENSION.length() : fileName.length();
+        return file.resolveSibling(fileName.substring(0, cut) + suffix);
+    }
+
+    /** The rules for blocks that count as the same, shared by every schematic. */
+    public static Path equivalenceFile() {
+        return folder().resolve("equivalence.txt");
+    }
+
     private static boolean isSponge(String name) {
         return name.toLowerCase(Locale.ROOT).endsWith(SPONGE_EXTENSION);
     }

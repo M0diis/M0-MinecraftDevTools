@@ -35,7 +35,13 @@ public final class MacroHudDataHandler {
         SHAPE,
         STATE_BADGE,
         REDSTONE_TIMELINE,
-        STATUS
+        STATUS,
+        RADIAL_GAUGE,
+        SPARKLINE,
+        CROSSHAIR,
+        COMPASS,
+        GROUP_BOX,
+        IMAGE
     }
 
     public enum VisibilityMode {
@@ -45,6 +51,47 @@ public final class MacroHudDataHandler {
         CONTAINER,
         CHEST,
         SCREEN
+    }
+
+    /** How the screen class name is compared with the text of the Screen type visibility rule. */
+    public enum ScreenMatch {
+        CONTAINS,
+        NOT_CONTAINS,
+        EQUALS,
+        NOT_EQUALS,
+        STARTS_WITH,
+        NOT_STARTS_WITH
+    }
+
+    /** How bars, gauges and graphs pick their colour between the start and end colour. */
+    public enum ColorMode {
+        /** Only the start colour. */
+        SOLID,
+        /** The colour changes along the bar, ring or line. */
+        ALONG,
+        /** The whole fill takes the colour for the current value: start when empty, end when full. */
+        BY_VALUE
+    }
+
+    public enum AnimType {
+        NONE,
+        BLINK,
+        PULSE,
+        BOUNCE,
+        SHAKE,
+        SLIDE_LEFT,
+        SLIDE_RIGHT,
+        SLIDE_UP,
+        SLIDE_DOWN
+    }
+
+    public enum AnimTrigger {
+        /** Loops all the time. */
+        ALWAYS,
+        /** Plays while the animation condition holds. */
+        WHEN,
+        /** Plays once each time the element appears. */
+        ON_SHOW
     }
 
     public enum ButtonExecutionMode {
@@ -60,6 +107,22 @@ public final class MacroHudDataHandler {
         RIGHT,
         TOP,
         BOTTOM
+    }
+
+    /** How an element's box is drawn. FLAT keeps the colour/border settings; the others mimic vanilla widgets. */
+    public enum ElementStyle {
+        FLAT,
+        ROUNDED,
+        VANILLA_PANEL,
+        VANILLA_INSET,
+        VANILLA_BUTTON,
+        VANILLA_TOOLTIP
+    }
+
+    public enum ShapeGradient {
+        NONE,
+        VERTICAL,
+        HORIZONTAL
     }
 
     public enum HorizontalAlign {
@@ -129,11 +192,27 @@ public final class MacroHudDataHandler {
         public boolean backgroundOpaque = false;
         public boolean drawBorder = true;
         public BorderMode borderMode = BorderMode.FULL;
+        public ElementStyle style = ElementStyle.FLAT;
+        /** Space between the element's box and its frame, on every side. */
+        public int margin = 0;
+        /** Space between the frame and the text, used when the element has a box. */
+        public int paddingX = 4;
+        public int paddingY = 2;
+        public int cornerRadius = 3;
         public HorizontalAlign horizontalAlign = HorizontalAlign.CENTER;
         public VerticalAlign verticalAlign = VerticalAlign.CENTER;
         public VisibilityMode visibilityMode = VisibilityMode.ALWAYS;
         public String visibilityScreenType = "";
+        /** Extra rule, e.g. {client.fps} < 30 && {hand.id} contains pickaxe. Empty means always. */
+        public String visibilityCondition = "";
+        /** Id of the GROUP_BOX this element belongs to; x and y are then relative to that group. */
+        public String parentId = "";
+        public ScreenMatch visibilityScreenMatch = ScreenMatch.CONTAINS;
         public boolean visible = true;
+        /** How visible the element is, in percent; it is shown fully while a screen in undimMask is open. */
+        public int opacity = 100;
+        /** Bits of {@link me.m0dii.modules.hudcanvas.HudDim}: chat (1), inventory and containers (2), any screen (4). */
+        public int undimMask = 0;
 
         // Shared data source/config for advanced widget types.
         public String sourceToken = "";
@@ -145,6 +224,10 @@ public final class MacroHudDataHandler {
 
         // BAR / VALUE coloring and thresholds.
         public int colorStart = 0xFF44FF44;
+        public ColorMode colorMode = ColorMode.ALONG;
+        /** Optional third colour halfway between the start and end colour. */
+        public boolean useColorMid = false;
+        public int colorMid = 0xFFFFFF44;
         public int colorEnd = 0xFFFF4444;
         public int colorWarn = 0xFFFFFF44;
         public int colorCrit = 0xFFFF4444;
@@ -181,6 +264,10 @@ public final class MacroHudDataHandler {
         public boolean shapeFilled = true;
         public int shapeRadius = 6;
         public int shapeThickness = 2;
+        public int shapeRotation = 0;
+        public int shapePoints = 5;
+        public ShapeGradient shapeGradient = ShapeGradient.NONE;
+        public int shapeFillEnd = 0xFF3A6BD0;
 
         // STATE badge behavior.
         public String stateOnText = "ON";
@@ -198,6 +285,72 @@ public final class MacroHudDataHandler {
         public String statusTextMode = "PERCENT";
         public boolean statusHorizontal = false;
         public int statusWarnPercent = 15;
+
+        // RADIAL_GAUGE: ring width is shapeThickness; angles are degrees clockwise from straight up.
+        public int gaugeStart = 225;
+        public int gaugeSweep = 270;
+        public int trackColor = 0x44FFFFFF;
+
+        // SPARKLINE: line width is shapeThickness, line colour is colorStart.
+        // COMPASS: the strip shows compassRange degrees around where you face; colorStart marks the centre.
+        // MACRO_KEYBINDS: the line format uses {name} {id} {key} {delay} {pending} {commands}.
+        public String mkFormat = "{name} - [{key}] {pending}";
+        public String mkSort = "created";
+        /** When a macro has several runs waiting: "stacked" lists each run under it, "inline" only counts them. */
+        public String mkRunsStyle = "stacked";
+        public boolean mkShowTitle = true;
+        public boolean mkHideUnbound = true;
+        public int mkKeyColor = 0xFFFFD866;
+        public int mkPendingColor = 0xFFFFAA00;
+
+        public int compassRange = 180;
+        public boolean compassShowDegrees = true;
+        public String graphStyle = "line";
+        public int graphSamples = 60;
+        public int graphIntervalTicks = 10;
+        public boolean graphAutoScale = true;
+        public boolean graphFilled = true;
+        public boolean graphShowValue = true;
+
+        // CROSSHAIR: line width is shapeThickness, size is the smaller of width and height.
+        public String crosshairStyle = "plus";
+        public int crosshairGap = 3;
+        public int crosshairColor = 0xFFFFFFFF;
+        public int crosshairTargetColor = 0xFFFF5555;
+        public boolean crosshairOutline = true;
+        // Per target styles: "same" falls back to the next more general one, "none" hides the crosshair.
+        public String crosshairBlockStyle = "same";
+        public String crosshairMatchStyle = "same";
+        public String crosshairEntityStyle = "same";
+        public String crosshairHostileStyle = "same";
+        public String crosshairPlayerStyle = "same";
+        public String crosshairBlockList = "chest,barrel,shulker_box,furnace,crafting_table,anvil,enchanting_table";
+        /** Transparent means the normal colour. */
+        public int crosshairBlockColor = 0x00FFFFFF;
+        /** Editor only: which target the preview pretends to look at. */
+        public String crosshairPreview = "none";
+
+        // Animation
+        public AnimType animType = AnimType.NONE;
+        public AnimTrigger animTrigger = AnimTrigger.ALWAYS;
+        public String animCondition = "";
+        public int animPeriodMs = 1000;
+        public int animAmount = 6;
+
+        // Text options
+        public boolean textShadow = true;
+        public boolean textOutline = false;
+        public int textOutlineColor = 0xFF000000;
+        public boolean textUppercase = false;
+
+        // IMAGE: a texture id such as minecraft:textures/item/diamond.png, or file:name.png from the images folder
+        public String imageSource = "";
+        public boolean imageFlipX = false;
+        public boolean imageFlipY = false;
+
+        // GROUP_BOX
+        public String groupKind = "box";
+        public int groupHeaderColor = 0xFF2A303B;
     }
 
     public static final class HudConfig {
@@ -205,6 +358,8 @@ public final class MacroHudDataHandler {
         public String activePresetId = "default";
         public Map<String, List<HudElement>> presetElements = new LinkedHashMap<>();
         public List<HudElement> elements = new ArrayList<>();
+        /** Saved looks, by name. Only the style fields of these elements are used. */
+        public Map<String, HudElement> templates = new LinkedHashMap<>();
     }
 
     public static void load() {
@@ -467,6 +622,76 @@ public final class MacroHudDataHandler {
             element.colorWarn = 0xFFE5534B;
             element.textColor = 0xFFE7EAF0;
         }
+        if (type == ElementType.RADIAL_GAUGE) {
+            element.label = "Health";
+            element.width = 64;
+            element.height = 64;
+            element.sourceToken = MacroPlaceholderCatalog.DEFAULT_BAR_SOURCE;
+            element.sourceTokenMax = MacroPlaceholderCatalog.DEFAULT_BAR_MAX_SOURCE;
+            element.minValue = 0.0;
+            element.maxValue = 20.0;
+            element.colorStart = 0xFFFF4444;
+            element.colorEnd = 0xFF44FF44;
+            element.shapeThickness = 7;
+            element.drawBackground = false;
+            element.drawBorder = false;
+            element.textColor = 0xFFFFFFFF;
+        }
+        if (type == ElementType.SPARKLINE) {
+            element.label = "FPS";
+            element.width = 120;
+            element.height = 40;
+            element.sourceToken = "client.fps";
+            element.colorStart = 0xFF62D26F;
+            element.colorMode = ColorMode.SOLID;
+            element.shapeThickness = 1;
+            element.drawBackground = true;
+            element.drawBorder = true;
+            element.backgroundColor = 0xB0101318;
+            element.borderColor = 0xFF2A303B;
+            element.textColor = 0xFFE7EAF0;
+        }
+        if (type == ElementType.CROSSHAIR) {
+            element.label = "Crosshair";
+            element.width = 17;
+            element.height = 17;
+            element.anchor = Anchor.MIDDLE_CENTER;
+            element.x = 0;
+            element.y = 0;
+            element.shapeThickness = 1;
+            element.drawBackground = false;
+            element.drawBorder = false;
+        }
+        if (type == ElementType.COMPASS) {
+            element.label = "Compass";
+            element.width = 180;
+            element.height = 28;
+            element.anchor = Anchor.TOP_CENTER;
+            element.x = 0;
+            element.y = 6;
+            element.colorStart = 0xFFFF5555;
+            element.drawBackground = true;
+            element.drawBorder = false;
+        }
+        if (type == ElementType.IMAGE) {
+            element.label = "Image";
+            element.width = 32;
+            element.height = 32;
+            element.imageSource = "minecraft:textures/item/diamond.png";
+            element.drawBackground = false;
+            element.drawBorder = false;
+        }
+        if (type == ElementType.GROUP_BOX) {
+            element.label = "Group";
+            element.width = 160;
+            element.height = 80;
+            element.zIndex = -10;
+            element.drawBackground = false;
+            element.drawBorder = true;
+            element.borderColor = 0xFF5A6478;
+            element.textColor = 0xFFE7EAF0;
+            element.backgroundColor = 0x40101318;
+        }
         element.backgroundAlpha = (element.backgroundColor >>> 24) & 0xFF;
         return element;
     }
@@ -495,6 +720,19 @@ public final class MacroHudDataHandler {
             cleaned.activePresetId = cleaned.presetElements.keySet().stream().findFirst().orElse("default");
         }
         cleaned.elements = deepCopyElements(cleaned.presetElements.getOrDefault(cleaned.activePresetId, List.of()));
+
+        cleaned.templates = new LinkedHashMap<>();
+        if (source.templates != null) {
+            for (Map.Entry<String, HudElement> entry : source.templates.entrySet()) {
+                if (entry.getKey() == null || entry.getKey().isBlank() || entry.getValue() == null) {
+                    continue;
+                }
+                List<HudElement> one = sanitizeElements(List.of(entry.getValue()));
+                if (!one.isEmpty()) {
+                    cleaned.templates.put(entry.getKey().trim(), one.getFirst());
+                }
+            }
+        }
 
         return cleaned;
     }
@@ -549,6 +787,28 @@ public final class MacroHudDataHandler {
             e.backgroundOpaque = raw.backgroundOpaque;
             e.drawBorder = raw.drawBorder;
             e.borderMode = raw.borderMode == null ? BorderMode.FULL : raw.borderMode;
+            e.style = raw.style == null ? ElementStyle.FLAT : raw.style;
+            e.colorMode = raw.colorMode == null ? ColorMode.ALONG : raw.colorMode;
+            e.useColorMid = raw.useColorMid;
+            e.colorMid = raw.colorMid;
+            e.parentId = raw.parentId == null ? "" : raw.parentId.trim();
+            e.visibilityCondition = raw.visibilityCondition == null ? "" : raw.visibilityCondition.trim();
+            e.animType = raw.animType == null ? AnimType.NONE : raw.animType;
+            e.animTrigger = raw.animTrigger == null ? AnimTrigger.ALWAYS : raw.animTrigger;
+            e.animCondition = raw.animCondition == null ? "" : raw.animCondition.trim();
+            e.animPeriodMs = raw.animPeriodMs == 0 ? 1000 : Math.clamp(raw.animPeriodMs, 100, 20000);
+            e.animAmount = Math.clamp(raw.animAmount, 1, 400);
+            e.textShadow = raw.textShadow;
+            e.textOutline = raw.textOutline;
+            e.textOutlineColor = raw.textOutlineColor == 0 ? 0xFF000000 : raw.textOutlineColor;
+            e.textUppercase = raw.textUppercase;
+            e.imageSource = raw.imageSource == null ? "" : raw.imageSource.trim();
+            e.imageFlipX = raw.imageFlipX;
+            e.imageFlipY = raw.imageFlipY;
+            e.margin = Math.clamp(raw.margin, 0, 32);
+            e.paddingX = Math.clamp(raw.paddingX, 0, 32);
+            e.paddingY = Math.clamp(raw.paddingY, 0, 32);
+            e.cornerRadius = Math.clamp(raw.cornerRadius, 0, 12);
             e.horizontalAlign = raw.horizontalAlign == null ? HorizontalAlign.CENTER : raw.horizontalAlign;
             e.verticalAlign = raw.verticalAlign == null ? VerticalAlign.CENTER : raw.verticalAlign;
             if (raw.visibilityMode == null || raw.visibilityMode == VisibilityMode.CHAT) {
@@ -559,6 +819,18 @@ public final class MacroHudDataHandler {
             }
             e.visibilityScreenType = raw.visibilityScreenType == null ? "" : raw.visibilityScreenType.trim();
             e.visible = raw.visible;
+            e.opacity = Math.clamp(raw.opacity, 0, 100);
+            e.undimMask = raw.undimMask & 7;
+            e.graphStyle = safe(raw.graphStyle, "line").toLowerCase();
+            e.compassRange = raw.compassRange == 0 ? 180 : Math.clamp(raw.compassRange, 60, 360);
+            e.compassShowDegrees = raw.compassShowDegrees;
+            e.mkFormat = raw.mkFormat == null || raw.mkFormat.isBlank() ? "{name} - [{key}] {pending}" : raw.mkFormat;
+            e.mkSort = safe(raw.mkSort, "created").toLowerCase();
+            e.mkRunsStyle = safe(raw.mkRunsStyle, "stacked").toLowerCase();
+            e.mkShowTitle = raw.mkShowTitle;
+            e.mkHideUnbound = raw.mkHideUnbound;
+            e.mkKeyColor = raw.mkKeyColor;
+            e.mkPendingColor = raw.mkPendingColor;
             e.sourceToken = raw.sourceToken == null ? "" : raw.sourceToken.trim();
             e.sourceTokenMax = raw.sourceTokenMax == null ? "" : raw.sourceTokenMax.trim();
             e.prefix = raw.prefix == null ? "" : raw.prefix;
@@ -598,6 +870,10 @@ public final class MacroHudDataHandler {
             e.shapeFilled = raw.shapeFilled;
             e.shapeRadius = Math.clamp(raw.shapeRadius, 0, 64);
             e.shapeThickness = Math.clamp(raw.shapeThickness, 1, 24);
+            e.shapeRotation = Math.floorMod(raw.shapeRotation, 360);
+            e.shapePoints = raw.shapePoints == 0 ? 5 : Math.clamp(raw.shapePoints, 3, 12);
+            e.shapeGradient = raw.shapeGradient == null ? ShapeGradient.NONE : raw.shapeGradient;
+            e.shapeFillEnd = raw.shapeFillEnd == 0 ? 0xFF3A6BD0 : raw.shapeFillEnd;
             e.stateOnText = safe(raw.stateOnText, "ON");
             e.stateOffText = safe(raw.stateOffText, "OFF");
             e.stateTrueValues = safe(raw.stateTrueValues, "true,on,yes,1,enabled,active");
@@ -609,10 +885,46 @@ public final class MacroHudDataHandler {
             e.statusTextMode = StatusFormat.TextMode.parse(raw.statusTextMode).name();
             e.statusHorizontal = raw.statusHorizontal;
             e.statusWarnPercent = Math.clamp(raw.statusWarnPercent, 1, 100);
+            e.gaugeStart = Math.floorMod(raw.gaugeStart, 360);
+            e.gaugeSweep = raw.gaugeSweep == 0 ? 270 : Math.clamp(raw.gaugeSweep, 10, 360);
+            e.trackColor = raw.trackColor;
+            e.graphSamples = raw.graphSamples == 0 ? 60 : Math.clamp(raw.graphSamples, 10, 300);
+            e.graphIntervalTicks = raw.graphIntervalTicks == 0 ? 10 : Math.clamp(raw.graphIntervalTicks, 1, 200);
+            e.graphAutoScale = raw.graphAutoScale;
+            e.graphFilled = raw.graphFilled;
+            e.graphShowValue = raw.graphShowValue;
+            e.crosshairStyle = safe(raw.crosshairStyle, "plus").toLowerCase();
+            e.crosshairGap = Math.clamp(raw.crosshairGap, 0, 64);
+            e.crosshairColor = raw.crosshairColor;
+            e.crosshairTargetColor = raw.crosshairTargetColor;
+            e.crosshairOutline = raw.crosshairOutline;
+            e.crosshairBlockStyle = safe(raw.crosshairBlockStyle, "same").toLowerCase();
+            e.crosshairMatchStyle = safe(raw.crosshairMatchStyle, "same").toLowerCase();
+            e.crosshairEntityStyle = safe(raw.crosshairEntityStyle, "same").toLowerCase();
+            e.crosshairHostileStyle = safe(raw.crosshairHostileStyle, "same").toLowerCase();
+            e.crosshairPlayerStyle = safe(raw.crosshairPlayerStyle, "same").toLowerCase();
+            e.crosshairBlockList = raw.crosshairBlockList == null ? "" : raw.crosshairBlockList.trim();
+            e.crosshairBlockColor = raw.crosshairBlockColor;
+            e.crosshairPreview = safe(raw.crosshairPreview, "none").toLowerCase();
+            e.visibilityScreenMatch = raw.visibilityScreenMatch == null ? ScreenMatch.CONTAINS : raw.visibilityScreenMatch;
+            e.groupKind = safe(raw.groupKind, "box").toLowerCase();
+            e.groupHeaderColor = raw.groupHeaderColor;
             if (e.type == ElementType.TEXT && "Open chat to click HUD buttons".equalsIgnoreCase(e.text)) {
                 continue;
             }
             cleaned.add(e);
+        }
+        // A group that no longer exists leaves its members ungrouped.
+        Set<String> groupIds = new HashSet<>();
+        for (HudElement e : cleaned) {
+            if (e.type == ElementType.GROUP_BOX) {
+                groupIds.add(e.id);
+            }
+        }
+        for (HudElement e : cleaned) {
+            if (!e.parentId.isEmpty() && (e.parentId.equals(e.id) || !groupIds.contains(e.parentId))) {
+                e.parentId = "";
+            }
         }
         return cleaned;
     }
@@ -637,6 +949,12 @@ public final class MacroHudDataHandler {
         for (Map.Entry<String, List<HudElement>> entry : source.presetElements.entrySet()) {
             copy.presetElements.put(entry.getKey(), deepCopyElements(entry.getValue()));
         }
+        copy.templates = new LinkedHashMap<>();
+        if (source.templates != null) {
+            for (Map.Entry<String, HudElement> entry : source.templates.entrySet()) {
+                copy.templates.put(entry.getKey(), cloneElement(entry.getValue()));
+            }
+        }
         copy.elements = new ArrayList<>();
         for (HudElement e : source.elements) {
             HudElement cloned = cloneElement(e);
@@ -656,9 +974,30 @@ public final class MacroHudDataHandler {
         return out;
     }
 
-    private static HudElement cloneElement(HudElement e) {
+    /** A deep copy of one element (same id). */
+    public static HudElement cloneElement(HudElement e) {
         HudElement cloned = new HudElement();
         cloned.id = e.id;
+        cloned.colorMode = e.colorMode;
+        cloned.useColorMid = e.useColorMid;
+        cloned.colorMid = e.colorMid;
+        cloned.parentId = e.parentId;
+        cloned.visibilityCondition = e.visibilityCondition;
+        cloned.animType = e.animType;
+        cloned.animTrigger = e.animTrigger;
+        cloned.animCondition = e.animCondition;
+        cloned.animPeriodMs = e.animPeriodMs;
+        cloned.animAmount = e.animAmount;
+        cloned.textShadow = e.textShadow;
+        cloned.textOutline = e.textOutline;
+        cloned.textOutlineColor = e.textOutlineColor;
+        cloned.textUppercase = e.textUppercase;
+        cloned.imageSource = e.imageSource;
+        cloned.imageFlipX = e.imageFlipX;
+        cloned.imageFlipY = e.imageFlipY;
+        cloned.margin = e.margin;
+        cloned.paddingX = e.paddingX;
+        cloned.paddingY = e.paddingY;
         cloned.type = e.type;
         cloned.label = e.label;
         cloned.text = e.text;
@@ -682,11 +1021,25 @@ public final class MacroHudDataHandler {
         cloned.backgroundOpaque = e.backgroundOpaque;
         cloned.drawBorder = e.drawBorder;
         cloned.borderMode = e.borderMode;
+        cloned.style = e.style;
+        cloned.cornerRadius = e.cornerRadius;
         cloned.horizontalAlign = e.horizontalAlign;
         cloned.verticalAlign = e.verticalAlign;
         cloned.visibilityMode = e.visibilityMode;
         cloned.visibilityScreenType = e.visibilityScreenType;
         cloned.visible = e.visible;
+        cloned.opacity = e.opacity;
+        cloned.undimMask = e.undimMask;
+        cloned.graphStyle = e.graphStyle;
+        cloned.compassRange = e.compassRange;
+        cloned.compassShowDegrees = e.compassShowDegrees;
+        cloned.mkFormat = e.mkFormat;
+        cloned.mkSort = e.mkSort;
+        cloned.mkRunsStyle = e.mkRunsStyle;
+        cloned.mkShowTitle = e.mkShowTitle;
+        cloned.mkHideUnbound = e.mkHideUnbound;
+        cloned.mkKeyColor = e.mkKeyColor;
+        cloned.mkPendingColor = e.mkPendingColor;
         cloned.sourceToken = e.sourceToken;
         cloned.sourceTokenMax = e.sourceTokenMax;
         cloned.prefix = e.prefix;
@@ -722,6 +1075,10 @@ public final class MacroHudDataHandler {
         cloned.shapeFilled = e.shapeFilled;
         cloned.shapeRadius = e.shapeRadius;
         cloned.shapeThickness = e.shapeThickness;
+        cloned.shapeRotation = e.shapeRotation;
+        cloned.shapePoints = e.shapePoints;
+        cloned.shapeGradient = e.shapeGradient;
+        cloned.shapeFillEnd = e.shapeFillEnd;
         cloned.stateOnText = e.stateOnText;
         cloned.stateOffText = e.stateOffText;
         cloned.stateTrueValues = e.stateTrueValues;
@@ -733,6 +1090,30 @@ public final class MacroHudDataHandler {
         cloned.statusTextMode = e.statusTextMode;
         cloned.statusHorizontal = e.statusHorizontal;
         cloned.statusWarnPercent = e.statusWarnPercent;
+        cloned.gaugeStart = e.gaugeStart;
+        cloned.gaugeSweep = e.gaugeSweep;
+        cloned.trackColor = e.trackColor;
+        cloned.graphSamples = e.graphSamples;
+        cloned.graphIntervalTicks = e.graphIntervalTicks;
+        cloned.graphAutoScale = e.graphAutoScale;
+        cloned.graphFilled = e.graphFilled;
+        cloned.graphShowValue = e.graphShowValue;
+        cloned.crosshairStyle = e.crosshairStyle;
+        cloned.crosshairGap = e.crosshairGap;
+        cloned.crosshairColor = e.crosshairColor;
+        cloned.crosshairTargetColor = e.crosshairTargetColor;
+        cloned.crosshairOutline = e.crosshairOutline;
+        cloned.crosshairBlockStyle = e.crosshairBlockStyle;
+        cloned.crosshairMatchStyle = e.crosshairMatchStyle;
+        cloned.crosshairEntityStyle = e.crosshairEntityStyle;
+        cloned.crosshairHostileStyle = e.crosshairHostileStyle;
+        cloned.crosshairPlayerStyle = e.crosshairPlayerStyle;
+        cloned.crosshairBlockList = e.crosshairBlockList;
+        cloned.crosshairBlockColor = e.crosshairBlockColor;
+        cloned.crosshairPreview = e.crosshairPreview;
+        cloned.visibilityScreenMatch = e.visibilityScreenMatch;
+        cloned.groupKind = e.groupKind;
+        cloned.groupHeaderColor = e.groupHeaderColor;
         return cloned;
     }
 

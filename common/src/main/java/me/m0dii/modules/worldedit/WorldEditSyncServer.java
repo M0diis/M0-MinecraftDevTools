@@ -31,6 +31,7 @@ public final class WorldEditSyncServer {
         }
         registered = true;
         WorldEditTasks.register();
+        WorldEditOps.register();
 
         ServerPlayNetworking.registerGlobalReceiver(WorldEditSyncPayloads.EditRequestPayload.ID, (payload, context) ->
                 context.server().execute(() -> handleRequest(context.player(), payload)));
@@ -99,14 +100,71 @@ public final class WorldEditSyncServer {
         });
     }
 
+    /** Parses a block or weighted pattern such as {@code 50%stone,dirt}. */
+    static WorldEditBlockTarget pattern(ServerLevel world, String raw) throws CommandSyntaxException {
+        return WorldEditPatterns.parse(raw, spec -> WorldEditParsedBlock.parse(world, spec), new java.util.Random());
+    }
+
+    /** Parses a mask: blocks, {@code #existing}, {@code #solid}, {@code !m}, {@code >m}, {@code <m}, {@code %50}, {@code a,b}, {@code a&b}. */
+    static WorldEditMasks.Mask mask(ServerLevel world, String raw) throws CommandSyntaxException {
+        return WorldEditMasks.parse(raw, atom -> switch (atom.toLowerCase(java.util.Locale.ROOT)) {
+            case "#existing" -> (level, pos) -> !level.getBlockState(pos).isAir();
+            case "#solid" -> (level, pos) -> !level.getBlockState(pos).getCollisionShape(level, pos).isEmpty();
+            case "#air" -> (level, pos) -> level.getBlockState(pos).isAir();
+            default -> {
+                WorldEditParsedBlock block = WorldEditParsedBlock.parse(world, atom);
+                yield block::matches;
+            }
+        }, new java.util.Random());
+    }
+
+    /** The fill as a plan, so the session's global mask, edit limit and symmetry apply. */
+    private static void planFill(ServerPlayer player, String label, WorldEditRegionMask region, String rawBlock,
+                                 WorldEditRegionSurface surface) {
+        try {
+            WorldEditOps.Ctx ctx = WorldEditOps.sessionCtx(player);
+            WorldEditLimits.validate(List.of(region.bounds()), player.level().getMinY(), player.level().getMaxY());
+            WorldEditBlockTarget target = pattern(player.level(), rawBlock);
+            region.forEach(pos -> {
+                if (region.matchesSurface(pos, surface)) {
+                    ctx.put(pos, target);
+                }
+            });
+            ctx.commit(label);
+        } catch (CommandSyntaxException e) {
+            player.sendSystemMessage(ModText.line("WE", e.getMessage()));
+        }
+    }
+
+    private static void planReplace(ServerPlayer player, WorldEditRegionMask region, String rawFrom, String rawTo) {
+        try {
+            WorldEditOps.Ctx ctx = WorldEditOps.sessionCtx(player);
+            WorldEditLimits.validate(List.of(region.bounds()), player.level().getMinY(), player.level().getMaxY());
+            WorldEditMasks.Mask from = mask(player.level(), rawFrom);
+            WorldEditBlockTarget to = pattern(player.level(), rawTo);
+            region.forEach(pos -> {
+                if (from.test(player.level(), pos)) {
+                    ctx.put(pos, to);
+                }
+            });
+            ctx.commit("//replace");
+        } catch (CommandSyntaxException e) {
+            player.sendSystemMessage(ModText.line("WE", e.getMessage()));
+        }
+    }
+
     private static void executeSurfaceFill(ServerPlayer player,
                                            String label,
                                            WorldEditRegionMask region,
                                            String rawBlock,
                                            WorldEditRegionSurface surface) {
+        if (WorldEditOps.sessionActive(player)) {
+            planFill(player, label, region, rawBlock, surface);
+            return;
+        }
         runTrackedEdit(player, label, List.of(region.bounds()), (changes, task) -> {
             ServerLevel world = player.level();
-            WorldEditParsedBlock target = WorldEditParsedBlock.parse(world, rawBlock);
+            WorldEditBlockTarget target = pattern(world, rawBlock);
             applyRegion(world, changes, task, region, surface, target);
         });
     }
@@ -115,15 +173,19 @@ public final class WorldEditSyncServer {
                                        WorldEditRegionMask region,
                                        String rawFrom,
                                        String rawTo) {
+        if (WorldEditOps.sessionActive(player)) {
+            planReplace(player, region, rawFrom, rawTo);
+            return;
+        }
         runTrackedEdit(player, "//replace", List.of(region.bounds()), (changes, task) -> {
             ServerLevel world = player.level();
-            WorldEditParsedBlock from = WorldEditParsedBlock.parse(world, rawFrom);
-            WorldEditParsedBlock to = WorldEditParsedBlock.parse(world, rawTo);
+            WorldEditMasks.Mask from = mask(world, rawFrom);
+            WorldEditBlockTarget to = pattern(world, rawTo);
             task.add(BlockPos.betweenClosed(region.bounds().min(), region.bounds().max()), pos -> {
                 if (region.contains(pos) && !world.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) {
                     throw new IllegalStateException("Affected chunk unloaded; edit cancelled.");
                 }
-                if (region.contains(pos) && from.matches(world, pos)) {
+                if (region.contains(pos) && from.test(world, pos)) {
                     applyTarget(world, changes, pos, to);
                 }
             });
@@ -227,9 +289,13 @@ public final class WorldEditSyncServer {
         }
 
         WorldEditRegionMask region = WorldEditRegionMask.cylinder(anchor, radii[0], radii[1], height);
+        if (WorldEditOps.sessionActive(player)) {
+            planFill(player, hollow ? "//hcyl" : "//cyl", region, rawBlock, hollow ? WorldEditRegionSurface.SHELL : WorldEditRegionSurface.SOLID);
+            return;
+        }
         runTrackedEdit(player, hollow ? "//hcyl" : "//cyl", List.of(region.bounds()), (changes, task) -> {
             ServerLevel world = player.level();
-            WorldEditParsedBlock target = WorldEditParsedBlock.parse(world, rawBlock);
+            WorldEditBlockTarget target = pattern(world, rawBlock);
             applyRegion(world, changes, task, region, hollow ? WorldEditRegionSurface.SHELL : WorldEditRegionSurface.SOLID, target);
         });
     }
@@ -252,9 +318,13 @@ public final class WorldEditSyncServer {
                 ? anchor.offset(0, (int) Math.floor(radii[1]), 0)
                 : anchor;
         WorldEditRegionMask region = WorldEditRegionMask.sphere(center, radii[0], radii[1], radii[2]);
+        if (WorldEditOps.sessionActive(player)) {
+            planFill(player, hollow ? "//hsphere" : "//sphere", region, rawBlock, hollow ? WorldEditRegionSurface.SHELL : WorldEditRegionSurface.SOLID);
+            return;
+        }
         runTrackedEdit(player, hollow ? "//hsphere" : "//sphere", List.of(region.bounds()), (changes, task) -> {
             ServerLevel world = player.level();
-            WorldEditParsedBlock target = WorldEditParsedBlock.parse(world, rawBlock);
+            WorldEditBlockTarget target = pattern(world, rawBlock);
             applyRegion(world, changes, task, region, hollow ? WorldEditRegionSurface.SHELL : WorldEditRegionSurface.SOLID, target);
         });
     }
@@ -282,7 +352,38 @@ public final class WorldEditSyncServer {
             player.sendSystemMessage(ModText.line("WE", "Load the affected chunks first."));
             return;
         }
+        startTracked(player, label, action);
+    }
 
+    /** Commits a precomputed set of block edits as one undoable, budgeted task. */
+    static void commitPlan(ServerPlayer player, String label, java.util.Map<BlockPos, WorldEditBlockTarget> plan) {
+        ServerLevel world = player.level();
+        if (plan.size() > WorldEditLimits.MAX_VOLUME) {
+            throw new IllegalArgumentException("Edit exceeds the " + WorldEditLimits.MAX_VOLUME + " block work limit.");
+        }
+        java.util.Set<Long> chunks = new java.util.HashSet<>();
+        for (BlockPos pos : plan.keySet()) {
+            if (pos.getY() < world.getMinY() || pos.getY() >= world.getMaxY()) {
+                throw new IllegalArgumentException("Edit must stay within build height " + world.getMinY() + ".." + (world.getMaxY() - 1) + ".");
+            }
+            chunks.add(net.minecraft.world.level.ChunkPos.pack(pos.getX() >> 4, pos.getZ() >> 4));
+        }
+        for (long chunk : chunks) {
+            if (!world.hasChunk(net.minecraft.world.level.ChunkPos.getX(chunk), net.minecraft.world.level.ChunkPos.getZ(chunk))) {
+                player.sendSystemMessage(ModText.line("WE", "Load the affected chunks first."));
+                return;
+            }
+        }
+        if (plan.isEmpty()) {
+            player.sendSystemMessage(ModText.line("WE", "Nothing to change."));
+            return;
+        }
+        startTracked(player, label, (changes, task) ->
+                task.add(new ArrayList<>(plan.entrySet()), entry -> applyTarget(world, changes, entry.getKey(), entry.getValue())));
+    }
+
+    private static void startTracked(ServerPlayer player, String label, EditAction action) {
+        ServerLevel world = player.level();
         TrackedChanges changes = new TrackedChanges();
         WorldEditTask task = new WorldEditTask(
                 () -> WorldEditTask.work(new ArrayList<>(changes.values()).reversed(), change -> {

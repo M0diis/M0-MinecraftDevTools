@@ -297,6 +297,9 @@ public class WorldMapScreen extends Screen implements ThemedScreen {
         if (settings.isSpawnRanges() && here) {
             overlays.drawSpawnRanges(context, view, minecraft.player.getPosition(delta));
         }
+        if (settings.isWorldBorder() && here) {
+            overlays.drawWorldBorder(context, view);
+        }
         hoveredStructure = settings.isStructures()
                 ? overlays.drawStructures(context, view, settings.getHiddenStructures(), pointerX, pointerY) : null;
         if (settings.isWorldSpawn()) {
@@ -410,7 +413,7 @@ public class WorldMapScreen extends Screen implements ThemedScreen {
 
     private void drawWaypoints(GuiGraphicsExtractor context, int mouseX, int mouseY) {
         for (WaypointHandler.Waypoint waypoint : WaypointHandler.getWaypoints()) {
-            Vec3 position = WaypointHandler.positionIn(waypoint, dimension);
+            Vec3 position = WaypointHandler.isCategoryShown(waypoint) ? WaypointHandler.positionIn(waypoint, dimension) : null;
             if (position == null) {
                 continue;
             }
@@ -659,6 +662,11 @@ public class WorldMapScreen extends Screen implements ThemedScreen {
                     onClose();
                 }),
                 new MenuEntry("Rename", () -> askName(x, y, waypoint, null)),
+                new MenuEntry("Category: " + WaypointHandler.categoryOf(waypoint) + " >", () -> {
+                    setStatus(waypoint.death ? "Death points stay in Deaths"
+                            : "Category: " + WaypointHandler.cycleCategory(waypoint));
+                    openWaypointMenu(x, y, waypoint);
+                }),
                 new MenuEntry("Copy coordinates", () -> {
                     minecraft.keyboardHandler.setClipboard((int) waypoint.position.x + " "
                             + (int) waypoint.position.y + " " + (int) waypoint.position.z);
@@ -709,7 +717,7 @@ public class WorldMapScreen extends Screen implements ThemedScreen {
             return null;
         }
         for (WaypointHandler.Waypoint waypoint : WaypointHandler.getWaypoints()) {
-            Vec3 position = WaypointHandler.positionIn(waypoint, dimension);
+            Vec3 position = WaypointHandler.isCategoryShown(waypoint) ? WaypointHandler.positionIn(waypoint, dimension) : null;
             if (position != null && Math.abs(screenX(position.x) - x) <= 6 && Math.abs(screenY(position.z) - y) <= 6) {
                 return waypoint;
             }

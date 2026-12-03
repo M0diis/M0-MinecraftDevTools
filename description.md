@@ -2,7 +2,7 @@
 
 M0-Dev Tools is a client-side toolbox for Minecraft modders, builders, and technical players, on Fabric and NeoForge. It bundles overlays, HUDs, movement helpers, macros, scripting, automation, and debugging tools into one mod.
 
-**Version 2.3.0-BETA for Minecraft 26.3 (Java 25). Needs either Fabric Loader and Fabric API, or NeoForge.**
+**Version 2.4.0-BETA for Minecraft 26.3 (Java 25). Needs either Fabric Loader and Fabric API, or NeoForge.**
 
 **Some modules (X-Ray, Freecam, Reach, Instant Break, Entity Radar, schematic Easy Place and Printer, creative no-clip) only work when the server also has the mod installed and opts in.**
 
@@ -15,6 +15,10 @@ Things can change with any update, and I may not be able to provide support for 
 # Updates
 
 See version changelog for the full list.
+
+## What's new in 2.4.0-BETA
+
+- **HUD canvas** gets gauge, graph, crosshair, group and image elements, many more shapes, condition rules, style templates and new entity placeholders.
 
 ## What's new in 2.3.0-BETA
 
@@ -135,6 +139,9 @@ Unbound by default (bind them if you use them): Redstone / Light / Slime Chunk /
 - **Quick teleport** - keybinds to hop up/down/forward/sideways; `/top`, `/up`, `/asc`, `/desc`, `/thru`, `/jumpto`
 - **Hunger tweaks**, **HUD tweaks**, **Dynamic FPS** (lower frame rate when the window isn't focused)
 - **Schematics** - save selections as `.litematic` files, load them (also ones made with Litematica), preview them as ghost blocks with mistakes outlined, view layer by layer, list materials and paste with undo (pasting needs the mod on the server and operator rights); `.schem` files too; easy place and printer (server opt-in on multiplayer); `//litematic` or the workbench tab
+- **Profiler** - live overlay and per-entity lag attribution: entity types, block entity types, chunks and single entities ranked by time per tick, on the server (mod on the server, operator rights; singleplayer has both) or the client; `/m0profiler`, `/profiler start|stop|report`, export as text
+- **Schematic tools** - material list with container and entity contents, raw-material breakdown, missing-materials tracker and editable rows; verifier with progress, per-layer and per-block errors; palette replace, block equivalence, vertical (X/Z) rotation, layer-limited paste, undo/redo for edits and pastes; `//litematic tools`
+- **Loot Viewer** - loot tables of blocks, chests and mobs with every chance, and a roll simulator that uses the real table with your luck and held item; `/m0loot`
 - **WorldEdit helpers** - client selection commands (`//pos1`, `//set`, `//replace`, `//stack`, ...), a clipboard with ghost preview (`//copy`, `//paste`, `//rotate`, `//flip`), and `//materials` counts every block type in the selection (with stacks and shulkers; `//materials copy` for CSV)
 
 ### Chat & workflow helpers

@@ -7,6 +7,7 @@ import lombok.Getter;
 import lombok.Setter;
 import me.m0dii.modules.Module;
 import me.m0dii.modules.PersistentSettings;
+import me.m0dii.modules.waypoints.WaypointHandler;
 import me.m0dii.utils.KeybindCatalog;
 import net.minecraft.client.Minecraft;
 
@@ -28,7 +29,16 @@ public class WorldMapModule extends Module implements PersistentSettings {
     }
 
     @Getter
+    @Setter
     private boolean deathWaypoints = true;
+    /** Minutes after which a death marker goes by itself; 0 keeps it until you are back there. */
+    @Getter
+    @Setter
+    private int deathExpiryMinutes = 0;
+    /** Draw the world border of the dimension you are in. */
+    @Getter
+    @Setter
+    private boolean worldBorder = true;
     /** Show blocks with their textures instead of the vanilla map colours. */
     @Getter
     @Setter
@@ -135,6 +145,13 @@ public class WorldMapModule extends Module implements PersistentSettings {
         JsonObject json = new JsonObject();
         json.addProperty("deathWaypoints", deathWaypoints);
         json.addProperty("textured", textured);
+        json.addProperty("deathExpiryMinutes", deathExpiryMinutes);
+        json.addProperty("worldBorder", worldBorder);
+        JsonArray hiddenCategories = new JsonArray();
+        synchronized (WaypointHandler.HIDDEN_CATEGORIES) {
+            WaypointHandler.HIDDEN_CATEGORIES.forEach(hiddenCategories::add);
+        }
+        json.add("hiddenCategories", hiddenCategories);
         json.addProperty("waypoints", showWaypoints);
         json.addProperty("grid", grid);
         json.addProperty("slimeChunks", slimeChunks);
@@ -157,6 +174,12 @@ public class WorldMapModule extends Module implements PersistentSettings {
     public void loadSettings(JsonObject json) {
         deathWaypoints = PersistentSettings.readBoolean(json, "deathWaypoints", deathWaypoints);
         textured = PersistentSettings.readBoolean(json, "textured", textured);
+        deathExpiryMinutes = PersistentSettings.readInt(json, "deathExpiryMinutes", deathExpiryMinutes, 0, 100_000);
+        worldBorder = PersistentSettings.readBoolean(json, "worldBorder", worldBorder);
+        if (json.has("hiddenCategories") && json.get("hiddenCategories").isJsonArray()) {
+            WaypointHandler.HIDDEN_CATEGORIES.clear();
+            json.getAsJsonArray("hiddenCategories").forEach(entry -> WaypointHandler.HIDDEN_CATEGORIES.add(entry.getAsString()));
+        }
         showWaypoints = PersistentSettings.readBoolean(json, "waypoints", showWaypoints);
         grid = PersistentSettings.readBoolean(json, "grid", grid);
         slimeChunks = PersistentSettings.readBoolean(json, "slimeChunks", slimeChunks);

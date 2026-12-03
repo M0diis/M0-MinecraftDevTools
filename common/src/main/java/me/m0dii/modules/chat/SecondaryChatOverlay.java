@@ -21,7 +21,9 @@ public final class SecondaryChatOverlay {
     public static void register() {
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT,
                 Identifier.fromNamespaceAndPath(M0DevToolsClient.MOD_ID, "secondary_chat"),
-                SecondaryChatOverlay::onHudRender
+                (ctx, tick) -> me.m0dii.modules.hudcanvas.HudDim.run(
+                        me.m0dii.modules.hudcanvas.HudCanvasDataHandler.ELEMENT_SECONDARY_CHAT,
+                        me.m0dii.modules.macros.gui.MacroWorkbenchExternalProxies::defaultSecondaryChatCanvas, () -> onHudRender(ctx, tick))
         );
     }
 
@@ -64,13 +66,27 @@ public final class SecondaryChatOverlay {
             return;
         }
 
+        // "Undim" settings of the canvas element: shown at full strength while chat is open.
         boolean noTransparency = client.gui.screen() instanceof ChatScreen
-                && settings.noTransparencyWhenChatOpen;
+                && (me.m0dii.modules.hudcanvas.HudDim.resolve(0, me.m0dii.modules.hudcanvas.HudCanvasDataHandler
+                .getMutableElement(me.m0dii.modules.hudcanvas.HudCanvasDataHandler.ELEMENT_SECONDARY_CHAT,
+                        me.m0dii.modules.macros.gui.MacroWorkbenchExternalProxies::defaultSecondaryChatCanvas).undimMask) >= 1f);
 
         Font textRenderer = client.font;
         for (SecondaryChatWindowLayout.Frame frame : SecondaryChatWindowLayout.frames()) {
-            renderWindow(ctx, textRenderer, settings, frame, noTransparency, client.gui.screen() != null);
+            // Hover, the menu and the handles only work over the plain game and chat screens; the other screens
+            // (the canvas, the map, the settings) own their input.
+            renderWindow(ctx, textRenderer, settings, frame, noTransparency,
+                    client.gui.screen() != null && !SecondaryChatInteraction.ownsItsInput(client.gui.screen()));
         }
+    }
+
+    /** How faded the window being drawn is, 1 = fully visible. */
+    private static float dim = 1f;
+
+    private static int dimmed(int argb) {
+        int a = Math.round(((argb >>> 24) & 0xFF) * dim);
+        return (argb & 0x00FFFFFF) | (a << 24);
     }
 
     private static void renderWindow(GuiGraphicsExtractor ctx,
@@ -81,6 +97,7 @@ public final class SecondaryChatOverlay {
                                      boolean screenOpen) {
         int alpha = (frame.backgroundColor >> 24) & 0xFF;
         int textAlpha = (frame.textColor >> 24) & 0xFF;
+        int originalTextAlpha = Math.max(1, textAlpha);
         if (settings.fadeEnabled && !noTransparency) {
             long now = System.currentTimeMillis();
             long lastMsg = SecondaryChatManager.getLastAlphaReset();
@@ -94,13 +111,15 @@ public final class SecondaryChatOverlay {
             }
         }
 
+        // Borders, tabs, the scrollbar and the buttons fade along with the text.
+        dim = Math.clamp((float) textAlpha / originalTextAlpha, 0f, 1f);
         int bg = (frame.backgroundColor & 0x00FFFFFF) | (alpha << 24);
         int textColor = (frame.textColor & 0x00FFFFFF) | (textAlpha << 24);
         if (frame.drawBackground) {
             ctx.fill(frame.x, frame.y, frame.x + frame.width, frame.y + frame.height, bg);
         }
         if (frame.drawBorder) {
-            GuiSystem.drawOutline(ctx, frame.x, frame.y, frame.x + frame.width, frame.y + frame.height, frame.borderColor);
+            GuiSystem.drawOutline(ctx, frame.x, frame.y, frame.x + frame.width, frame.y + frame.height, dimmed(frame.borderColor));
         }
 
         if (screenOpen && SecondaryChatInteraction.isDraggingOrResizing(frame.window.id)) {
@@ -122,7 +141,7 @@ public final class SecondaryChatOverlay {
         }
 
         if (screenOpen) {
-            int handleColor = 0x00FFFFFF | (Math.max(alpha, 120) << 24);
+            int handleColor = dimmed(0x00FFFFFF | (Math.max(alpha, 120) << 24));
             int x = frame.x + frame.width - SecondaryChatWindowLayout.RESIZE_HANDLE;
             int y = frame.y + frame.height - SecondaryChatWindowLayout.RESIZE_HANDLE;
             ctx.fill(x, y, x + SecondaryChatWindowLayout.RESIZE_HANDLE, y + SecondaryChatWindowLayout.RESIZE_HANDLE, handleColor);
@@ -150,8 +169,8 @@ public final class SecondaryChatOverlay {
             int tabW = Math.min(SecondaryChatWindowLayout.tabWidth(frame.window.id, tab, textRenderer), remaining);
 
             boolean active = selected != null && selected.id.equals(tab.id);
-            int fill = active ? 0xAA30343B : 0x6616181C;
-            int outline = active ? 0xFFE0E0E0 : 0x55FFFFFF;
+            int fill = dimmed(active ? 0xAA30343B : 0x6616181C);
+            int outline = dimmed(active ? 0xFFE0E0E0 : 0x55FFFFFF);
             ctx.fill(tabX, tabY, tabX + tabW, tabY + tabH, fill);
             GuiSystem.drawOutline(ctx, tabX, tabY, tabX + tabW, tabY + tabH, outline);
 
@@ -171,10 +190,10 @@ public final class SecondaryChatOverlay {
         int size = SecondaryChatWindowLayout.SETTINGS_BUTTON_SIZE;
         boolean open = SecondaryChatInteraction.isMenuOpen(frame.window.id);
         int baseFill = open ? 0x00343A44 : 0x0016181C;
-        int fill = baseFill | (Math.max(alpha, 90) << 24);
+        int fill = dimmed(baseFill | (Math.max(alpha, 90) << 24));
         ctx.fill(x, y, x + size, y + size, fill);
 
-        int line = 0xDDFFFFFF;
+        int line = dimmed(0xDDFFFFFF);
         ctx.fill(x + 3, y + 2, x + size - 3, y + 3, line);
         ctx.fill(x + 3, y + 5, x + size - 3, y + 6, line);
         ctx.fill(x + 3, y + 8, x + size - 3, y + 9, line);
@@ -240,8 +259,9 @@ public final class SecondaryChatOverlay {
             int thumbSize = Math.max(8, scrollbarH * layout.maxVisible() / layout.totalLines());
             float scrollPercent = (float) (layout.scroll() / layout.maxScroll());
             int thumbY = scrollbarY + (int) ((scrollbarH - thumbSize) * (1.0f - scrollPercent));
-            ctx.fill(scrollbarX, scrollbarY, scrollbarX + 2, scrollbarY + scrollbarH, 0x40FFFFFF);
-            ctx.fill(scrollbarX, thumbY, scrollbarX + 2, thumbY + thumbSize, 0xCCFFFFFF);
+            ctx.fill(scrollbarX, scrollbarY, scrollbarX + 3, scrollbarY + scrollbarH, dimmed(0x40FFFFFF));
+            ctx.fill(scrollbarX, thumbY, scrollbarX + 3, thumbY + thumbSize,
+                    dimmed(SecondaryChatInteraction.isDraggingScrollbar(frame.window.id) ? 0xFFFFFFFF : 0xCCFFFFFF));
         }
 
         ctx.pose().popMatrix();

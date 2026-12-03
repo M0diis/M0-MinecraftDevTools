@@ -38,8 +38,8 @@ public final class WorldEditClientCommands {
             List.of("/pos1", "pos1"),
             List.of("/copy", "copy"),
             List.of("/paste", "paste"),
-            // The mod has all of the above itself, so one command it lacks is needed to tell WorldEdit apart.
-            List.of("/cut", "cut", "/schem", "schem", "/schematic", "schematic")
+            // The mod has all of the above and //cut itself, so one command it lacks is needed to tell WorldEdit apart.
+            List.of("/schem", "schem", "/schematic", "schematic")
     );
     private static final List<String> WORLD_EDIT_SERVER_ROOT_ALIASES = List.of("worldedit", "we");
 
@@ -1003,6 +1003,7 @@ public final class WorldEditClientCommands {
             return 0;
         }
 
+        WorldEditClientOps.sendSession();
         ClientPlayNetworking.send(payload);
         context.getSource().sendFeedback(ModText.line("WE", "Sent " + label + " for "
                 + selection.sizeX() + "x" + selection.sizeY() + "x" + selection.sizeZ()
@@ -1019,6 +1020,7 @@ public final class WorldEditClientCommands {
             return 0;
         }
 
+        WorldEditClientOps.sendSession();
         ClientPlayNetworking.send(payload);
         context.getSource().sendFeedback(ModText.line("WE", "Sent " + label + " at " + payload.min().toShortString() + "."));
         return 1;
@@ -1194,7 +1196,7 @@ public final class WorldEditClientCommands {
         return builder.buildFuture();
     }
 
-    private static CompletableFuture<Suggestions> suggestBlockArgument(SuggestionsBuilder builder) {
+    static CompletableFuture<Suggestions> suggestBlockArgument(SuggestionsBuilder builder) {
         Minecraft client = Minecraft.getInstance();
         if (client.level == null) {
             return builder.buildFuture();
@@ -1222,7 +1224,7 @@ public final class WorldEditClientCommands {
                 + " (" + selection.volume() + " blocks)"));
     }
 
-    private static String currentSelectionShapeName() {
+    static String currentSelectionShapeName() {
         return DebugDrawManager.getSelectionShapeSpec();
     }
 
@@ -1452,7 +1454,7 @@ public final class WorldEditClientCommands {
         return WorldEditModule.INSTANCE.isEnabled() && !serverHasNativeWorldEdit(client);
     }
 
-    private static boolean supportsServerBackedWorldEdit(Minecraft client) {
+    static boolean supportsServerBackedWorldEdit(Minecraft client) {
         return client != null
                 && (client.isLocalServer()
                 || (client.getConnection() != null && ClientPlayNetworking.canSend(WorldEditSyncPayloads.EditRequestPayload.ID)));

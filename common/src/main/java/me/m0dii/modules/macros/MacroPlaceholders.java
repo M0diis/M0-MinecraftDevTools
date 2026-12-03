@@ -530,6 +530,10 @@ public final class MacroPlaceholders {
         boolean withDirection = false;
         boolean withDirectionArrow = false;
         boolean sortByName = false;
+        boolean onlyHostile = false;
+        boolean onlyPassive = false;
+        boolean onlyItems = false;
+        String onlyType = null;
 
         for (int i = 3; i < parts.length; i++) {
             String part = parts[i];
@@ -562,6 +566,22 @@ public final class MacroPlaceholders {
                 sortByName = false;
                 continue;
             }
+            if ("hostile".equals(part)) {
+                onlyHostile = true;
+                continue;
+            }
+            if ("passive".equals(part)) {
+                onlyPassive = true;
+                continue;
+            }
+            if ("items".equals(part)) {
+                onlyItems = true;
+                continue;
+            }
+            if (part.startsWith("type=") && part.length() > 5) {
+                onlyType = part.substring(5).toLowerCase(Locale.ROOT);
+                continue;
+            }
             if (part.length() > 1 && part.charAt(0) == 'r') {
                 try {
                     radius = Math.max(1, Integer.parseInt(part.substring(1)));
@@ -574,8 +594,24 @@ public final class MacroPlaceholders {
         final boolean withDistanceFinal = withDistance;
         final boolean withDirectionFinal = withDirection;
         final boolean withDirectionArrowFinal = withDirectionArrow;
+        final boolean hostileOnly = onlyHostile;
+        final boolean passiveOnly = onlyPassive;
+        final boolean itemsOnly = onlyItems;
+        final String typeOnly = onlyType;
         var nearbyEntities = world.getEntities(p, p.getBoundingBox().inflate(radius)).stream()
-                .filter(entity -> !(entity instanceof Player));
+                .filter(entity -> !(entity instanceof Player))
+                .filter(entity -> !hostileOnly || entity.getType().getCategory() == net.minecraft.world.entity.MobCategory.MONSTER)
+                .filter(entity -> !passiveOnly || entity.getType().getCategory() == net.minecraft.world.entity.MobCategory.CREATURE
+                        || entity.getType().getCategory() == net.minecraft.world.entity.MobCategory.AMBIENT
+                        || entity.getType().getCategory() == net.minecraft.world.entity.MobCategory.WATER_CREATURE)
+                .filter(entity -> !itemsOnly || entity instanceof net.minecraft.world.entity.item.ItemEntity)
+                .filter(entity -> {
+                    if (typeOnly == null) {
+                        return true;
+                    }
+                    var key = net.minecraft.world.entity.EntityType.getKey(entity.getType());
+                    return key.getPath().equals(typeOnly) || key.toString().equals(typeOnly);
+                });
 
         if (sortByName) {
             nearbyEntities = nearbyEntities.sorted((a, b) -> a.getType().getDescription().getString().compareToIgnoreCase(b.getType().getDescription().getString()));
@@ -586,6 +622,9 @@ public final class MacroPlaceholders {
         List<String> names = nearbyEntities
                 .map(entity -> {
                     String name = entity.getType().getDescription().getString();
+                    if (entity instanceof net.minecraft.world.entity.item.ItemEntity dropped) {
+                        name = dropped.getItem().getHoverName().getString() + " x" + dropped.getItem().getCount();
+                    }
                     if (!withDistanceFinal && !withDirectionFinal) {
                         return name;
                     }
@@ -862,6 +901,7 @@ public final class MacroPlaceholders {
             "{players.list} {players.list.other} {.nl for newline}",
             "{players.nearby.3} {.r128 .with_distance .with_direction .with_direction_arrow .unique .sort=name}",
             "{entities.nearby.3} {.r64 .with_distance .with_direction .with_direction_arrow .unique .sort=distance}",
+            "{entities.nearby.5} {.hostile .passive .items .type=creeper}",
             "",
             "[Item and misc]",
             "{hand.item} {hand.id} {hand.count}",

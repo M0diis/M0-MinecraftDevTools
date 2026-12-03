@@ -38,6 +38,7 @@ final class MacroWorkbenchMacrosTab {
     private UiBoundIntField delayField;
     private UiToggleButton hudOverlayToggle;
     private UiToggleButton showInOverlayToggle;
+    private UiToggleButton overlapToggle;
     private UiKeyCaptureButton keyButton;
     private UiKeyCaptureButton modifierButton;
     private Button createButton;
@@ -48,7 +49,7 @@ final class MacroWorkbenchMacrosTab {
     private int selectedIndex = -1;
     private boolean dirty = false;
     private boolean dirtyHudVisibility = false;
-    private boolean overlayHudVisible = ModConfig.showMacroKeybindOverlay;
+    private boolean overlayHudVisible = ModConfig.showMacroKeybindOverlay && MacroKeybindHudModule.INSTANCE.isEnabled();
 
     MacroWorkbenchMacrosTab(MacroWorkbenchScreen owner, List<AbstractWidget> widgets) {
         this.owner = owner;
@@ -128,7 +129,8 @@ final class MacroWorkbenchMacrosTab {
         register(this.modifierButton.widget());
 
         rowY = l.delayY();
-        this.delayField = new UiBoundIntField(this.owner.workbenchTextRenderer(), fieldX, rowY, halfW, Theme.CONTROL_H, "Delay ticks")
+        int third = (fieldW - Theme.GAP_S * 2) / 3;
+        this.delayField = new UiBoundIntField(this.owner.workbenchTextRenderer(), fieldX, rowY, third, Theme.CONTROL_H, "Delay ticks")
                 .setMin(0)
                 .setMax(1000)
                 .setDefaultValue(0)
@@ -141,7 +143,7 @@ final class MacroWorkbenchMacrosTab {
                     draft.delayTicks = value;
                     this.dirty = true;
                 });
-        this.showInOverlayToggle = new UiToggleButton("Show in HUD", false, fieldX + fieldW - halfW, rowY, halfW, Theme.CONTROL_H)
+        this.showInOverlayToggle = new UiToggleButton("HUD", false, fieldX + third + Theme.GAP_S, rowY, third, Theme.CONTROL_H)
                 .setLabels("ON", "OFF")
                 .setSaveConsumer(value -> {
                     MacroDraft draft = selectedDraft();
@@ -154,6 +156,21 @@ final class MacroWorkbenchMacrosTab {
                 });
         register(this.delayField.widget());
         register(this.showInOverlayToggle.widget());
+        this.overlapToggle = new UiToggleButton("Overlap", true, fieldX + (third + Theme.GAP_S) * 2, rowY,
+                fieldW - (third + Theme.GAP_S) * 2, Theme.CONTROL_H)
+                .setLabels("ON", "OFF")
+                .setSaveConsumer(value -> {
+                    MacroDraft draft = selectedDraft();
+                    if (draft == null) {
+                        return;
+                    }
+                    // On: a key press starts a new run even while an earlier one still waits.
+                    draft.blockOverlap = !value;
+                    this.dirty = true;
+                });
+        this.overlapToggle.widget().setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
+                "Allow overlapping runs: OFF ignores the key while an earlier run of this macro still waits.")));
+        register(this.overlapToggle.widget());
 
         rowY = l.commandsY();
         int editW = Math.min(60, fieldW / 3);
@@ -167,9 +184,11 @@ final class MacroWorkbenchMacrosTab {
                     draft.commands = parseCommands(value);
                     this.dirty = true;
                 });
-        this.editCommandsButton = register(Button.builder(Component.literal("Edit…"), button -> openCommandsEditor())
+        this.editCommandsButton = register(Button.builder(Component.literal("Build..."), button -> openCommandsEditor())
                 .bounds(fieldX + fieldW - editW, rowY, editW, Theme.CONTROL_H)
                 .build());
+        this.commandsField.setEditable(false);
+        this.commandsField.widget().setHint(Component.literal("Use Build... to add commands"));
         register(this.commandsField.widget());
 
         this.macroList.setEmptyText("No macros yet");
@@ -186,7 +205,7 @@ final class MacroWorkbenchMacrosTab {
             this.drafts.add(MacroDraft.from(entry.getKey(), entry.getValue()));
         }
 
-        this.overlayHudVisible = ModConfig.showMacroKeybindOverlay;
+        this.overlayHudVisible = ModConfig.showMacroKeybindOverlay && MacroKeybindHudModule.INSTANCE.isEnabled();
         this.hudOverlayToggle.setValue(this.overlayHudVisible);
         this.dirty = false;
         this.dirtyHudVisibility = false;
@@ -208,7 +227,7 @@ final class MacroWorkbenchMacrosTab {
         int pad = Theme.GAP_M;
         int fieldX = cardX + pad;
         int fieldW = cardW - pad * 2;
-        int nameY = top + 26 + LABEL_OFFSET;
+        int nameY = top + 38 + LABEL_OFFSET;
         return new Layout(left, listY, listW, bottom - listY, top,
                 cardX, top, cardW, bottom - top,
                 fieldX, fieldW, (fieldW - Theme.GAP_S) / 2,
@@ -291,6 +310,7 @@ final class MacroWorkbenchMacrosTab {
                     .modifierKey(modifier)
                     .delayTicks(Math.clamp(draft.delayTicks, 0, 1000))
                     .showInOverlay(draft.showInOverlay)
+                    .blockOverlap(draft.blockOverlap)
                     .build();
             next.put(draft.id, entry);
         }
@@ -306,6 +326,7 @@ final class MacroWorkbenchMacrosTab {
             return;
         }
         boolean next = this.overlayHudVisible;
+        MacroKeybindHudModule.INSTANCE.setEnabled(next);
         ModConfig.updateAndSave(() -> ModConfig.showMacroKeybindOverlay = next);
         this.dirtyHudVisibility = false;
     }
@@ -319,6 +340,7 @@ final class MacroWorkbenchMacrosTab {
         draft.modifierKey = "";
         draft.delayTicks = 0;
         draft.showInOverlay = false;
+        draft.blockOverlap = false;
         this.drafts.add(draft);
         this.dirty = true;
         refreshListRows();
@@ -403,11 +425,13 @@ final class MacroWorkbenchMacrosTab {
         this.keyButton.widget().active = active;
         this.modifierButton.widget().active = active;
         this.showInOverlayToggle.widget().active = active;
+        this.overlapToggle.widget().active = active;
         this.editCommandsButton.active = active;
         this.deleteButton.active = active;
         // With nothing selected, show a clean empty state instead of a stack of blank inputs.
         for (AbstractWidget editorWidget : List.of(this.nameField.widget(), this.commandsField.widget(), this.delayField.widget(),
-                this.keyButton.widget(), this.modifierButton.widget(), this.showInOverlayToggle.widget(), this.editCommandsButton)) {
+                this.keyButton.widget(), this.modifierButton.widget(), this.showInOverlayToggle.widget(),
+                this.overlapToggle.widget(), this.editCommandsButton)) {
             editorWidget.visible = active;
         }
 
@@ -418,6 +442,7 @@ final class MacroWorkbenchMacrosTab {
             this.keyButton.setValue(-1);
             this.modifierButton.setValue(-1);
             this.showInOverlayToggle.setValue(false);
+            this.overlapToggle.setValue(true);
             this.owner.updateKeyboardMacroSelection(null, -1);
             return;
         }
@@ -428,6 +453,7 @@ final class MacroWorkbenchMacrosTab {
         this.keyButton.setValue(draft.keyCode);
         this.modifierButton.setValue(translationToCode(draft.modifierKey));
         this.showInOverlayToggle.setValue(draft.showInOverlay);
+        this.overlapToggle.setValue(!draft.blockOverlap);
         syncSelectionIntoWorkbench();
     }
 
@@ -522,6 +548,7 @@ final class MacroWorkbenchMacrosTab {
         private String modifierKey = "";
         private int delayTicks = 0;
         private boolean showInOverlay = false;
+        private boolean blockOverlap = false;
 
         private static MacroDraft from(String id, MacroDataHandler.MacroEntry entry) {
             MacroDraft draft = new MacroDraft();
@@ -532,6 +559,7 @@ final class MacroWorkbenchMacrosTab {
             draft.modifierKey = entry == null ? "" : StringUtils.safe(entry.modifierKey);
             draft.delayTicks = entry == null ? 0 : Math.max(0, entry.delayTicks);
             draft.showInOverlay = entry != null && entry.showInOverlay;
+            draft.blockOverlap = entry != null && entry.blockOverlap;
             return draft;
         }
     }

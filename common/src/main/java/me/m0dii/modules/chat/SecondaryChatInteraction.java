@@ -32,7 +32,8 @@ public final class SecondaryChatInteraction {
     private enum DragMode {
         NONE,
         MOVE,
-        RESIZE
+        RESIZE,
+        SCROLLBAR
     }
 
     private static DragMode dragMode = DragMode.NONE;
@@ -74,9 +75,16 @@ public final class SecondaryChatInteraction {
         });
     }
 
+    /** Screens that draw their own panels: a chat window behind one must not take its clicks or scrolling. */
+    static boolean ownsItsInput(Screen screen) {
+        return screen instanceof SecondaryChatConfigScreen
+                || screen instanceof me.m0dii.modules.macros.gui.MacroWorkbenchScreen
+                || screen instanceof me.m0dii.modules.map.WorldMapScreen
+                || screen instanceof me.m0dii.gui.theme.ThemedScreen;
+    }
+
     private static boolean allowMouseClick(Screen screen, MouseButtonEvent click) {
-        if (screen instanceof SecondaryChatConfigScreen
-                || screen instanceof me.m0dii.modules.macros.gui.MacroWorkbenchScreen) {
+        if (ownsItsInput(screen)) {
             return true;
         }
 
@@ -100,6 +108,11 @@ public final class SecondaryChatInteraction {
         double mouseY = click.y();
         lastMouseX = (int) mouseX;
         lastMouseY = (int) mouseY;
+
+        // A button or field of the screen under the pointer (such as Save and Quit) wins over a chat window behind it.
+        if (openMenuFrame() == null && screen.getChildAt(mouseX, mouseY).isPresent()) {
+            return true;
+        }
 
         SecondaryChatWindowLayout.Frame menuFrame = openMenuFrame();
         if (menuFrame != null && SecondaryChatWindowLayout.containsMenu(menuFrame, mouseX, mouseY)) {
@@ -130,6 +143,13 @@ public final class SecondaryChatInteraction {
                     clearSelectionForWindow(tabHit.window.id);
                     return false;
                 }
+            }
+
+            if (leftClick && overScrollbar(frame, client.font, mouseX, mouseY)) {
+                activeWindowId = frame.window.id;
+                dragMode = DragMode.SCROLLBAR;
+                scrollTo(frame, client.font, mouseY);
+                return false;
             }
 
             SecondaryChatTextLayout.Hit hit = SecondaryChatTextLayout.hitAt(frame, client.font, mouseX, mouseY);
@@ -181,6 +201,10 @@ public final class SecondaryChatInteraction {
         }
 
         SecondaryChatWindowLayout.Frame frame = SecondaryChatWindowLayout.frame(window);
+        if (dragMode == DragMode.SCROLLBAR) {
+            scrollTo(frame, Minecraft.getInstance().font, mouseY);
+            return;
+        }
         int dx = (int) mouseX - dragStartX;
         int dy = (int) mouseY - dragStartY;
 
@@ -218,7 +242,7 @@ public final class SecondaryChatInteraction {
                                           double mouseY,
                                           double horizontalAmount,
                                           double verticalAmount) {
-        if (screen instanceof SecondaryChatConfigScreen) {
+        if (ownsItsInput(screen)) {
             return true;
         }
 
@@ -229,6 +253,10 @@ public final class SecondaryChatInteraction {
 
         lastMouseX = (int) mouseX;
         lastMouseY = (int) mouseY;
+
+        if (screen.getChildAt(mouseX, mouseY).isPresent()) {
+            return true;
+        }
 
         for (SecondaryChatWindowLayout.Frame frame : SecondaryChatWindowLayout.framesTopFirst()) {
             if (!frame.contains(mouseX, mouseY)) {
@@ -264,12 +292,45 @@ public final class SecondaryChatInteraction {
         return !copySelectedMessage();
     }
 
+    static boolean isDraggingScrollbar(String windowId) {
+        return dragMode == DragMode.SCROLLBAR && activeWindowId.equals(windowId);
+    }
+
+    /** The slim track at the right edge of the text, when there is something to scroll. */
+    private static boolean overScrollbar(SecondaryChatWindowLayout.Frame frame, net.minecraft.client.gui.Font font,
+                                         double mouseX, double mouseY) {
+        SecondaryChatTextLayout.Layout layout = SecondaryChatTextLayout.layout(frame, font);
+        if (layout.totalLines() <= layout.maxVisible() || layout.maxScroll() <= 0) {
+            return false;
+        }
+        return mouseX >= frame.x + frame.width - 10 && mouseX <= frame.x + frame.width
+                && mouseY >= frame.contentY() && mouseY <= frame.contentY() + frame.contentHeight();
+    }
+
+    /** Puts the thumb under the mouse; the newest lines are at the bottom, so the top of the track is the oldest. */
+    private static void scrollTo(SecondaryChatWindowLayout.Frame frame, net.minecraft.client.gui.Font font, double mouseY) {
+        SecondaryChatSettings.TabConfig tab = SecondaryChatManager.selectedTab(frame.window);
+        if (tab == null) {
+            return;
+        }
+        SecondaryChatTextLayout.Layout layout = SecondaryChatTextLayout.layout(frame, font);
+        if (layout.maxScroll() <= 0) {
+            return;
+        }
+        double trackH = Math.max(12, frame.contentHeight() - 10);
+        double thumb = Math.max(8 * frame.scale, trackH * layout.maxVisible() / layout.totalLines());
+        double room = Math.max(1, trackH - thumb);
+        double fraction = Math.clamp((mouseY - frame.contentY() - thumb / 2) / room, 0.0, 1.0);
+        double target = (1.0 - fraction) * layout.maxScroll();
+        SecondaryChatManager.scroll(frame.window.id, tab.id, target - layout.scroll());
+    }
+
     public static boolean isDraggingOrResizing() {
         return dragMode != DragMode.NONE;
     }
 
     public static boolean isDraggingOrResizing(String windowId) {
-        return dragMode != DragMode.NONE && activeWindowId.equals(windowId);
+        return (dragMode == DragMode.MOVE || dragMode == DragMode.RESIZE) && activeWindowId.equals(windowId);
     }
 
     static boolean isMenuOpen(String windowId) {

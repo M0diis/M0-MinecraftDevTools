@@ -11,7 +11,6 @@ import me.m0dii.modules.macros.gui.MacroKeybindHudModule;
 import me.m0dii.modules.macros.gui.MacroWorkbenchScreen;
 import me.m0dii.modules.macros.hud.MacroHudDataHandler;
 import me.m0dii.modules.macros.hud.MacroHudModule;
-import me.m0dii.modules.macros.hud.PendingMacrosHudModule;
 import me.m0dii.utils.KeybindCatalog;
 import me.m0dii.platform.command.ClientCommandRegistrationCallback;
 import me.m0dii.platform.command.ClientCommands;
@@ -39,6 +38,7 @@ public class MacrosModule extends Module {
         CommandMacros.register();
         ParsePlaceholderClientCommand.register();
         TargetContextPlaceholderProvider.register();
+        ModulePlaceholderProvider.register();
         MacroHudDataHandler.load();
 
         registerPressedKeybind(
@@ -63,7 +63,6 @@ public class MacrosModule extends Module {
         );
 
         MacroKeybindHudModule.INSTANCE.register();
-        PendingMacrosHudModule.INSTANCE.register();
         MacroHudModule.INSTANCE.register();
     }
 

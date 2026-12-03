@@ -13,7 +13,7 @@ public class MacroHudModule extends Module {
     public static final MacroHudModule INSTANCE = new MacroHudModule();
 
     private MacroHudModule() {
-        super("macro_hud", "Macro HUD", true);
+        super("macro_hud", "Canvas HUD", true);
     }
 
     @Override

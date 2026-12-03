@@ -17,20 +17,28 @@ public class NBTInfoHudModule extends Module {
     private final NBTInfoHudRenderer renderer = new NBTInfoHudRenderer();
 
     private NBTInfoHudModule() {
-        super("nbt_info_hud_overlay", "NBT Info HUD Overlay", false);
+        super("nbt_info_hud_overlay", "NBT Info HUD", false);
     }
 
     @Override
     public void register() {
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT,
                 Identifier.fromNamespaceAndPath(M0DevToolsClient.MOD_ID, "nbt_info_hud"),
-                renderer::onHudRender
+                (ctx, tick) -> me.m0dii.modules.hudcanvas.HudDim.run(
+                        me.m0dii.modules.hudcanvas.HudCanvasDataHandler.ELEMENT_NBT_INSPECTOR,
+                        me.m0dii.modules.macros.gui.MacroWorkbenchExternalProxies::defaultNbtInspectorCanvas, () -> renderer.onHudRender(ctx, tick))
         );
 
         registerPressedKeybind(KeybindCatalog.BLOCK_INSPECTOR_TOGGLE.translationKey(),
                 InputConstants.Type.KEYBOARD,
                 KeybindCatalog.BLOCK_INSPECTOR_TOGGLE.defaultKey(),
                 client -> toggleEnabled());
+    }
+
+    @Override
+    protected void onUserEnabled() {
+        me.m0dii.modules.hudcanvas.HudCanvasDataHandler.place(
+                me.m0dii.modules.hudcanvas.HudCanvasDataHandler.ELEMENT_NBT_INSPECTOR, me.m0dii.modules.macros.gui.MacroWorkbenchExternalProxies::defaultNbtInspectorCanvas);
     }
 
     @Override

@@ -247,6 +247,12 @@ public final class ModConfig {
     @Setting(name = "WorldEdit Module Enabled")
     public static boolean worldEditModuleEnabled = true;
 
+    @Setting(name = "WorldEdit Always Show Gizmo")
+    public static boolean worldEditAlwaysShowGizmo = true;
+
+    @Setting(name = "WorldEdit Gizmo Snap Degrees", min = 1, max = 90, step = 1)
+    public static int worldEditGizmoSnapDegrees = 5;
+
     @Setting(name = "Entity Radar Radius", min = 16, max = 256, step = 8)
     public static int entityRadarRadius = 64;
 
@@ -277,6 +283,51 @@ public final class ModConfig {
     @Setting(name = "Show Macro Keybind Overlay")
     public static boolean showMacroKeybindOverlay = true;
 
+    @Setting(name = "Cave Finder: Range (chunks)", min = 2, max = 16)
+    public static int caveFinderChunkRadius = 6;
+
+    @Setting(name = "Cave Finder: Air Per Cell", min = 2, max = 64)
+    public static int caveFinderSensitivity = 14;
+
+    @Setting(name = "Cave Finder: Smallest Cave (cells)", min = 1, max = 500)
+    public static int caveFinderMinCells = 6;
+
+    @Setting(name = "Cave Finder: Below Surface", min = 0, max = 32)
+    public static int caveFinderSurfaceMargin = 4;
+
+    @Setting(name = "Cave Finder: Max Boxes", min = 200, max = 20000, step = 100)
+    public static int caveFinderMaxBoxes = 3000;
+
+    @Setting(name = "Cave Finder: Color (ARGB)")
+    public static int caveFinderColor = 0xFF55E0FF;
+
+    @Setting(name = "Cave Finder: Through Walls")
+    public static boolean caveFinderThroughWalls = true;
+
+    @Setting(name = "Cave Finder: Line To Nearest")
+    public static boolean caveFinderTracer = true;
+
+    @Setting(name = "Recorder: Loop Replay")
+    public static boolean recorderLoop = false;
+
+    @Setting(name = "Recorder: Walk To Start With Baritone")
+    public static boolean recorderTravelToStart = true;
+
+    @Setting(name = "Inspector: Block Info")
+    public static boolean nbtInspectorBlockInfo = true;
+
+    @Setting(name = "Inspector: Block States")
+    public static boolean nbtInspectorStates = true;
+
+    @Setting(name = "Inspector: Container Items")
+    public static boolean nbtInspectorItems = true;
+
+    @Setting(name = "Inspector: Raw NBT")
+    public static boolean nbtInspectorNbt = true;
+
+    @Setting(name = "Inspector: Entity Info")
+    public static boolean nbtInspectorEntityInfo = true;
+
     @Setting(name = "Show Collision Mesh")
     public static boolean blockAttributesShowCollisionMesh = false;
 
@@ -292,8 +343,6 @@ public final class ModConfig {
     @Setting(name = "Show Barrier Blocks")
     public static boolean blockAttributesShowBarrierBlocks = false;
 
-    @Setting(name = "Pending Macros Anchor")
-    public static OverlayAnchor pendingMacrosAnchor = OverlayAnchor.TOP_LEFT;
 
     // --- ClickGUI specific settings ---
     @Setting(name = "ClickGUI Text Scale", min = 0.5, max = 5, step = 0.05)
@@ -307,6 +356,9 @@ public final class ModConfig {
 
     @Setting(name = "Highlight Mistakes")
     public static boolean schematicShowErrors = true;
+
+    @Setting(name = "Build Tracker")
+    public static boolean schematicShowTracker = false;
 
     @Setting(name = "Ghost Opacity", min = 0.2, max = 1, step = 0.05)
     public static float schematicGhostOpacity = 0.6f;

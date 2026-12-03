@@ -26,7 +26,37 @@ public final class ThemedWidgets {
 
     private static final Map<AbstractWidget, Variant> VARIANTS = Collections.synchronizedMap(new WeakHashMap<>());
 
+    private static final Map<AbstractWidget, String> ICONS = Collections.synchronizedMap(new WeakHashMap<>());
+
     private ThemedWidgets() {
+    }
+
+    /** Draws a {@link NavIcons} icon on the button instead of (narrow) or beside (wide) its label. */
+    public static <T extends AbstractWidget> T icon(T widget, String icon) {
+        if (widget != null) {
+            ICONS.put(widget, icon);
+        }
+        return widget;
+    }
+
+    private static final Map<AbstractWidget, java.util.function.IntSupplier> ICON_TINTS =
+            Collections.synchronizedMap(new WeakHashMap<>());
+
+    /** Colours the icon with {@code tint} while it returns a non-zero ARGB value (for example a warning). */
+    public static <T extends AbstractWidget> T iconTint(T widget, java.util.function.IntSupplier tint) {
+        if (widget != null) {
+            ICON_TINTS.put(widget, tint);
+        }
+        return widget;
+    }
+
+    public static int iconTintOf(AbstractWidget widget) {
+        java.util.function.IntSupplier tint = ICON_TINTS.get(widget);
+        return tint == null ? 0 : tint.getAsInt();
+    }
+
+    public static String iconOf(AbstractWidget widget) {
+        return ICONS.get(widget);
     }
 
     public static <T extends AbstractWidget> T variant(T widget, Variant variant) {

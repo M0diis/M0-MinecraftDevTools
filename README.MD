@@ -81,8 +81,8 @@ per loader (`fabric/run`, `neoforge/run`).
 1. Set `mod_version` in `gradle.properties` and add a `changelog.md` section whose heading names it in backticks.
 2. Commit, then push a tag with exactly that name:
    ```bash
-   git tag j25-mc26.3-2.3.0-BETA
-   git push origin j25-mc26.3-2.3.0-BETA
+   git tag j25-mc26.3-2.4.0-BETA
+   git push origin j25-mc26.3-2.4.0-BETA
    ```
 
 The `release` workflow builds and tests, then publishes a GitHub release with the Fabric and NeoForge jars and both
@@ -127,6 +127,15 @@ the mod does not require it from players. When it is installed on a server:
 - Packet Inspector: `/packets` (or its keybind) to browse sent/received packets with filters; `/packets top` for counts.
   `/packets pin <name>` (or the Pin button) graphs one packet type per second; `/packets export` (or Export) saves
   the log to `config/m0-dev-tools/packet-logs/` as a tab-separated file.
+- Profiler (Utilities): `/m0profiler` opens a live view of which entity types, block entity types, chunks and single
+  entities take the tick (server or client side); `/profiler start [seconds]`, `stop` and `report` run a timed profile
+  on a server (needs the mod there and operator rights). Click a chunk or entity row to copy a `/tp` to it.
+- Schematic tools (`//litematic tools`): material list that counts container and entity contents, breaks items down
+  to raw materials, tracks what is missing and can be edited; a verifier that compares the world with the placed
+  schematic (progress, per layer, per block, per error); palette replace (`swap`), block equivalence (`equiv`),
+  vertical rotation (`tilt`), layer-limited paste and undo/redo for edits and pastes.
+- Loot Viewer (Utilities): `/m0loot` shows the loot table of the block, chest or mob you look at with every chance,
+  and rolls the real table thousands of times with your luck, held item and "killed by a player".
 - Redstone Timeline (Utilities): `/rstimeline start [radius]` records every redstone component around you tick by tick;
   `/rstimeline` opens a logic-analyser view (hover for signal and pulse length, click to set a mark and measure
   delays in game and redstone ticks; the mark snaps to signal edges). Drag to pan, "Copy" puts the recording on the

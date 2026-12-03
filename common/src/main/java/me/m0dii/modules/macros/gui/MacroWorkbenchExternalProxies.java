@@ -16,7 +16,6 @@ public final class MacroWorkbenchExternalProxies {
 
     public static final String EXTERNAL_SECONDARY_CHAT_ID = "__ext_secondary_chat";
 
-    public static final String EXTERNAL_MACRO_KEYBINDS_ID = "__ext_macro_keybinds";
 
     public static final String EXTERNAL_PICKUP_NOTIFIER_ID = "__ext_pickup_notifier";
 
@@ -33,10 +32,6 @@ public final class MacroWorkbenchExternalProxies {
 
     public static boolean isNbtInspectorProxy(MacroHudDataHandler.HudElement element) {
         return element != null && EXTERNAL_NBT_INSPECTOR_ID.equals(element.id);
-    }
-
-    public static boolean isMacroKeybindProxy(MacroHudDataHandler.HudElement element) {
-        return element != null && EXTERNAL_MACRO_KEYBINDS_ID.equals(element.id);
     }
 
     public static boolean isPickupNotifierProxy(MacroHudDataHandler.HudElement element) {
@@ -63,11 +58,14 @@ public final class MacroWorkbenchExternalProxies {
         e.drawBackground = false;
         e.drawBorder = false;
         e.visible = true;
+        e.placed = me.m0dii.modules.map.MinimapModule.INSTANCE.isEnabled();
         return e;
     }
 
     public static HudCanvasDataHandler.HudCanvasElement defaultSecondaryChatCanvas() {
         HudCanvasDataHandler.HudCanvasElement e = new HudCanvasDataHandler.HudCanvasElement();
+        // Its messages fade out; chat open shows it fully, as before.
+        e.undimMask = me.m0dii.modules.hudcanvas.HudDim.CHAT;
         e.x = 8;
         e.y = 40;
         e.width = 260;
@@ -99,26 +97,9 @@ public final class MacroWorkbenchExternalProxies {
         e.drawBackground = true;
         e.drawBorder = false;
         e.visible = true;
+        // On the canvas from the start only when the module is already on; otherwise it is added from the picker.
+        e.placed = me.m0dii.modules.nbthud.NBTInfoHudModule.INSTANCE.isEnabled();
         e.anchor = HudCanvasDataHandler.HudCanvasElement.Anchor.TOP_LEFT;
-        return e;
-    }
-
-    public static HudCanvasDataHandler.HudCanvasElement defaultMacroKeybindsCanvas() {
-        HudCanvasDataHandler.HudCanvasElement e = new HudCanvasDataHandler.HudCanvasElement();
-        e.x = 12;
-        e.y = 12;
-        e.width = 240;
-        e.height = 120;
-        e.fontScale = 0.85f;
-        e.lineHeight = 9;
-        e.padding = 4;
-        e.backgroundColor = 0x88000000;
-        e.textColor = 0xFFE0E0E0;
-        e.borderColor = 0xFFFFFFFF;
-        e.drawBackground = true;
-        e.drawBorder = false;
-        e.visible = true;
-        e.anchor = HudCanvasDataHandler.HudCanvasElement.Anchor.TOP_RIGHT;
         return e;
     }
 
@@ -145,6 +126,8 @@ public final class MacroWorkbenchExternalProxies {
 
     public static void applyExternalCanvasToProxy(HudCanvasDataHandler.HudCanvasElement external, MacroHudDataHandler.HudElement proxy) {
         proxy.visible = external.visible;
+        proxy.opacity = external.opacity;
+        proxy.undimMask = external.undimMask;
         proxy.x = external.x;
         proxy.y = external.y;
         proxy.width = external.width;
@@ -194,6 +177,8 @@ public final class MacroWorkbenchExternalProxies {
         external.drawBackground = proxy.drawBackground;
         external.drawBorder = proxy.drawBorder;
         external.visible = proxy.visible;
+        external.opacity = proxy.opacity;
+        external.undimMask = proxy.undimMask;
         external.anchor = switch (proxy.anchor) {
             case TOP_CENTER -> HudCanvasDataHandler.HudCanvasElement.Anchor.TOP_CENTER;
             case TOP_RIGHT -> HudCanvasDataHandler.HudCanvasElement.Anchor.TOP_RIGHT;

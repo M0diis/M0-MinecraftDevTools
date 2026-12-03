@@ -20,7 +20,6 @@ import me.m0dii.modules.redstonetimeline.RedstoneTimelineScreen;
 import me.m0dii.modules.scripting.ScriptStorage;
 import me.m0dii.modules.scripting.gui.ScriptEditorScreen;
 import me.m0dii.modules.waypoints.WaypointHandler;
-import me.m0dii.modules.xray.XrayConfigScreen;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
@@ -139,6 +138,9 @@ public final class ShowcaseTest implements FabricClientGameTest {
             scene("tick", this::tickControl);
             scene("bridging", this::bridging);
             scene("portal", this::portalLinker);
+            scene("newtabs", this::newTabs);
+            scene("cavefinder", this::caveFinder);
+            scene("lootviewer", this::lootViewer);
         }
         System.out.println("[Showcase] failures: " + failures);
     }
@@ -1054,7 +1056,7 @@ public final class ShowcaseTest implements FabricClientGameTest {
         run("glow clear");
         enable(me.m0dii.modules.healthbars.EntityHealthBarsModule.INSTANCE, false);
         enable(me.m0dii.modules.entityradar.EntityRadarModule.INSTANCE, true);
-        context.setScreen(() -> new me.m0dii.modules.entityradar.EntityRadarScreen(null));
+        context.setScreen(() -> me.m0dii.modules.macros.gui.MacroWorkbenchScreen.create(null, me.m0dii.modules.macros.gui.MacroWorkbenchScreen.Tab.ENTITY_RADAR));
         context.waitTicks(10);
         cleanShot("entity-radar");
         context.setScreen(() -> null);
@@ -1410,7 +1412,7 @@ public final class ShowcaseTest implements FabricClientGameTest {
             run(command);
         }
         view(x - 24, ground(x, z) + 14, z + 24, -135, 20);
-        context.setScreen(() -> new me.m0dii.modules.commandhistory.CommandHistoryScreen(null));
+        context.setScreen(() -> me.m0dii.modules.macros.gui.MacroWorkbenchScreen.create(null, me.m0dii.modules.macros.gui.MacroWorkbenchScreen.Tab.COMMAND_HISTORY));
         context.waitTicks(4);
         cleanShot("command-history");
         server.runCommand("kill @e[type=cow,distance=..200]");
@@ -1565,7 +1567,7 @@ public final class ShowcaseTest implements FabricClientGameTest {
         context.waitTicks(60);
         settle(60);
         worldShot("xray");
-        context.setScreen(() -> XrayConfigScreen.create(null));
+        context.setScreen(() -> me.m0dii.modules.macros.gui.MacroWorkbenchScreen.create(null, me.m0dii.modules.macros.gui.MacroWorkbenchScreen.Tab.XRAY));
         context.waitTicks(4);
         cleanShot("xray-settings");
         context.setScreen(() -> null);
@@ -1679,7 +1681,6 @@ public final class ShowcaseTest implements FabricClientGameTest {
             MacroDataHandler.addMacro("restock", "Restock Shop", List.of("/seed"), InputConstants.KEY_O, null, 900, true);
         });
         enable(me.m0dii.modules.macros.gui.MacroKeybindHudModule.INSTANCE, true);
-        enable(me.m0dii.modules.macros.hud.PendingMacrosHudModule.INSTANCE, true);
         context.runOnClient(client -> {
             me.m0dii.modules.macros.CommandMacros.runMacroById("harvest");
             me.m0dii.modules.macros.CommandMacros.runMacroById("restock");
@@ -1886,7 +1887,7 @@ public final class ShowcaseTest implements FabricClientGameTest {
         context.waitTicks(10);
         shot("history-search");
         context.setScreen(() -> null);
-        context.setScreen(() -> new me.m0dii.modules.messagehistory.MessageHistoryScreen(null));
+        context.setScreen(() -> me.m0dii.modules.macros.gui.MacroWorkbenchScreen.create(null, me.m0dii.modules.macros.gui.MacroWorkbenchScreen.Tab.MESSAGE_HISTORY));
         context.waitTicks(5);
         cleanShot("message-history");
         context.setScreen(() -> null);
@@ -2030,5 +2031,104 @@ public final class ShowcaseTest implements FabricClientGameTest {
         server.runCommand("gamerule players_nether_portal_creative_delay 0");
         tp(x, r, z - 2, 0, 0);
         enable(me.m0dii.modules.portals.PortalLinkerModule.INSTANCE, false);
+    }
+
+    /** 2.4.0 features: workbench tabs (Autopilot, Profiler, Waypoints, X-Ray, Schematics), the caves outline, the loot viewer. */
+    private void newTabs() {
+        int x = village.getX();
+        int z = village.getZ();
+        view(x + 24, ground(x, z) + 14, z + 24, 135, 20);
+        emptyHand();
+        // Autopilot: two short recordings so the list is not empty.
+        context.runOnClient(client -> me.m0dii.modules.recorder.RecorderModule.INSTANCE.startRecording());
+        context.waitTicks(70);
+        context.runOnClient(client -> me.m0dii.modules.recorder.RecorderModule.INSTANCE.stopRecording());
+        context.waitTicks(5);
+        context.setScreen(() -> MacroWorkbenchScreen.create(null, MacroWorkbenchScreen.Tab.AUTOPILOT));
+        context.waitTicks(6);
+        cleanShot("workbench-autopilot");
+        context.runOnClient(client -> new java.util.ArrayList<>(me.m0dii.modules.recorder.RecorderModule.INSTANCE.all())
+                .forEach(r -> me.m0dii.modules.recorder.RecorderModule.INSTANCE.delete(r.name)));
+
+        // Profiler: something to measure, then the tab with live rows.
+        context.setScreen(() -> null);
+        for (int i = 0; i < 24; i++) {
+            server.runCommand("summon minecraft:%s %d %d %d {NoAI:0b}".formatted(i % 3 == 0 ? "zombie" : i % 3 == 1 ? "villager" : "cow",
+                    x + 10 + (i % 6) * 2, ground(x, z) + 2, z + 10 + (i / 6) * 2));
+        }
+        context.runOnClient(client -> {
+            me.m0dii.modules.profiler.ProfilerModule.INSTANCE.setSource(me.m0dii.modules.profiler.ProfilerModule.Source.SERVER);
+            me.m0dii.modules.profiler.ProfilerModule.INSTANCE.setEnabled(true);
+        });
+        context.setScreen(() -> MacroWorkbenchScreen.create(null, MacroWorkbenchScreen.Tab.PROFILER));
+        context.waitTicks(120);
+        cleanShot("workbench-profiler");
+        context.runOnClient(client -> me.m0dii.modules.profiler.ProfilerModule.INSTANCE.setEnabled(false));
+        server.runCommand("kill @e[type=!player]");
+
+        // Waypoints tab with a few waypoints.
+        String[] names = {"Home Base", "Iron Farm", "Nether Portal", "Village", "Mine Entrance"};
+        int[][] at = {{-6, 14}, {22, 34}, {-30, 40}, {4, 55}, {40, -20}};
+        String[] categories = {"Home", "Farm", "Portal", "General", "Mine"};
+        fly(true);
+        for (int i = 0; i < names.length; i++) {
+            tp(x + at[i][0], ground(x + at[i][0], z + at[i][1]), z + at[i][1], 0, 0);
+            String name = names[i];
+            String category = categories[i];
+            context.runOnClient(client -> {
+                WaypointHandler.addWaypoint();
+                var all = WaypointHandler.getWaypoints();
+                all.getLast().name = name;
+                all.getLast().category = category;
+                WaypointHandler.saveWaypoints();
+            });
+        }
+        context.setScreen(() -> MacroWorkbenchScreen.create(null, MacroWorkbenchScreen.Tab.WAYPOINTS));
+        context.waitTicks(6);
+        cleanShot("workbench-waypoints");
+        context.setScreen(() -> null);
+        for (String id : context.computeOnClient(client -> WaypointHandler.getWaypoints().stream().map(w -> w.id).toList())) {
+            run("waypoint delete " + id);
+        }
+
+        context.setScreen(() -> MacroWorkbenchScreen.create(null, MacroWorkbenchScreen.Tab.XRAY));
+        context.waitTicks(6);
+        cleanShot("workbench-xray");
+    }
+
+    /** Cave Finder: a carved cave under the surface, outlined through the ground. */
+    private void caveFinder() {
+        int x = village.getX() + 120;
+        int z = village.getZ() + 120;
+        int top = ground(x, z);
+        int y = top - 14;
+        for (String tag : new String[]{"#minecraft:leaves", "#minecraft:logs", "minecraft:red_mushroom_block", "minecraft:brown_mushroom_block"}) {
+            server.runCommand("fill %d %d %d %d %d %d air replace %s".formatted(x - 40, top, z - 40, x + 40, top + 40, z + 40, tag));
+        }
+        server.runCommand("fill %d %d %d %d %d %d stone".formatted(x - 24, y - 8, z - 24, x + 24, top - 2, z + 24));
+        // A winding tunnel with two chambers.
+        server.runCommand("fill %d %d %d %d %d %d air".formatted(x - 18, y, z - 3, x - 6, y + 4, z + 3));
+        server.runCommand("fill %d %d %d %d %d %d air".formatted(x - 8, y - 3, z - 8, x + 2, y + 5, z + 8));
+        server.runCommand("fill %d %d %d %d %d %d air".formatted(x, y, z + 2, x + 16, y + 4, z + 7));
+        server.runCommand("fill %d %d %d %d %d %d air".formatted(x + 12, y + 1, z + 6, x + 20, y + 7, z + 14));
+        emptyHand();
+        view(x - 26, top + 12, z - 26, -45, 38);
+        enable(me.m0dii.modules.fullbright.FullbrightModule.INSTANCE, true);
+        enable(me.m0dii.modules.cavefinder.CaveFinderModule.INSTANCE, true);
+        context.waitTicks(120);
+        settle(60);
+        worldShot("cave-finder");
+        enable(me.m0dii.modules.cavefinder.CaveFinderModule.INSTANCE, false);
+        enable(me.m0dii.modules.fullbright.FullbrightModule.INSTANCE, false);
+    }
+
+    private void lootViewer() {
+        run("m0loot table minecraft:chests/village/village_weaponsmith");
+        context.waitTicks(60);
+        if (!(context.computeOnClient(client -> client.gui.screen() instanceof me.m0dii.modules.loot.LootScreen))) {
+            context.setScreen(() -> new me.m0dii.modules.loot.LootScreen(null));
+        }
+        context.waitTicks(6);
+        cleanShot("loot-viewer");
     }
 }

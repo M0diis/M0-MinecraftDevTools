@@ -14,6 +14,7 @@ public final class WorldEditSyncPayloads {
 
     public static void registerPayloadTypes() {
         PayloadTypeRegistry.serverboundPlay().register(EditRequestPayload.ID, EditRequestPayload.CODEC);
+        WorldEditExecPayload.registerPayloadType();
     }
 
     public enum Operation {

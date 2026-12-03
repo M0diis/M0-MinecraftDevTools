@@ -54,7 +54,7 @@ public class WaypointModule extends Module implements PersistentSettings {
                 KeybindCatalog.WAYPOINT_GUI.defaultKey(),
                 (minecraftClient -> {
                     if (minecraftClient.gui.screen() == null) {
-                        minecraftClient.gui.setScreen(WaypointScreen.create(null));
+                        minecraftClient.gui.setScreen(me.m0dii.modules.macros.gui.MacroWorkbenchScreen.create(null, me.m0dii.modules.macros.gui.MacroWorkbenchScreen.Tab.WAYPOINTS));
                     }
                 })
         );
@@ -100,7 +100,7 @@ public class WaypointModule extends Module implements PersistentSettings {
             case 3 -> WaypointHandler.track("nearest");
             case 4 -> WaypointHandler.track("off");
             case 5 -> WaypointHandler.addWaypoint();
-            case 6 -> getClient().gui.setScreen(WaypointScreen.create(getClient().gui.screen()));
+            case 6 -> getClient().gui.setScreen(me.m0dii.modules.macros.gui.MacroWorkbenchScreen.create(getClient().gui.screen(), me.m0dii.modules.macros.gui.MacroWorkbenchScreen.Tab.WAYPOINTS));
             case 7 -> WaypointHandler.listWaypoints();
             default -> {
                 // nothing

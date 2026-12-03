@@ -37,10 +37,12 @@ final class DeathWaypoints {
         } else if (!dead && player.tickCount % 20 == 0) {
             Vec3 here = player.position();
             long now = System.currentTimeMillis();
+            long expiry = WorldMapModule.INSTANCE.getDeathExpiryMinutes() * 60_000L;
             WaypointHandler.removeWaypoints(waypoint -> waypoint.death
-                    && waypoint.dimension.equals(dimension)
+                    && ((expiry > 0 && now - waypoint.createdTime > expiry)
+                    || (waypoint.dimension.equals(dimension)
                     && now - waypoint.createdTime > MIN_AGE_MS
-                    && waypoint.position.distanceTo(here) <= REACHED_DISTANCE);
+                    && waypoint.position.distanceTo(here) <= REACHED_DISTANCE)));
         }
     }
 }

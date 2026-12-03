@@ -1373,12 +1373,18 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii
         left.append("  ·  ").append(splitLines(editor.text).size()).append(" lines");
         left.append("  ·  ").append(active != null && active.dirty() ? "modified" : "saved");
         left.append("  ·  async ").append(scriptRunsAsync(editor.text) ? "on" : "off");
-        context.text(font, left.toString(), panel.x + 2, y, Theme.TEXT_MUTED, false);
+        String leftText = trimToWidth(left.toString(), Math.max(40, panel.w - 8));
+        context.text(font, leftText, panel.x + 2, y, Theme.TEXT_MUTED, false);
         int running = ScriptRunner.activeJobs().size();
         String right = (running > 0 ? "● " + running + " running (Shift+F5 stops)   " : "")
                 + "F5 run · Ctrl+F find · Ctrl+O outline · Ctrl+E recent · Ctrl+/ comment";
-        context.text(font, trimToWidth(right, Math.max(40, panel.w / 2)), panel.x + panel.w - Math.min(font.width(right), panel.w / 2) - 2, y,
-                running > 0 ? Theme.SUCCESS : Theme.TEXT_DIM, false);
+        // The hints only get the room the status text leaves, and are dropped when there is none.
+        int room = panel.w - font.width(leftText) - 24;
+        if (room >= 80) {
+            String fitted = trimToWidth(right, room);
+            context.text(font, fitted, panel.x + panel.w - font.width(fitted) - 2, y,
+                    running > 0 ? Theme.SUCCESS : Theme.TEXT_DIM, false);
+        }
     }
 
     private Rect findBarRect() {
@@ -1575,7 +1581,7 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii
                 context.fill(cursorX, rename.y + 4, cursorX + 1, rename.y + 13, Theme.TEXT);
             }
         }
-        context.text(font, "Rename selected script. Press Enter or click Rename.", pane.x + 6, rename.y + rename.h + 4, Theme.TEXT_MUTED, false);
+        context.text(font, trimToWidth("Rename the selected script: Enter or Rename.", pane.w - 12), pane.x + 6, rename.y + rename.h + 4, Theme.TEXT_MUTED, false);
 
         Rect body = scriptsBodyRect();
         context.fill(body.x, body.y, body.x + body.w, body.y + body.h, Theme.INPUT);
@@ -1606,11 +1612,20 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii
         drawButton(context, scriptsBtnRename(), "Rename", mouseX, mouseY);
         drawButton(context, scriptsBtnDuplicate(), "Duplicate", mouseX, mouseY);
         drawButton(context, scriptsBtnDelete(), "Delete", mouseX, mouseY);
-        drawButton(context, scriptsBtnSort(), "Sort:" + sortMode.name(), mouseX, mouseY);
-        drawButton(context, scriptsBtnFilter(), "Filter:" + filterMode.name(), mouseX, mouseY);
+        drawButton(context, scriptsBtnSort(), "Sort: " + switch (sortMode) {
+            case NAME_ASC -> "A-Z";
+            case NAME_DESC -> "Z-A";
+            case LANGUAGE -> "Type";
+        }, mouseX, mouseY);
+        drawButton(context, scriptsBtnFilter(), switch (filterMode) {
+            case ALL -> "All files";
+            case GROOVY -> "Groovy";
+            case KOTLIN -> "Kotlin";
+            case JAVASCRIPT -> "JS";
+        }, mouseX, mouseY);
         drawButton(context, scriptsBtnSave(), "Save", mouseX, mouseY);
         drawButton(context, scriptsBtnRun(), "Run", mouseX, mouseY);
-        drawButton(context, scriptsBtnAsync(), "Async:" + (scriptRunsAsync(editor.text) ? "ON" : "OFF"), mouseX, mouseY);
+        drawButton(context, scriptsBtnAsync(), "Async: " + (scriptRunsAsync(editor.text) ? "On" : "Off"), mouseX, mouseY);
     }
 
     private void renderEditor(GuiGraphicsExtractor context, int mouseX, int mouseY) {
@@ -3106,7 +3121,7 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii
     private Rect scriptsBodyRect() {
         Rect p = scriptsPaneRect();
         int top = p.y + SCRIPT_BODY_TOP;
-        int h = p.h - (SCRIPT_BODY_TOP + 68);
+        int h = p.h - (SCRIPT_BODY_TOP + 74);
         return new Rect(p.x + 4, top, p.w - 8, Math.max(40, h));
     }
 
@@ -3155,50 +3170,50 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii
         return new Rect(left, panel.y, textW, panel.h);
     }
 
-    private Rect scriptsBtnCreate() {
+    /** The pane's button grid: three equal columns spanning the whole pane, three rows above the bottom edge. */
+    private Rect scriptsGridButton(int col, int row) {
         Rect p = scriptsPaneRect();
-        return new Rect(p.x + 4, p.y + p.h - 78, 62, 18);
+        int gap = 4;
+        int colW = (p.w - 8 - gap * 2) / 3;
+        return new Rect(p.x + 4 + col * (colW + gap), p.y + p.h - 66 + row * 22, colW, 18);
+    }
+
+    private Rect scriptsBtnCreate() {
+        return scriptsGridButton(0, 0);
     }
 
     private Rect scriptsBtnRename() {
-        Rect p = scriptsPaneRect();
-        return new Rect(p.x + 70, p.y + p.h - 78, 62, 18);
+        return scriptsGridButton(1, 0);
     }
 
     private Rect scriptsBtnDuplicate() {
-        Rect p = scriptsPaneRect();
-        return new Rect(p.x + 136, p.y + p.h - 78, 76, 18);
+        return scriptsGridButton(2, 0);
     }
 
     private Rect scriptsBtnDelete() {
-        Rect p = scriptsPaneRect();
-        return new Rect(p.x + 4, p.y + p.h - 56, 62, 18);
+        return scriptsGridButton(0, 1);
     }
 
     private Rect scriptsBtnSort() {
-        Rect p = scriptsPaneRect();
-        return new Rect(p.x + 70, p.y + p.h - 56, 102, 18);
+        return scriptsGridButton(1, 1);
     }
 
     private Rect scriptsBtnFilter() {
-        Rect p = scriptsPaneRect();
-        return new Rect(p.x + 176, p.y + p.h - 56, 102, 18);
+        return scriptsGridButton(2, 1);
     }
 
     private Rect scriptsBtnSave() {
-        Rect p = scriptsPaneRect();
-        return new Rect(p.x + 4, p.y + p.h - 34, 62, 18);
+        return scriptsGridButton(0, 2);
     }
 
     private Rect scriptsBtnRun() {
-        Rect p = scriptsPaneRect();
-        return new Rect(p.x + 78, p.y + p.h - 34, 70, 18);
+        return scriptsGridButton(1, 2);
     }
 
     private Rect scriptsBtnAsync() {
-        Rect p = scriptsPaneRect();
-        return new Rect(p.x + 152, p.y + p.h - 34, 120, 18);
+        return scriptsGridButton(2, 2);
     }
+
 
     private Rect mainBtnSave() {
         Rect h = mainHeaderRect();

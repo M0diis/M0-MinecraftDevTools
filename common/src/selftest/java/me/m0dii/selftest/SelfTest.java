@@ -32,10 +32,8 @@ import me.m0dii.modules.Module;
 import me.m0dii.modules.chat.SecondaryChatConfigScreen;
 import me.m0dii.modules.clickgui.ModuleBrowserScreen;
 import me.m0dii.modules.clickgui.ModuleRegistry;
-import me.m0dii.modules.commandhistory.CommandHistoryScreen;
 import me.m0dii.modules.debugdraw.DebugDrawScreen;
 import me.m0dii.modules.entityradar.EntityRadarModule;
-import me.m0dii.modules.entityradar.EntityRadarScreen;
 import me.m0dii.modules.freecam.FreecamModule;
 import me.m0dii.modules.getdata.GetDataSyncClient;
 import me.m0dii.modules.itemdata.ItemDataSyncClient;
@@ -44,7 +42,6 @@ import me.m0dii.modules.macros.gui.MacroHudEditorScreen;
 import me.m0dii.modules.macros.gui.MacroPanelEditorScreen;
 import me.m0dii.modules.macros.gui.MacroPanelScreen;
 import me.m0dii.modules.macros.gui.MacroWorkbenchScreen;
-import me.m0dii.modules.messagehistory.MessageHistoryScreen;
 import me.m0dii.modules.nbttooltip.ShulkerPreviewTooltipComponent;
 import me.m0dii.modules.nbttooltip.ShulkerPreviewTooltipData;
 import me.m0dii.modules.scripting.KotlinAddon;
@@ -55,10 +52,8 @@ import me.m0dii.modules.scripting.ScriptSnippets;
 import me.m0dii.modules.scripting.ScriptTypes;
 import me.m0dii.modules.scripting.gui.ScriptEditorScreen;
 import me.m0dii.modules.scripting.ide.ScriptNames;
-import me.m0dii.modules.waypoints.WaypointScreen;
 import me.m0dii.modules.worldedit.WorldEditModule;
 import me.m0dii.modules.worldedit.WorldEditSyncPayloads;
-import me.m0dii.modules.xray.XrayConfigScreen;
 import me.m0dii.platform.Platform;
 import me.m0dii.platform.client.HudElementRegistry;
 import me.m0dii.platform.client.VanillaHudElements;
@@ -256,37 +251,37 @@ public final class SelfTest {
 
     // ------------------------------------------------------------------ plan helpers
 
-    private static void run(String name, Runnable action) {
+    static void run(String name, Runnable action) {
         STEPS.add(new Step(name, DEFAULT_TIMEOUT, false, () -> {
             action.run();
             return true;
         }));
     }
 
-    private static void await(String name, BooleanSupplier condition) {
+    static void await(String name, BooleanSupplier condition) {
         STEPS.add(new Step(name, DEFAULT_TIMEOUT, false, condition));
     }
 
-    private static void pause(int ticks) {
+    static void pause(int ticks) {
         int[] left = {ticks};
         STEPS.add(new Step("~pause", ticks + 5, false, () -> --left[0] <= 0));
     }
 
-    private static void check(String name, BooleanSupplier condition) {
+    static void check(String name, BooleanSupplier condition) {
         run(name, () -> require(condition.getAsBoolean(), "condition is false"));
     }
 
-    private static void require(boolean condition, String message) {
+    static void require(boolean condition, String message) {
         if (!condition) {
             throw new AssertionError(message);
         }
     }
 
-    private static Minecraft mc() {
+    static Minecraft mc() {
         return Minecraft.getInstance();
     }
 
-    private static void server(String command) {
+    static void server(String command) {
         MinecraftServer server = mc().getSingleplayerServer();
         server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), command));
     }
@@ -295,6 +290,10 @@ public final class SelfTest {
         BlockPos at = mc().player.blockPosition();
         server("summon minecraft:item %d %d %d {Item:{id:\"minecraft:%s\",count:%d},PickupDelay:0}"
                 .formatted(at.getX(), at.getY(), at.getZ(), item, count));
+    }
+
+    static void shot(String name) {
+        screenshot(name);
     }
 
     private static void screenshot(String name) {
@@ -308,7 +307,7 @@ public final class SelfTest {
     }
 
     @SuppressWarnings("unchecked")
-    private static List<String> chatLines() {
+    static List<String> chatLines() {
         try {
             Object chat = mc().gui.hud.getChat();
             Field field = chat.getClass().getDeclaredField("allMessages");
@@ -319,7 +318,7 @@ public final class SelfTest {
         }
     }
 
-    private static Object invoke(Object target, String name, Object... args) {
+    static Object invoke(Object target, String name, Object... args) {
         try {
             for (Method method : target.getClass().getDeclaredMethods()) {
                 if (method.getName().equals(name) && method.getParameterCount() == args.length) {
@@ -361,6 +360,8 @@ public final class SelfTest {
         planCommands();
         planNetworking();
         planClipboard();
+        WorldEditSelfTest.plan();
+        ComfortSelfTest.plan();
         planTweaks();
         planClickGui();
         planSelectionTypes();
@@ -379,6 +380,10 @@ public final class SelfTest {
         });
         pause(40);
         check("client disconnect event fired", () -> disconnects > 0);
+        await("fast quit let go of the world while it was still saving",
+                () -> me.m0dii.modules.fastquit.FastQuitManager.totalLeft() > 0);
+        await("fast quit: the world finishes saving in the background",
+                () -> !me.m0dii.modules.fastquit.FastQuitManager.anySaving() && mc().getSingleplayerServer() == null);
     }
 
     private static void createWorld() {
@@ -538,6 +543,8 @@ public final class SelfTest {
         run("~clipboard shot", () -> screenshot("clipboard-preview"));
         AtomicReference<BlockPos> pasted = new AtomicReference<>();
         run("~paste", () -> {
+            // With the gizmo up //paste goes where the gizmo is; hidden, it goes to the player.
+            mc().player.connection.sendCommand("gizmo cancel");
             pasted.set(mc().player.blockPosition().offset(WorldEditClipboard.content().offset()));
             mc().player.connection.sendCommand("/paste -a");
         });
@@ -941,7 +948,8 @@ public final class SelfTest {
             SchematicSession.move(Direction.EAST, target.getX() - origin.getX());
             SchematicSession.move(Direction.UP, target.getY() - origin.getY());
             SchematicSession.move(Direction.SOUTH, target.getZ() - origin.getZ());
-            require(SchematicSession.materials().size() == 2, "materials " + SchematicSession.materials());
+            // Blocks plus what the chest holds (the emerald), so three items.
+            require(SchematicSession.materials().size() == 3, "materials " + SchematicSession.materials());
         });
         run("~look at schematic", () -> {
             BlockPos at = copy.get();
@@ -954,6 +962,31 @@ public final class SelfTest {
         run("~schematic tab shot setup", () -> setScreen(new MacroWorkbenchScreen(null, MacroWorkbenchScreen.Tab.SCHEMATICS)));
         pause(5);
         run("~schematic tab shot", () -> screenshot("schematic-tab"));
+        run("~schematic tools shot setup", () -> setScreen(new me.m0dii.modules.schematics.SchematicToolsScreen(null)));
+        pause(30);
+        run("~schematic tools shot", () -> screenshot("schematic-tools-loaded"));
+        run("~schematic tools raw view", () -> {
+            try {
+                var field = me.m0dii.modules.schematics.SchematicToolsScreen.class.getDeclaredField("materialView");
+                field.setAccessible(true);
+                Object[] views = field.getType().getEnumConstants();
+                field.set(null, views[1]);
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException(e);
+            }
+            setScreen(new me.m0dii.modules.schematics.SchematicToolsScreen(null));
+        });
+        pause(30);
+        run("~schematic tools raw shot", () -> screenshot("schematic-tools-raw"));
+        run("~schematic tools back", () -> {
+            try {
+                var field = me.m0dii.modules.schematics.SchematicToolsScreen.class.getDeclaredField("materialView");
+                field.setAccessible(true);
+                field.set(null, field.getType().getEnumConstants()[0]);
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException(e);
+            }
+        });
         run("~close schematic tab", () -> setScreen(null));
         run("~schematic paste", () -> SchematicSession.paste(false));
         await("server pastes the schematic", () -> mc().level.getBlockState(copy.get()).is(Blocks.CHEST)
@@ -964,6 +997,92 @@ public final class SelfTest {
         await("pasted chest keeps its contents", () -> pasted.get() != null && pasted.get().contains("emerald"));
         run("~schematic undo", () -> mc().player.connection.sendCommand("/undo"));
         await("undo removes the pasted schematic", () -> mc().level.getBlockState(copy.get()).isAir());
+        // The checker, the material list, the edits and their history, on the same build.
+        run("~check the empty spot", () -> SchematicSession.startVerify());
+        await("the checker finishes on the empty spot", () -> SchematicSession.verification() != null
+                && SchematicSession.verification().complete() && SchematicSession.verifyProgress() < 0);
+        run("an unbuilt schematic is all missing", () -> {
+            var report = SchematicSession.verification();
+            require(report.total() == 2 && report.correct() == 0 && report.missing() == 2 && report.progress() == 0.0,
+                    "unbuilt: " + report);
+            require(report.firstUnfinishedLayer() == 0, "first unfinished layer " + report.firstUnfinishedLayer());
+        });
+        run("~schematic paste again", () -> SchematicSession.paste(false));
+        await("server pastes the schematic again", () -> mc().level.getBlockState(copy.get()).is(Blocks.CHEST)
+                && mc().level.getBlockState(copy.get().south()).is(Blocks.OAK_STAIRS));
+        pause(5);
+        run("~check the finished build", () -> SchematicSession.startVerify());
+        await("the checker finishes on the build", () -> SchematicSession.verification() != null
+                && SchematicSession.verification().complete() && SchematicSession.verifyProgress() < 0);
+        run("a pasted build verifies as complete", () -> {
+            var report = SchematicSession.verification();
+            require(report.correct() == 2 && report.progress() == 1.0 && report.errors().isEmpty(), "built: " + report);
+            require(report.placedItems().getOrDefault("minecraft:oak_stairs", 0L) == 1L, "placed " + report.placedItems());
+        });
+        run("the material list counts the chest's contents", () -> {
+            var lines = SchematicSession.requiredLines();
+            require(lines.stream().anyMatch(line -> line.item().equals("minecraft:emerald") && line.containers() > 0),
+                    "lines " + lines);
+            require(lines.stream().anyMatch(line -> line.item().equals("minecraft:oak_stairs") && line.blocks() == 1),
+                    "lines " + lines);
+        });
+        run("raw materials come from the real recipes", () -> {
+            require(SchematicSession.canBreakDown(), "no recipes in singleplayer?");
+            var raw = SchematicSession.rawMaterials(false);
+            require(raw.stream().anyMatch(material -> material.item() == Items.OAK_LOG), "raw " + raw.stream()
+                    .map(material -> material.item() + "x" + material.required()).toList());
+            require(raw.stream().noneMatch(material -> material.item() == Items.OAK_STAIRS
+                    || material.item() == Items.OAK_PLANKS), "not broken down: " + raw.stream()
+                    .map(material -> material.item() + "x" + material.required()).toList());
+        });
+        run("a material can be edited and the edit is undone with a reset", () -> {
+            SchematicSession.setMaterialAmount("minecraft:oak_stairs", 7);
+            require(SchematicSession.requiredLines().stream().anyMatch(line -> line.item().equals("minecraft:oak_stairs")
+                    && line.total() == 7), "edit not applied");
+            SchematicSession.ignoreMaterial("minecraft:emerald", true);
+            require(SchematicSession.requiredLines().stream().noneMatch(line -> line.item().equals("minecraft:emerald")),
+                    "ignored item still listed");
+            SchematicSession.resetMaterials(null);
+            require(SchematicSession.requiredLines().stream().anyMatch(line -> line.item().equals("minecraft:emerald")),
+                    "reset did not restore");
+        });
+        run("swapping a block is an undoable edit", () -> {
+            String message = SchematicSession.swapBlock(Blocks.OAK_STAIRS, Blocks.SPRUCE_STAIRS);
+            require(SchematicSession.placement().schematic().get(0, 0, 1).is(Blocks.SPRUCE_STAIRS), message);
+            require(SchematicSession.history().canUndo(), "no history");
+            SchematicSession.undo();
+            require(SchematicSession.placement().schematic().get(0, 0, 1).is(Blocks.OAK_STAIRS), "undo did not restore");
+            SchematicSession.redo();
+            require(SchematicSession.placement().schematic().get(0, 0, 1).is(Blocks.SPRUCE_STAIRS), "redo did not replay");
+        });
+        run("~paste only the first layer of the edited build", () -> {
+            SchematicSession.setLayer(0);
+            SchematicSession.paste(false);
+        });
+        await("the edited layer is pasted", () -> mc().level.getBlockState(copy.get().south()).is(Blocks.SPRUCE_STAIRS));
+        run("~undo the paste", () -> require(SchematicSession.undo().startsWith("Undid paste"), "undo the paste"));
+        await("undoing the paste restores the world", () -> mc().level.getBlockState(copy.get().south()).is(Blocks.OAK_STAIRS));
+        run("tilting turns the build on its side and four turns bring it back", () -> {
+            SchematicSession.undo();
+            SchematicSession.setLayer(-1);
+            var before = SchematicSession.placement().schematic();
+            SchematicSession.tilt(Direction.Axis.X, 1);
+            var turned = SchematicSession.placement().schematic();
+            require(turned.sizeY() == before.sizeZ() && turned.sizeZ() == before.sizeY(), "sizes after a tilt");
+            SchematicSession.tilt(Direction.Axis.X, 3);
+            var back = SchematicSession.placement().schematic();
+            require(back.sizeX() == before.sizeX() && back.sizeY() == before.sizeY() && back.sizeZ() == before.sizeZ(),
+                    "sizes after four turns");
+            require(back.get(0, 0, 0).is(Blocks.CHEST) && back.get(0, 0, 1).is(Blocks.OAK_STAIRS), "blocks after four turns");
+        });
+        run("~rules for blocks that count as the same", () -> {
+            String error = SchematicSession.changeEquivalence(rules ->
+                    rules.addGroup(java.util.List.of(Blocks.OAK_STAIRS, Blocks.SPRUCE_STAIRS)));
+            require(error.isEmpty(), error);
+            require(SchematicSession.equivalence().sameBlock(Blocks.OAK_STAIRS, Blocks.SPRUCE_STAIRS), "rule not applied");
+            SchematicSession.changeEquivalence(me.m0dii.modules.schematics.verify.BlockEquivalence::clear);
+            require(!SchematicSession.equivalence().sameBlock(Blocks.OAK_STAIRS, Blocks.SPRUCE_STAIRS), "rule not removed");
+        });
         run("~printer setup", () -> {
             // Upside down stairs facing west on a stone block: needs a support, a half and a turned head.
             BlockPos base = mc().player.blockPosition().offset(2, 0, 2);
@@ -1008,7 +1127,9 @@ public final class SelfTest {
             BlockPos at = copy.get().above();
             server("setblock %d %d %d minecraft:air".formatted(at.getX(), at.getY(), at.getZ()));
         });
-        pause(20);
+        // The removal comes from the server: wait until this client has seen it, or there is no ghost block to click.
+        await("the client sees the removed block", () -> mc().level.getBlockState(copy.get().above()).isAir());
+        pause(5);
         run("easy place takes a click on a ghost block", () -> {
             mc().player.lookAt(EntityAnchorArgument.Anchor.EYES, Vec3.atCenterOf(copy.get().above()));
             EasyPlaceModule.INSTANCE.setEnabled(true);
@@ -1107,9 +1228,9 @@ public final class SelfTest {
             return new BetterCommandBlockScreen(entity, entity.getCommandBlock());
         });
         screens.put("secondary-chat-config", () -> new SecondaryChatConfigScreen(null));
-        screens.put("command-history", () -> new CommandHistoryScreen(null));
+        screens.put("command-history", () -> me.m0dii.modules.macros.gui.MacroWorkbenchScreen.create(null, me.m0dii.modules.macros.gui.MacroWorkbenchScreen.Tab.COMMAND_HISTORY));
         screens.put("debug-draw", () -> DebugDrawScreen.create(null));
-        screens.put("entity-radar", () -> new EntityRadarScreen(null));
+        screens.put("entity-radar", () -> me.m0dii.modules.macros.gui.MacroWorkbenchScreen.create(null, me.m0dii.modules.macros.gui.MacroWorkbenchScreen.Tab.ENTITY_RADAR));
         screens.put("macro-config", () -> MacroConfigScreen.create(null));
         screens.put("macro-hud-editor", () -> new MacroHudEditorScreen(null));
         screens.put("macro-panel-editor", () -> MacroPanelEditorScreen.create(null));
@@ -1118,10 +1239,10 @@ public final class SelfTest {
             screens.put("workbench-" + tab.name().toLowerCase(java.util.Locale.ROOT),
                     () -> new MacroWorkbenchScreen(null, tab));
         }
-        screens.put("message-history", () -> new MessageHistoryScreen(null));
+        screens.put("message-history", () -> me.m0dii.modules.macros.gui.MacroWorkbenchScreen.create(null, me.m0dii.modules.macros.gui.MacroWorkbenchScreen.Tab.MESSAGE_HISTORY));
+        screens.put("autopilot", () -> me.m0dii.modules.macros.gui.MacroWorkbenchScreen.create(null, me.m0dii.modules.macros.gui.MacroWorkbenchScreen.Tab.AUTOPILOT));
         screens.put("script-editor", ScriptEditorScreen::new);
-        screens.put("waypoints", () -> new WaypointScreen(null));
-        screens.put("xray-config", () -> XrayConfigScreen.create(null));
+        screens.put("waypoints", () -> me.m0dii.modules.macros.gui.MacroWorkbenchScreen.create(null, me.m0dii.modules.macros.gui.MacroWorkbenchScreen.Tab.WAYPOINTS));
 
         screens.put("module-browser", () -> new ModuleBrowserScreen(null));
         screens.put("chest-finder", () -> new me.m0dii.modules.chestfinder.ChestFinderScreen(null, ""));
@@ -1129,6 +1250,10 @@ public final class SelfTest {
         screens.put("packet-inspector", () -> new me.m0dii.modules.packets.PacketInspectorScreen(null));
         screens.put("debug-draw-selection", () -> DebugDrawScreen.selection(null));
         screens.put("schematic-adjust", () -> new me.m0dii.modules.schematics.SchematicPlacementScreen());
+        screens.put("schematic-tools", () -> new me.m0dii.modules.schematics.SchematicToolsScreen(null));
+        screens.put("profiler", () -> me.m0dii.modules.macros.gui.MacroWorkbenchScreen.create(null,
+                me.m0dii.modules.macros.gui.MacroWorkbenchScreen.Tab.PROFILER));
+        screens.put("loot-viewer", () -> new me.m0dii.modules.loot.LootScreen(null));
         if (UI_AUDIT) {
             planUiAudit(screens);
             return;
@@ -1139,6 +1264,148 @@ public final class SelfTest {
         run("world map zooms far out", () -> mc().gui.screen().mouseScrolled(400, 200, 0, -40));
         pause(60);
         run("~far map shot", () -> screenshot("map-far"));
+        pause(2);
+
+        // The minimap, and the cave finder scanning without errors (a flat world has no caves to find).
+        run("~minimap on", () -> {
+            setScreen(null);
+            me.m0dii.modules.map.MinimapModule.INSTANCE.setEnabled(true);
+            me.m0dii.modules.hudcanvas.HudCanvasDataHandler.place(me.m0dii.modules.hudcanvas.HudCanvasDataHandler.ELEMENT_MINIMAP,
+                    me.m0dii.modules.macros.gui.MacroWorkbenchExternalProxies::defaultMinimapCanvas);
+            me.m0dii.modules.cavefinder.CaveFinderModule.INSTANCE.setEnabled(true);
+        });
+        pause(80);
+        run("~minimap shot", () -> screenshot("minimap"));
+        run("cave finder reports", () -> {
+            if (!me.m0dii.modules.cavefinder.CaveFinderModule.INSTANCE.isEnabled()) {
+                throw new IllegalStateException("cave finder did not switch on");
+            }
+        });
+        // Carve a cave inside a client-side block of stone and make sure the finder sees it.
+        run("carve a cave", () -> {
+            var level = mc().level;
+            var base = mc().player.blockPosition();
+            int minY = level.getMinY() + 4;
+            for (int x = base.getX() + 16; x < base.getX() + 64; x++) {
+                for (int z = base.getZ() + 16; z < base.getZ() + 64; z++) {
+                    for (int y = minY; y < minY + 36; y++) {
+                        boolean cave = x >= base.getX() + 30 && x < base.getX() + 46
+                                && z >= base.getZ() + 30 && z < base.getZ() + 46 && y >= minY + 10 && y < minY + 20;
+                        level.setBlock(new net.minecraft.core.BlockPos(x, y, z), cave
+                                ? net.minecraft.world.level.block.Blocks.AIR.defaultBlockState()
+                                : net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 0);
+                    }
+                }
+            }
+        });
+        run("cave finder rescans", () -> {
+            me.m0dii.modules.cavefinder.CaveFinderModule.INSTANCE.setEnabled(false);
+            me.m0dii.modules.cavefinder.CaveFinderModule.INSTANCE.setEnabled(true);
+        });
+        pause(160);
+        run("cave finder finds the cave", () -> {
+            int found = me.m0dii.modules.cavefinder.CaveFinderModule.INSTANCE.caveCount();
+            if (found < 1) {
+                throw new IllegalStateException("cave finder found " + found + " caves");
+            }
+        });
+        run("~cave shot", () -> screenshot("cave-finder"));
+        run("baritone bridge answers", () -> {
+            String status = me.m0dii.modules.baritone.BaritoneBridge.status();
+            System.out.println("[SelfTest] baritone available=" + me.m0dii.modules.baritone.BaritoneBridge.available() + " status=" + status);
+            if (me.m0dii.modules.baritone.BaritoneBridge.available() && !"Idle".equals(status)) {
+                throw new IllegalStateException("unexpected baritone status: " + status);
+            }
+        });
+        int[] pillar = new int[3];
+        run("~baritone parkour: build pillars", () -> {
+            if (!me.m0dii.modules.baritone.BaritoneBridge.available()) {
+                return;
+            }
+            BlockPos here = mc().player.blockPosition();
+            pillar[0] = here.getX();
+            pillar[1] = here.getY();
+            pillar[2] = here.getZ();
+            for (int i = 1; i <= 5; i++) {
+                server("fill %d %d %d %d %d %d minecraft:stone".formatted(here.getX() + 2 * i, here.getY(), here.getZ(),
+                        here.getX() + 2 * i, here.getY() + i - 1, here.getZ()));
+            }
+            for (String name : new String[]{"allowParkour", "allowSprint"}) {
+                if (!me.m0dii.modules.baritone.BaritoneBridge.setting(name)) {
+                    me.m0dii.modules.baritone.BaritoneBridge.toggleSetting(name);
+                }
+            }
+        });
+        pause(20);
+        run("~baritone parkour: go", () -> {
+            if (me.m0dii.modules.baritone.BaritoneBridge.available()) {
+                me.m0dii.modules.baritone.BaritoneBridge.run("goto %d %d %d".formatted(pillar[0] + 10, pillar[1] + 5, pillar[2]));
+            }
+        });
+        pause(700);
+        run("baritone parkours up the pillars", () -> {
+            if (!me.m0dii.modules.baritone.BaritoneBridge.available()) {
+                return;
+            }
+            double y = mc().player.getY();
+            System.out.println("[SelfTest] parkour end " + mc().player.position() + " status=" + me.m0dii.modules.baritone.BaritoneBridge.status());
+            me.m0dii.modules.baritone.BaritoneBridge.cancel();
+            if (y < pillar[1] + 4.5) {
+                throw new IllegalStateException("only reached y=" + y + " of " + (pillar[1] + 5));
+            }
+        });
+        run("recorder starts", () -> me.m0dii.modules.recorder.RecorderModule.INSTANCE.startRecording());
+        pause(50);
+        run("recorder saves", () -> {
+            var recorder = me.m0dii.modules.recorder.RecorderModule.INSTANCE;
+            int frames = recorder.frameCount();
+            recorder.stopRecording();
+            if (frames < 30 || recorder.all().isEmpty()) {
+                throw new IllegalStateException("recorded " + frames + " frames, saved " + recorder.all().size());
+            }
+            recorder.replay(recorder.all().getFirst());
+            if (recorder.state() != me.m0dii.modules.recorder.RecorderModule.State.REPLAYING) {
+                throw new IllegalStateException("replay did not start: " + recorder.state());
+            }
+        });
+        pause(80);
+        run("recorder replay finished", () -> {
+            var recorder = me.m0dii.modules.recorder.RecorderModule.INSTANCE;
+            if (recorder.state() != me.m0dii.modules.recorder.RecorderModule.State.IDLE) {
+                throw new IllegalStateException("replay still " + recorder.state());
+            }
+            recorder.delete(recorder.all().getFirst().name);
+        });
+        double[] home = new double[2];
+        run("recorder start spot recorded", () -> {
+            home[0] = mc().player.getX();
+            home[1] = mc().player.getZ();
+            me.m0dii.modules.recorder.RecorderModule.INSTANCE.startRecording();
+        });
+        pause(30);
+        run("recorder: moved off the start", () -> {
+            me.m0dii.modules.recorder.RecorderModule.INSTANCE.stopRecording();
+            mc().player.connection.sendCommand(String.format(java.util.Locale.ROOT, "tp @s %.3f %.3f %.3f",
+                    home[0] + 1.4, mc().player.getY(), home[1] + 0.6));
+        });
+        pause(15);
+        run("recorder: replay lines up first", () -> {
+            var recorder = me.m0dii.modules.recorder.RecorderModule.INSTANCE;
+            recorder.replay(recorder.all().getFirst());
+        });
+        pause(120);
+        run("recorder: replay began on the exact start", () -> {
+            var recorder = me.m0dii.modules.recorder.RecorderModule.INSTANCE;
+            double off = Math.hypot(mc().player.getX() - home[0], mc().player.getZ() - home[1]);
+            recorder.delete(recorder.all().getFirst().name);
+            if (off > 0.25) {
+                throw new IllegalStateException("ended " + off + " blocks from the recorded start, state " + recorder.state());
+            }
+        });
+        run("~minimap off", () -> {
+            me.m0dii.modules.map.MinimapModule.INSTANCE.setEnabled(false);
+            me.m0dii.modules.cavefinder.CaveFinderModule.INSTANCE.setEnabled(false);
+        });
         pause(2);
 
         screens.forEach((name, factory) -> {

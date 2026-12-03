@@ -23,6 +23,8 @@ public final class WorldEditModule extends Module {
         MaterialsCommand.register();
         WorldEditClipboardCommands.register();
         WorldEditClipboard.register();
+        WorldEditClientOps.register();
+        WorldEditGizmo.register();
     }
 
     @Override
@@ -46,6 +48,8 @@ public final class WorldEditModule extends Module {
             settings.add(detail.label() + ": " + (DebugDrawManager.isDetailShown(detail) ? "ON" : "OFF"));
         }
         settings.add("Edit selection style");
+        settings.add("Always show gizmo: " + (ModConfig.worldEditAlwaysShowGizmo ? "ON" : "OFF (use /gizmo)"));
+        settings.add("Gizmo rotation snap: " + ModConfig.worldEditGizmoSnapDegrees + " degrees");
         return settings;
     }
 
@@ -67,6 +71,21 @@ public final class WorldEditModule extends Module {
             DebugDrawManager.setDetailShown(detail, !DebugDrawManager.isDetailShown(detail));
         } else if (settingIndex == details.length + 3) {
             getClient().gui.setScreen(DebugDrawScreen.selection(getClient().gui.screen()));
+            return;
+        } else if (settingIndex == details.length + 4) {
+            ModConfig.updateAndSave(() -> ModConfig.worldEditAlwaysShowGizmo = !ModConfig.worldEditAlwaysShowGizmo);
+            return;
+        } else if (settingIndex == details.length + 5) {
+            int[] steps = {1, 5, 15, 45};
+            int next = steps[0];
+            for (int step : steps) {
+                if (step > ModConfig.worldEditGizmoSnapDegrees) {
+                    next = step;
+                    break;
+                }
+            }
+            int chosen = next;
+            ModConfig.updateAndSave(() -> ModConfig.worldEditGizmoSnapDegrees = chosen);
             return;
         }
         DebugDrawManager.saveSelection();

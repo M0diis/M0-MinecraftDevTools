@@ -35,6 +35,10 @@ public class WaypointHandler {
         public String world;
         /** Set for the marker made where you died; those are removed once you get back there. */
         public boolean death;
+        /** A label such as "Farm" or "Portal" the map can filter by; null means General. */
+        public String category;
+        /** Chosen RGB colour; null means the one derived from the id. */
+        public Integer color;
 
         public Waypoint(String id, String name, Vec3 position, String dimension) {
             this.id = id;
@@ -49,9 +53,205 @@ public class WaypointHandler {
         }
     }
 
+    public static final String GENERAL = "General";
+    public static final String DEATHS = "Deaths";
+    /** Categories offered when there is nothing yet to pick from. */
+    public static final List<String> PRESET_CATEGORIES = List.of(GENERAL, "Home", "Farm", "Mine", "Portal", "Shop", "Danger");
+    /** Categories whose waypoints are left off the maps and out of the world. Saved with the world map settings. */
+    public static final Set<String> HIDDEN_CATEGORIES = Collections.synchronizedSet(new TreeSet<>());
+
+    /** Categories made by the player (they exist even with no waypoint in them). Saved in their own file. */
+    public static final Set<String> CUSTOM_CATEGORIES = Collections.synchronizedSet(new TreeSet<>(String.CASE_INSENSITIVE_ORDER));
+    private static final Path CATEGORY_FILE = Platform.configDir().resolve("m0-dev-tools-waypoint-categories.json");
+    public static final int MAX_CATEGORY_NAME = 24;
+
     private static List<Waypoint> waypoints = new ArrayList<>();
 
+    private static void loadCategories() {
+        CUSTOM_CATEGORIES.clear();
+        if (!Files.exists(CATEGORY_FILE)) {
+            return;
+        }
+        try {
+            List<String> loaded = GSON.fromJson(Files.readString(CATEGORY_FILE), new TypeToken<List<String>>() {
+            }.getType());
+            if (loaded != null) {
+                for (String name : loaded) {
+                    if (name != null && !name.isBlank() && name.length() <= MAX_CATEGORY_NAME) {
+                        CUSTOM_CATEGORIES.add(name.strip());
+                    }
+                }
+            }
+        } catch (IOException | RuntimeException e) {
+            ConfigFileSafety.backupUnreadable(CATEGORY_FILE, e);
+        }
+    }
+
+    private static void saveCategories() {
+        try {
+            ConfigFileSafety.writeAtomically(CATEGORY_FILE, GSON.toJson(new ArrayList<>(CUSTOM_CATEGORIES)));
+        } catch (IOException e) {
+            M0DevTools.LOGGER.error("Failed to save waypoint categories: {}", e.getMessage());
+        }
+    }
+
+    private static boolean isBuiltIn(String name) {
+        return PRESET_CATEGORIES.stream().anyMatch(name::equalsIgnoreCase) || DEATHS.equalsIgnoreCase(name);
+    }
+
+    /** True for categories that can be renamed or deleted: everything except General, the presets and Deaths. */
+    public static boolean isEditableCategory(String name) {
+        return name != null && !isBuiltIn(name);
+    }
+
+    /** Makes a new empty category. Returns an error message, or {@code null} when it was created. */
+    public static String addCategory(String raw) {
+        String name = raw == null ? "" : raw.strip();
+        if (name.isEmpty()) {
+            return "Type a category name first.";
+        }
+        if (name.length() > MAX_CATEGORY_NAME) {
+            return "Category names are at most " + MAX_CATEGORY_NAME + " characters.";
+        }
+        if (categories().stream().anyMatch(name::equalsIgnoreCase)) {
+            return "That category already exists.";
+        }
+        CUSTOM_CATEGORIES.add(name);
+        saveCategories();
+        return null;
+    }
+
+    /** Renames a custom category and moves its waypoints. Returns an error message, or {@code null} on success. */
+    public static String renameCategory(String old, String raw) {
+        String name = raw == null ? "" : raw.strip();
+        if (!isEditableCategory(old)) {
+            return "General, the presets and Deaths can't be renamed.";
+        }
+        if (name.isEmpty() || name.length() > MAX_CATEGORY_NAME) {
+            return "Type a new name (1-" + MAX_CATEGORY_NAME + " characters).";
+        }
+        if (!name.equalsIgnoreCase(old) && categories().stream().anyMatch(name::equalsIgnoreCase)) {
+            return "That category already exists.";
+        }
+        for (Waypoint waypoint : waypoints) {
+            if (old.equalsIgnoreCase(waypoint.category)) {
+                waypoint.category = name;
+            }
+        }
+        CUSTOM_CATEGORIES.removeIf(old::equalsIgnoreCase);
+        CUSTOM_CATEGORIES.add(name);
+        if (HIDDEN_CATEGORIES.remove(old)) {
+            HIDDEN_CATEGORIES.add(name);
+        }
+        saveWaypoints();
+        saveCategories();
+        return null;
+    }
+
+    /** Deletes a custom category; its waypoints go back to General. Returns an error message, or {@code null}. */
+    public static String deleteCategory(String name) {
+        if (!isEditableCategory(name)) {
+            return "General, the presets and Deaths can't be deleted.";
+        }
+        for (Waypoint waypoint : waypoints) {
+            if (name.equalsIgnoreCase(waypoint.category)) {
+                waypoint.category = null;
+            }
+        }
+        CUSTOM_CATEGORIES.removeIf(name::equalsIgnoreCase);
+        HIDDEN_CATEGORIES.remove(name);
+        saveWaypoints();
+        saveCategories();
+        return null;
+    }
+
+    /** Puts one waypoint in a category (any waypoint of the current world). */
+    public static boolean assignCategory(Waypoint waypoint, String category) {
+        return waypoint != null && setCategory(waypoint.id, category);
+    }
+
+    /** The waypoint's opaque RGB colour: the chosen one, else a stable one from its id. */
+    public static int colorOf(Waypoint waypoint) {
+        return waypoint.color != null ? waypoint.color & 0xFFFFFF : WaypointMath.colorFor(waypoint.id) & 0xFFFFFF;
+    }
+
+    /** Sets (or with null resets) the colour of a waypoint. */
+    public static boolean setColor(String id, Integer rgb) {
+        for (Waypoint waypoint : getWaypoints()) {
+            if (waypoint.id.equals(id)) {
+                waypoint.color = rgb == null ? null : rgb & 0xFFFFFF;
+                saveWaypoints();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static String categoryOf(Waypoint waypoint) {
+        if (waypoint.death) {
+            return DEATHS;
+        }
+        return waypoint.category == null || waypoint.category.isBlank() ? GENERAL : waypoint.category;
+    }
+
+    /** False when the category of the waypoint is switched off. */
+    public static boolean isCategoryShown(Waypoint waypoint) {
+        return HIDDEN_CATEGORIES.isEmpty() || !HIDDEN_CATEGORIES.contains(categoryOf(waypoint));
+    }
+
+    /** Every category in use in this world plus the presets, in a stable order. */
+    public static List<String> categories() {
+        Set<String> all = new LinkedHashSet<>(PRESET_CATEGORIES);
+        synchronized (CUSTOM_CATEGORIES) {
+            all.addAll(CUSTOM_CATEGORIES);
+        }
+        List<String> used = new ArrayList<>();
+        for (Waypoint waypoint : getWaypoints()) {
+            String category = categoryOf(waypoint);
+            if (!all.contains(category) && !used.contains(category)) {
+                used.add(category);
+            }
+        }
+        used.sort(String.CASE_INSENSITIVE_ORDER);
+        all.addAll(used);
+        all.add(DEATHS);
+        return List.copyOf(all);
+    }
+
+    public static boolean setCategory(String id, String category) {
+        Waypoint waypoint = findWaypointById(id);
+        String clean = category == null ? "" : category.strip();
+        if (waypoint == null || waypoint.death || clean.isEmpty() || clean.length() > 24) {
+            return false;
+        }
+        waypoint.category = clean.equalsIgnoreCase(GENERAL) ? null : clean;
+        saveWaypoints();
+        return true;
+    }
+
+    /** Moves a waypoint to the next category in {@link #categories()}. */
+    public static String cycleCategory(Waypoint waypoint) {
+        if (waypoint.death) {
+            return DEATHS;
+        }
+        List<String> all = new ArrayList<>(categories());
+        all.remove(DEATHS);
+        int next = (all.indexOf(categoryOf(waypoint)) + 1) % all.size();
+        waypoint.category = GENERAL.equals(all.get(next)) ? null : all.get(next);
+        saveWaypoints();
+        return all.get(next);
+    }
+
+    public static void setCategoryShown(String category, boolean shown) {
+        if (shown) {
+            HIDDEN_CATEGORIES.remove(category);
+        } else {
+            HIDDEN_CATEGORIES.add(category);
+        }
+    }
+
     public static void register() {
+        loadCategories();
         loadWaypoints();
     }
 
@@ -278,7 +478,7 @@ public class WaypointHandler {
             String where = sameDimension ? String.format(Locale.ROOT, "%.0fm", here.distanceTo(wp.position))
                     : wp.dimension.substring(wp.dimension.lastIndexOf(':') + 1).replace('_', ' ');
             message.append("\n")
-                    .append(ModText.colored("■ ", WaypointMath.colorFor(wp.id) & 0xFFFFFF))
+                    .append(ModText.colored("■ ", colorOf(wp)))
                     .append(ModText.colored(wp.name, ModText.TEXT))
                     .append(ModText.colored("  " + where, ModText.ACCENT))
                     .append(ModText.colored(wp.isUnassigned() ? "  any world" : "", ModText.DIM))

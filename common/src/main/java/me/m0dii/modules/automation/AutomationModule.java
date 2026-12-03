@@ -58,6 +58,7 @@ public final class AutomationModule {
     public void register() {
         try {
             ScriptStorage.ensureAutomationExamples();
+            ScriptStorage.ensureExamples();
         } catch (Exception e) {
             M0DevTools.LOGGER.warn("Failed to prepare automation example scripts: {}", e.getMessage());
         }

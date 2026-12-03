@@ -55,7 +55,7 @@ public class SidebarNavButton extends AbstractButton {
         if (w < 48 && this.icon != null && !this.icon.isEmpty()) {
             // A narrow rail: the icon alone, centred; the name appears on hover.
             NavIcons.draw(g, this.icon, x + (w - NavIcons.SIZE) / 2, iconY, iconColor);
-            if (hovered) {
+            if (this.isHovered()) {
                 g.setTooltipForNextFrame(font, getMessage(), mouseX, mouseY);
             }
             return;

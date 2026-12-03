@@ -1,11 +1,23 @@
 package me.m0dii.modules.schematics;
 
 import me.m0dii.M0DevTools;
+import me.m0dii.modules.schematics.edit.EditHistory;
+import me.m0dii.modules.schematics.edit.SchematicEdits;
+import me.m0dii.modules.schematics.materials.MaterialEdits;
+import me.m0dii.modules.schematics.materials.MaterialList;
+import me.m0dii.modules.schematics.materials.RawMaterials;
+import me.m0dii.modules.schematics.materials.RecipeIndexes;
+import me.m0dii.modules.schematics.verify.BlockEquivalence;
+import me.m0dii.modules.schematics.verify.SchematicVerifier;
 import me.m0dii.modules.worldedit.WorldEditSelection;
+import me.m0dii.modules.worldedit.WorldEditSyncPayloads;
 import me.m0dii.platform.network.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -13,28 +25,28 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.BedPart;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
-import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 
 /**
  * The one schematic placed in the world and everything that can be done with it, shared by the commands and the
@@ -119,6 +131,9 @@ public final class SchematicSession {
             change(new Placement(name, schematic, schematic, origin, Mirror.NONE, Rotation.NONE,
                     client.level.dimension()));
             layer = -1;
+            HISTORY.clear();
+            invalidateVerify();
+            loadMaterialEdits(name);
             String size = schematic.sizeX() + "x" + schematic.sizeY() + "x" + schematic.sizeZ();
             return "Loaded " + name + " (" + size + ") in front of you."
                     + (result.unknownBlocks().isEmpty() ? "" : " Unknown blocks became air: "
@@ -269,6 +284,7 @@ public final class SchematicSession {
 
     public static String restore(Snapshot snapshot) {
         placement = snapshot.placement();
+        invalidateVerify();
         layer = snapshot.layer();
         revision++;
         return "Changes taken back.";
@@ -354,6 +370,9 @@ public final class SchematicSession {
 
     static void clear() {
         if (placement != null) {
+            HISTORY.clear();
+            invalidateVerify();
+            verifyLive = false;
             placement = null;
             layer = -1;
             revision++;
@@ -362,6 +381,7 @@ public final class SchematicSession {
 
     private static void change(Placement changed) {
         placement = changed;
+        invalidateVerify();
         layer = Math.min(layer, changed.schematic().sizeY() - 1);
         revision++;
     }
@@ -375,8 +395,16 @@ public final class SchematicSession {
         if (!placement.dimension().equals(client.level.dimension())) {
             return "The schematic is placed in another dimension.";
         }
+        // With one layer shown, only that layer is pasted: what you see is what is built.
+        if (layer >= 0) {
+            return pasteLayers(layer + 1, layer + 1, includeAir);
+        }
         String error = send(placement.schematic(), placement.origin(), includeAir);
-        return error != null ? error : "Sent " + placement.file() + " to be pasted. //undo reverts it.";
+        if (error != null) {
+            return error;
+        }
+        HISTORY.push(new EditHistory.Entry<>("paste of " + placement.file(), true, snapshot(), snapshot()));
+        return "Sent " + placement.file() + " to be pasted. //litematic undo (or //undo) reverts it.";
     }
 
     /** Sends blocks to be pasted with their minimum corner at {@code origin}; returns why it failed, if it did. */
@@ -404,67 +432,480 @@ public final class SchematicSession {
         }
     }
 
+    // ---- materials ----
+
+    /** How many items a block takes: none for the second half of two-block blocks, two for double slabs. */
+    static int itemCount(BlockState state) {
+        return MaterialList.blockItemCount(state);
+    }
+
+    private static MaterialEdits materialEdits = new MaterialEdits();
+    private static List<MaterialList.Line> countedLines = List.of();
+    private static @Nullable Schematic countedFor;
+
+    /** What the placement needs, counted (blocks, container contents, entities) and then edited by the player. */
+    public static List<MaterialList.Line> requiredLines() {
+        if (placement == null) {
+            return List.of();
+        }
+        if (countedFor != placement.schematic()) {
+            countedLines = MaterialList.count(placement.schematic());
+            countedFor = placement.schematic();
+        }
+        return materialEdits.apply(countedLines);
+    }
+
+    public static MaterialEdits materialEdits() {
+        return materialEdits;
+    }
+
     /** What the placement is made of, most missing first. Blocks in unloaded chunks count as not placed. */
     public static List<Material> materials() {
         Minecraft client = Minecraft.getInstance();
         if (placement == null || client.player == null || client.level == null) {
             return List.of();
         }
-        Schematic schematic = placement.schematic();
-        boolean here = placement.dimension().equals(client.level.dimension());
-        Map<Item, long[]> counts = new HashMap<>();
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        for (int y = 0; y < schematic.sizeY(); y++) {
-            for (int z = 0; z < schematic.sizeZ(); z++) {
-                for (int x = 0; x < schematic.sizeX(); x++) {
-                    BlockState state = schematic.get(x, y, z);
-                    int amount = state == null ? 0 : itemCount(state);
-                    if (amount == 0) {
-                        continue;
-                    }
-                    Item item = state.getBlock().asItem();
-                    if (item == Items.AIR) {
-                        continue;
-                    }
-                    long[] count = counts.computeIfAbsent(item, ignored -> new long[2]);
-                    count[0] += amount;
-                    pos.set(placement.origin().getX() + x, placement.origin().getY() + y, placement.origin().getZ() + z);
-                    if (here && client.level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
-                            && client.level.getBlockState(pos).getBlock() == state.getBlock()) {
-                        count[1] += amount;
-                    }
-                }
+        requestVerify();
+        Map<String, Long> placed = verifyReport == null ? Map.of() : verifyReport.placedItems();
+        Map<String, Long> held = heldItems(client);
+        List<Material> result = new ArrayList<>();
+        for (MaterialList.Line line : requiredLines()) {
+            Item item = itemById(line.item());
+            if (item != null) {
+                // Only blocks can be placed in the world; what a container or frame should hold is simply needed.
+                result.add(new Material(item, line.total(), Math.min(line.blocks(), placed.getOrDefault(line.item(), 0L)),
+                        held.getOrDefault(line.item(), 0L)));
             }
         }
+        result.sort(Comparator.comparingLong(Material::missing).thenComparingLong(Material::required).reversed());
+        return result;
+    }
+
+    /**
+     * What has to be gathered, as raw materials: the items still missing, or everything the build needs, broken
+     * down through their crafting recipes. {@code inInventory} is how much of the raw item the player holds.
+     */
+    /**
+     * What one kind of item breaks down into through crafting recipes (planks into logs, and so on), most first.
+     * Empty when the item is itself a raw material or the recipes are not known.
+     */
+    public static List<Material> breakDown(Item item, long amount) {
+        Minecraft client = Minecraft.getInstance();
+        if (amount <= 0 || client.player == null || !canBreakDown()) {
+            return List.of();
+        }
+        String id = BuiltInRegistries.ITEM.getKey(item).toString();
+        RawMaterials.Result raw = RawMaterials.expand(Map.of(id, amount), recipes());
+        if (raw.raw().size() == 1 && raw.raw().containsKey(id)) {
+            return List.of();
+        }
+        Map<String, Long> held = heldItems(client);
+        List<Material> parts = new ArrayList<>();
+        raw.raw().forEach((rawId, count) -> {
+            Item part = itemById(rawId);
+            if (part != null) {
+                parts.add(new Material(part, count, 0, held.getOrDefault(rawId, 0L)));
+            }
+        });
+        parts.sort(Comparator.comparingLong(Material::required).reversed());
+        return parts;
+    }
+
+    public static List<Material> rawMaterials(boolean missingOnly) {
+        Minecraft client = Minecraft.getInstance();
+        if (placement == null || client.player == null || client.level == null) {
+            return List.of();
+        }
+        Map<String, Long> need = new HashMap<>();
+        for (Material material : materials()) {
+            long amount = missingOnly ? material.missing() : material.required();
+            if (amount > 0) {
+                need.put(BuiltInRegistries.ITEM.getKey(material.item()).toString(), amount);
+            }
+        }
+        RawMaterials.Result raw = RawMaterials.expand(need, recipes());
+        Map<String, Long> held = heldItems(client);
+        List<Material> result = new ArrayList<>();
+        raw.raw().forEach((id, amount) -> {
+            Item item = itemById(id);
+            if (item != null) {
+                result.add(new Material(item, amount, 0, held.getOrDefault(id, 0L)));
+            }
+        });
+        result.sort(Comparator.comparingLong(Material::missing).thenComparingLong(Material::required).reversed());
+        return result;
+    }
+
+    private static Map<String, Long> heldItems(Minecraft client) {
         Inventory inventory = client.player.getInventory();
-        Map<Item, Long> held = new HashMap<>();
+        Map<String, Long> held = new HashMap<>();
         for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
             ItemStack stack = inventory.getItem(slot);
             if (!stack.isEmpty()) {
-                held.merge(stack.getItem(), (long) stack.getCount(), Long::sum);
+                held.merge(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(), (long) stack.getCount(),
+                        Long::sum);
             }
         }
-        return counts.entrySet().stream()
-                .map(entry -> new Material(entry.getKey(), entry.getValue()[0], entry.getValue()[1],
-                        held.getOrDefault(entry.getKey(), 0L)))
-                .sorted(Comparator.comparingLong(Material::missing).thenComparingLong(Material::required).reversed())
-                .toList();
+        return held;
     }
 
-    /** How many items a block takes: none for the second half of two-block blocks, two for double slabs. */
-    static int itemCount(BlockState state) {
-        if (state.isAir()) {
-            return 0;
+    private static @Nullable Item itemById(String id) {
+        Identifier identifier = Identifier.tryParse(id);
+        return identifier == null ? null : BuiltInRegistries.ITEM.getOptional(identifier).orElse(null);
+    }
+
+    private static @Nullable RawMaterials.RecipeIndex recipeIndex;
+    private static @Nullable MinecraftServer recipeServer;
+
+    /** The recipes of the integrated server; without one (multiplayer) nothing can be broken down. */
+    private static RawMaterials.RecipeIndex recipes() {
+        MinecraftServer server = Minecraft.getInstance().getSingleplayerServer();
+        if (server == null) {
+            return RecipeIndexes.empty();
         }
-        if (state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)
-                && state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.UPPER) {
-            return 0;
+        if (recipeIndex == null || recipeServer != server) {
+            recipeIndex = RecipeIndexes.fromRecipes(server.getRecipeManager().getRecipes());
+            recipeServer = server;
         }
-        if (state.hasProperty(BlockStateProperties.BED_PART)
-                && state.getValue(BlockStateProperties.BED_PART) == BedPart.HEAD) {
-            return 0;
+        return recipeIndex;
+    }
+
+    /** Whether raw material breakdown can work here: only an integrated server knows the recipes. */
+    public static boolean canBreakDown() {
+        return Minecraft.getInstance().getSingleplayerServer() != null;
+    }
+
+    private static void loadMaterialEdits(String name) {
+        materialEdits = new MaterialEdits();
+        Path file = SchematicFiles.sidecar(SchematicFiles.folder(), name, ".materials.json");
+        if (file != null && Files.isRegularFile(file)) {
+            try {
+                materialEdits = MaterialEdits.fromJson(Files.readString(file));
+            } catch (IOException e) {
+                M0DevTools.LOGGER.warn("Could not read {}", file, e);
+            }
         }
-        return state.hasProperty(BlockStateProperties.SLAB_TYPE)
-                && state.getValue(BlockStateProperties.SLAB_TYPE) == SlabType.DOUBLE ? 2 : 1;
+    }
+
+    /** Saves the material edits next to the schematic, or deletes the file when there are none. */
+    private static String saveMaterialEdits() {
+        if (placement == null) {
+            return "Load a schematic first.";
+        }
+        Path file = SchematicFiles.sidecar(SchematicFiles.folder(), placement.file(), ".materials.json");
+        if (file == null) {
+            return "Not a usable file name.";
+        }
+        try {
+            if (materialEdits.isEmpty()) {
+                Files.deleteIfExists(file);
+            } else {
+                Files.createDirectories(file.getParent());
+                Files.writeString(file, materialEdits.toJson());
+            }
+            return "";
+        } catch (IOException e) {
+            M0DevTools.LOGGER.warn("Could not save {}", file, e);
+            return "Could not save the material edits: " + e.getMessage();
+        }
+    }
+
+    /** Fixes how many of an item the build needs. */
+    public static String setMaterialAmount(String item, long amount) {
+        if (placement == null) {
+            return "Load a schematic first.";
+        }
+        materialEdits.setAmount(item, amount);
+        String saved = saveMaterialEdits();
+        return saved.isEmpty() ? item + " set to " + amount + "." : saved;
+    }
+
+    public static String ignoreMaterial(String item, boolean ignore) {
+        if (placement == null) {
+            return "Load a schematic first.";
+        }
+        materialEdits.setIgnored(item, ignore);
+        String saved = saveMaterialEdits();
+        return saved.isEmpty() ? item + (ignore ? " is left out." : " is counted again.") : saved;
+    }
+
+    /** Takes back the edits of one item, or of all when {@code item} is null. */
+    public static String resetMaterials(@Nullable String item) {
+        if (placement == null) {
+            return "Load a schematic first.";
+        }
+        if (item == null) {
+            materialEdits.clear();
+        } else {
+            materialEdits.reset(item);
+        }
+        String saved = saveMaterialEdits();
+        return saved.isEmpty() ? "Material list restored." : saved;
+    }
+
+    // ---- verification ----
+
+    /** Cells compared per client tick: a few milliseconds' worth, so that big builds are checked without a stall. */
+    private static final long VERIFY_CELLS_PER_TICK = 40_000;
+    private static final int VERIFY_ERRORS = 5_000;
+    private static final int VERIFY_RESCAN_TICKS = 60;
+
+    private static SchematicVerifier.@Nullable Run verifyRun;
+    private static SchematicVerifier.@Nullable Report verifyReport;
+    private static boolean verifyLive;
+    private static int verifyIdleTicks;
+    private static @Nullable BlockEquivalence equivalence;
+
+    /** The rules for blocks that count as the same, loaded from the schematics folder on first use. */
+    public static BlockEquivalence equivalence() {
+        if (equivalence == null) {
+            equivalence = new BlockEquivalence();
+            Path file = SchematicFiles.equivalenceFile();
+            if (Files.isRegularFile(file)) {
+                try {
+                    List<String> problems = new ArrayList<>();
+                    equivalence = BlockEquivalence.parse(Files.readAllLines(file), problems);
+                    problems.forEach(problem -> M0DevTools.LOGGER.warn("equivalence.txt: {}", problem));
+                } catch (IOException e) {
+                    M0DevTools.LOGGER.warn("Could not read {}", file, e);
+                }
+            }
+        }
+        return equivalence;
+    }
+
+    /** Changes the rules through the callback, then saves them and compares again. Returns an error, or "". */
+    public static String changeEquivalence(Consumer<BlockEquivalence> change) {
+        BlockEquivalence rules = equivalence();
+        try {
+            change.accept(rules);
+        } catch (IllegalArgumentException e) {
+            return e.getMessage();
+        }
+        Path file = SchematicFiles.equivalenceFile();
+        try {
+            if (rules.isEmpty()) {
+                Files.deleteIfExists(file);
+            } else {
+                Files.createDirectories(file.getParent());
+                Files.write(file, rules.toLines());
+            }
+        } catch (IOException e) {
+            M0DevTools.LOGGER.warn("Could not save {}", file, e);
+            return "Changed, but could not save: " + e.getMessage();
+        }
+        invalidateVerify();
+        revision++;
+        return "";
+    }
+
+    public static SchematicVerifier.@Nullable Report verification() {
+        return verifyReport;
+    }
+
+    /** How far the running comparison is (0 to 1), or -1 when none is running. */
+    public static double verifyProgress() {
+        return verifyRun == null || verifyRun.isDone() ? -1 : verifyRun.fraction();
+    }
+
+    public static boolean verifyLive() {
+        return verifyLive;
+    }
+
+    public static String setVerifyLive(boolean live) {
+        if (placement == null) {
+            return "Load a schematic first.";
+        }
+        verifyLive = live;
+        if (live) {
+            startVerify();
+        }
+        return live ? "Checking the build continuously." : "Stopped checking continuously.";
+    }
+
+    /** Starts comparing the placement with the world, from the beginning. */
+    public static String startVerify() {
+        Minecraft client = Minecraft.getInstance();
+        if (placement == null || client.level == null) {
+            return "Load a schematic first.";
+        }
+        if (!placement.dimension().equals(client.level.dimension())) {
+            return "The schematic is placed in another dimension.";
+        }
+        Placement current = placement;
+        ClientLevel level = client.level;
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        verifyRun = new SchematicVerifier.Run(current.schematic(), (x, y, z) -> {
+            pos.set(current.origin().getX() + x, current.origin().getY() + y, current.origin().getZ() + z);
+            if (level.isOutsideBuildHeight(pos) || !level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) {
+                return null;
+            }
+            return level.getBlockState(pos);
+        }, equivalence(), VERIFY_ERRORS);
+        verifyIdleTicks = 0;
+        return "Checking " + current.file() + ".";
+    }
+
+    /** Starts a comparison only if there is no result and none running (used by whatever shows the results). */
+    static void requestVerify() {
+        if (verifyRun == null && verifyReport == null) {
+            startVerify();
+        }
+    }
+
+    private static void invalidateVerify() {
+        verifyRun = null;
+        verifyReport = null;
+    }
+
+    /** Called every client tick: advances the comparison and, while checking live, starts the next one. */
+    static void tickVerify(Minecraft client) {
+        if (placement == null || client.level == null) {
+            invalidateVerify();
+            return;
+        }
+        if (verifyRun != null) {
+            verifyRun.step(VERIFY_CELLS_PER_TICK);
+            // A report copies the error list and sorts the block lines, so a running check only shows one now and then.
+            if (verifyRun.isDone() || verifyReport == null || client.level.getGameTime() % 10 == 0) {
+                verifyReport = verifyRun.report();
+            }
+            if (verifyRun.isDone()) {
+                verifyRun = null;
+                verifyIdleTicks = 0;
+            }
+        } else if (verifyLive && ++verifyIdleTicks >= VERIFY_RESCAN_TICKS) {
+            startVerify();
+        }
+    }
+
+    // ---- editing ----
+
+    private static final EditHistory<Snapshot> HISTORY = new EditHistory<>(50);
+
+    public static EditHistory<Snapshot> history() {
+        return HISTORY;
+    }
+
+    /** Applies a change to the placement as one undoable step. */
+    private static String edit(String label, UnaryOperator<Placement> change, String message) {
+        Snapshot before = snapshot();
+        placement = change.apply(placement);
+        layer = Math.min(layer, placement.schematic().sizeY() - 1);
+        revision++;
+        invalidateVerify();
+        HISTORY.push(new EditHistory.Entry<>(label, false, before, snapshot()));
+        return message;
+    }
+
+    /** The placement with a different source schematic, shown in the same mirror and rotation. */
+    private static Placement withSource(Placement current, Schematic source) {
+        Schematic shown = source.transformed(current.mirror(), current.rotation());
+        return new Placement(current.file(), source, shown, current.origin(), current.mirror(), current.rotation(),
+                current.dimension());
+    }
+
+    /** Replaces every state of one block with the same state of another ("swap oak stairs for spruce stairs"). */
+    public static String swapBlock(Block from, Block to) {
+        if (placement == null) {
+            return "Load a schematic first.";
+        }
+        SchematicEdits.Outcome outcome = SchematicEdits.swapBlock(placement.source(), from, to);
+        if (outcome.changed() == 0) {
+            return BlockEquivalence.name(from) + " is not in the schematic.";
+        }
+        String label = "swap " + BlockEquivalence.name(from) + " for " + BlockEquivalence.name(to);
+        return edit(label, current -> withSource(current, outcome.schematic()),
+                "Swapped " + outcome.changed() + " " + BlockEquivalence.name(from) + " for "
+                        + BlockEquivalence.name(to) + ".");
+    }
+
+    /** Turns the placement on its side: quarter turns around the X or Z axis. */
+    public static String tilt(Direction.Axis axis, int quarterTurns) {
+        if (placement == null) {
+            return "Load a schematic first.";
+        }
+        if (axis == Direction.Axis.Y) {
+            return "Use rotate for turns around the vertical axis.";
+        }
+        if (Math.floorMod(quarterTurns, 4) == 0) {
+            return "That is no turn at all.";
+        }
+        Placement current = placement;
+        Schematic turned = current.schematic().rotatedAround(axis, quarterTurns);
+        BlockPos origin = centredOrigin(current.origin(), current.schematic().sizeX(), current.schematic().sizeZ(),
+                turned.sizeX(), turned.sizeZ());
+        // The turn is baked in: from here on the turned schematic is the source, with no yaw or mirror on top.
+        return edit("tilt " + axis.getName(), unused -> new Placement(current.file(), turned, turned, origin,
+                        Mirror.NONE, Rotation.NONE, current.dimension()),
+                "Turned " + Math.floorMod(quarterTurns, 4) * 90 + "° around " + axis.getName().toUpperCase(Locale.ROOT)
+                        + ". Blocks that cannot face up or down (stairs, doors) keep their state.");
+    }
+
+    /** Takes the latest edit or paste back; a paste is undone on the server, as a WorldEdit //undo. */
+    public static String undo() {
+        EditHistory.Entry<Snapshot> entry = HISTORY.peekUndo();
+        if (entry == null) {
+            return "Nothing to undo.";
+        }
+        if (entry.paste()) {
+            String error = sendServerHistory(WorldEditSyncPayloads.Operation.UNDO);
+            if (error != null) {
+                return error;
+            }
+        } else {
+            restore(entry.before());
+            invalidateVerify();
+        }
+        HISTORY.undo();
+        return "Undid " + entry.label() + (entry.paste() ? " (your latest WorldEdit edit was reverted)." : ".");
+    }
+
+    public static String redo() {
+        EditHistory.Entry<Snapshot> entry = HISTORY.peekRedo();
+        if (entry == null) {
+            return "Nothing to redo.";
+        }
+        if (entry.paste()) {
+            String error = sendServerHistory(WorldEditSyncPayloads.Operation.REDO);
+            if (error != null) {
+                return error;
+            }
+        } else {
+            restore(entry.after());
+            invalidateVerify();
+        }
+        HISTORY.redo();
+        return "Redid " + entry.label() + ".";
+    }
+
+    private static @Nullable String sendServerHistory(WorldEditSyncPayloads.Operation operation) {
+        if (!ClientPlayNetworking.canSend(WorldEditSyncPayloads.EditRequestPayload.ID)) {
+            return "Undoing a paste needs the mod on the server.";
+        }
+        ClientPlayNetworking.send(new WorldEditSyncPayloads.EditRequestPayload(operation, BlockPos.ZERO, BlockPos.ZERO,
+                "BOX", "", "", 0, "", false));
+        return null;
+    }
+
+    /** Pastes only layers {@code from} to {@code to}, counted from 1 at the bottom. */
+    public static String pasteLayers(int from, int to, boolean includeAir) {
+        Minecraft client = Minecraft.getInstance();
+        if (placement == null || client.level == null) {
+            return "Load a schematic first.";
+        }
+        if (!placement.dimension().equals(client.level.dimension())) {
+            return "The schematic is placed in another dimension.";
+        }
+        int low = Math.clamp(Math.min(from, to), 1, placement.schematic().sizeY());
+        int high = Math.clamp(Math.max(from, to), 1, placement.schematic().sizeY());
+        Schematic part = SchematicEdits.layers(placement.schematic(), low, high);
+        String error = send(part, placement.origin().offset(0, low - 1, 0), includeAir);
+        if (error != null) {
+            return error;
+        }
+        String what = low == high ? "layer " + low : "layers " + low + " to " + high;
+        HISTORY.push(new EditHistory.Entry<>("paste of " + what, true, snapshot(), snapshot()));
+        return "Sent " + what + " of " + placement.file() + " to be pasted. //litematic undo reverts it.";
     }
 }

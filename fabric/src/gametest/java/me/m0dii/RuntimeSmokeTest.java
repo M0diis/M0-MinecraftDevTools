@@ -4,15 +4,10 @@ import bettercommandblockui.main.config.ConfigScreen;
 import bettercommandblockui.main.ui.screen.BetterCommandBlockScreen;
 import com.mojang.blaze3d.platform.InputConstants;
 import me.m0dii.modules.chat.SecondaryChatConfigScreen;
-import me.m0dii.modules.commandhistory.CommandHistoryScreen;
 import me.m0dii.modules.debugdraw.DebugDrawScreen;
-import me.m0dii.modules.entityradar.EntityRadarScreen;
 import me.m0dii.modules.macros.gui.*;
-import me.m0dii.modules.messagehistory.MessageHistoryScreen;
 import me.m0dii.modules.scripting.ScriptTypes;
 import me.m0dii.modules.scripting.gui.ScriptEditorScreen;
-import me.m0dii.modules.waypoints.WaypointScreen;
-import me.m0dii.modules.xray.XrayConfigScreen;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -78,9 +73,9 @@ public final class RuntimeSmokeTest implements FabricClientGameTest {
             return new BetterCommandBlockScreen(blockEntity, blockEntity.getCommandBlock());
         });
         screens.put("secondary-chat-config", () -> new SecondaryChatConfigScreen(null));
-        screens.put("command-history", () -> new CommandHistoryScreen(null));
+        screens.put("command-history", () -> me.m0dii.modules.macros.gui.MacroWorkbenchScreen.create(null, me.m0dii.modules.macros.gui.MacroWorkbenchScreen.Tab.COMMAND_HISTORY));
         screens.put("debug-draw", () -> DebugDrawScreen.create(null));
-        screens.put("entity-radar", () -> new EntityRadarScreen(null));
+        screens.put("entity-radar", () -> me.m0dii.modules.macros.gui.MacroWorkbenchScreen.create(null, me.m0dii.modules.macros.gui.MacroWorkbenchScreen.Tab.ENTITY_RADAR));
         screens.put("macro-config", () -> MacroConfigScreen.create(null));
         screens.put("macro-hud-editor", () -> new MacroHudEditorScreen(null));
         screens.put("macro-panel-editor", () -> MacroPanelEditorScreen.create(null));
@@ -88,10 +83,10 @@ public final class RuntimeSmokeTest implements FabricClientGameTest {
         for (MacroWorkbenchScreen.Tab tab : MacroWorkbenchScreen.Tab.values()) {
             screens.put("macro-workbench-" + tab.name().toLowerCase(), () -> new MacroWorkbenchScreen(null, tab));
         }
-        screens.put("message-history", () -> new MessageHistoryScreen(null));
+        screens.put("message-history", () -> me.m0dii.modules.macros.gui.MacroWorkbenchScreen.create(null, me.m0dii.modules.macros.gui.MacroWorkbenchScreen.Tab.MESSAGE_HISTORY));
         screens.put("script-editor", ScriptEditorScreen::new);
-        screens.put("waypoints", () -> new WaypointScreen(null));
-        screens.put("xray-config", () -> XrayConfigScreen.create(null));
+        screens.put("waypoints", () -> me.m0dii.modules.macros.gui.MacroWorkbenchScreen.create(null, me.m0dii.modules.macros.gui.MacroWorkbenchScreen.Tab.WAYPOINTS));
+        screens.put("xray-config", () -> me.m0dii.modules.macros.gui.MacroWorkbenchScreen.create(null, me.m0dii.modules.macros.gui.MacroWorkbenchScreen.Tab.XRAY));
 
         for (Map.Entry<String, Supplier<Screen>> entry : screens.entrySet()) {
             context.setScreen(entry.getValue());

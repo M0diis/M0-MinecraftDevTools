@@ -37,11 +37,19 @@ public class ItemPickupNotifierModule extends Module {
     }
 
     @Override
+    protected void onUserEnabled() {
+        me.m0dii.modules.hudcanvas.HudCanvasDataHandler.place(
+                me.m0dii.modules.hudcanvas.HudCanvasDataHandler.ELEMENT_PICKUP_NOTIFIER, me.m0dii.modules.macros.gui.MacroWorkbenchExternalProxies::defaultPickupNotifierCanvas);
+    }
+
+    @Override
     public void register() {
         ClientTickEvents.END_CLIENT_TICK.register(this::onEndTick);
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT,
                 Identifier.fromNamespaceAndPath(M0DevToolsClient.MOD_ID, "pickup_notifier"),
-                this::onHudRender
+                (ctx, tick) -> me.m0dii.modules.hudcanvas.HudDim.run(
+                        me.m0dii.modules.hudcanvas.HudCanvasDataHandler.ELEMENT_PICKUP_NOTIFIER,
+                        me.m0dii.modules.macros.gui.MacroWorkbenchExternalProxies::defaultPickupNotifierCanvas, () -> onHudRender(ctx, tick))
         );
     }
 
@@ -104,7 +112,7 @@ public class ItemPickupNotifierModule extends Module {
                 HudCanvasDataHandler.ELEMENT_PICKUP_NOTIFIER,
                 ItemPickupNotifierModule::defaultCanvasElement
         );
-        if (!canvas.visible) {
+        if (!canvas.visible || !canvas.placed) {
             return;
         }
 

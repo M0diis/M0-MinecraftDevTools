@@ -71,6 +71,9 @@ public class WaypointRenderer {
             Font textRenderer = client.font;
 
             for (WaypointHandler.Waypoint waypoint : waypoints) {
+                if (!WaypointHandler.isCategoryShown(waypoint)) {
+                    continue;
+                }
                 boolean sameDimension = waypoint.dimension.equals(currentDimension);
                 if (!sameDimension && !showOtherDimension) {
                     continue;

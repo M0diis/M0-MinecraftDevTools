@@ -53,6 +53,23 @@ public abstract class SidePanel {
     private final Runnable close;
     private int tab;
     private double scroll;
+    private boolean draggingBar;
+    private int barGrab;
+
+    private int barHeight(Box content) {
+        return Math.max(12, content.h() * content.h() / Math.max(1, contentHeight));
+    }
+
+    private int barTop(Box content) {
+        return content.y() + (int) ((content.h() - barHeight(content)) * scroll / Math.max(1, contentHeight - content.h()));
+    }
+
+    private void dragBarTo(double mouseY) {
+        Box content = content();
+        int room = Math.max(1, content.h() - barHeight(content));
+        double fraction = Math.clamp((mouseY - barGrab - content.y()) / room, 0, 1);
+        scroll = fraction * Math.max(0, contentHeight - content.h());
+    }
     private int contentHeight;
     private boolean left;
 
@@ -255,7 +272,7 @@ public abstract class SidePanel {
     }
 
     private static Box cyclerBox(Box row) {
-        int w = Math.min(128, row.w() * 3 / 5);
+        int w = Math.min(150, row.w() * 2 / 3);
         return new Box(row.x() + row.w() - w, row.y() + 2, w, 15);
     }
 
@@ -345,10 +362,13 @@ public abstract class SidePanel {
         }
         g.disableScissor();
         if (contentHeight > content.h()) {
-            int barH = Math.max(12, content.h() * content.h() / contentHeight);
-            int barY = content.y() + (int) ((content.h() - barH) * scroll / (contentHeight - content.h()));
-            g.fill(content.x() + content.w() - 4, barY, content.x() + content.w() - 2, barY + barH,
-                    Theme.BORDER_STRONG);
+            int barH = barHeight(content);
+            int barY = barTop(content);
+            boolean grab = draggingBar || mouseX >= content.x() + content.w() - 9 && content.contains(mouseX, mouseY);
+            g.fill(content.x() + content.w() - 5, content.y() + 1, content.x() + content.w() - 2, content.y() + content.h() - 1,
+                    Theme.DIVIDER);
+            g.fill(content.x() + content.w() - 5, barY, content.x() + content.w() - 2, barY + barH,
+                    grab ? Theme.TEXT_DIM : Theme.BORDER_STRONG);
         }
 
         ThemeDraw.hDivider(g, p.x() + 1, p.y() + p.h() - FOOTER, p.w() - 2);
@@ -818,6 +838,14 @@ public abstract class SidePanel {
     }
 
     private void handleDrag(Font font, int mouseX, int mouseY, boolean leftDown) {
+        if (draggingBar) {
+            if (leftDown) {
+                dragBarTo(mouseY);
+            } else {
+                draggingBar = false;
+            }
+            return;
+        }
         if (!leftDown) {
             draggedSlider = null;
             draggedChannel = -1;
@@ -912,6 +940,15 @@ public abstract class SidePanel {
         }
         if (!content().contains(x, y)) {
             unfocus();
+            return;
+        }
+        Box area = content();
+        if (primary && contentHeight > area.h() && x >= area.x() + area.w() - 9) {
+            // The scrollbar: grab the thumb, or click the track to put the thumb under the pointer.
+            int top = barTop(area);
+            barGrab = y >= top && y <= top + barHeight(area) ? (int) y - top : barHeight(area) / 2;
+            draggingBar = true;
+            dragBarTo(y);
             return;
         }
         for (Placed placed : rows) {
@@ -1060,7 +1097,9 @@ public abstract class SidePanel {
         if (!panel().contains(x, y)) {
             return false;
         }
-        scroll = Math.clamp(scroll - amount * 20, 0, Math.max(0, contentHeight - content().h()));
+        // A small wheel step (smooth or high-resolution wheels) still moves a visible amount.
+        double step = Math.signum(amount) * Math.max(1.0, Math.abs(amount)) * 22;
+        scroll = Math.clamp(scroll - step, 0, Math.max(0, contentHeight - content().h()));
         return true;
     }
 

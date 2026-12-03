@@ -5,6 +5,7 @@ import com.mojang.serialization.Dynamic;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.DoubleTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
@@ -28,11 +29,12 @@ import java.util.Set;
 import java.util.TreeSet;
 
 /**
- * Reads and writes the {@code .litematic} format. Several regions are merged into one box. Entities and scheduled
- * ticks are not kept.
+ * Reads and writes the {@code .litematic} format. Several regions are merged into one box. Entities (item frames,
+ * armor stands, minecarts, boats) are kept for counting materials; scheduled ticks are not.
  */
 public final class LitematicCodec {
     private static final int FORMAT_VERSION = 7;
+    private static final int MAX_ENTITIES = 100_000;
     /** Limit for the uncompressed NBT of one schematic. */
     private static final long MAX_NBT_BYTES = 256L * 1024 * 1024;
 
@@ -98,7 +100,11 @@ public final class LitematicCodec {
         region.put("BlockStatePalette", paletteTag);
         region.putLongArray("BlockStates", packed);
         region.put("TileEntities", blockEntities);
-        region.put("Entities", new ListTag());
+        ListTag entityTags = new ListTag();
+        for (Schematic.EntityData entity : schematic.entities()) {
+            entityTags.add(entity.tag().copy());
+        }
+        region.put("Entities", entityTags);
         region.put("PendingBlockTicks", new ListTag());
         region.put("PendingFluidTicks", new ListTag());
 
@@ -212,6 +218,23 @@ public final class LitematicCodec {
                 tag.remove("z");
                 schematic.setBlockEntity(offsetX + x, offsetY + y, offsetZ + z, tag);
             }
+        }
+        ListTag entityTags = region.tag().getListOrEmpty("Entities");
+        for (int i = 0; i < Math.min(entityTags.size(), MAX_ENTITIES); i++) {
+            CompoundTag tag = upgrade(References.ENTITY, entityTags.getCompoundOrEmpty(i), dataVersion).copy();
+            ListTag pos = tag.getListOrEmpty("Pos");
+            if (pos.size() < 3) {
+                continue;
+            }
+            double x = pos.getDoubleOr(0, 0) + offsetX;
+            double y = pos.getDoubleOr(1, 0) + offsetY;
+            double z = pos.getDoubleOr(2, 0) + offsetZ;
+            ListTag moved = new ListTag();
+            moved.add(DoubleTag.valueOf(x));
+            moved.add(DoubleTag.valueOf(y));
+            moved.add(DoubleTag.valueOf(z));
+            tag.put("Pos", moved);
+            schematic.addEntity(x, y, z, tag);
         }
     }
 

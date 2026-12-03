@@ -61,6 +61,8 @@ Modules listed here appear in ClickHUD and the module browser, grouped by catego
 | Schematics              | `schematics`            | `me.m0dii.modules.schematics`         |               |
 | Schematic Easy Place    | `easy_place`            | `me.m0dii.modules.schematics`         | yes           |
 | Schematic Printer       | `schematic_printer`     | `me.m0dii.modules.schematics`         | yes           |
+| Profiler                | `profiler`              | `me.m0dii.modules.profiler`           |               |
+| Loot Viewer             | `loot_viewer`           | `me.m0dii.modules.loot`               |               |
 | Mouse Tweaks            | `mouse_tweaks`          | `me.m0dii.modules.mousetweaks`        |               |
 | Hunger Tweaks           | `hunger_tweaks`         | `me.m0dii.modules.hungertweaks`       |               |
 | Bridging Tweaks         | `bridging_tweaks`       | `me.m0dii.modules.bridging`           |               |

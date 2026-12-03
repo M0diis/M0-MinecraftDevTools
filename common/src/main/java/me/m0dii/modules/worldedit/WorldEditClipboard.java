@@ -29,6 +29,7 @@ public final class WorldEditClipboard {
     private static @Nullable Content content;
     private static boolean preview;
     private static int revision;
+    private static boolean transformed;
 
     private WorldEditClipboard() {
     }
@@ -116,6 +117,13 @@ public final class WorldEditClipboard {
         return "Copied " + schematic.volume() + " blocks. //paste places them relative to you; //rotate and //flip turn them.";
     }
 
+    /** True once after //rotate or //flip changed the clipboard, so the gizmo keeps its place. */
+    static boolean consumeTransformed() {
+        boolean was = transformed;
+        transformed = false;
+        return was;
+    }
+
     static String rotate(int degrees) {
         if (content == null) {
             return "The clipboard is empty. Use //copy first.";
@@ -127,6 +135,7 @@ public final class WorldEditClipboard {
         Schematic schematic = content.schematic();
         set(new Content(schematic.transformed(Mirror.NONE, rotation),
                 ClipboardMath.rotate(content.offset(), schematic.sizeX(), schematic.sizeZ(), rotation)));
+        transformed = true;
         return "Rotated the clipboard by " + Math.floorMod(degrees, 360) + " degrees.";
     }
 
@@ -143,10 +152,21 @@ public final class WorldEditClipboard {
             set(new Content(schematic.transformed(mirror, Rotation.NONE),
                     ClipboardMath.mirror(content.offset(), schematic.sizeX(), schematic.sizeZ(), mirror)));
         }
+        transformed = true;
         return "Flipped the clipboard " + direction.getName() + ".";
     }
 
     static String paste(boolean skipAir) {
+        Minecraft client = Minecraft.getInstance();
+        if (content != null && WorldEditGizmo.active()) {
+            // The gizmo marks where the ghost is: paste exactly there.
+            return pasteAt(WorldEditGizmo.minCorner().subtract(content.offset()), skipAir);
+        }
+        return client.player == null ? pasteAt(null, skipAir) : pasteAt(client.player.blockPosition(), skipAir);
+    }
+
+    /** Pastes with the clipboard origin at {@code origin} (a brush click, for example). */
+    static String pasteAt(BlockPos origin, boolean skipAir) {
         Minecraft client = Minecraft.getInstance();
         if (content == null) {
             return "The clipboard is empty. Use //copy first.";
@@ -155,13 +175,24 @@ public final class WorldEditClipboard {
             return "Join a world first.";
         }
         String error = SchematicSession.send(content.schematic(),
-                client.player.blockPosition().offset(content.offset()), !skipAir);
+                origin.offset(content.offset()), !skipAir);
         if (error != null) {
             return error;
         }
         preview = false;
         revision++;
         return "Sent the clipboard to be pasted. //undo reverts it.";
+    }
+
+    /** Shows the ghost of the clipboard, as the gizmo needs. */
+    static void showPreview() {
+        preview = true;
+        revision++;
+    }
+
+    /** Asks the renderer to look again, after the gizmo moved the paste origin. */
+    static void touch() {
+        revision++;
     }
 
     static String togglePreview() {
@@ -183,7 +214,8 @@ public final class WorldEditClipboard {
         return "Clipboard cleared.";
     }
 
-    private static void set(Content changed) {
+    static void set(Content changed) {
+        transformed = false;
         content = changed;
         preview = true;
         revision++;

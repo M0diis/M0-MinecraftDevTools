@@ -1,11 +1,13 @@
 package me.m0dii.modules.schematics;
 
 import me.m0dii.modules.worldedit.WorldEditClipboard;
+import me.m0dii.modules.worldedit.WorldEditGizmo;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import me.m0dii.render.OverlayBufferSource;
 import me.m0dii.render.OverlayRenderEvents;
 import me.m0dii.utils.DrawUtil;
+import me.m0dii.modules.schematics.verify.SchematicVerifier;
 import me.m0dii.utils.ModConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.color.block.BlockTintSource;
@@ -94,16 +96,14 @@ final class SchematicRenderer {
     }
 
     static Difference compare(BlockState expected, BlockState actual) {
-        if (expected == actual) {
-            return Difference.NONE;
-        }
-        if (expected.isAir()) {
-            return actual.isAir() ? Difference.NONE : Difference.EXTRA;
-        }
-        if (expected.getBlock() == actual.getBlock()) {
-            return Difference.WRONG_STATE;
-        }
-        return actual.isAir() || actual.canBeReplaced() ? Difference.MISSING : Difference.WRONG_BLOCK;
+        // The same rules as the verifier, so that what is outlined in the world and what is counted agree.
+        return switch (SchematicVerifier.classify(expected, actual, SchematicSession.equivalence())) {
+            case CORRECT, UNLOADED -> Difference.NONE;
+            case MISSING -> Difference.MISSING;
+            case WRONG_BLOCK -> Difference.WRONG_BLOCK;
+            case WRONG_STATE -> Difference.WRONG_STATE;
+            case EXTRA -> Difference.EXTRA;
+        };
     }
 
     /** Compares the placed schematic with the world. */
@@ -124,7 +124,8 @@ final class SchematicRenderer {
         WorldEditClipboard.Content content = WorldEditClipboard.content();
         Target target = content == null || !WorldEditClipboard.previewShown() || client.level == null
                 || client.player == null ? null : new Target(content.schematic(),
-                client.player.blockPosition().offset(content.offset()), -1, false, 0xCC55FFFF);
+                WorldEditGizmo.active() ? WorldEditGizmo.minCorner()
+                : client.player.blockPosition().offset(content.offset()), -1, false, 0xCC55FFFF);
         CLIPBOARD.update(client, target, WorldEditClipboard.revision());
     }
 
@@ -262,7 +263,9 @@ final class SchematicRenderer {
             double x = outline.pos().getX() - camera.x;
             double y = outline.pos().getY() - camera.y;
             double z = outline.pos().getZ() - camera.z;
-            DrawUtil.drawOutlinedBox(lines, x + 0.02, y + 0.02, z + 0.02, x + 0.98, y + 0.98, z + 0.98,
+            // A hair outside the block: inside it, a block that is really there (stone where cobblestone belongs)
+            // hides the box from close up, so the mistake would only show from far away or once it is broken.
+            DrawUtil.drawOutlinedBox(lines, x - 0.004, y - 0.004, z - 0.004, x + 1.004, y + 1.004, z + 1.004,
                     outline.red(), outline.green(), outline.blue(), 0.9f, 1.5f);
         }
         Schematic schematic = current.target().schematic();

@@ -128,6 +128,9 @@ public abstract class Module {
     public void toggleEnabled() {
         boolean wasEnabled = isEnabled();
         setEnabled(!wasEnabled);
+        if (!wasEnabled && isEnabled()) {
+            onUserEnabled();
+        }
 
         if (getClient().player != null && wasEnabled != isEnabled()) {
             getClient().player.sendOverlayMessage(Component.literal(displayName + " " + (isEnabled() ? "enabled" : "disabled")));
@@ -138,6 +141,13 @@ public abstract class Module {
      * Called when the module is enabled. Override to start listeners/overlays/etc.
      */
     protected void onEnable() {
+    }
+
+    /**
+     * Called when the player switches the module on (not when its saved state is restored). Modules that draw an
+     * element of the HUD canvas put it back on the canvas here.
+     */
+    protected void onUserEnabled() {
     }
 
     /**

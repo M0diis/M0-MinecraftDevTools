@@ -13,6 +13,12 @@ public class SecondaryChatModule extends Module {
     }
 
     @Override
+    protected void onUserEnabled() {
+        me.m0dii.modules.hudcanvas.HudCanvasDataHandler.place(
+                me.m0dii.modules.hudcanvas.HudCanvasDataHandler.ELEMENT_SECONDARY_CHAT, me.m0dii.modules.macros.gui.MacroWorkbenchExternalProxies::defaultSecondaryChatCanvas);
+    }
+
+    @Override
     public void register() {
         setEnabled(SecondaryChatSettings.get().enabled);
         SecondaryChatOverlay.register();

@@ -22,6 +22,7 @@ import me.m0dii.modules.macros.MacroPlaceholders;
 import me.m0dii.modules.macros.gui.MacroWorkbenchModels.*;
 import me.m0dii.modules.macros.hud.HudElementUtils;
 import me.m0dii.modules.macros.hud.MacroHudDataHandler;
+import me.m0dii.modules.macros.hud.MacroHudRuntime;
 import me.m0dii.modules.macros.hud.MacroInventoryWidgetSupport;
 import me.m0dii.modules.messagehistory.MessageHistoryManager;
 import me.m0dii.modules.nbthud.NBTInfoHudModule;
@@ -73,8 +74,12 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         AUTOMATION("gear", "Automation", "Automation", "Rules that react to game events"),
         SCRIPTS("prompt", "Scripts", "Scripts", "Groovy, Kotlin and JavaScript scripts: preview, run, bind a key, edit"),
         SCHEMATICS("cube", "Schematics", "Schematics", "Save, preview and paste .litematic files"),
+        WAYPOINTS("pin", "Waypoints", "Waypoints", "Search, track, teleport and sort waypoints into categories"),
         PLACEHOLDERS("braces", "Placeholders", "Placeholders", "Every {token} you can use; click one to copy it"),
         ENTITY_RADAR("radar", "Radar", "Entity Radar", "Entities currently tracked nearby"),
+        XRAY("eye", "X-Ray", "X-Ray", "Blocks and caves that show through walls, their colours and range"),
+        AUTOPILOT("route", "Autopilot", "Autopilot", "Baritone pathing and the action recorder"),
+        PROFILER("gauge", "Profiler", "Profiler", "Start, stop and read the tick profiler"),
         COMMAND_HISTORY("slash", "Commands", "Command History", "Recently sent commands; click to reuse"),
         MESSAGE_HISTORY("chat", "Messages", "Message History", "Recently received chat messages"),
         CONFIGURATION("sliders", "Settings", "Settings", "Modules, overlays and tweaks");
@@ -116,6 +121,8 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
     private static final Identifier BOSS_BAR_PINK_BACKGROUND_TEXTURE = Identifier.withDefaultNamespace("boss_bar/pink_background");
     private static final Identifier BOSS_BAR_PINK_PROGRESS_TEXTURE = Identifier.withDefaultNamespace("boss_bar/pink_progress");
     private static boolean GRID_ENABLED_PREF = false;
+    /** Whether the left sidebar is folded down to its icon rail; kept while the game runs. */
+    private static boolean SIDEBAR_COLLAPSED_PREF = false;
     private static int GRID_ROWS_PREF = 12;
     private static int GRID_COLS_PREF = 16;
     private static boolean CENTER_LINES_ENABLED_PREF = false;
@@ -192,6 +199,14 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
     private MacroWorkbenchScriptsTab scriptsTabController;
     private final List<AbstractWidget> schematicsWidgets = new ArrayList<>();
     private MacroWorkbenchSchematicsTab schematicsTabController;
+    private final List<AbstractWidget> waypointsWidgets = new ArrayList<>();
+    private MacroWorkbenchWaypointsTab waypointsTabController;
+    private final List<AbstractWidget> xrayWidgets = new ArrayList<>();
+    private MacroWorkbenchXrayTab xrayTabController;
+    private MacroWorkbenchAutopilotTab autopilotTabController;
+    private MacroWorkbenchProfilerTab profilerTabController;
+    private final List<AbstractWidget> profilerWidgets = new ArrayList<>();
+    private final List<AbstractWidget> autopilotWidgets = new ArrayList<>();
     private MacroWorkbenchMacrosTab macrosTabController;
     private MacroWorkbenchAutomationTab automationTabController;
     private MacroWorkbenchConfigurationTab configurationTabController;
@@ -200,7 +215,65 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
     private final Map<Integer, List<String>> macroBindingNames = new HashMap<>();
     private final Map<Integer, List<String>> macroBindingIds = new HashMap<>();
     private final Map<Integer, List<String>> gameBindingNames = new HashMap<>();
+    private final Map<Integer, List<me.m0dii.utils.KeybindCommands.Bind>> gameBindList = new HashMap<>();
+    private record GameBindHit(int x, int y, int w, int h, me.m0dii.utils.KeybindCommands.Bind bind) {
+    }
+
+    private final List<GameBindHit> gameBindHits = new ArrayList<>();
+    private KeybindActionPicker bindPicker;
+    private Button kbBindButton;
+    private EditBox kbSearchField;
+    /** What the legend filters the keyboard to: null, "macro", "conflict" or "cat:<category label>". */
+    private String kbFilter;
+    private final List<LegendHit> legendHits = new ArrayList<>();
+    private final Map<String, Integer> kbCategoryColors = new LinkedHashMap<>();
+
+    private record LegendHit(int x, int y, int w, int h, String filter) {
+    }
+
+    private static final int[] CATEGORY_PALETTE = {0xFF4C7BD9, 0xFFE0912F, 0xFFA371F7, 0xFF2EA8A0, 0xFFD9667A, 0xFFC7B23A,
+            0xFF7AB648, 0xFF8A94A6};
+
+    private static int categoryColor(String label) {
+        String key = label.toLowerCase(Locale.ROOT);
+        if (key.contains("movement")) {
+            return CATEGORY_PALETTE[0];
+        }
+        if (key.contains("gameplay")) {
+            return CATEGORY_PALETTE[1];
+        }
+        if (key.contains("inventory")) {
+            return CATEGORY_PALETTE[2];
+        }
+        if (key.contains("multiplayer")) {
+            return CATEGORY_PALETTE[3];
+        }
+        if (key.contains("creative")) {
+            return CATEGORY_PALETTE[4];
+        }
+        if (key.contains("interface") || key.equals("ui")) {
+            return CATEGORY_PALETTE[5];
+        }
+        return CATEGORY_PALETTE[Math.floorMod(key.hashCode(), CATEGORY_PALETTE.length)];
+    }
+
+    private static String categoryLabelOf(me.m0dii.utils.KeybindCommands.Bind bind) {
+        return bind.mapping().getCategory().label().getString();
+    }
+
+    private static int mix(int a, int b, float t) {
+        int r = Math.round(((a >> 16) & 0xFF) * (1 - t) + ((b >> 16) & 0xFF) * t);
+        int g = Math.round(((a >> 8) & 0xFF) * (1 - t) + ((b >> 8) & 0xFF) * t);
+        int bl = Math.round((a & 0xFF) * (1 - t) + (b & 0xFF) * t);
+        return 0xFF000000 | (r << 16) | (g << 8) | bl;
+    }
     private int selectedKey = -1;
+    /** The key editor floats over the keyboard, only while a key is open. */
+    private boolean kbPanelOpen = false;
+    private boolean kbCardLeft = false;
+    private final List<AbstractWidget> kbPanelWidgets = new ArrayList<>();
+    private Button kbCloseButton;
+
     private String selectedMacroId;
     private boolean showGameKeybinds = false;
 
@@ -237,6 +310,15 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
     private int msgHistoryScroll = 0;
     private List<Entity> entityRadarItems = new ArrayList<>();
     private int entityRadarScroll = 0;
+    private EditBox radarSearchField;
+    private EditBox cmdSearchField;
+    private EditBox msgSearchField;
+    private Button radarFilterButton;
+    private String radarQuery = "";
+    private String cmdQuery = "";
+    private String msgQuery = "";
+    /** Radar category filter; null shows everything. */
+    private EntityRadarModule.Category radarFilter = null;
     private static final int HISTORY_LINE_HEIGHT = 20;
     private int gridRows = GRID_ROWS_PREF;
     private int gridCols = GRID_COLS_PREF;
@@ -245,6 +327,7 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
     private boolean canvasChromeVisible = true;
 
     private boolean kbCommandsModalOpen = false;
+    private CommandBuilder commandBuilder;
     private boolean kbCommandsFocused = false;
     private String kbCommandsText = "";
     private int kbCommandsCursor = 0;
@@ -287,24 +370,43 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         Button saveButton = Button.builder(Component.literal("Save"), b -> saveAll())
                 .bounds(saveX, headerButtonY, headerButtonW, Theme.CONTROL_H)
                 .build();
+        ThemedWidgets.icon(saveButton, "save");
+        ThemedWidgets.iconTint(saveButton, () -> hasUnsavedCanvasChanges() ? Theme.WARNING : 0);
         this.headerSaveButton = saveButton;
         Button doneButton = ThemedWidgets.primary(Button.builder(Component.literal("Done"), b -> {
             saveAll();
             onClose();
         }).bounds(doneX, headerButtonY, headerButtonW, Theme.CONTROL_H).build());
+        ThemedWidgets.icon(doneButton, "exit");
         this.headerDoneButton = doneButton;
 
         int navX = railOnly() ? Theme.GAP_XS : Theme.GAP_M;
         int navW = sidebarWidth() - navX * 2;
         int navH = navItemHeight();
         int navY = SIDEBAR_NAV_TOP;
+        // With too little height for every tab the list scrolls (wheel or the bar), in whole items, above the
+        // collapse button, so nothing is ever covered.
+        if (navScrollable()) {
+            navW -= NAV_BAR_W + 2;
+        }
+        this.navItems.clear();
         for (Tab tabDef : Tab.values()) {
             SidebarNavButton navButton = new SidebarNavButton(navX, navY, navW, navH, tabDef.icon, tabDef.navLabel,
                     () -> this.tab == tabDef, () -> setTab(tabDef));
             this.navWidgets.add(navButton);
+            this.navItems.add(navButton);
             addRenderableWidget(navButton);
             navY += navH + 1;
         }
+        revealNavTab();
+        Button collapseButton = Button.builder(Component.literal(railOnly() ? "»" : "«"), b -> {
+            SIDEBAR_COLLAPSED_PREF = !SIDEBAR_COLLAPSED_PREF;
+            this.rebuildWidgets();
+        }).bounds(navX, this.height - Theme.CONTROL_H - Theme.GAP_S, navW, Theme.CONTROL_H).build();
+        collapseButton.setTooltip(net.minecraft.client.gui.components.Tooltip.create(
+                Component.literal(SIDEBAR_COLLAPSED_PREF ? "Expand sidebar" : "Collapse sidebar")));
+        this.navWidgets.add(collapseButton);
+        addRenderableWidget(collapseButton);
         this.topBarWidgets.add(saveButton);
         this.topBarWidgets.add(doneButton);
         addRenderableWidget(saveButton);
@@ -352,7 +454,7 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
             }
             if (!isVanillaCanvasMode() && selected != null) {
                 Set<String> ids = selectedElementIds.isEmpty() ? Set.of(selected.id) : new HashSet<>(selectedElementIds);
-                this.working.elements.removeIf(e -> ids.contains(e.id));
+                removeCanvasElements(ids);
                 selectedElementIds.clear();
                 this.selected = null;
                 syncCanvasFields();
@@ -401,13 +503,13 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
             syncGridButtons();
         }).bounds(canvasControlSlots.get(7).x(), canvasControlSlots.get(7).y(), canvasControlSlots.get(7).width(), canvasControlSlots.get(7).height()).build();
 
-        this.presetPrevButton = Button.builder(Component.literal("<"), b -> cyclePreset(false)).bounds(canvasControlSlots.get(8).x(), canvasControlSlots.get(8).y(), canvasControlSlots.get(8).width(), canvasControlSlots.get(8).height()).build();
-        this.presetNextButton = Button.builder(Component.literal(">"), b -> cyclePreset(true)).bounds(canvasControlSlots.get(9).x(), canvasControlSlots.get(9).y(), canvasControlSlots.get(9).width(), canvasControlSlots.get(9).height()).build();
+        this.presetPrevButton = Button.builder(Component.literal("Previous preset"), b -> cyclePreset(false)).bounds(canvasControlSlots.get(8).x(), canvasControlSlots.get(8).y(), canvasControlSlots.get(8).width(), canvasControlSlots.get(8).height()).build();
+        this.presetNextButton = Button.builder(Component.literal("Next preset"), b -> cyclePreset(true)).bounds(canvasControlSlots.get(9).x(), canvasControlSlots.get(9).y(), canvasControlSlots.get(9).width(), canvasControlSlots.get(9).height()).build();
         this.presetNameField = new EditBox(this.font, canvasControlSlots.get(10).x(), canvasControlSlots.get(10).y(), canvasControlSlots.get(10).width(), canvasControlSlots.get(10).height(), Component.literal("Preset"));
         this.presetNameField.setMaxLength(40);
-        this.presetNewButton = Button.builder(Component.literal("New"), b -> createPresetFromField()).bounds(canvasControlSlots.get(11).x(), canvasControlSlots.get(11).y(), canvasControlSlots.get(11).width(), canvasControlSlots.get(11).height()).build();
-        this.presetRenameButton = Button.builder(Component.literal("Rename"), b -> renamePresetFromField()).bounds(canvasControlSlots.get(12).x(), canvasControlSlots.get(12).y(), canvasControlSlots.get(12).width(), canvasControlSlots.get(12).height()).build();
-        this.presetDeleteButton = Button.builder(Component.literal("Delete"), b -> {
+        this.presetNewButton = Button.builder(Component.literal("New preset"), b -> createPresetFromField()).bounds(canvasControlSlots.get(11).x(), canvasControlSlots.get(11).y(), canvasControlSlots.get(11).width(), canvasControlSlots.get(11).height()).build();
+        this.presetRenameButton = Button.builder(Component.literal("Rename preset"), b -> renamePresetFromField()).bounds(canvasControlSlots.get(12).x(), canvasControlSlots.get(12).y(), canvasControlSlots.get(12).width(), canvasControlSlots.get(12).height()).build();
+        this.presetDeleteButton = Button.builder(Component.literal("Delete preset"), b -> {
             MacroHudDataHandler.deletePreset(MacroHudDataHandler.getActivePresetId());
             this.working = MacroHudDataHandler.getConfigCopy();
             syncExternalCanvasElementsFromSources();
@@ -415,6 +517,22 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
             syncGridButtons();
             syncPresetControls();
         }).bounds(canvasControlSlots.get(13).x(), canvasControlSlots.get(13).y(), canvasControlSlots.get(13).width(), canvasControlSlots.get(13).height()).build();
+
+        ThemedWidgets.icon(this.canvasMenuButton, "menu");
+        this.canvasMenuButton.setMessage(Component.literal("Menu"));
+        ThemedWidgets.icon(this.gridColsMinusButton, "minus");
+        this.gridColsMinusButton.setMessage(Component.literal("Fewer columns"));
+        ThemedWidgets.icon(this.gridColsPlusButton, "plus");
+        this.gridColsPlusButton.setMessage(Component.literal("More columns"));
+        ThemedWidgets.icon(this.gridRowsMinusButton, "minus");
+        this.gridRowsMinusButton.setMessage(Component.literal("Fewer rows"));
+        ThemedWidgets.icon(this.gridRowsPlusButton, "plus");
+        this.gridRowsPlusButton.setMessage(Component.literal("More rows"));
+        ThemedWidgets.icon(this.presetPrevButton, "chevron_left");
+        ThemedWidgets.icon(this.presetNextButton, "chevron_right");
+        ThemedWidgets.icon(this.presetNewButton, "plus");
+        ThemedWidgets.icon(this.presetRenameButton, "pencil");
+        ThemedWidgets.icon(ThemedWidgets.danger(this.presetDeleteButton), "trash");
 
         this.quickField = new EditBox(this.font, 8, this.height - 38, 280, 18, Component.literal("Quick Edit"));
         this.quickField.setHint(Component.literal("Text (first line)"));
@@ -513,14 +631,32 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         this.kbNameField = new EditBox(this.font, kb.name().x(), kb.name().y(), kb.name().width(), kb.name().height(), Component.literal("Macro Name"));
         this.kbNameField.setHint(Component.literal("Name"));
         this.kbCommandsField = new EditBox(this.font, kb.commands().x(), kb.commands().y(), kb.commands().width(), kb.commands().height(), Component.literal("Commands (; separated)"));
-        this.kbCommandsField.setHint(Component.literal("Commands, ; separated"));
+        this.kbCommandsField.setHint(Component.literal("Use Build... to add commands"));
+        this.kbCommandsField.setEditable(false);
         this.kbDelayField = new EditBox(this.font, kb.delay().x(), kb.delay().y(), kb.delay().width(), kb.delay().height(), Component.literal("Delay Ticks"));
         this.kbDelayField.setHint(Component.literal("Delay"));
         this.kbNameField.setMaxLength(80);
         this.kbCommandsField.setMaxLength(500);
         this.kbDelayField.setMaxLength(6);
 
-        Button kbEditCommands = Button.builder(Component.literal("Edit\u2026"), b -> openKeyboardCommandsModal())
+        this.bindPicker = new KeybindActionPicker(this, this::rebuildBindingMaps);
+        addRenderableWidget(this.bindPicker.createSearch(this.font));
+        this.kbBindButton = Button.builder(Component.literal("Bind\u2026"), b -> {
+            if (selectedKey >= 0) {
+                this.bindPicker.open(selectedKey);
+            }
+        }).bounds(kb.game().x() - Theme.GAP_S - 54, kb.game().y(), 54, kb.game().height()).build();
+        this.kbBindButton.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
+                "Pick a game action to also trigger from the selected key")));
+        this.kbSearchField = new EditBox(this.font, kb.kbX() + kb.kbW() - 130, kb.kbY(), 130, Theme.CONTROL_H,
+                Component.literal("Find keys"));
+        this.kbSearchField.setHint(Component.literal("Find action\u2026"));
+        this.kbSearchField.setMaxLength(40);
+        this.keyboardWidgets.add(kbSearchField);
+        addRenderableWidget(kbBindButton);
+        addRenderableWidget(kbSearchField);
+
+        Button kbEditCommands = Button.builder(Component.literal("Build..."), b -> openKeyboardCommandsModal())
                 .bounds(kb.edit().x(), kb.edit().y(), kb.edit().width(), kb.edit().height()).build();
         Button kbSave = ThemedWidgets.primary(Button.builder(Component.literal("Save"), b -> saveKeyboardMacro())
                 .bounds(kb.save().x(), kb.save().y(), kb.save().width(), kb.save().height()).build());
@@ -529,14 +665,17 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         Button kbDelete = ThemedWidgets.danger(Button.builder(Component.literal("Delete"), b -> deleteKeyboardMacro())
                 .bounds(kb.delete().x(), kb.delete().y(), kb.delete().width(), kb.delete().height()).build());
 
+        this.keyboardGameToggleButton = gameToggle;
         this.keyboardWidgets.add(gameToggle);
-        this.keyboardWidgets.add(kbNameField);
-        this.keyboardWidgets.add(kbCommandsField);
-        this.keyboardWidgets.add(kbDelayField);
-        this.keyboardWidgets.add(kbSave);
-        this.keyboardWidgets.add(kbDelete);
-        this.keyboardWidgets.add(kbEditCommands);
-        this.keyboardWidgets.add(kbNew);
+        this.kbCloseButton = Button.builder(Component.literal("×"), b -> {
+            this.kbPanelOpen = false;
+            refreshTabWidgetVisibility();
+        }).bounds(kb.cardX() + kb.cardW() - Theme.GAP_M - 14, kb.cardY() + Theme.GAP_M, 14, Theme.CONTROL_H).build();
+        this.kbCloseButton.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("Close editor")));
+        this.kbPanelWidgets.clear();
+        this.kbPanelWidgets.addAll(List.of(kbBindButton, kbNameField, kbCommandsField, kbDelayField, kbSave, kbDelete,
+                kbEditCommands, kbNew, kbCloseButton));
+        addRenderableWidget(kbCloseButton);
         addRenderableWidget(gameToggle);
         addRenderableWidget(kbNameField);
         addRenderableWidget(kbCommandsField);
@@ -552,16 +691,17 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
                         Component.literal("Clear History"),
                         b -> {
                             CommandHistoryManager.clearHistory();
-                            cmdHistoryItems.clear();
+                            refreshHistoryLists();
                         })
                 .bounds(contentRight() - 88, contentTop(), 88, Theme.CONTROL_H).build();
         Button clearMsgHistoryButton = Button.builder(
                         Component.literal("Clear History"),
                         b -> {
                             MessageHistoryManager.clearHistory();
-                            msgHistoryItems.clear();
+                            refreshHistoryLists();
                         })
                 .bounds(contentRight() - 88, contentTop(), 88, Theme.CONTROL_H).build();
+        initListToolbarWidgets();
         ThemedWidgets.danger(clearCmdHistoryButton);
         ThemedWidgets.danger(this.deleteButton);
         ThemedWidgets.danger(this.presetDeleteButton);
@@ -609,11 +749,92 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
     }
 
     boolean railOnly() {
-        return this.width < RAIL_BELOW_WIDTH;
+        return SIDEBAR_COLLAPSED_PREF || this.width < RAIL_BELOW_WIDTH;
+    }
+
+    private static final int NAV_BAR_W = 3;
+    private static int navScroll;
+    private final List<SidebarNavButton> navItems = new ArrayList<>();
+
+    private int navPitch() {
+        return navItemHeight() + 1;
+    }
+
+    /** How many tabs fit between the top of the list and the collapse button. */
+    private int navVisibleCount() {
+        int area = this.height - SIDEBAR_NAV_TOP - Theme.CONTROL_H - Theme.GAP_S * 2;
+        return Math.clamp(area / navPitch(), 1, Tab.values().length);
+    }
+
+    private boolean navScrollable() {
+        return navVisibleCount() < Tab.values().length;
+    }
+
+    private void revealNavTab() {
+        int index = this.tab.ordinal();
+        int visible = navVisibleCount();
+        if (index < navScroll) {
+            navScroll = index;
+        } else if (index >= navScroll + visible) {
+            navScroll = index - visible + 1;
+        }
+    }
+
+    /** Places the tab buttons for the current scroll position and hides the ones scrolled out. */
+    private void layoutNav(boolean show) {
+        int visible = navVisibleCount();
+        navScroll = Math.clamp(navScroll, 0, Tab.values().length - visible);
+        for (int i = 0; i < this.navItems.size(); i++) {
+            SidebarNavButton button = this.navItems.get(i);
+            boolean in = show && i >= navScroll && i < navScroll + visible;
+            button.setY(SIDEBAR_NAV_TOP + (i - navScroll) * navPitch());
+            button.visible = in;
+            button.active = in;
+        }
+    }
+
+    private int navBarX() {
+        return sidebarWidth() - NAV_BAR_W - 2;
+    }
+
+    private void renderNavBar(GuiGraphicsExtractor context) {
+        if (!navScrollable()) {
+            return;
+        }
+        int total = Tab.values().length;
+        int visible = navVisibleCount();
+        int trackH = visible * navPitch();
+        int thumbH = Math.max(10, trackH * visible / total);
+        int thumbY = SIDEBAR_NAV_TOP + (trackH - thumbH) * navScroll / Math.max(1, total - visible);
+        context.fill(navBarX(), SIDEBAR_NAV_TOP, navBarX() + NAV_BAR_W, SIDEBAR_NAV_TOP + trackH, Theme.DIVIDER);
+        context.fill(navBarX(), thumbY, navBarX() + NAV_BAR_W, thumbY + thumbH, Theme.BORDER_STRONG);
+    }
+
+    /** Wheel over the sidebar, or a click on its bar, moves the list; true when it was handled. */
+    private boolean scrollNav(double mouseX, double verticalAmount) {
+        if (this.tab == Tab.CANVAS || !navScrollable() || mouseX >= sidebarWidth()) {
+            return false;
+        }
+        navScroll -= verticalAmount > 0 ? 1 : -1;
+        layoutNav(true);
+        return true;
+    }
+
+    private boolean clickNavBar(double mouseX, double mouseY) {
+        if (this.tab == Tab.CANVAS || !navScrollable() || mouseX < navBarX() - 2 || mouseX >= sidebarWidth()
+                || mouseY < SIDEBAR_NAV_TOP || mouseY >= SIDEBAR_NAV_TOP + navVisibleCount() * navPitch()) {
+            return false;
+        }
+        int total = Tab.values().length;
+        int visible = navVisibleCount();
+        double fraction = (mouseY - SIDEBAR_NAV_TOP) / (visible * navPitch());
+        navScroll = (int) Math.round(fraction * (total - visible));
+        layoutNav(true);
+        return true;
     }
 
     private int navItemHeight() {
-        int available = this.height - SIDEBAR_NAV_TOP - Theme.GAP_M;
+        int available = this.height - SIDEBAR_NAV_TOP - Theme.CONTROL_H - Theme.GAP_S * 2;
         return Math.clamp(available / Tab.values().length - 1, 14, 20);
     }
 
@@ -663,6 +884,7 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         int sidebarW = sidebarWidth();
         context.fill(0, 0, sidebarW, this.height, Theme.SIDEBAR);
         ThemeDraw.vDivider(context, sidebarW, 0, this.height);
+        renderNavBar(context);
         if (railOnly()) {
             context.text(this.font, "M0", (sidebarW - this.font.width("M0")) / 2, 11, Theme.ACCENT, false);
         } else {
@@ -742,22 +964,19 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
             closeInspector();
             closeKeyboardCommandsModal();
             dragging = false;
-            entityRadarItems = new ArrayList<>(EntityRadarModule.INSTANCE.getEntities());
             entityRadarScroll = 0;
         } else if (next == Tab.COMMAND_HISTORY) {
             applyQuickEdit();
             closeInspector();
             closeKeyboardCommandsModal();
             dragging = false;
-            cmdHistoryItems = new ArrayList<>(CommandHistoryManager.getHistory());
-            cmdHistoryScroll = 0;
+            refreshHistoryLists();
         } else if (next == Tab.MESSAGE_HISTORY) {
             applyQuickEdit();
             closeInspector();
             closeKeyboardCommandsModal();
             dragging = false;
-            msgHistoryItems = new ArrayList<>(MessageHistoryManager.getHistory());
-            msgHistoryScroll = 0;
+            refreshHistoryLists();
         } else if (next == Tab.CONFIGURATION) {
             applyQuickEdit();
             closeInspector();
@@ -771,6 +990,38 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
             dragging = false;
             if (this.scriptsTabController != null) {
                 this.scriptsTabController.reload();
+            }
+        } else if (next == Tab.XRAY) {
+            applyQuickEdit();
+            closeInspector();
+            closeKeyboardCommandsModal();
+            dragging = false;
+            if (this.xrayTabController != null) {
+                this.xrayTabController.refresh();
+            }
+        } else if (next == Tab.AUTOPILOT) {
+            applyQuickEdit();
+            closeInspector();
+            closeKeyboardCommandsModal();
+            dragging = false;
+            if (this.autopilotTabController != null) {
+                this.autopilotTabController.refresh();
+            }
+        } else if (next == Tab.PROFILER) {
+            applyQuickEdit();
+            closeInspector();
+            closeKeyboardCommandsModal();
+            dragging = false;
+            if (this.profilerTabController != null) {
+                this.profilerTabController.refresh();
+            }
+        } else if (next == Tab.WAYPOINTS) {
+            applyQuickEdit();
+            closeInspector();
+            closeKeyboardCommandsModal();
+            dragging = false;
+            if (this.waypointsTabController != null) {
+                this.waypointsTabController.refresh();
             }
         } else if (next == Tab.SCHEMATICS) {
             applyQuickEdit();
@@ -800,8 +1051,10 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
 
         setWidgetState(topBarWidgets, showChrome);
         setWidgetState(navWidgets, !canvasTab);
+        layoutNav(!canvasTab);
         setWidgetState(canvasWidgets, canvasTab && showChrome);
         setWidgetState(keyboardWidgets, keyboardTab);
+        setWidgetState(kbPanelWidgets, keyboardTab && keyboardPanelVisible());
         setWidgetState(macroManagerWidgets, macrosTab);
         setWidgetState(automationWidgets, automationTab);
         setWidgetState(placeholderWidgets, placeholdersTab);
@@ -811,6 +1064,10 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         setWidgetState(configWidgets, configTab);
         setWidgetState(scriptsWidgets, this.tab == Tab.SCRIPTS);
         setWidgetState(schematicsWidgets, this.tab == Tab.SCHEMATICS);
+        setWidgetState(waypointsWidgets, this.tab == Tab.WAYPOINTS);
+        setWidgetState(xrayWidgets, this.tab == Tab.XRAY);
+        setWidgetState(autopilotWidgets, this.tab == Tab.AUTOPILOT);
+        setWidgetState(profilerWidgets, this.tab == Tab.PROFILER);
     }
 
     private static void setWidgetState(List<AbstractWidget> widgets, boolean visible) {
@@ -839,7 +1096,7 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         } else if (this.tab == Tab.AUTOMATION) {
             renderAutomationTab(context, effectiveMouseX, effectiveMouseY);
         } else if (this.tab == Tab.ENTITY_RADAR) {
-            renderEntityRadarTab(context);
+            renderEntityRadarTab(context, mouseX, mouseY);
         } else if (this.tab == Tab.COMMAND_HISTORY) {
             renderCommandHistoryTab(context, mouseX, mouseY);
         } else if (this.tab == Tab.MESSAGE_HISTORY) {
@@ -849,6 +1106,22 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         } else if (this.tab == Tab.SCRIPTS) {
             if (this.scriptsTabController != null) {
                 this.scriptsTabController.extractRenderState(context, mouseX, mouseY);
+            }
+        } else if (this.tab == Tab.XRAY) {
+            if (this.xrayTabController != null) {
+                this.xrayTabController.extractRenderState(context, mouseX, mouseY);
+            }
+        } else if (this.tab == Tab.AUTOPILOT) {
+            if (this.autopilotTabController != null) {
+                this.autopilotTabController.extractRenderState(context, mouseX, mouseY);
+            }
+        } else if (this.tab == Tab.PROFILER) {
+            if (this.profilerTabController != null) {
+                this.profilerTabController.extractRenderState(context, mouseX, mouseY);
+            }
+        } else if (this.tab == Tab.WAYPOINTS) {
+            if (this.waypointsTabController != null) {
+                this.waypointsTabController.extractRenderState(context, mouseX, mouseY);
             }
         } else if (this.tab == Tab.SCHEMATICS) {
             if (this.schematicsTabController != null) {
@@ -878,6 +1151,10 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         });
         if (modalScale < 1f) {
             context.pose().popMatrix();
+        }
+        if (this.bindPicker != null && this.bindPicker.isOpen()) {
+            context.nextStratum();
+            this.bindPicker.render(context, this.font, mouseX, mouseY);
         }
         if (this.tab == Tab.CANVAS && this.canvasNavOpen && canvasChromeVisible) {
             // Drawn after the widgets so the menu sits above the toolbar.
@@ -929,7 +1206,7 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         MacroHudDataHandler.HudElement target = inspector == null ? null : inspector.element();
         closeInspector();
         if (target != null) {
-            this.working.elements.remove(target);
+            removeCanvasElements(Set.of(target.id));
             selectedElementIds.clear();
             this.selected = null;
             syncCanvasFields();
@@ -957,9 +1234,6 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
             if (isNbtInspectorProxy(element)) {
                 return ElementInspectorModel.External.NBT_INSPECTOR;
             }
-            if (isMacroKeybindProxy(element)) {
-                return ElementInspectorModel.External.MACRO_KEYBINDS;
-            }
             if (isPickupNotifierProxy(element)) {
                 return ElementInspectorModel.External.PICKUP_NOTIFIER;
             }
@@ -982,23 +1256,54 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         }
 
         @Override
+        public List<MacroHudDataHandler.HudElement> groupsFor(MacroHudDataHandler.HudElement element) {
+            List<MacroHudDataHandler.HudElement> groups = new ArrayList<>();
+            for (MacroHudDataHandler.HudElement candidate : activeCanvasElements()) {
+                if (candidate != null && candidate != element
+                        && candidate.type == MacroHudDataHandler.ElementType.GROUP_BOX
+                        && !hasAncestorIn(candidate, Set.of(element.id))) {
+                    groups.add(candidate);
+                }
+            }
+            return groups;
+        }
+
+        @Override
+        public void setParent(MacroHudDataHandler.HudElement element, String parentId) {
+            int screenX = resolveElementX(element);
+            int screenY = resolveElementY(element);
+            element.parentId = parentId == null ? "" : parentId;
+            if (!element.parentId.isEmpty()) {
+                element.anchor = MacroHudDataHandler.Anchor.TOP_LEFT;
+            }
+            setElementScreenPosition(element, screenX, screenY);
+        }
+
+        @Override
+        public Map<String, MacroHudDataHandler.HudElement> templates() {
+            if (working.templates == null) {
+                working.templates = new LinkedHashMap<>();
+            }
+            return working.templates;
+        }
+
+        @Override
         public boolean moduleActive(MacroHudDataHandler.HudElement element) {
             return getExternalProxyRenderState(element) == ExternalProxyRenderState.ACTIVE;
         }
 
         @Override
         public void enableModule(MacroHudDataHandler.HudElement element) {
-            switch (external(element)) {
+            enableModuleOf(external(element));
+        }
+
+        void enableModuleOf(ElementInspectorModel.External kind) {
+            switch (kind) {
                 case SECONDARY_CHAT -> SecondaryChatSettings.updateAndSave(() -> {
                     SecondaryChatSettings.get().enabled = true;
                     SecondaryChatSettings.get().showOverlay = true;
                 });
                 case NBT_INSPECTOR -> NBTInfoHudModule.INSTANCE.setEnabled(true);
-                case MACRO_KEYBINDS -> {
-                    MacroKeybindHudModule.INSTANCE.setEnabled(true);
-                    ModConfig.showMacroKeybindOverlay = true;
-                    ModConfig.save();
-                }
                 case PICKUP_NOTIFIER -> ItemPickupNotifierModule.INSTANCE.setEnabled(true);
                 case MINIMAP -> MinimapModule.INSTANCE.setEnabled(true);
                 case NONE -> {
@@ -1036,6 +1341,9 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
     private static final int CANVAS_BAR_PAD = 4;
 
     private int preferredWidth(AbstractWidget widget) {
+        if (ThemedWidgets.iconOf(widget) != null) {
+            return Theme.CONTROL_H;
+        }
         String message = widget.getMessage().getString();
         if (message.matches(".*:\\s*(ON|OFF)$")) {
             return this.font.width(message.replaceAll(":\\s*(ON|OFF)$", "")) + 34;
@@ -1063,15 +1371,26 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         List<List<ToolbarItem>> groups = new ArrayList<>();
         groups.add(List.of(ToolbarItem.of(canvasMenuButton, h), ToolbarItem.of(canvasModeToggleButton, preferredWidth(canvasModeToggleButton)),
                 ToolbarItem.of(canvasAddButton, preferredWidth(canvasAddButton))));
-        groups.add(List.of(ToolbarItem.of(gridToggleButton, preferredWidth(gridToggleButton)),
-                ToolbarItem.of(gridColsMinusButton, 16), ToolbarItem.text(gridCols + " cols", this.font.width("88 cols") + 4), ToolbarItem.of(gridColsPlusButton, 16),
-                ToolbarItem.of(gridRowsMinusButton, 16), ToolbarItem.text(gridRows + " rows", this.font.width("88 rows") + 4), ToolbarItem.of(gridRowsPlusButton, 16),
-                ToolbarItem.of(centerLinesToggleButton, preferredWidth(centerLinesToggleButton))));
-        groups.add(List.of(ToolbarItem.of(presetPrevButton, 16),
-                ToolbarItem.of(presetNameField, PRESET_NAME_W), ToolbarItem.of(presetNextButton, 16),
+        List<ToolbarItem> gridGroup = new ArrayList<>();
+        gridGroup.add(ToolbarItem.of(gridToggleButton, preferredWidth(gridToggleButton)));
+        if (gridEnabled) {
+            gridGroup.add(ToolbarItem.of(gridColsMinusButton, Theme.CONTROL_H));
+            gridGroup.add(ToolbarItem.text(gridCols + " cols", this.font.width("88 cols") + 4));
+            gridGroup.add(ToolbarItem.of(gridColsPlusButton, Theme.CONTROL_H));
+            gridGroup.add(ToolbarItem.of(gridRowsMinusButton, Theme.CONTROL_H));
+            gridGroup.add(ToolbarItem.text(gridRows + " rows", this.font.width("88 rows") + 4));
+            gridGroup.add(ToolbarItem.of(gridRowsPlusButton, Theme.CONTROL_H));
+        }
+        gridGroup.add(ToolbarItem.of(centerLinesToggleButton, preferredWidth(centerLinesToggleButton)));
+        for (Button stepper : List.of(gridColsMinusButton, gridColsPlusButton, gridRowsMinusButton, gridRowsPlusButton)) {
+            stepper.visible = gridEnabled;
+        }
+        groups.add(gridGroup);
+        groups.add(List.of(ToolbarItem.of(presetPrevButton, Theme.CONTROL_H),
+                ToolbarItem.of(presetNameField, PRESET_NAME_W), ToolbarItem.of(presetNextButton, Theme.CONTROL_H),
                 ToolbarItem.of(presetNewButton, preferredWidth(presetNewButton)), ToolbarItem.of(presetRenameButton, preferredWidth(presetRenameButton)),
                 ToolbarItem.of(presetDeleteButton, preferredWidth(presetDeleteButton))));
-        List<ToolbarItem> right = List.of(ToolbarItem.of(headerSaveButton, 48), ToolbarItem.of(headerDoneButton, 48));
+        List<ToolbarItem> right = List.of(ToolbarItem.of(headerSaveButton, Theme.CONTROL_H), ToolbarItem.of(headerDoneButton, Theme.CONTROL_H));
         int rightW = groupWidth(right, gap);
 
         // Before wrapping, try to keep one row by tightening the group spacing and narrowing the preset name.
@@ -1107,7 +1426,23 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         int toolbarH = rows * h + (rows - 1) * gap + CANVAS_BAR_PAD * 2;
         this.canvasBarRects.add(new UiRect(barX, CANVAS_MARGIN, barW, toolbarH));
 
-        // Bottom inspector bar: flexible text fields followed by fixed-width buttons.
+        // Bottom inspector bar: flexible text fields followed by fixed-width buttons. Without a selection there is
+        // nothing to edit, so it is hidden (the vanilla preview mode keeps it for its toggle).
+        if (selected == null && !isVanillaCanvasMode()) {
+            for (EditBox field : List.of(quickField, macroField, actionField)) {
+                field.visible = false;
+                field.setFocused(false);
+            }
+            for (Button button : List.of(backgroundToggle, borderToggle, deleteButton, editButton)) {
+                button.visible = false;
+            }
+            return;
+        }
+        // The macro and action fields are shown by the selection; the rest of the bar is always shown here.
+        quickField.visible = true;
+        for (Button button : List.of(backgroundToggle, borderToggle, deleteButton, editButton)) {
+            button.visible = true;
+        }
         List<EditBox> fields = new ArrayList<>();
         List<Integer> weights = new ArrayList<>();
         if (quickField.visible) {
@@ -1154,6 +1489,8 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         widget.setX(x);
         widget.setY(y);
         widget.setWidth(width);
+        // Every control in the bars has the same height, whatever it was created with.
+        widget.setHeight(Theme.CONTROL_H);
         // A text field first created narrower keeps a stale scroll offset (showing nothing); reset it.
         if (resized && widget instanceof EditBox field && !field.isFocused()) {
             field.moveCursorToStart(false);
@@ -1195,8 +1532,9 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
             ThemeDraw.textCentered(context, this.font, label.text(), label.x(), label.y(), label.width(), Theme.CONTROL_H, Theme.TEXT_MUTED);
         }
 
-        if (this.canvasBarRects.size() >= 2) {
-            UiRect bottom = this.canvasBarRects.get(1);
+        {
+            UiRect top = this.canvasBarRects.get(0);
+            UiRect bottom = this.canvasBarRects.size() >= 2 ? this.canvasBarRects.get(1) : null;
             String summary;
             if (selected != null) {
                 summary = isVanillaHudProxy(selected)
@@ -1207,11 +1545,11 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
             } else {
                 summary = "Click an element to select it  \u00b7  Ctrl+click multi-select  \u00b7  Ctrl+C/V copy  \u00b7  Ctrl+Z undo  \u00b7  F1 hides the toolbar";
             }
-            String shown = ThemeDraw.fit(this.font, summary, bottom.width() - Theme.GAP_M * 2);
+            String shown = ThemeDraw.fit(this.font, summary, top.width() - Theme.GAP_M * 2);
             int textW = this.font.width(shown);
-            int chipY = bottom.y() - 14;
-            ThemeDraw.box(context, bottom.x(), chipY, textW + Theme.GAP_M * 2, 12, 0xE0171B22);
-            context.text(this.font, shown, bottom.x() + Theme.GAP_M, chipY + 2, selected != null ? Theme.TEXT : Theme.TEXT_MUTED, false);
+            int chipY = bottom != null ? bottom.y() - 14 : this.height - CANVAS_MARGIN - 12;
+            ThemeDraw.box(context, top.x(), chipY, textW + Theme.GAP_M * 2, 12, 0xE0171B22);
+            context.text(this.font, shown, top.x() + Theme.GAP_M, chipY + 2, selected != null ? Theme.TEXT : Theme.TEXT_MUTED, false);
         }
 
     }
@@ -1286,6 +1624,59 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         }
     }
 
+    private EditBox listSearchBox(String hint, String value, int width, Consumer<String> onChange, List<AbstractWidget> owner) {
+        EditBox box = new EditBox(this.font, contentLeft(), contentTop(), width, Theme.CONTROL_H, Component.literal(hint));
+        box.setHint(Component.literal(hint));
+        box.setMaxLength(96);
+        box.setValue(value);
+        box.setResponder(v -> onChange.accept(v == null ? "" : v));
+        owner.add(box);
+        addRenderableWidget(box);
+        return box;
+    }
+
+    private void initListToolbarWidgets() {
+        int clearW = 88 + Theme.GAP_M;
+        this.cmdSearchField = listSearchBox("Search commands\u2026", cmdQuery, contentWidth() - clearW, v -> {
+            cmdQuery = v;
+            refreshHistoryLists();
+        }, cmdHistoryWidgets);
+        this.msgSearchField = listSearchBox("Search messages\u2026", msgQuery, contentWidth() - clearW, v -> {
+            msgQuery = v;
+            refreshHistoryLists();
+        }, msgHistoryWidgets);
+        int filterW = 110;
+        this.radarSearchField = listSearchBox("Search by name\u2026", radarQuery,
+                contentWidth() - filterW - Theme.GAP_M, v -> {
+                    radarQuery = v;
+                    entityRadarScroll = 0;
+                }, entityRadarWidgets);
+        this.radarFilterButton = Button.builder(Component.literal(radarFilterLabel()), b -> {
+            EntityRadarModule.Category[] all = EntityRadarModule.Category.values();
+            int next = radarFilter == null ? 0 : radarFilter.ordinal() + 1;
+            radarFilter = next >= all.length ? null : all[next];
+            entityRadarScroll = 0;
+            b.setMessage(Component.literal(radarFilterLabel()));
+        }).bounds(contentRight() - filterW, contentTop(), filterW, Theme.CONTROL_H).build();
+        entityRadarWidgets.add(radarFilterButton);
+        addRenderableWidget(radarFilterButton);
+    }
+
+    private String radarFilterLabel() {
+        return radarFilter == null ? "All" : radarFilter.label;
+    }
+
+    private static boolean matches(String text, String query) {
+        return query.isBlank() || text.toLowerCase(Locale.ROOT).contains(query.trim().toLowerCase(Locale.ROOT));
+    }
+
+    private void refreshHistoryLists() {
+        cmdHistoryItems = new ArrayList<>(CommandHistoryManager.getHistory().stream().filter(t -> matches(t, cmdQuery)).toList());
+        msgHistoryItems = new ArrayList<>(MessageHistoryManager.getHistory().stream().filter(t -> matches(t, msgQuery)).toList());
+        cmdHistoryScroll = 0;
+        msgHistoryScroll = 0;
+    }
+
     private void initPlaceholderWidgets() {
         this.placeholderSearchField = new EditBox(this.font, contentLeft(), contentTop(), contentWidth(), Theme.CONTROL_H, Component.literal("Search placeholders"));
         this.placeholderSearchField.setHint(Component.literal("Search placeholders\u2026"));
@@ -1339,6 +1730,18 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
     }
 
     private void initSchematicsWidgets() {
+        this.xrayWidgets.clear();
+        this.xrayTabController = new MacroWorkbenchXrayTab(this, this.xrayWidgets);
+        this.xrayTabController.initWidgets();
+        this.autopilotWidgets.clear();
+        this.autopilotTabController = new MacroWorkbenchAutopilotTab(this, this.autopilotWidgets);
+        this.autopilotTabController.initWidgets();
+        this.profilerWidgets.clear();
+        this.profilerTabController = new MacroWorkbenchProfilerTab(this, this.profilerWidgets);
+        this.profilerTabController.initWidgets();
+        this.waypointsWidgets.clear();
+        this.waypointsTabController = new MacroWorkbenchWaypointsTab(this, this.waypointsWidgets);
+        this.waypointsTabController.initWidgets();
         this.schematicsWidgets.clear();
         this.schematicsTabController = new MacroWorkbenchSchematicsTab(this, this.schematicsWidgets);
         this.schematicsTabController.initWidgets();
@@ -1460,7 +1863,6 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
 
     private void renderHistoryList(GuiGraphicsExtractor context, int mouseX, int mouseY, List<String> items, int scroll,
                                    String noun, String emptyText) {
-        drawListToolbarText(context, items.size() + " " + noun + (items.size() == 1 ? "" : "s") + "  \u00b7  click a row to copy it", 96);
         UiRect list = listRect();
         drawListCard(context, list, items.size(), scroll);
         if (items.isEmpty()) {
@@ -1474,54 +1876,68 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         }
     }
 
-    private void renderEntityRadarTab(GuiGraphicsExtractor context) {
+    private void renderEntityRadarTab(GuiGraphicsExtractor context, int mouseX, int mouseY) {
+        List<Entity> all = List.of();
         if (this.minecraft != null && this.minecraft.level != null && this.minecraft.player != null) {
-            entityRadarItems = new ArrayList<>(EntityRadarModule.INSTANCE.getEntities());
-            entityRadarScroll = Math.clamp(entityRadarScroll, 0, Math.max(0, entityRadarItems.size() - getHistoryVisibleLines()));
-        } else {
-            entityRadarItems = List.of();
-            entityRadarScroll = 0;
+            all = EntityRadarModule.INSTANCE.getEntities();
         }
-
-        int passive = 0;
-        int hostile = 0;
-        int neutral = 0;
-        for (Entity entity : entityRadarItems) {
-            if (entity instanceof Monster) {
-                hostile++;
-            } else if (entity instanceof AgeableMob) {
-                passive++;
-            } else {
-                neutral++;
-            }
-        }
-
-        int chipX = contentLeft();
-        int chipY = contentTop() + (Theme.CONTROL_H - 8) / 2;
-        chipX = drawLegendChip(context, chipX, chipY, Theme.TEXT_MUTED, entityRadarItems.size() + " total");
-        chipX = drawLegendChip(context, chipX, chipY, RADAR_HOSTILE, hostile + " hostile");
-        chipX = drawLegendChip(context, chipX, chipY, RADAR_PASSIVE, passive + " passive");
-        drawLegendChip(context, chipX, chipY, RADAR_NEUTRAL, neutral + " other");
+        entityRadarItems = new ArrayList<>(all.stream()
+                .filter(e -> radarFilter == null || EntityRadarModule.categoryOf(e) == radarFilter)
+                .filter(e -> matches(e.getName().getString(), radarQuery))
+                .toList());
+        entityRadarScroll = Math.clamp(entityRadarScroll, 0, Math.max(0, entityRadarItems.size() - listVisibleRows()));
 
         UiRect list = listRect();
         drawListCard(context, list, entityRadarItems.size(), entityRadarScroll);
         if (entityRadarItems.isEmpty()) {
-            drawListEmpty(context, list, "No entities nearby.");
+            drawListEmpty(context, list, all.isEmpty() ? "No entities nearby." : "No entities match the filter.");
             return;
         }
         int visible = listVisibleRows();
         for (int row = 0; row < visible && entityRadarScroll + row < entityRadarItems.size(); row++) {
             Entity entity = entityRadarItems.get(entityRadarScroll + row);
-            int color = entity instanceof Monster ? RADAR_HOSTILE : entity instanceof AgeableMob ? RADAR_PASSIVE : RADAR_NEUTRAL;
+            int color = radarColor(EntityRadarModule.categoryOf(entity));
             double distance = this.minecraft == null || this.minecraft.player == null ? 0.0 : entity.distanceTo(this.minecraft.player);
-            int y = listRowY(row) + (LIST_ROW_H - 8) / 2;
+            boolean hovered = listRowHovered(mouseX, mouseY, row);
+            int rowY = listRowY(row);
+            if (hovered) {
+                ThemeDraw.box(context, list.x() + 4, rowY, list.width() - 12, LIST_ROW_H - 1, Theme.SURFACE_HOVER);
+            }
+            int y = rowY + (LIST_ROW_H - 8) / 2;
             int rowX = list.x() + 8;
             ThemeDraw.box(context, rowX, y + 1, 6, 6, color);
             String dist = String.format(Locale.ROOT, "%.1f m", distance);
             int distX = list.right() - 12 - this.font.width(dist);
-            context.text(this.font, ThemeDraw.fit(this.font, entity.getName().getString(), distX - rowX - 18), rowX + 12, y, Theme.TEXT, false);
+            String hint = hovered ? "Teleport" : null;
+            int hintW = hint == null ? 0 : this.font.width(hint) + Theme.GAP_M * 2;
+            context.text(this.font, ThemeDraw.fit(this.font, entity.getName().getString(), distX - rowX - 18 - hintW), rowX + 12, y, Theme.TEXT, false);
+            if (hint != null) {
+                context.text(this.font, hint, distX - hintW + Theme.GAP_M, y, Theme.ACCENT_TEXT, false);
+            }
             context.text(this.font, dist, distX, y, Theme.TEXT_MUTED, false);
         }
+    }
+
+    private static int radarColor(EntityRadarModule.Category category) {
+        return switch (category) {
+            case HOSTILE -> RADAR_HOSTILE;
+            case PASSIVE -> RADAR_PASSIVE;
+            case NEUTRAL -> 0xFFE3B341;
+            case PLAYER -> 0xFF58A6FF;
+            case OTHER -> RADAR_NEUTRAL;
+        };
+    }
+
+    private boolean onRadarClick(double mouseX, double mouseY) {
+        int row = listRowAt(mouseX, mouseY);
+        if (row < 0 || entityRadarScroll + row >= entityRadarItems.size()) {
+            return false;
+        }
+        EntityRadarModule.teleportTo(entityRadarItems.get(entityRadarScroll + row));
+        if (!me.m0dii.modules.freecam.FreecamModule.INSTANCE.isEnabled()) {
+            onClose();
+        }
+        return true;
     }
 
     private static final int RADAR_HOSTILE = 0xFFE5534B;
@@ -1557,53 +1973,141 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
     }
 
     private void renderKeyboardTab(GuiGraphicsExtractor context, int mouseX, int mouseY) {
+        gameBindHits.clear();
         KbLayout kb = keyboardLayout();
 
-        // Legend
-        int legendY = kb.kbY();
+        // Legend chips filter the keyboard; the search box on the right finds keys by action name.
+        legendHits.clear();
+        placeKeyboardPanelWidgets();
+        this.kbBindButton.active = selectedKey >= 0;
+        int legendY = kb.kbY() + (KB_LEGEND_H - 8) / 2;
         int legendX = kb.kbX();
-        legendX = drawLegendChip(context, legendX, legendY, KEY_MACRO_BORDER, "Macro");
+        int legendMax = Math.min(this.kbSearchField.getX(), kb.wide() ? kb.game().x() : Integer.MAX_VALUE) - Theme.GAP_M;
+        legendX = drawFilterChip(context, legendX, legendY, legendMax, KEY_MACRO_BORDER, "Macro", "macro", mouseX, mouseY);
         if (showGameKeybinds) {
-            legendX = drawLegendChip(context, legendX, legendY, KEY_GAME_BORDER, "Game bind");
+            int hidden = 0;
+            for (Map.Entry<String, Integer> category : kbCategoryColors.entrySet()) {
+                int next = drawFilterChip(context, legendX, legendY, legendMax, category.getValue(), category.getKey(),
+                        "cat:" + category.getKey(), mouseX, mouseY);
+                if (next < 0) {
+                    hidden++;
+                } else {
+                    legendX = next;
+                }
+            }
+            if (hidden > 0 && legendX + 20 < legendMax) {
+                context.text(this.font, "+" + hidden, legendX, legendY, Theme.TEXT_DIM, false);
+                legendX += this.font.width("+" + hidden) + Theme.GAP_M;
+            }
         }
-        drawLegendChip(context, legendX, legendY, Theme.ACCENT, "Selected");
+        int conflictX = drawFilterChip(context, legendX, legendY, legendMax, KEY_CONFLICT, "Conflict", "conflict", mouseX, mouseY);
+        if (conflictX >= 0) {
+            legendX = conflictX;
+        }
 
+        String query = this.kbSearchField.getValue().strip().toLowerCase(Locale.ROOT);
         for (KeyCell cell : cells) {
+            List<me.m0dii.utils.KeybindCommands.Bind> binds = showGameKeybinds
+                    ? gameBindList.getOrDefault(cell.keyCode(), List.of()) : List.of();
+            List<String> macroNames = macroBindingNames.getOrDefault(cell.keyCode(), List.of());
             boolean macroBound = macroBindingIds.containsKey(cell.keyCode());
-            boolean gameBound = showGameKeybinds && gameBindingNames.containsKey(cell.keyCode());
+            boolean gameBound = !binds.isEmpty();
             boolean selectedCell = cell.keyCode() == selectedKey;
             boolean hovered = containsBox(mouseX, mouseY, cell.x(), cell.y(), cell.w(), cell.h());
+            List<Integer> categoryColors = new ArrayList<>();
+            for (me.m0dii.utils.KeybindCommands.Bind bind : binds) {
+                int color = categoryColor(categoryLabelOf(bind));
+                if (!categoryColors.contains(color)) {
+                    categoryColors.add(color);
+                }
+            }
 
-            int bg = hovered ? Theme.SURFACE_HOVER : Theme.SURFACE_RAISED;
+            int bg = Theme.SURFACE_RAISED;
             int border = Theme.BORDER;
             int text = Theme.TEXT_MUTED;
             if (gameBound) {
-                bg = hovered ? 0xFF22325A : KEY_GAME_BG;
-                border = KEY_GAME_BORDER;
+                bg = mix(Theme.SURFACE_RAISED, categoryColors.get(0), 0.55f);
+                border = mix(Theme.BORDER, categoryColors.get(0), 0.9f);
                 text = Theme.TEXT;
             }
             if (macroBound) {
-                bg = hovered ? 0xFF234433 : KEY_MACRO_BG;
+                bg = gameBound ? mix(bg, KEY_MACRO_BORDER, 0.30f) : mix(Theme.SURFACE_RAISED, KEY_MACRO_BORDER, 0.45f);
                 border = KEY_MACRO_BORDER;
                 text = Theme.TEXT;
+            }
+            if (hovered) {
+                bg = mix(bg, 0xFFFFFFFF, 0.10f);
             }
             if (selectedCell) {
                 bg = Theme.ACCENT_SOFT;
                 border = Theme.ACCENT;
                 text = Theme.TEXT;
             }
-            ThemeDraw.box(context, cell.x(), cell.y(), cell.w(), cell.h(), bg);
-            ThemeDraw.outline(context, cell.x(), cell.y(), cell.w(), cell.h(), border);
+            roundedKey(context, cell.x(), cell.y(), cell.w(), cell.h(), bg, border);
+            // The lower edge is darker, so a key reads as a raised cap.
+            context.fill(cell.x() + 2, cell.y() + cell.h() - 3, cell.x() + cell.w() - 2, cell.y() + cell.h() - 1, mix(bg, 0xFF000000, 0.40f));
+            if (!categoryColors.isEmpty() && cell.w() > 12) {
+                int segmentW = (cell.w() - 4) / categoryColors.size();
+                for (int i = 0; i < categoryColors.size(); i++) {
+                    context.fill(cell.x() + 2 + i * segmentW, cell.y() + 1,
+                            cell.x() + 2 + (i + 1) * segmentW, cell.y() + 3, categoryColors.get(i));
+                }
+            }
             ThemeDraw.textCenteredScaled(context, this.font, cell.label(), cell.x(), cell.y(), cell.w(), cell.h(), text);
+
+            // One pip per binding: its category colour for a game action, green for a macro.
+            int pips = Math.min(4, binds.size() + macroNames.size());
+            if (pips > 0 && cell.h() >= 16) {
+                int pipX = cell.x() + (cell.w() - (pips * 3 + (pips - 1) * 2)) / 2;
+                int pipY = cell.y() + cell.h() - 6;
+                for (int i = 0; i < pips; i++) {
+                    int color = i < binds.size() ? categoryColor(categoryLabelOf(binds.get(i))) : KEY_MACRO_BORDER;
+                    context.fill(pipX, pipY, pipX + 3, pipY + 3, color);
+                    pipX += 5;
+                }
+            }
+            if (keyConflicts(cell.keyCode())) {
+                int cx = cell.x() + cell.w() - 4;
+                context.fill(cx, cell.y() + 1, cx + 3, cell.y() + 4, KEY_CONFLICT);
+            }
+
+            boolean filtered = kbFilter != null || !query.isEmpty();
+            if (filtered) {
+                boolean matches = keyMatchesView(cell, binds, macroNames, macroBound, query);
+                if (matches) {
+                    ThemeDraw.outline(context, cell.x() - 1, cell.y() - 1, cell.w() + 2, cell.h() + 2, Theme.ACCENT_TEXT);
+                } else {
+                    context.fill(cell.x(), cell.y(), cell.x() + cell.w(), cell.y() + cell.h(), 0xB30F1318);
+                }
+            }
+        }
+        for (KeyCell cell : cells) {
+            if (containsBox(mouseX, mouseY, cell.x(), cell.y(), cell.w(), cell.h())) {
+                keyTooltip(context, cell, mouseX, mouseY);
+                break;
+            }
         }
 
+        if (kb.wide() && !this.kbPanelOpen) {
+            return;
+        }
+        if (kb.wide()) {
+            // Floating editor: a soft shadow lifts it off the keys underneath.
+            for (int i = 4; i >= 1; i--) {
+                context.fill(kb.cardX() - i, kb.cardY() - i, kb.cardX() + kb.cardW() + i, kb.cardY() + kb.cardH() + i,
+                        (0x14 * (5 - i)) << 24);
+            }
+        }
         ThemeDraw.card(context, kb.cardX(), kb.cardY(), kb.cardW(), kb.cardH());
         int pad = Theme.GAP_M;
         int textX = kb.cardX() + pad;
         List<String> ids = macroBindingIds.getOrDefault(selectedKey, List.of());
         List<String> names = macroBindingNames.getOrDefault(selectedKey, List.of());
         String keyName = selectedKey < 0 ? "No key selected" : "Key " + MacroWorkbenchCanvasUtils.keyLabel(selectedKey);
-        int titleW = kb.game().x() - Theme.GAP_S - textX;
+        if (selectedKey >= 0 && keyConflicts(selectedKey)) {
+            keyName += "  ·  conflict: hover the key";
+        }
+        int titleW = (kb.wide() ? this.kbBindButton.getX() : kb.game().x() - 54) - Theme.GAP_S * 2 - textX;
 
         if (!kb.wide()) {
             String macroName = "";
@@ -1645,15 +2149,30 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
 
         if (showGameKeybinds) {
             List<String> binds = gameBindingNames.getOrDefault(selectedKey, List.of());
+            List<me.m0dii.utils.KeybindCommands.Bind> bindList = gameBindList.getOrDefault(selectedKey, List.of());
             int gameY = Math.max(y + Theme.GAP_M, kb.listTop());
+            gameBindHits.clear();
             if (!binds.isEmpty() && gameY + 20 <= kb.listBottom()) {
-                ThemeDraw.sectionLabel(context, this.font, "Game binds", textX, gameY, rowW);
+                ThemeDraw.sectionLabel(context, this.font, keyConflicts(selectedKey) ? "Game binds (conflict)" : "Game binds",
+                        textX, gameY, rowW);
                 gameY += 11;
-                for (String bind : binds) {
+                for (int i = 0; i < binds.size(); i++) {
                     if (gameY + 9 > kb.listBottom()) {
                         break;
                     }
-                    context.text(this.font, ThemeDraw.fit(this.font, bind, rowW), textX, gameY, KEY_GAME_TEXT, false);
+                    boolean removable = i < bindList.size();
+                    int labelW = removable ? rowW - 12 : rowW;
+                    context.text(this.font, ThemeDraw.fit(this.font, binds.get(i), labelW), textX, gameY, KEY_GAME_TEXT, false);
+                    if (removable) {
+                        int hx = textX + rowW - 9;
+                        boolean over = containsBox(mouseX, mouseY, hx - 2, gameY - 1, 11, 10);
+                        context.text(this.font, "x", hx, gameY, over ? 0xFFFF8080 : KEY_CONFLICT, false);
+                        gameBindHits.add(new GameBindHit(hx - 2, gameY - 1, 11, 10, bindList.get(i)));
+                        if (over) {
+                            context.setTooltipForNextFrame(this.font, Component.literal(bindList.get(i).extra()
+                                    ? "Remove this extra key" : "Unbind this action (frees the key)"), mouseX, mouseY);
+                        }
+                    }
                     gameY += 10;
                 }
             }
@@ -1663,6 +2182,70 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         ThemeDraw.sectionLabel(context, this.font, "Name", textX, kb.name().y() - 10, rowW);
         ThemeDraw.sectionLabel(context, this.font, "Commands", textX, kb.commands().y() - 10, rowW);
         ThemeDraw.sectionLabel(context, this.font, "Delay (ticks)", textX, kb.delay().y() - 10, kb.delay().width());
+    }
+
+    /** A key cap with its four corner pixels cut, so it reads as rounded. */
+    private static void roundedKey(GuiGraphicsExtractor context, int x, int y, int w, int h, int bg, int border) {
+        context.fill(x + 1, y, x + w - 1, y + h, border);
+        context.fill(x, y + 1, x + w, y + h - 1, border);
+        context.fill(x + 2, y + 1, x + w - 2, y + h - 1, bg);
+        context.fill(x + 1, y + 2, x + w - 1, y + h - 2, bg);
+    }
+
+    /** A legend chip that filters the keyboard when clicked; returns the next x, or -1 when it does not fit. */
+    private int drawFilterChip(GuiGraphicsExtractor context, int x, int y, int maxX, int color, String label,
+                               String filter, int mouseX, int mouseY) {
+        int w = 10 + this.font.width(label);
+        if (x + w > maxX) {
+            return -1;
+        }
+        boolean active = filter.equals(kbFilter);
+        boolean hovered = containsBox(mouseX, mouseY, x - 2, y - 2, w + 4, 12);
+        if (active) {
+            ThemeDraw.box(context, x - 3, y - 3, w + 6, 13, Theme.ACCENT_SOFT);
+        } else if (hovered) {
+            ThemeDraw.box(context, x - 3, y - 3, w + 6, 13, Theme.SURFACE_HOVER);
+        }
+        ThemeDraw.box(context, x, y + 1, 7, 7, color);
+        context.text(this.font, label, x + 10, y, active || hovered ? Theme.TEXT : Theme.TEXT_MUTED, false);
+        legendHits.add(new LegendHit(x - 3, y - 3, w + 6, 13, filter));
+        return x + w + Theme.GAP_L;
+    }
+
+    private boolean keyMatchesView(KeyCell cell, List<me.m0dii.utils.KeybindCommands.Bind> binds, List<String> macroNames,
+                                   boolean macroBound, String query) {
+        boolean filterOk = true;
+        if (kbFilter != null) {
+            if (kbFilter.equals("macro")) {
+                filterOk = macroBound;
+            } else if (kbFilter.equals("conflict")) {
+                filterOk = keyConflicts(cell.keyCode());
+            } else if (kbFilter.startsWith("cat:")) {
+                String wanted = kbFilter.substring(4);
+                filterOk = binds.stream().anyMatch(b -> categoryLabelOf(b).equals(wanted));
+            }
+        }
+        if (!filterOk) {
+            return false;
+        }
+        if (query.isEmpty()) {
+            return true;
+        }
+        if (cell.label().toLowerCase(Locale.ROOT).equals(query)) {
+            return true;
+        }
+        for (me.m0dii.utils.KeybindCommands.Bind bind : binds) {
+            if (Component.translatable(bind.mapping().getName()).getString().toLowerCase(Locale.ROOT).contains(query)
+                    || categoryLabelOf(bind).toLowerCase(Locale.ROOT).contains(query)) {
+                return true;
+            }
+        }
+        for (String name : macroNames) {
+            if (name.toLowerCase(Locale.ROOT).contains(query)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private int drawLegendChip(GuiGraphicsExtractor context, int x, int y, int color, String label) {
@@ -1693,6 +2276,10 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
     }
 
     private boolean handleMouseClicked(MouseButtonEvent click, boolean doubled) {
+        if (click.button() == InputConstants.MOUSE_BUTTON_LEFT && this.commandBuilder == null
+                && clickNavBar(click.x(), click.y())) {
+            return true;
+        }
         if (click.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             this.activeDragSelectionField = ModalDragSelectionField.NONE;
             this.modalDragStartMouseX = Integer.MIN_VALUE;
@@ -1704,8 +2291,14 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
                 return true;
             }
         }
+        if (this.commandBuilder != null) {
+            return this.commandBuilder.mouseClicked(click, doubled);
+        }
         if (kbCommandsModalOpen) {
             return onKeyboardCommandsModalClick(click);
+        }
+        if (this.bindPicker != null && this.bindPicker.isOpen()) {
+            return this.bindPicker.click(click.x(), click.y(), click.button());
         }
         if (inspector != null && inspector.covers(this.font, click.x(), click.y())) {
             inspector.click(this.font, click.x(), click.y(), click.button(), click.hasShiftDown());
@@ -1722,6 +2315,12 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         if (this.tab == Tab.CONFIGURATION
                 && this.configurationTabController != null
                 && this.configurationTabController.handleMouseClickBeforeWidgets(click.x(), click.y(), click.button())) {
+            return true;
+        }
+
+        if (this.tab == Tab.CONFIGURATION && this.configurationTabController != null
+                && click.button() == InputConstants.MOUSE_BUTTON_LEFT && isCtrlDown()
+                && this.configurationTabController.handleMouseClick(click.x(), click.y(), click.button())) {
             return true;
         }
 
@@ -1745,6 +2344,18 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         }
         if (this.tab == Tab.SCRIPTS && this.scriptsTabController != null) {
             return this.scriptsTabController.handleMouseClick(click.x(), click.y(), click.button());
+        }
+        if (this.tab == Tab.XRAY && this.xrayTabController != null) {
+            return this.xrayTabController.handleMouseClick(click.x(), click.y(), click.button());
+        }
+        if (this.tab == Tab.PROFILER && this.profilerTabController != null) {
+            return this.profilerTabController.handleMouseClick(click.x(), click.y(), click.button());
+        }
+        if (this.tab == Tab.AUTOPILOT && this.autopilotTabController != null) {
+            return this.autopilotTabController.handleMouseClick(click.x(), click.y(), click.button());
+        }
+        if (this.tab == Tab.WAYPOINTS && this.waypointsTabController != null) {
+            return this.waypointsTabController.handleMouseClick(click.x(), click.y(), click.button());
         }
         if (this.tab == Tab.SCHEMATICS && this.schematicsTabController != null) {
             return this.schematicsTabController.handleMouseClick(click.x(), click.y(), click.button());
@@ -1781,7 +2392,7 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
             return false;
         }
         if (this.tab == Tab.ENTITY_RADAR) {
-            return false;
+            return onRadarClick(click.x(), click.y());
         }
         if (this.tab == Tab.COMMAND_HISTORY) {
             return onCommandHistoryClick(click.x(), click.y());
@@ -1802,6 +2413,12 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
     }
 
     private boolean handleMouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+        if (this.commandBuilder == null && scrollNav(mouseX, verticalAmount)) {
+            return true;
+        }
+        if (this.commandBuilder != null) {
+            return this.commandBuilder.mouseScrolled(verticalAmount);
+        }
         if (inspector != null && inspector.scroll(this.font, mouseX, mouseY, verticalAmount)) {
             return true;
         }
@@ -1829,6 +2446,21 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
             }
         }
 
+        if (this.bindPicker != null && this.bindPicker.scroll(verticalAmount)) {
+            return true;
+        }
+        if (this.tab == Tab.XRAY && this.xrayTabController != null
+                && this.xrayTabController.handleMouseScroll(mouseX, mouseY, verticalAmount)) {
+            return true;
+        }
+        if (this.tab == Tab.AUTOPILOT && this.autopilotTabController != null
+                && this.autopilotTabController.handleMouseScroll(mouseX, mouseY, verticalAmount)) {
+            return true;
+        }
+        if (this.tab == Tab.WAYPOINTS && this.waypointsTabController != null
+                && this.waypointsTabController.handleMouseScroll(mouseX, mouseY, verticalAmount)) {
+            return true;
+        }
         if (this.tab == Tab.SCHEMATICS && this.schematicsTabController != null
                 && this.schematicsTabController.handleMouseScroll(mouseX, mouseY, verticalAmount)) {
             return true;
@@ -1890,6 +2522,9 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
     }
 
     private boolean handleCharTyped(CharacterEvent input) {
+        if (this.commandBuilder != null) {
+            return this.commandBuilder.charTyped(input);
+        }
         if (kbCommandsModalOpen) {
             int codepoint = input.codepoint();
             if (kbCommandsFocused && codepoint >= 32 && codepoint != 127) {
@@ -1916,7 +2551,17 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
     }
 
     private boolean handleKeyPressed(KeyEvent input) {
+        if (this.commandBuilder != null) {
+            return this.commandBuilder.keyPressed(input);
+        }
         int keyCode = input.input();
+        if (this.bindPicker != null && this.bindPicker.isOpen()) {
+            return this.bindPicker.key(keyCode) || super.keyPressed(input);
+        }
+        if (this.tab == Tab.CONFIGURATION && this.configurationTabController != null
+                && this.configurationTabController.handleKeyPressed(keyCode)) {
+            return true;
+        }
 
         if (inspector != null && !kbCommandsModalOpen) {
             inspector.key(this.font, input);
@@ -1931,7 +2576,7 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         if (this.tab == Tab.CANVAS && !kbCommandsModalOpen && keyCode == InputConstants.KEY_DELETE
                 && selected != null && !isVanillaCanvasMode()) {
             Set<String> ids = selectedElementIds.isEmpty() ? Set.of(selected.id) : new HashSet<>(selectedElementIds);
-            this.working.elements.removeIf(e -> ids.contains(e.id));
+            removeCanvasElements(ids);
             selectedElementIds.clear();
             this.selected = null;
             syncCanvasFields();
@@ -2060,9 +2705,39 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
     }
 
     private boolean onKeyboardClick(double x, double y) {
+        for (LegendHit hit : legendHits) {
+            if (x >= hit.x() && x <= hit.x() + hit.w() && y >= hit.y() && y <= hit.y() + hit.h()) {
+                kbFilter = hit.filter().equals(kbFilter) ? null : hit.filter();
+                return true;
+            }
+        }
+        for (GameBindHit hit : gameBindHits) {
+            if (x >= hit.x() && x <= hit.x() + hit.w() && y >= hit.y() && y <= hit.y() + hit.h()) {
+                if (hit.bind().extra()) {
+                    for (var extraKey : me.m0dii.utils.KeybindExtras.keysOf(hit.bind().mapping())) {
+                        if (cellCodeOf(extraKey) == selectedKey) {
+                            me.m0dii.utils.KeybindExtras.remove(hit.bind().mapping(), extraKey);
+                        }
+                    }
+                } else {
+                    me.m0dii.utils.KeybindExtras.unbind(hit.bind().mapping());
+                }
+                rebuildBindingMaps();
+                return true;
+            }
+        }
+        KbLayout floating = keyboardLayout();
+        boolean overPanel = floating.wide() && this.kbPanelOpen
+                && containsBox(x, y, floating.cardX(), floating.cardY(), floating.cardW(), floating.cardH());
+        if (overPanel) {
+            return onKeyboardPanelClick(x, y);
+        }
         for (KeyCell cell : cells) {
             if (x >= cell.x() && x <= cell.x() + cell.w() && y >= cell.y() && y <= cell.y() + cell.h()) {
                 List<String> ids = macroBindingIds.getOrDefault(cell.keyCode(), List.of());
+                this.kbPanelOpen = true;
+                this.kbCardLeft = cell.x() + cell.w() / 2 > floating.kbX() + floating.kbW() / 2;
+                refreshTabWidgetVisibility();
                 if (cell.keyCode() == selectedKey && !ids.isEmpty()) {
                     // Clicking the selected key again cycles through its macros.
                     int next = (ids.indexOf(selectedMacroId) + 1) % ids.size();
@@ -2076,10 +2751,11 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
             }
         }
 
+        return false;
+    }
+
+    private boolean onKeyboardPanelClick(double x, double y) {
         KbLayout kb = keyboardLayout();
-        if (!kb.wide()) {
-            return false;
-        }
         int rowX = kb.cardX() + Theme.GAP_M;
         int rowW = kb.cardW() - Theme.GAP_M * 2;
         int lineY = kb.listTop();
@@ -2094,7 +2770,7 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
             }
             lineY += KB_ROW_H;
         }
-        return false;
+        return true;
     }
 
     private void updateDragging(int mouseX, int mouseY) {
@@ -2210,7 +2886,8 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
 
         for (MacroHudDataHandler.HudElement e : getSelectedElements()) {
             int[] start = dragStartScreenPositions.get(e.id);
-            if (start == null) {
+            if (start == null || hasAncestorIn(e, selectedElementIds)) {
+                // Members of a selected group move with the group.
                 continue;
             }
             setElementScreenPosition(e, start[0] + boundedDx, start[1] + boundedDy);
@@ -2311,6 +2988,42 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
     }
 
     private void drawCanvasElement(GuiGraphicsExtractor context, MacroHudDataHandler.HudElement element) {
+        int margin = Math.min(element.margin, Math.max(0, Math.min(element.width, element.height) / 2 - 2));
+        if (margin > 0 && !isVanillaHudProxy(element) && !isExternalCanvasProxy(element)) {
+            // Draw a smaller copy, then the selection outline around the full box.
+            int fx = resolveElementX(element);
+            int fy = resolveElementY(element);
+            MacroHudDataHandler.HudElement inset = MacroHudDataHandler.cloneElement(element);
+            inset.id = "";
+            inset.margin = 0;
+            inset.parentId = "";
+            inset.anchor = MacroHudDataHandler.Anchor.TOP_LEFT;
+            inset.x = fx + margin;
+            inset.y = fy + margin;
+            inset.width = element.width - margin * 2;
+            inset.height = element.height - margin * 2;
+            previewTextOptions = element;
+            try {
+                drawCanvasElementBox(context, inset);
+            } finally {
+                previewTextOptions = null;
+            }
+            drawSelectedOutline(context, fx, fy, fx + element.width, fy + element.height,
+                    selectedElementIds.contains(element.id));
+            return;
+        }
+        previewTextOptions = element;
+        try {
+            drawCanvasElementBox(context, element);
+        } finally {
+            previewTextOptions = null;
+        }
+    }
+
+    /** The element being drawn; its text options (shadow, outline, capitals) apply in the preview. */
+    private MacroHudDataHandler.HudElement previewTextOptions;
+
+    private void drawCanvasElementBox(GuiGraphicsExtractor context, MacroHudDataHandler.HudElement element) {
         if (isVanillaHudProxy(element)) {
             refreshVanillaProxyPreview(element);
         }
@@ -2334,7 +3047,13 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
                 || element.type == MacroHudDataHandler.ElementType.SHAPE
                 || element.type == MacroHudDataHandler.ElementType.STATE_BADGE
                 || element.type == MacroHudDataHandler.ElementType.REDSTONE_TIMELINE
-                || element.type == MacroHudDataHandler.ElementType.STATUS;
+                || element.type == MacroHudDataHandler.ElementType.STATUS
+                || element.type == MacroHudDataHandler.ElementType.RADIAL_GAUGE
+                || element.type == MacroHudDataHandler.ElementType.SPARKLINE
+                || element.type == MacroHudDataHandler.ElementType.CROSSHAIR
+                || element.type == MacroHudDataHandler.ElementType.COMPASS
+                || element.type == MacroHudDataHandler.ElementType.GROUP_BOX
+                || element.type == MacroHudDataHandler.ElementType.IMAGE;
 
         if (customWidget) {
             drawCanvasSpecialWidget(context, element, x1, y1, x2, y2);
@@ -2355,8 +3074,6 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         List<String> lines;
         if (isSecondaryChatProxy(element)) {
             lines = buildExternalProxyPreviewLines(element, "Secondary Chat");
-        } else if (isMacroKeybindProxy(element)) {
-            lines = buildExternalProxyPreviewLines(element, "Macro Keybinds");
         } else if (isPickupNotifierProxy(element)) {
             lines = buildExternalProxyPreviewLines(element, "Pick-up Notifier");
         } else if (isNbtInspectorProxy(element)) {
@@ -2369,11 +3086,13 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
             lines = splitLines(expandForCanvas(element.type == MacroHudDataHandler.ElementType.TEXT ? element.text : element.label));
         }
 
-        if (element.drawBackground) {
-            context.fill(x1, y1, x2, y2, canvasBackgroundColor(element));
-        }
-        if (element.drawBorder) {
-            drawCanvasElementBorder(context, element, x1, y1, x2, y2);
+        if (!MacroHudRuntime.drawStyleFrame(context, element, x1, y1, x2 - x1, y2 - y1, false)) {
+            if (element.drawBackground) {
+                context.fill(x1, y1, x2, y2, canvasBackgroundColor(element));
+            }
+            if (element.drawBorder) {
+                drawCanvasElementBorder(context, element, x1, y1, x2, y2);
+            }
         }
 
         float scale = Math.clamp(element.fontScale, 0.5f, 4.0f);
@@ -2403,6 +3122,46 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
             case STATE_BADGE -> drawCanvasStateBadgePreview(context, e, x1, y1, x2, y2);
             case REDSTONE_TIMELINE -> drawCanvasRedstoneTimelinePreview(context, e, x1, y1, x2, y2);
             case STATUS -> drawCanvasStatusPreview(context, e, x1, y1, x2, y2);
+            case IMAGE -> {
+                drawCanvasFrame(context, e, x1, y1, x2, y2);
+                me.m0dii.modules.macros.hud.HudWidgets.image(context, this.font, e, x1, y1, x2 - x1, y2 - y1, true);
+            }
+            case RADIAL_GAUGE -> {
+                drawCanvasFrame(context, e, x1, y1, x2, y2);
+                double min = e.minValue;
+                double max = e.maxValue;
+                Double maxToken = resolveCanvasNumericToken(e.sourceTokenMax);
+                if (maxToken != null) {
+                    max = maxToken;
+                }
+                Double valueToken = resolveCanvasNumericToken(e.sourceToken);
+                double value = valueToken == null ? (min + max) * 0.65 : valueToken;
+                me.m0dii.modules.macros.hud.HudWidgets.radialGauge(context, this.font, e, x1, y1, x2 - x1, y2 - y1, value, min, max,
+                        StringUtils.preserve(e.prefix) + MacroWorkbenchCanvasUtils.formatValue(value) + StringUtils.preserve(e.suffix));
+            }
+            case SPARKLINE -> {
+                drawCanvasFrame(context, e, x1, y1, x2, y2);
+                me.m0dii.modules.macros.hud.HudWidgets.sparkline(context, this.font, e, x1, y1, x2 - x1, y2 - y1,
+                        resolveCanvasNumericToken(e.sourceToken), true);
+            }
+            case CROSSHAIR -> {
+                drawCanvasFrame(context, e, x1, y1, x2, y2);
+                me.m0dii.modules.macros.hud.HudWidgets.crosshair(context, e, x1, y1, x2 - x1, y2 - y1,
+                        me.m0dii.modules.macros.hud.HudWidgets.CrosshairTarget.parse(e.crosshairPreview));
+            }
+            case COMPASS -> {
+                drawCanvasFrame(context, e, x1, y1, x2, y2);
+                float heading = this.minecraft != null && this.minecraft.player != null
+                        ? this.minecraft.player.getYRot() + 180f : 35f;
+                me.m0dii.modules.macros.hud.HudWidgets.compass(context, this.font, e, x1, y1, x2 - x1, y2 - y1, heading);
+            }
+            case GROUP_BOX -> {
+                if (me.m0dii.modules.macros.hud.HudWidgets.groupUsesFrame(e)) {
+                    drawCanvasFrame(context, e, x1, y1, x2, y2);
+                }
+                me.m0dii.modules.macros.hud.HudWidgets.groupBox(context, this.font, e, x1, y1, x2 - x1, y2 - y1,
+                        expandForCanvas(e.label));
+            }
             default -> {
                 // no-op
             }
@@ -2410,11 +3169,13 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
     }
 
     private void drawCanvasIconPreview(GuiGraphicsExtractor context, MacroHudDataHandler.HudElement e, int x1, int y1, int x2, int y2) {
-        if (e.drawBackground) {
-            context.fill(x1, y1, x2, y2, canvasBackgroundColor(e));
-        }
-        if (e.drawBorder) {
-            drawCanvasElementBorder(context, e, x1, y1, x2, y2);
+        if (!MacroHudRuntime.drawStyleFrame(context, e, x1, y1, x2 - x1, y2 - y1, false)) {
+            if (e.drawBackground) {
+                context.fill(x1, y1, x2, y2, canvasBackgroundColor(e));
+            }
+            if (e.drawBorder) {
+                drawCanvasElementBorder(context, e, x1, y1, x2, y2);
+            }
         }
         if ("entity_model".equalsIgnoreCase(StringUtils.safe(e.iconKind))) {
             MacroWorkbenchEntityModelRenderer.draw(context, this.minecraft, e, x1, y1, e.width, e.height);
@@ -2435,11 +3196,13 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
     }
 
     private void drawCanvasBarPreview(GuiGraphicsExtractor context, MacroHudDataHandler.HudElement e, int x1, int y1, int x2, int y2) {
-        if (e.drawBackground) {
-            context.fill(x1, y1, x2, y2, canvasBackgroundColor(e));
-        }
-        if (e.drawBorder) {
-            drawCanvasElementBorder(context, e, x1, y1, x2, y2);
+        if (!MacroHudRuntime.drawStyleFrame(context, e, x1, y1, x2 - x1, y2 - y1, false)) {
+            if (e.drawBackground) {
+                context.fill(x1, y1, x2, y2, canvasBackgroundColor(e));
+            }
+            if (e.drawBorder) {
+                drawCanvasElementBorder(context, e, x1, y1, x2, y2);
+            }
         }
         double min = e.minValue;
         double max = e.maxValue;
@@ -2460,17 +3223,19 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         int fillW = Math.round(innerW * progress);
         for (int px = 0; px < fillW; px++) {
             float t = innerW == 1 ? progress : (px / (float) (innerW - 1));
-            int c = blendColor(e.colorStart, e.colorEnd, t);
+            int c = me.m0dii.modules.macros.hud.HudWidgets.fillColor(e, t, progress);
             context.fill(innerX + px, innerY, innerX + px + 1, innerY + innerH, c);
         }
     }
 
     private void drawCanvasValuePreview(GuiGraphicsExtractor context, MacroHudDataHandler.HudElement e, int x1, int y1, int x2, int y2) {
-        if (e.drawBackground) {
-            context.fill(x1, y1, x2, y2, canvasBackgroundColor(e));
-        }
-        if (e.drawBorder) {
-            drawCanvasElementBorder(context, e, x1, y1, x2, y2);
+        if (!MacroHudRuntime.drawStyleFrame(context, e, x1, y1, x2 - x1, y2 - y1, false)) {
+            if (e.drawBackground) {
+                context.fill(x1, y1, x2, y2, canvasBackgroundColor(e));
+            }
+            if (e.drawBorder) {
+                drawCanvasElementBorder(context, e, x1, y1, x2, y2);
+            }
         }
         Double valueToken = resolveCanvasNumericToken(e.sourceToken);
         double value = valueToken == null ? 0.0 : valueToken;
@@ -2490,11 +3255,13 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
     }
 
     private void drawCanvasListPreview(GuiGraphicsExtractor context, MacroHudDataHandler.HudElement e, int x1, int y1, int x2, int y2) {
-        if (e.drawBackground) {
-            context.fill(x1, y1, x2, y2, canvasBackgroundColor(e));
-        }
-        if (e.drawBorder) {
-            drawCanvasElementBorder(context, e, x1, y1, x2, y2);
+        if (!MacroHudRuntime.drawStyleFrame(context, e, x1, y1, x2 - x1, y2 - y1, false)) {
+            if (e.drawBackground) {
+                context.fill(x1, y1, x2, y2, canvasBackgroundColor(e));
+            }
+            if (e.drawBorder) {
+                drawCanvasElementBorder(context, e, x1, y1, x2, y2);
+            }
         }
         String src = MacroPlaceholders.expandForCanvas(this.minecraft, "{" + StringUtils.safe(e.sourceToken) + "}");
         List<String> lines = MacroWorkbenchCanvasUtils.splitListSource(src);
@@ -2517,11 +3284,13 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
     }
 
     private void drawCanvasInventoryPreview(GuiGraphicsExtractor context, MacroHudDataHandler.HudElement e, int x1, int y1, int x2, int y2) {
-        if (e.drawBackground) {
-            context.fill(x1, y1, x2, y2, canvasBackgroundColor(e));
-        }
-        if (e.drawBorder) {
-            drawCanvasElementBorder(context, e, x1, y1, x2, y2);
+        if (!MacroHudRuntime.drawStyleFrame(context, e, x1, y1, x2 - x1, y2 - y1, false)) {
+            if (e.drawBackground) {
+                context.fill(x1, y1, x2, y2, canvasBackgroundColor(e));
+            }
+            if (e.drawBorder) {
+                drawCanvasElementBorder(context, e, x1, y1, x2, y2);
+            }
         }
         if (this.minecraft == null || this.minecraft.player == null) {
             return;
@@ -2539,102 +3308,41 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
     }
 
     private void drawCanvasShapePreview(GuiGraphicsExtractor context, MacroHudDataHandler.HudElement e, int x1, int y1, int x2, int y2) {
-        String type = StringUtils.safe(e.shapeType).toLowerCase(Locale.ROOT);
-        int w = Math.max(1, x2 - x1);
-        int h = Math.max(1, y2 - y1);
-        switch (type) {
-            case "triangle" -> {
-                drawCanvasTriangleShape(context, x1, y1, w, h,
-                        e.backgroundColor, e.borderColor,
-                        e.shapeFilled || e.drawBackground,
-                        e.drawBorder,
-                        Math.max(1, e.shapeThickness));
-                return;
+        me.m0dii.modules.macros.hud.HudShapes.render(context, e, x1, y1, Math.max(1, x2 - x1), Math.max(1, y2 - y1),
+                canvasBackgroundColor(e), e.borderColor);
+    }
+
+    private void drawCanvasFrame(GuiGraphicsExtractor context, MacroHudDataHandler.HudElement e, int x1, int y1, int x2, int y2) {
+        if (!MacroHudRuntime.drawStyleFrame(context, e, x1, y1, x2 - x1, y2 - y1, false)) {
+            if (e.drawBackground) {
+                context.fill(x1, y1, x2, y2, canvasBackgroundColor(e));
             }
-            case "diamond" -> {
-                drawCanvasDiamondShape(context, x1, y1, w, h,
-                        e.backgroundColor, e.borderColor,
-                        e.shapeFilled || e.drawBackground,
-                        e.drawBorder,
-                        Math.max(1, e.shapeThickness));
-                return;
+            if (e.drawBorder) {
+                drawCanvasElementBorder(context, e, x1, y1, x2, y2);
             }
-            case "circle" -> {
-                int d = Math.min(w, h);
-                me.m0dii.modules.macros.hud.MacroHudRuntime.drawRoundedShape(context, x1 + (w - d) / 2, y1 + (h - d) / 2, d, d, d / 2,
-                        e.backgroundColor, e.borderColor, e.shapeFilled || e.drawBackground, e.drawBorder, Math.max(1, e.shapeThickness));
-                return;
-            }
-            case "", "rounded_rect" -> {
-                me.m0dii.modules.macros.hud.MacroHudRuntime.drawRoundedShape(context, x1, y1, w, h, Math.max(0, e.shapeRadius),
-                        e.backgroundColor, e.borderColor, e.shapeFilled || e.drawBackground, e.drawBorder, Math.max(1, e.shapeThickness));
-                return;
-            }
-            case "line", "cross" -> {
-                if (!e.drawBorder && !e.shapeFilled) {
-                    return;
-                }
-                int color = e.drawBorder ? e.borderColor : e.backgroundColor;
-                if ("line".equals(type)) {
-                    for (int i = 0; i < Math.max(1, e.shapeThickness); i++) {
-                        int yy = y2 - 1 - i;
-                        int xx = x1 + i;
-                        context.fill(xx, yy, xx + w - i * 2, yy + 1, color);
-                    }
-                } else {
-                    int cx = x1 + w / 2;
-                    int cy = y1 + h / 2;
-                    int t = Math.max(1, e.shapeThickness);
-                    context.fill(cx - t / 2, y1, cx - t / 2 + t, y2, color);
-                    context.fill(x1, cy - t / 2, x2, cy - t / 2 + t, color);
-                }
-                return;
-            }
-        }
-        if (e.drawBackground || e.shapeFilled) {
-            if ("triangle".equals(type)) {
-                for (int row = 0; row < h; row++) {
-                    float t = h <= 1 ? 1.0f : (row / (float) (h - 1));
-                    int halfW = Math.max(0, Math.round((w / 2f) * t));
-                    int cx = x1 + w / 2;
-                    int yy = y1 + row;
-                    context.fill(cx - halfW, yy, cx + halfW + 1, yy + 1, e.backgroundColor);
-                }
-            } else if ("diamond".equals(type)) {
-                int cy = y1 + h / 2;
-                int ry = Math.max(1, h / 2);
-                int cx = x1 + w / 2;
-                for (int row = -ry; row <= ry; row++) {
-                    float t = 1.0f - (Math.abs(row) / (float) ry);
-                    int halfW = Math.max(0, Math.round((w / 2f) * t));
-                    int yy = cy + row;
-                    context.fill(cx - halfW, yy, cx + halfW + 1, yy + 1, e.backgroundColor);
-                }
-            } else {
-                context.fill(x1, y1, x2, y2, e.backgroundColor);
-            }
-        }
-        if (e.drawBorder) {
-            drawCanvasElementBorder(context, e, x1, y1, x2, y2);
         }
     }
 
     private void drawCanvasStatusPreview(GuiGraphicsExtractor context, MacroHudDataHandler.HudElement e, int x1, int y1, int x2, int y2) {
-        if (e.drawBackground) {
-            context.fill(x1, y1, x2, y2, canvasBackgroundColor(e));
-        }
-        if (e.drawBorder) {
-            drawCanvasElementBorder(context, e, x1, y1, x2, y2);
+        if (!MacroHudRuntime.drawStyleFrame(context, e, x1, y1, x2 - x1, y2 - y1, false)) {
+            if (e.drawBackground) {
+                context.fill(x1, y1, x2, y2, canvasBackgroundColor(e));
+            }
+            if (e.drawBorder) {
+                drawCanvasElementBorder(context, e, x1, y1, x2, y2);
+            }
         }
         me.m0dii.modules.macros.hud.StatusHudWidget.render(context, this.font, x1, y1, x2 - x1, y2 - y1, e, true);
     }
 
     private void drawCanvasRedstoneTimelinePreview(GuiGraphicsExtractor context, MacroHudDataHandler.HudElement e, int x1, int y1, int x2, int y2) {
-        if (e.drawBackground) {
-            context.fill(x1, y1, x2, y2, canvasBackgroundColor(e));
-        }
-        if (e.drawBorder) {
-            drawCanvasElementBorder(context, e, x1, y1, x2, y2);
+        if (!MacroHudRuntime.drawStyleFrame(context, e, x1, y1, x2 - x1, y2 - y1, false)) {
+            if (e.drawBackground) {
+                context.fill(x1, y1, x2, y2, canvasBackgroundColor(e));
+            }
+            if (e.drawBorder) {
+                drawCanvasElementBorder(context, e, x1, y1, x2, y2);
+            }
         }
         me.m0dii.modules.redstonetimeline.RedstoneTimelineWidget.render(context, this.font, x1, y1, x2 - x1, y2 - y1,
                 StringUtils.safe(e.label).isBlank() ? "Redstone" : e.label, Math.max(1, e.maxLines),
@@ -3175,10 +3883,8 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
             quickField.setEditable(false);
             String proxyName = isSecondaryChatProxy(selected)
                     ? "Secondary Chat"
-                    : (isMacroKeybindProxy(selected)
-                       ? "Macro Keybinds"
-                       : (isPickupNotifierProxy(selected) ? "Pick-up Notifier"
-                       : (isMinimapProxy(selected) ? "Minimap" : "NBT Inspector")));
+                    : (isPickupNotifierProxy(selected) ? "Pick-up Notifier"
+                       : (isMinimapProxy(selected) ? "Minimap" : "NBT Inspector"));
             quickField.setValue(proxyName + " (edit style/pos/size)" + (externalState == ExternalProxyRenderState.MODULE_DISABLED ? " [DISABLED]" : ""));
             macroField.setEditable(false);
             macroField.setValue("");
@@ -3539,6 +4245,10 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
     }
 
     void openCommandListEditor(List<String> initialCommands, Consumer<List<String>> applyConsumer) {
+        this.commandBuilder = new CommandBuilder(this.font, initialCommands, applyConsumer, () -> this.commandBuilder = null);
+        if (this.commandBuilder != null) {
+            return;
+        }
         this.kbCommandsModalOpen = true;
         this.kbCommandsFocused = true;
         this.commandListApplyConsumer = applyConsumer;
@@ -3620,7 +4330,25 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         return true;
     }
 
-    private record ElementChoice(MacroHudDataHandler.ElementType type, String description) {
+    private record ElementChoice(MacroHudDataHandler.ElementType type, ElementInspectorModel.External external,
+                                 String description) {
+        ElementChoice(MacroHudDataHandler.ElementType type, String description) {
+            this(type, null, description);
+        }
+
+        String name() {
+            if (this.external == null) {
+                return ElementInspectorModel.typeName(this.type);
+            }
+            return switch (this.external) {
+                case SECONDARY_CHAT -> "Secondary Chat";
+                case NBT_INSPECTOR -> "NBT Inspector";
+                case PICKUP_NOTIFIER -> "Pick-up Notifier";
+                case MINIMAP -> "Minimap";
+                default -> "";
+            };
+        }
+
     }
 
     private static final List<ElementChoice> ELEMENT_CHOICES = List.of(
@@ -3635,23 +4363,37 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
             new ElementChoice(MacroHudDataHandler.ElementType.STATUS, "Durability and effects"),
             new ElementChoice(MacroHudDataHandler.ElementType.MACRO_KEYBINDS, "Your macros and their keys"),
             new ElementChoice(MacroHudDataHandler.ElementType.REDSTONE_TIMELINE, "Recorded redstone signals"),
-            new ElementChoice(MacroHudDataHandler.ElementType.SHAPE, "Boxes, circles and lines"));
+            new ElementChoice(MacroHudDataHandler.ElementType.SHAPE, "Boxes, circles and lines"),
+            new ElementChoice(MacroHudDataHandler.ElementType.RADIAL_GAUGE, "A value as a filling ring"),
+            new ElementChoice(MacroHudDataHandler.ElementType.SPARKLINE, "A value over time as a graph"),
+            new ElementChoice(MacroHudDataHandler.ElementType.CROSSHAIR, "A custom crosshair"),
+            new ElementChoice(MacroHudDataHandler.ElementType.COMPASS, "Heading strip with N, E, S, W"),
+            new ElementChoice(MacroHudDataHandler.ElementType.GROUP_BOX, "Titled frame or divider"),
+            new ElementChoice(MacroHudDataHandler.ElementType.IMAGE, "A texture or PNG picture"),
+            new ElementChoice(MacroHudDataHandler.ElementType.TEXT, ElementInspectorModel.External.SECONDARY_CHAT,
+                    "A second chat for filtered messages"),
+            new ElementChoice(MacroHudDataHandler.ElementType.TEXT, ElementInspectorModel.External.NBT_INSPECTOR,
+                    "Data of the block or mob you look at"),
+            new ElementChoice(MacroHudDataHandler.ElementType.TEXT, ElementInspectorModel.External.PICKUP_NOTIFIER,
+                    "Items you pick up"),
+            new ElementChoice(MacroHudDataHandler.ElementType.TEXT, ElementInspectorModel.External.MINIMAP,
+                    "A map of your surroundings"));
 
     private static final int CARD_H = 28;
 
     private UiRect addElementPanel() {
-        int w = Math.min(360, this.width - 16);
-        int h = Math.min(34 + (ELEMENT_CHOICES.size() / 2) * (CARD_H + 3) + 28, this.height - 8);
+        int w = Math.min(540, this.width - 16);
+        int h = Math.min(34 + ((ELEMENT_CHOICES.size() + 2) / 3) * (CARD_H + 3) + 28, this.height - 8);
         return new UiRect((this.width - w) / 2, (this.height - h) / 2, w, h);
     }
 
     private UiRect addElementCard(int index) {
         UiRect panel = addElementPanel();
-        int rows = ELEMENT_CHOICES.size() / 2;
+        int rows = (ELEMENT_CHOICES.size() + 2) / 3;
         int cardH = Math.min(CARD_H, (panel.height() - 34 - 28) / rows - 3);
-        int cardW = (panel.width() - 16 - 4) / 2;
-        return new UiRect(panel.x() + 8 + (index % 2) * (cardW + 4),
-                panel.y() + 34 + (index / 2) * (cardH + 3), cardW, cardH);
+        int cardW = (panel.width() - 16 - 8) / 3;
+        return new UiRect(panel.x() + 8 + (index % 3) * (cardW + 4),
+                panel.y() + 34 + (index / 3) * (cardH + 3), cardW, cardH);
     }
 
     private UiRect addElementClose() {
@@ -3677,9 +4419,9 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
             if (hovered) {
                 ThemeDraw.outline(context, card.x(), card.y(), card.width(), card.height(), Theme.ACCENT);
             }
-            boolean twoLines = card.height() >= 22;
+            boolean twoLines = card.height() >= 19;
             int top = card.y() + (twoLines ? (card.height() - 18) / 2 : (card.height() - 8) / 2);
-            context.text(this.font, ElementInspectorModel.typeName(choice.type()), card.x() + 6, top, Theme.TEXT, false);
+            context.text(this.font, choice.name(), card.x() + 6, top, Theme.TEXT, false);
             if (twoLines) {
                 context.text(this.font, ThemeDraw.fit(this.font, choice.description(), card.width() - 12),
                         card.x() + 6, top + 10, Theme.TEXT_MUTED, false);
@@ -3702,7 +4444,12 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         for (int i = 0; i < ELEMENT_CHOICES.size(); i++) {
             if (addElementCard(i).contains(click.x(), click.y())) {
                 addElementModalOpen = false;
-                createCanvasElement(ELEMENT_CHOICES.get(i).type());
+                ElementChoice picked = ELEMENT_CHOICES.get(i);
+                if (picked.external() != null) {
+                    addExternalElement(picked.external());
+                } else {
+                    createCanvasElement(picked.type());
+                }
                 openAdvancedModal();
                 return true;
             }
@@ -3898,6 +4645,7 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         macroBindingNames.clear();
         macroBindingIds.clear();
         gameBindingNames.clear();
+        gameBindList.clear();
 
         for (Map.Entry<String, MacroDataHandler.MacroEntry> entry : MacroDataHandler.getAllMacros().entrySet()) {
             String id = entry.getKey();
@@ -3929,8 +4677,77 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
                 }
                 gameBindingNames.computeIfAbsent(code, k -> new ArrayList<>())
                         .add(ReflectionUtils.getGameKeybindDisplayName(kb, this.minecraft.options));
+                gameBindList.computeIfAbsent(code, k -> new ArrayList<>())
+                        .add(new me.m0dii.utils.KeybindCommands.Bind(kb, false));
+            }
+            me.m0dii.utils.KeybindExtras.all().forEach((mapping, keys) -> {
+                for (var extraKey : keys) {
+                    int code = cellCodeOf(extraKey);
+                    if (code < 0) {
+                        continue;
+                    }
+                    gameBindingNames.computeIfAbsent(code, k -> new ArrayList<>())
+                            .add(ReflectionUtils.getGameKeybindDisplayName(mapping, this.minecraft.options) + " (extra key)");
+                    gameBindList.computeIfAbsent(code, k -> new ArrayList<>())
+                            .add(new me.m0dii.utils.KeybindCommands.Bind(mapping, true));
+                }
+            });
+        }
+        rebuildCategoryColors();
+    }
+
+    private void rebuildCategoryColors() {
+        kbCategoryColors.clear();
+        for (List<me.m0dii.utils.KeybindCommands.Bind> binds : gameBindList.values()) {
+            for (me.m0dii.utils.KeybindCommands.Bind bind : binds) {
+                String label = categoryLabelOf(bind);
+                kbCategoryColors.putIfAbsent(label, categoryColor(label));
             }
         }
+        if (kbFilter != null && kbFilter.startsWith("cat:") && !kbCategoryColors.containsKey(kbFilter.substring(4))) {
+            kbFilter = null;
+        }
+    }
+
+    /** The cell of the keyboard that shows this key, or -1. */
+    private static int cellCodeOf(InputConstants.Key key) {
+        int code = key.getValue();
+        if (code < 0) {
+            return -1;
+        }
+        return key.getType() == InputConstants.Type.MOUSE ? MacroWorkbenchCanvasUtils.mouseCell(code) : code;
+    }
+
+    /** Whether a key triggers several game actions, or a game action and a macro. */
+    private boolean keyConflicts(int code) {
+        int game = gameBindingNames.getOrDefault(code, List.of()).size();
+        int macros = macroBindingIds.getOrDefault(code, List.of()).size();
+        return game >= 2 || (game >= 1 && macros >= 1);
+    }
+
+    private void keyTooltip(GuiGraphicsExtractor context, KeyCell cell, int mouseX, int mouseY) {
+        List<Component> lines = new ArrayList<>();
+        lines.add(Component.literal("Key " + cell.label()).withStyle(net.minecraft.ChatFormatting.WHITE, net.minecraft.ChatFormatting.BOLD));
+        List<String> game = gameBindingNames.getOrDefault(cell.keyCode(), List.of());
+        List<String> macros = macroBindingNames.getOrDefault(cell.keyCode(), List.of());
+        List<me.m0dii.utils.KeybindCommands.Bind> gameBinds = gameBindList.getOrDefault(cell.keyCode(), List.of());
+        for (int i = 0; i < game.size(); i++) {
+            String category = i < gameBinds.size() ? "  (" + categoryLabelOf(gameBinds.get(i)) + ")" : "";
+            lines.add(Component.literal("Game: " + game.get(i) + category).withStyle(net.minecraft.ChatFormatting.BLUE));
+        }
+        for (String name : macros) {
+            lines.add(Component.literal("Macro: " + name).withStyle(net.minecraft.ChatFormatting.GREEN));
+        }
+        if (game.isEmpty() && macros.isEmpty()) {
+            lines.add(Component.literal("Nothing bound").withStyle(net.minecraft.ChatFormatting.GRAY));
+        }
+        if (keyConflicts(cell.keyCode())) {
+            lines.add(Component.literal("Conflict: " + (game.size() + macros.size()) + " things share this key")
+                    .withStyle(net.minecraft.ChatFormatting.RED));
+            lines.add(Component.literal("Select the key to free one of them, or /keybind conflicts")
+                    .withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
+        }
+        context.setComponentTooltipForNextFrame(this.font, lines, mouseX, mouseY);
     }
 
     private void rebuildKeyboardGrid() {
@@ -4051,13 +4868,59 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         addRow(numpadX, numpadY + rowStep * 4, kw, kh, gap, InputConstants.KEY_NUMPAD0, org.lwjgl.sdl.SDLScancode.SDL_SCANCODE_KP_PERIOD);
     }
 
-    private static final int KB_LEGEND_H = 14;
+    private static final int KB_LEGEND_H = Theme.CONTROL_H + 4;
     private static final int KB_ROW_H = 14;
     private static final int KEY_MACRO_BG = 0xFF1B3326;
     private static final int KEY_MACRO_BORDER = 0xFF3FB950;
     private static final int KEY_GAME_BG = 0xFF1A2742;
     private static final int KEY_GAME_BORDER = 0xFF4C7BD9;
     private static final int KEY_GAME_TEXT = 0xFF9CB8F0;
+    private static final int KEY_CONFLICT = 0xFFFF5555;
+
+    /** The editor floats only on wide layouts; the narrow layout keeps it docked below the keys. */
+    private boolean keyboardPanelVisible() {
+        return !keyboardLayout().wide() || this.kbPanelOpen;
+    }
+
+    private void placeKeyboardPanelWidgets() {
+        if (this.kbNameField == null) {
+            return;
+        }
+        KbLayout kb = keyboardLayout();
+        int pad = Theme.GAP_M;
+        move(this.kbNameField, kb.name());
+        move(this.kbCommandsField, kb.commands());
+        move(this.kbDelayField, kb.delay());
+        for (AbstractWidget w : this.kbPanelWidgets) {
+            if (w instanceof Button b && b != this.kbBindButton && b != this.kbCloseButton) {
+                String m = b.getMessage().getString();
+                UiRect r = m.startsWith("Build") ? kb.edit() : m.equals("Save") ? kb.save() : m.equals("Delete") ? kb.delete() : kb.add();
+                move(b, r);
+            }
+        }
+        if (kb.wide()) {
+            this.kbCloseButton.setX(kb.cardX() + kb.cardW() - pad - 14);
+            this.kbCloseButton.setY(kb.cardY() + pad);
+            this.kbBindButton.setX(kb.cardX() + kb.cardW() - pad - 14 - Theme.GAP_S - 54);
+            this.kbBindButton.setY(kb.cardY() + pad);
+            this.kbCloseButton.visible = this.kbPanelOpen;
+        } else {
+            this.kbBindButton.setX(kb.game().x() - Theme.GAP_S - 54);
+            this.kbBindButton.setY(kb.game().y());
+            this.kbCloseButton.visible = false;
+        }
+        UiRect game = kb.game();
+        if (this.keyboardGameToggleButton != null) {
+            move(this.keyboardGameToggleButton, game);
+        }
+    }
+
+    private static void move(AbstractWidget w, UiRect r) {
+        w.setX(r.x());
+        w.setY(r.y());
+        w.setWidth(r.width());
+        w.setHeight(r.height());
+    }
 
     private KbLayout keyboardLayout() {
         int left = contentLeft();
@@ -4070,8 +4933,9 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         boolean wide = contentWidth() >= 480;
 
         if (wide) {
-            int cardW = Math.clamp(Math.round(contentWidth() * 0.34f), 190, 280);
-            int cardX = right - cardW;
+            int cardW = Math.clamp(Math.round(contentWidth() * 0.30f), 190, 270);
+            int cardX = this.kbCardLeft ? left : right - cardW;
+            int cardTop = top + KB_LEGEND_H + Theme.GAP_S;
             int innerX = cardX + pad;
             int innerW = cardW - pad * 2;
             int buttonsY = bottom - pad - h;
@@ -4081,9 +4945,11 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
             int third = (innerW - gap * 2) / 3;
             int delayW = Math.max(48, innerW / 3);
             int gameW = Math.min(96, innerW / 2);
-            return new KbLayout(true, left, top, cardX - Theme.GAP_L - left, bottom - top,
-                    cardX, top, cardW, bottom - top, top + pad + 18 + 14, nameY - 10 - gap * 2,
-                    new UiRect(cardX + cardW - pad - gameW, top + pad, gameW, h),
+            int searchX = right - 130;
+            int toolbarGameW = 74;
+            return new KbLayout(true, left, top, right - left, bottom - top,
+                    cardX, cardTop, cardW, bottom - cardTop, cardTop + pad + 18 + 14, nameY - 10 - gap * 2,
+                    new UiRect(searchX - Theme.GAP_S - toolbarGameW, top, toolbarGameW, h),
                     new UiRect(innerX, nameY, innerW, h),
                     new UiRect(innerX, commandsY, innerW, h),
                     new UiRect(innerX + delayW + gap, delayY, innerW - delayW - gap, h),
@@ -4244,6 +5110,54 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         syncKeyboardFields();
     }
 
+    private boolean canvasDirty;
+    private long canvasDirtyCheckedAt;
+    private static final com.google.gson.Gson DIRTY_GSON = new com.google.gson.Gson();
+
+    /** Whether the canvas differs from what is saved; compared a few times a second, not every frame. */
+    private boolean hasUnsavedCanvasChanges() {
+        if (this.tab != Tab.CANVAS || this.working == null) {
+            return false;
+        }
+        long now = System.currentTimeMillis();
+        if (now - canvasDirtyCheckedAt < 300) {
+            return canvasDirty;
+        }
+        canvasDirtyCheckedAt = now;
+        try {
+            MacroHudDataHandler.HudConfig saved = MacroHudDataHandler.getConfigCopy();
+            List<MacroHudDataHandler.HudElement> savedElements =
+                    saved.presetElements.getOrDefault(saved.activePresetId, List.of());
+            List<MacroHudDataHandler.HudElement> current = new ArrayList<>();
+            StringBuilder externalSaved = new StringBuilder();
+            StringBuilder externalWorking = new StringBuilder();
+            for (MacroHudDataHandler.HudElement element : this.working.elements) {
+                if (!isExternalCanvasProxy(element)) {
+                    current.add(element);
+                    continue;
+                }
+                // Unified elements (secondary chat, inspector, ...): compare what a save would write with what is stored.
+                HudCanvasDataHandler.HudCanvasElement stored = getMutableExternalCanvasElement(element);
+                HudCanvasDataHandler.HudCanvasElement pending = DIRTY_GSON.fromJson(DIRTY_GSON.toJson(stored),
+                        HudCanvasDataHandler.HudCanvasElement.class);
+                applyProxyToExternalCanvas(element, pending);
+                externalSaved.append(DIRTY_GSON.toJson(stored));
+                externalWorking.append(DIRTY_GSON.toJson(pending));
+            }
+            String a = DIRTY_GSON.toJson(savedElements) + DIRTY_GSON.toJson(saved.templates) + saved.enabled
+                    + saved.activePresetId + externalSaved;
+            String b = DIRTY_GSON.toJson(current) + DIRTY_GSON.toJson(this.working.templates) + this.working.enabled
+                    + StringUtils.safe(this.working.activePresetId) + externalWorking;
+            canvasDirty = !a.equals(b);
+        } catch (RuntimeException e) {
+            canvasDirty = false;
+        }
+        if (this.headerSaveButton != null) {
+            this.headerSaveButton.setMessage(Component.literal(canvasDirty ? "Save (unsaved changes)" : "Save"));
+        }
+        return canvasDirty;
+    }
+
     private void saveAll() {
         applyQuickEdit();
         closeInspector();
@@ -4295,12 +5209,6 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
                 HudCanvasDataHandler.ELEMENT_NBT_INSPECTOR,
                 "NBT Inspector",
                 MacroWorkbenchExternalProxies::defaultNbtInspectorCanvas
-        );
-        syncExternalProxy(
-                EXTERNAL_MACRO_KEYBINDS_ID,
-                HudCanvasDataHandler.ELEMENT_MACRO_KEYBINDS,
-                "Macro Keybinds",
-                MacroWorkbenchExternalProxies::defaultMacroKeybindsCanvas
         );
         syncExternalProxy(
                 EXTERNAL_PICKUP_NOTIFIER_ID,
@@ -4649,6 +5557,72 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         refreshVanillaProxyPreview(proxy);
     }
 
+    /** Removes elements from the canvas; one that the game draws itself (chat, minimap, ...) is switched off. */
+    private void removeCanvasElements(Set<String> ids) {
+        boolean external = false;
+        for (MacroHudDataHandler.HudElement element : this.working.elements) {
+            if (element != null && ids.contains(element.id) && isExternalCanvasProxy(element)) {
+                getMutableExternalCanvasElement(element).placed = false;
+                external = true;
+            }
+        }
+        if (external) {
+            HudCanvasDataHandler.save();
+        }
+        this.working.elements.removeIf(e -> e != null && ids.contains(e.id));
+    }
+
+    /** Adds an element that the game draws itself (chat, minimap, ...) to the canvas and switches it on. */
+    private void addExternalElement(ElementInspectorModel.External kind) {
+        String proxyId;
+        String canvasId;
+        java.util.function.Supplier<HudCanvasDataHandler.HudCanvasElement> defaults;
+        switch (kind) {
+            case SECONDARY_CHAT -> {
+                proxyId = EXTERNAL_SECONDARY_CHAT_ID;
+                canvasId = HudCanvasDataHandler.ELEMENT_SECONDARY_CHAT;
+                defaults = MacroWorkbenchExternalProxies::defaultSecondaryChatCanvas;
+            }
+            case NBT_INSPECTOR -> {
+                proxyId = EXTERNAL_NBT_INSPECTOR_ID;
+                canvasId = HudCanvasDataHandler.ELEMENT_NBT_INSPECTOR;
+                defaults = MacroWorkbenchExternalProxies::defaultNbtInspectorCanvas;
+            }
+            case PICKUP_NOTIFIER -> {
+                proxyId = EXTERNAL_PICKUP_NOTIFIER_ID;
+                canvasId = HudCanvasDataHandler.ELEMENT_PICKUP_NOTIFIER;
+                defaults = MacroWorkbenchExternalProxies::defaultPickupNotifierCanvas;
+            }
+            case MINIMAP -> {
+                proxyId = EXTERNAL_MINIMAP_ID;
+                canvasId = HudCanvasDataHandler.ELEMENT_MINIMAP;
+                defaults = MacroWorkbenchExternalProxies::defaultMinimapCanvas;
+            }
+            default -> {
+                return;
+            }
+        }
+        HudCanvasDataHandler.HudCanvasElement canvas = HudCanvasDataHandler.getMutableElement(canvasId, defaults);
+        canvas.placed = true;
+        canvas.visible = true;
+        HudCanvasDataHandler.save();
+        MacroHudDataHandler.HudElement existing = this.working.elements.stream()
+                .filter(e -> e != null && proxyId.equals(e.id)).findFirst().orElse(null);
+        if (existing == null) {
+            syncExternalCanvasElementsFromSources();
+            existing = this.working.elements.stream().filter(e -> e != null && proxyId.equals(e.id)).findFirst().orElse(null);
+        }
+        if (existing != null) {
+            existing.visible = true;
+            this.selected = existing;
+            this.selectedElementIds.clear();
+            this.selectedElementIds.add(existing.id);
+            clampProxyToCanvas(existing);
+            syncCanvasFields();
+        }
+        new InspectorHost().enableModuleOf(kind);
+    }
+
     private void persistExternalCanvasElements() {
         boolean changed = false;
         for (MacroHudDataHandler.HudElement element : this.working.elements) {
@@ -4665,7 +5639,7 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
     }
 
     private boolean isExternalCanvasProxy(MacroHudDataHandler.HudElement element) {
-        return isSecondaryChatProxy(element) || isNbtInspectorProxy(element) || isMacroKeybindProxy(element)
+        return isSecondaryChatProxy(element) || isNbtInspectorProxy(element)
                 || isPickupNotifierProxy(element) || isMinimapProxy(element);
     }
 
@@ -4673,6 +5647,11 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
                                    String hudCanvasId,
                                    String title,
                                    java.util.function.Supplier<HudCanvasDataHandler.HudCanvasElement> defaults) {
+        // Only what was added to the canvas is shown on it.
+        if (!HudCanvasDataHandler.getMutableElement(hudCanvasId, defaults).placed) {
+            this.working.elements.removeIf(e -> e != null && proxyId.equals(e.id));
+            return;
+        }
         MacroHudDataHandler.HudElement proxy = this.working.elements.stream()
                 .filter(e -> e != null && proxyId.equals(e.id))
                 .findFirst()
@@ -4705,9 +5684,6 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         if (isSecondaryChatProxy(proxy)) {
             return HudCanvasDataHandler.getMutableElement(HudCanvasDataHandler.ELEMENT_SECONDARY_CHAT, MacroWorkbenchExternalProxies::defaultSecondaryChatCanvas);
         }
-        if (isMacroKeybindProxy(proxy)) {
-            return HudCanvasDataHandler.getMutableElement(HudCanvasDataHandler.ELEMENT_MACRO_KEYBINDS, MacroWorkbenchExternalProxies::defaultMacroKeybindsCanvas);
-        }
         if (isPickupNotifierProxy(proxy)) {
             return HudCanvasDataHandler.getMutableElement(HudCanvasDataHandler.ELEMENT_PICKUP_NOTIFIER, MacroWorkbenchExternalProxies::defaultPickupNotifierCanvas);
         }
@@ -4717,9 +5693,9 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
     private List<String> buildExternalProxyPreviewLines(MacroHudDataHandler.HudElement element, String title) {
         ExternalProxyRenderState state = getExternalProxyRenderState(element);
         if (state == ExternalProxyRenderState.MODULE_DISABLED) {
-            return List.of(title, "&cUnified HUD element [DISABLED]");
+            return List.of(title, "&cSwitched off: turn it on in the module list");
         }
-        return List.of(title, "&aUnified HUD element [ACTIVE]");
+        return List.of(title, "&7Drawn by the game here");
     }
 
     private ExternalProxyRenderState getExternalProxyRenderState(MacroHudDataHandler.HudElement element) {
@@ -4730,10 +5706,6 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         }
         if (isNbtInspectorProxy(element)) {
             boolean active = NBTInfoHudModule.INSTANCE.isEnabled();
-            return active ? ExternalProxyRenderState.ACTIVE : ExternalProxyRenderState.MODULE_DISABLED;
-        }
-        if (isMacroKeybindProxy(element)) {
-            boolean active = MacroKeybindHudModule.INSTANCE.isEnabled() && ModConfig.showMacroKeybindOverlay;
             return active ? ExternalProxyRenderState.ACTIVE : ExternalProxyRenderState.MODULE_DISABLED;
         }
         if (isMinimapProxy(element)) {
@@ -4925,6 +5897,10 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
                 || InputConstants.isKeyDown(InputConstants.KEY_RSHIFT);
     }
 
+    boolean isCtrlDownForInput() {
+        return isCtrlDown();
+    }
+
     private boolean isCtrlDown() {
         if (this.minecraft == null) {
             return false;
@@ -4935,7 +5911,7 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
     }
 
     private int alignedStartX(int x, MacroHudDataHandler.HudElement e, int textWidth, boolean insideBox) {
-        int pad = insideBox ? 4 : 0;
+        int pad = insideBox ? e.paddingX : 0;
         return switch (e.horizontalAlign) {
             case LEFT -> x + pad;
             case RIGHT -> x + Math.max(pad, e.width - textWidth - pad);
@@ -4944,7 +5920,7 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
     }
 
     private int alignedStartY(MacroHudDataHandler.HudElement e, int totalTextHeight, boolean insideBox) {
-        int pad = insideBox ? 2 : 0;
+        int pad = insideBox ? e.paddingY : 0;
         int y = resolveElementY(e);
         return switch (e.verticalAlign) {
             case TOP -> y + pad;
@@ -4979,7 +5955,39 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         return isResizeHandleHit(ex, ey, e, mouseX, mouseY);
     }
 
+    private MacroHudDataHandler.HudElement parentOf(MacroHudDataHandler.HudElement e) {
+        if (e.parentId == null || e.parentId.isEmpty()) {
+            return null;
+        }
+        MacroHudDataHandler.HudElement parent = findElementById(e.parentId);
+        return parent == e ? null : parent;
+    }
+
+    /** True when {@code e} sits, at any depth, in a group whose id is in {@code ids}. */
+    private boolean hasAncestorIn(MacroHudDataHandler.HudElement e, Set<String> ids) {
+        MacroHudDataHandler.HudElement current = parentOf(e);
+        for (int depth = 0; current != null && depth < 6; depth++) {
+            if (ids.contains(current.id)) {
+                return true;
+            }
+            current = parentOf(current);
+        }
+        return false;
+    }
+
     private int resolveElementX(MacroHudDataHandler.HudElement e) {
+        return resolveElementX(e, 0);
+    }
+
+    private int resolveElementY(MacroHudDataHandler.HudElement e) {
+        return resolveElementY(e, 0);
+    }
+
+    private int resolveElementX(MacroHudDataHandler.HudElement e, int depth) {
+        MacroHudDataHandler.HudElement parent = depth < 6 ? parentOf(e) : null;
+        if (parent != null) {
+            return resolveElementX(parent, depth + 1) + e.x;
+        }
         return switch (e.anchor) {
             case TOP_LEFT, MIDDLE_LEFT, BOTTOM_LEFT -> e.x;
             case TOP_RIGHT, MIDDLE_RIGHT, BOTTOM_RIGHT -> this.width - e.width - e.x;
@@ -4987,7 +5995,11 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         };
     }
 
-    private int resolveElementY(MacroHudDataHandler.HudElement e) {
+    private int resolveElementY(MacroHudDataHandler.HudElement e, int depth) {
+        MacroHudDataHandler.HudElement parent = depth < 6 ? parentOf(e) : null;
+        if (parent != null) {
+            return resolveElementY(parent, depth + 1) + e.y;
+        }
         int canvasBottom = canvasBottomBound();
         int canvasHeight = canvasHeightBound();
         return switch (e.anchor) {
@@ -4999,6 +6011,12 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
     }
 
     private void setElementScreenPosition(MacroHudDataHandler.HudElement e, int screenX, int screenY) {
+        MacroHudDataHandler.HudElement parent = parentOf(e);
+        if (parent != null) {
+            e.x = screenX - resolveElementX(parent);
+            e.y = screenY - resolveElementY(parent);
+            return;
+        }
         int canvasBottom = canvasBottomBound();
         int canvasHeight = canvasHeightBound();
         e.x = switch (e.anchor) {
@@ -5111,7 +6129,9 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
     private int styledLineWidth(String raw) {
         int width = 0;
         for (MacroWorkbenchTextStyling.TextRun run : MacroWorkbenchTextStyling.parseColorRuns(raw, 0xFFFFFFFF)) {
-            width += this.font.width(run.text());
+            String shown = previewTextOptions != null && previewTextOptions.textUppercase
+                    ? run.text().toUpperCase(Locale.ROOT) : run.text();
+            width += this.font.width(shown);
         }
         return width;
     }
@@ -5128,8 +6148,17 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
             if (run.text().isEmpty()) {
                 continue;
             }
-            context.text(this.font, run.text(), cursor, logicalY, run.color());
-            cursor += this.font.width(run.text());
+            MacroHudDataHandler.HudElement options = previewTextOptions;
+            String shown = options != null && options.textUppercase ? run.text().toUpperCase(Locale.ROOT) : run.text();
+            if (options != null && options.textOutline) {
+                int outline = options.textOutlineColor;
+                context.text(this.font, shown, cursor + 1, logicalY, outline, false);
+                context.text(this.font, shown, cursor - 1, logicalY, outline, false);
+                context.text(this.font, shown, cursor, logicalY + 1, outline, false);
+                context.text(this.font, shown, cursor, logicalY - 1, outline, false);
+            }
+            context.text(this.font, shown, cursor, logicalY, run.color(), options == null || options.textShadow);
+            cursor += this.font.width(shown);
         }
 
         context.pose().popMatrix();
@@ -5186,6 +6215,7 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
     void updateKeyboardMacroSelection(String macroId, int keyCode) {
         this.selectedMacroId = macroId;
         this.selectedKey = keyCode;
+        this.kbPanelOpen = true;
         syncKeyboardFields();
     }
 
@@ -5198,20 +6228,9 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
     }
 
     private List<String> buildMacroKeybindPreviewLines(MacroHudDataHandler.HudElement element) {
-        List<String> out = new ArrayList<>();
-        String title = expandForCanvas(element.text);
-        out.add(title == null || title.isBlank() ? "Macro Keybinds" : title);
-        for (MacroDataHandler.MacroEntry macro : MacroDataHandler.getAllMacros().values()) {
-            if (macro == null || macro.keyCode < 0) {
-                continue;
-            }
-            String name = macro.name == null || macro.name.isBlank() ? "Unnamed" : macro.name;
-            out.add(name + " - [" + MacroWorkbenchCanvasUtils.keyLabel(macro.keyCode) + "]");
-        }
-        if (out.size() == 1) {
-            out.add("(none)");
-        }
-        return out;
+        List<String> lines = me.m0dii.modules.macros.hud.MacroKeybindLines.build(element, true);
+        lines.replaceAll(this::expandForCanvas);
+        return lines;
     }
 
     private ItemStack resolvePreviewIconStack(String kind, String iconId) {
@@ -5236,63 +6255,6 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
             return new ItemStack(BuiltInRegistries.ITEM.getValue(id));
         }
         return new ItemStack(Items.STONE);
-    }
-
-    private void drawCanvasTriangleShape(GuiGraphicsExtractor context, int x, int y, int w, int h,
-                                         int fillColor, int borderColor, boolean filled,
-                                         boolean drawBorder, int thickness) {
-        int apexX = x + w / 2;
-        int apexY = y;
-        int leftX = x;
-        int rightX = x + w - 1;
-        int baseY = y + h - 1;
-        for (int row = 0; row < h; row++) {
-            float t = h == 1 ? 1.0f : (row / (float) (h - 1));
-            int rowHalfW = Math.max(0, Math.round((w / 2f) * t));
-            int yy = apexY + row;
-            int rowLeft = apexX - rowHalfW;
-            int rowRight = apexX + rowHalfW;
-            if (filled) {
-                context.fill(rowLeft, yy, rowRight + 1, yy + 1, fillColor);
-            }
-            if (drawBorder) {
-                context.fill(rowLeft, yy, rowLeft + 1, yy + 1, borderColor);
-                context.fill(rowRight, yy, rowRight + 1, yy + 1, borderColor);
-            }
-        }
-        if (drawBorder) {
-            for (int i = 0; i < thickness; i++) {
-                context.fill(leftX + i, baseY - i, rightX - i + 1, baseY - i + 1, borderColor);
-            }
-        }
-    }
-
-    private void drawCanvasDiamondShape(GuiGraphicsExtractor context, int x, int y, int w, int h,
-                                        int fillColor, int borderColor, boolean filled,
-                                        boolean drawBorder, int thickness) {
-        int cx = x + w / 2;
-        int cy = y + h / 2;
-        int ry = Math.max(1, h / 2);
-        for (int row = -ry; row <= ry; row++) {
-            float t = 1.0f - (Math.abs(row) / (float) ry);
-            int halfW = Math.max(0, Math.round((w / 2f) * t));
-            int yy = cy + row;
-            int left = cx - halfW;
-            int right = cx + halfW;
-            if (filled) {
-                context.fill(left, yy, right + 1, yy + 1, fillColor);
-            }
-            if (drawBorder) {
-                context.fill(left, yy, left + 1, yy + 1, borderColor);
-                context.fill(right, yy, right + 1, yy + 1, borderColor);
-            }
-        }
-        if (drawBorder) {
-            for (int i = 1; i < Math.max(1, thickness); i++) {
-                context.fill(cx - i, y + i, cx + i + 1, y + i + 1, borderColor);
-                context.fill(cx - i, y + h - i - 1, cx + i + 1, y + h - i, borderColor);
-            }
-        }
     }
 
     private Double resolveCanvasNumericToken(String token) {
@@ -5346,6 +6308,10 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
     }
 
     private void renderModals(GuiGraphicsExtractor context, int mouseX, int mouseY) {
+        if (this.commandBuilder != null) {
+            context.nextStratum();
+            this.commandBuilder.render(context, this.width, this.height, mouseX, mouseY);
+        }
         if (kbCommandsModalOpen) {
             renderKeyboardCommandsModal(context, mouseX, mouseY);
             updateModalDragSelection(mouseX, mouseY);

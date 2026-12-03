@@ -18,6 +18,8 @@ public final class KeybindCatalog {
     public static final KeybindSpec EASY_PLACE_TOGGLE = new KeybindSpec("key.m0-dev-tools.toggle_easy_place", InputConstants.UNKNOWN.getValue());
     public static final KeybindSpec NOCLIP_TOGGLE = new KeybindSpec("key.m0-dev-tools.toggle_creative_noclip", InputConstants.UNKNOWN.getValue());
     public static final KeybindSpec PRINTER_TOGGLE = new KeybindSpec("key.m0-dev-tools.toggle_printer", InputConstants.UNKNOWN.getValue());
+    public static final KeybindSpec PROFILER_SCREEN = new KeybindSpec("key.m0-dev-tools.open_profiler_screen", InputConstants.UNKNOWN.getValue());
+    public static final KeybindSpec LOOT_SCREEN = new KeybindSpec("key.m0-dev-tools.open_loot_screen", InputConstants.UNKNOWN.getValue());
     public static final KeybindSpec SCHEMATIC_ADJUST = new KeybindSpec("key.m0-dev-tools.adjust_schematic", InputConstants.UNKNOWN.getValue());
 
     public static final KeybindSpec OPEN_MODULES_SCREEN = new KeybindSpec("key.m0-dev-tools.open_modules_screen", InputConstants.KEY_N);
@@ -28,6 +30,10 @@ public final class KeybindCatalog {
     public static final KeybindSpec BLOCK_INSPECTOR_TOGGLE = new KeybindSpec("key.m0-dev-tools.toggle_block_inspector", InputConstants.KEY_F10);
     public static final KeybindSpec ENTITY_RADAR_SCREEN = new KeybindSpec("key.m0-dev-tools.open_entity_radar_screen", InputConstants.KEY_R);
     public static final KeybindSpec XRAY_TOGGLE = new KeybindSpec("key.m0-dev-tools.xray_toggle", InputConstants.KEY_RBRACKET);
+    public static final KeybindSpec CAVE_FINDER_TOGGLE = new KeybindSpec("key.m0-dev-tools.toggle_cave_finder", InputConstants.UNKNOWN.getValue());
+    public static final KeybindSpec RECORDER_RECORD = new KeybindSpec("key.m0-dev-tools.recorder_record", InputConstants.UNKNOWN.getValue());
+    public static final KeybindSpec RECORDER_REPLAY = new KeybindSpec("key.m0-dev-tools.recorder_replay", InputConstants.UNKNOWN.getValue());
+    public static final KeybindSpec BARITONE_CANCEL = new KeybindSpec("key.m0-dev-tools.baritone_cancel", InputConstants.UNKNOWN.getValue());
     public static final KeybindSpec XRAY_MENU = new KeybindSpec("key.m0-dev-tools.xray_menu", InputConstants.KEY_LBRACKET);
     public static final KeybindSpec SECONDARY_CHAT_TOGGLE = new KeybindSpec("key.m0-dev-tools.toggle_secondary_chat", InputConstants.KEY_Y);
     public static final KeybindSpec FULLBRIGHT_TOGGLE = new KeybindSpec("key.m0-dev-tools.fullbright", InputConstants.KEY_J);
@@ -87,6 +93,10 @@ public final class KeybindCatalog {
                 ENTITY_RADAR_SCREEN,
                 XRAY_TOGGLE,
                 XRAY_MENU,
+                CAVE_FINDER_TOGGLE,
+                RECORDER_RECORD,
+                RECORDER_REPLAY,
+                BARITONE_CANCEL,
                 SECONDARY_CHAT_TOGGLE,
                 FULLBRIGHT_TOGGLE,
                 ZOOM_HOLD,

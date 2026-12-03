@@ -101,7 +101,9 @@ public final class MacroWorkbenchActionSuggestions {
         return selected.type == MacroHudDataHandler.ElementType.BAR
                 || selected.type == MacroHudDataHandler.ElementType.VALUE
                 || selected.type == MacroHudDataHandler.ElementType.LIST
-                || selected.type == MacroHudDataHandler.ElementType.STATE_BADGE;
+                || selected.type == MacroHudDataHandler.ElementType.STATE_BADGE
+                || selected.type == MacroHudDataHandler.ElementType.RADIAL_GAUGE
+                || selected.type == MacroHudDataHandler.ElementType.SPARKLINE;
     }
 
     private static List<String> sourceTokenSuggestions(String prefix, boolean rawOnly) {

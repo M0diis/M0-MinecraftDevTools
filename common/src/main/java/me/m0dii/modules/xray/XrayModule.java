@@ -30,7 +30,8 @@ public class XrayModule extends Module {
         registerPressedKeybind(KeybindCatalog.XRAY_MENU.translationKey(),
                 InputConstants.Type.KEYBOARD,
                 KeybindCatalog.XRAY_MENU.defaultKey(),
-                client -> client.gui.setScreen(XrayConfigScreen.create(client.gui.screen())));
+                client -> client.gui.setScreen(me.m0dii.modules.macros.gui.MacroWorkbenchScreen.create(client.gui.screen(),
+                        me.m0dii.modules.macros.gui.MacroWorkbenchScreen.Tab.XRAY)));
     }
 
     @Override

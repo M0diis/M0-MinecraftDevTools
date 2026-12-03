@@ -32,6 +32,11 @@
     "bettercommandblockui.mixins.json"
   ],
 
+  "jars": [
+    {
+      "file": "META-INF/jars/baritone-api-fabric-1.20.0.jar"
+    }
+  ],
   "depends": {
     "fabricloader": ">=0.19.5",
     "minecraft": "26.3",

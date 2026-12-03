@@ -71,6 +71,9 @@ public final class M0DevToolsClient {
 
         // Modules
         XrayModule.INSTANCE.register();
+        me.m0dii.modules.cavefinder.CaveFinderModule.INSTANCE.register();
+        me.m0dii.modules.baritone.BaritoneModule.INSTANCE.register();
+        me.m0dii.modules.recorder.RecorderModule.INSTANCE.register();
         LightLevelOverlayModule.INSTANCE.register();
         RedstonePowerOverlayModule.INSTANCE.register();
         RedstoneBlockUpdateViewModule.INSTANCE.register();
@@ -103,6 +106,13 @@ public final class M0DevToolsClient {
         BridgingTweaksModule.INSTANCE.register();
         InventoryMoveModule.INSTANCE.register();
         DynamicFpsModule.INSTANCE.register();
+        me.m0dii.utils.KeybindExtras.load();
+        me.m0dii.utils.KeybindCommands.register();
+        me.m0dii.modules.fastquit.FastQuitModule.INSTANCE.register();
+        me.m0dii.modules.fastjoin.FastJoinModule.INSTANCE.register();
+        me.m0dii.modules.pregen.PregenModule.INSTANCE.register();
+        me.m0dii.modules.worlddl.WorldDownloader.register();
+        me.m0dii.modules.chunkkeep.KeepChunksModule.INSTANCE.register();
         FastBlockPlacementModule.INSTANCE.register();
         MouseTweaksModule.INSTANCE.register();
         ReachModule.INSTANCE.register();
@@ -111,6 +121,8 @@ public final class M0DevToolsClient {
         me.m0dii.modules.tweaks.CreativeNoClipModule.INSTANCE.register();
         WorldEditModule.INSTANCE.register();
         me.m0dii.modules.metrics.Metrics.register();
+        me.m0dii.modules.profiler.ProfilerModule.INSTANCE.register();
+        me.m0dii.modules.loot.LootModule.INSTANCE.register();
         me.m0dii.modules.schematics.SchematicModule.INSTANCE.register();
         me.m0dii.modules.schematics.EasyPlaceModule.INSTANCE.register();
         me.m0dii.modules.schematics.PrinterModule.INSTANCE.register();

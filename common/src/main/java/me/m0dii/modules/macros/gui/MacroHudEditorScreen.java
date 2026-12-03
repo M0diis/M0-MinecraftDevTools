@@ -38,7 +38,7 @@ public class MacroHudEditorScreen extends Screen implements ThemedScreen, me.m0d
     private EditBox macroField;
 
     public MacroHudEditorScreen(Screen parent) {
-        super(Component.literal("Macro HUD Editor"));
+        super(Component.literal("Canvas HUD Editor"));
         this.parent = parent;
     }
 

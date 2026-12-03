@@ -98,7 +98,8 @@ public final class MinimapRenderer {
 
         drawCompass(context, client.font, settings, mapYaw, centerX, centerY, half);
         if (settings.isWaypoints()) {
-            drawWaypoints(context, layer.dimension(), center, mapYaw, scale, centerX, centerY, half, settings.getShape());
+            drawWaypoints(context, client.font, layer.dimension(), center, mapYaw, scale, centerX, centerY, half,
+                    settings.getShape(), client.player.position());
         }
         MapMarkers.arrow(context, centerX, centerY, viewYaw - mapYaw);
 
@@ -107,6 +108,12 @@ public final class MinimapRenderer {
             // Whole pixels: text on half positions is drawn unevenly.
             context.pose().translate(mapX + size / 2, mapY + size + 3);
             context.pose().scale(textScale, textScale);
+            int widest = 0;
+            for (String line : lines) {
+                widest = Math.max(widest, client.font.width(line));
+            }
+            context.fill(-widest / 2 - 4, -2, widest / 2 + 4, lines.size() * lineHeight, 0x90101018);
+            context.fill(-widest / 2 - 3, -3, widest / 2 + 3, -2, 0x90101018);
             for (int i = 0; i < lines.size(); i++) {
                 context.centeredText(client.font, lines.get(i), 0, i * lineHeight, style.textColor);
             }
@@ -133,8 +140,24 @@ public final class MinimapRenderer {
         double radians = Math.toRadians(yaw);
         double sin = Math.sin(radians);
         double cos = Math.cos(radians);
+        // The world border of the dimension you are in: everything outside it is tinted red.
+        boolean border = false;
+        double borderMinX = 0, borderMaxX = 0, borderMinZ = 0, borderMaxZ = 0;
+        if (WorldMapModule.INSTANCE.isWorldBorder() && client.level != null
+                && layer.dimension().equals(client.level.dimension().identifier().toString())) {
+            var worldBorder = client.level.getWorldBorder();
+            if (worldBorder.getSize() < 5.9E7) {
+                border = true;
+                borderMinX = worldBorder.getMinX();
+                borderMaxX = worldBorder.getMaxX();
+                borderMinZ = worldBorder.getMinZ();
+                borderMaxZ = worldBorder.getMaxZ();
+            }
+        }
         double radius = resolution / 2.0;
-        double ringStart = 1.0 - Math.max(1.5, resolution / (double) size * 1.5) / radius;
+        double texelsPerPixel = resolution / (double) size;
+        // A frame of about 3 GUI pixels: dark outline, bevelled body, dark inner line.
+        double ringStart = 1.0 - Math.max(3.0, texelsPerPixel * 3.0) / radius;
         MapShape shape = settings.getShape();
         Long seed = settings.isSlimeChunks() ? slimeSeed(client, layer) : null;
         boolean grid = settings.isChunkGrid();
@@ -145,12 +168,14 @@ public final class MinimapRenderer {
                 double sx = px + 0.5 - radius;
                 double sy = py + 0.5 - radius;
                 double outwards = shape.distance(sx / radius, sy / radius);
-                if (outwards > 1.0) {
+                // Coverage of the outer edge in texels, so a round map has a smooth rim.
+                double coverage = Math.clamp((1.0 - outwards) * radius, 0.0, 1.0);
+                if (coverage <= 0.0) {
                     pixels.setPixel(px, py, 0);
                     continue;
                 }
                 if (outwards > ringStart) {
-                    pixels.setPixel(px, py, RING);
+                    pixels.setPixel(px, py, ringColor((outwards - ringStart) / (1.0 - ringStart), sx, sy, radius, coverage));
                     continue;
                 }
                 // Same as MapMath.screenToWorld, inlined to avoid allocating per pixel.
@@ -175,10 +200,30 @@ public final class MinimapRenderer {
                         color = MapMath.shade(color, 0.7);
                     }
                 }
+                if (border && (blockX < borderMinX || blockX >= borderMaxX || blockZ < borderMinZ || blockZ >= borderMaxZ)) {
+                    color = MapMath.mix(color, 0xFF2020, 0.5);
+                }
                 pixels.setPixel(px, py, color);
             }
         }
         texture.upload();
+    }
+
+    /** One pixel of the frame: t is 0 at the map and 1 at the outer edge. */
+    private static int ringColor(double t, double sx, double sy, double radius, double coverage) {
+        int base;
+        if (t > 0.78) {
+            base = 0x0B0B10;
+        } else if (t < 0.22) {
+            base = 0x17181E;
+        } else {
+            // Lit from the top left, so the frame looks raised.
+            double light = Math.clamp((-sx - sy) / (2.0 * radius), -1.0, 1.0);
+            int channel = (int) Math.round(0x3A + light * 0x14);
+            base = channel << 16 | (channel + 2) << 8 | (channel + 10);
+        }
+        int alpha = (int) Math.round(255 * coverage);
+        return alpha << 24 | (base & 0xFFFFFF);
     }
 
     /** The world seed is only known in singleplayer; slime chunks only exist in the overworld. */
@@ -220,18 +265,30 @@ public final class MinimapRenderer {
         }
     }
 
-    private static void drawWaypoints(GuiGraphicsExtractor context, String dimension, Vec3 center, double yaw,
-                                      double scale, float centerX, float centerY, double half, MapShape shape) {
+    private static void drawWaypoints(GuiGraphicsExtractor context, Font font, String dimension, Vec3 center, double yaw,
+                                      double scale, float centerX, float centerY, double half, MapShape shape,
+                                      Vec3 player) {
+        WaypointHandler.Waypoint tracked = WaypointHandler.getTracked();
         for (WaypointHandler.Waypoint waypoint : WaypointHandler.getWaypoints()) {
-            Vec3 position = WaypointHandler.positionIn(waypoint, dimension);
+            Vec3 position = WaypointHandler.isCategoryShown(waypoint) ? WaypointHandler.positionIn(waypoint, dimension) : null;
             if (position == null) {
                 continue;
             }
             double[] point = MapMath.worldToScreen(position.x - center.x, position.z - center.z, yaw, scale);
-            double[] clamped = shape.clamp(point[0], point[1], half - 3);
+            double[] clamped = shape.clamp(point[0], point[1], half - 7);
             boolean outside = clamped[0] != point[0] || clamped[1] != point[1];
-            MapMarkers.waypoint(context, waypoint, (int) Math.round(centerX + clamped[0]),
-                    (int) Math.round(centerY + clamped[1]), outside ? 2 : 3);
+            int px = (int) Math.round(centerX + clamped[0]);
+            int py = (int) Math.round(centerY + clamped[1]);
+            boolean isTracked = tracked != null && tracked.id.equals(waypoint.id);
+            MapMarkers.badge(context, font, waypoint, px, py, outside, isTracked);
+            if (isTracked) {
+                // The followed waypoint says how far it is.
+                String label = Math.round(position.distanceTo(player)) + "m";
+                int labelX = px - font.width(label) / 2;
+                int labelY = py + 7;
+                context.fill(labelX - 2, labelY - 1, labelX + font.width(label) + 2, labelY + 9, 0xA0101018);
+                context.text(font, label, labelX, labelY, 0xFFFFFFFF, false);
+            }
         }
     }
 
@@ -246,9 +303,15 @@ public final class MinimapRenderer {
         };
         for (int i = 0; i < shown; i++) {
             double[] point = MapMath.worldToScreen(offsets[i][0] * 10_000, offsets[i][1] * 10_000, yaw, 1);
-            double[] edge = settings.getShape().clamp(point[0], point[1], half - 5);
-            context.centeredText(font, labels[i], (int) Math.round(centerX + edge[0]),
-                    (int) Math.round(centerY + edge[1]) - 4, i == 0 ? 0xFFFF5555 : 0xFFFFFFFF);
+            double[] edge = settings.getShape().clamp(point[0], point[1], half - 1.5);
+            int cx = (int) Math.round(centerX + edge[0]);
+            int cy = (int) Math.round(centerY + edge[1]);
+            // A small plate on the frame, with north in red.
+            context.fill(cx - 4, cy - 5, cx + 5, cy + 6, 0xFF0B0B10);
+            context.fill(cx - 5, cy - 4, cx + 6, cy + 5, 0xFF0B0B10);
+            context.fill(cx - 4, cy - 4, cx + 5, cy + 5, i == 0 ? 0xFF8A2A2A : 0xFF2A2C36);
+            context.text(font, labels[i], cx - font.width(labels[i]) / 2 + 1, cy - 3,
+                    i == 0 ? 0xFFFFFFFF : 0xFFE0E0E0, false);
         }
     }
 

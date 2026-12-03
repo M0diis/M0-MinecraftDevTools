@@ -343,6 +343,41 @@ final class WorldMapOverlays {
         }
     }
 
+    /** The world border: the forbidden outside is tinted and the edge drawn solid (it pulses while it moves). */
+    void drawWorldBorder(GuiGraphicsExtractor context, View view) {
+        var border = Minecraft.getInstance().level.getWorldBorder();
+        double size = border.getSize();
+        if (size > 5.9E7) {
+            return; // the default border is too far away to matter
+        }
+        int left = view.screenX(border.getMinX());
+        int right = view.screenX(border.getMaxX());
+        int top = view.screenY(border.getMinZ());
+        int bottom = view.screenY(border.getMaxZ());
+        int tint = 0x40FF2020;
+        // Four strips around the inside rectangle.
+        context.fill(0, 0, view.width(), Math.clamp(top, 0, view.height()), tint);
+        context.fill(0, Math.clamp(bottom, 0, view.height()), view.width(), view.height(), tint);
+        int stripTop = Math.clamp(top, 0, view.height());
+        int stripBottom = Math.clamp(bottom, 0, view.height());
+        context.fill(0, stripTop, Math.clamp(left, 0, view.width()), stripBottom, tint);
+        context.fill(Math.clamp(right, 0, view.width()), stripTop, view.width(), stripBottom, tint);
+        boolean moving = border.getLerpTime() > 0;
+        int edge = moving ? 0xFFFFA020 : 0xFFFF4040;
+        if (top >= 0 && top < view.height()) {
+            context.fill(Math.max(left, 0), top - 1, Math.min(right, view.width()), top + 1, edge);
+        }
+        if (bottom >= 0 && bottom < view.height()) {
+            context.fill(Math.max(left, 0), bottom - 1, Math.min(right, view.width()), bottom + 1, edge);
+        }
+        if (left >= 0 && left < view.width()) {
+            context.fill(left - 1, Math.max(top, 0), left + 1, Math.min(bottom, view.height()), edge);
+        }
+        if (right >= 0 && right < view.width()) {
+            context.fill(right - 1, Math.max(top, 0), right + 1, Math.min(bottom, view.height()), edge);
+        }
+    }
+
     void drawWorldSpawn(GuiGraphicsExtractor context, View view, String dimension) {
         Minecraft client = Minecraft.getInstance();
         var spawn = client.level.getRespawnData();

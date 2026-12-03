@@ -18,7 +18,7 @@ class PendingMacrosTest {
         CommandMacros.tickPendingRuns(new Object(), (name, commands) -> sent.addAll(commands));
         CommandMacros.tickPendingRuns(first, (name, commands) -> sent.addAll(commands));
         assertTrue(sent.isEmpty());
-        assertTrue(CommandMacros.getPendingDisplayLines().isEmpty());
+        assertTrue(CommandMacros.pendingRunsByName().isEmpty());
     }
 
     @Test

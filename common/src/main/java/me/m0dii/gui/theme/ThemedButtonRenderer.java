@@ -31,7 +31,8 @@ public final class ThemedButtonRenderer {
         ThemedWidgets.Variant variant = ThemedWidgets.of(button);
         String message = button.getMessage().getString();
 
-        Matcher toggle = TOGGLE.matcher(message);
+        String icon = ThemedWidgets.iconOf(button);
+        Matcher toggle = TOGGLE.matcher(icon == null ? message : "");
         if (toggle.matches() && variant != ThemedWidgets.Variant.PRIMARY) {
             renderToggle(g, font, x, y, w, h, toggle.group(1).trim(), "ON".equals(toggle.group(2)) || "YES".equals(toggle.group(2)), active, hovered);
             return;
@@ -73,7 +74,35 @@ public final class ThemedButtonRenderer {
         if (border != 0) {
             ThemeDraw.outline(g, x, y, w, h, border);
         }
+        if (icon != null) {
+            int tint = active ? ThemedWidgets.iconTintOf(button) : 0;
+            renderWithIcon(g, font, button, icon, message, x, y, w, h, tint != 0 ? tint : text, hovered);
+            return;
+        }
         ThemeDraw.textCentered(g, font, message, x, y, w, h, text);
+    }
+
+    /** Icon alone when the button is narrow (the label becomes a tooltip), icon and label when it is wide. */
+    private static void renderWithIcon(GuiGraphicsExtractor g, Font font, AbstractButton button, String icon,
+                                       String message, int x, int y, int w, int h, int color, boolean hovered) {
+        int iconY = y + (h - NavIcons.SIZE) / 2;
+        if (w >= 52) {
+            int labelW = font.width(message);
+            int total = NavIcons.SIZE + 5 + labelW;
+            int left = x + Math.max(4, (w - total) / 2);
+            NavIcons.draw(g, icon, left, iconY, color);
+            g.text(font, ThemeDraw.fit(font, message, x + w - left - NavIcons.SIZE - 9), left + NavIcons.SIZE + 5,
+                    y + (h - 8) / 2, color, false);
+            return;
+        }
+        NavIcons.draw(g, icon, x + (w - NavIcons.SIZE) / 2, iconY, color);
+        if (hovered && button.isHovered()) {
+            // isHovered, not hovered: a clicked button keeps keyboard focus, which would pin the tooltip on screen.
+            Minecraft mc = Minecraft.getInstance();
+            int mx = (int) (mc.mouseHandler.xpos() * mc.getWindow().getGuiScaledWidth() / Math.max(1, mc.getWindow().getScreenWidth()));
+            int my = (int) (mc.mouseHandler.ypos() * mc.getWindow().getGuiScaledHeight() / Math.max(1, mc.getWindow().getScreenHeight()));
+            g.setTooltipForNextFrame(font, button.getMessage(), mx, my);
+        }
     }
 
     private static void renderToggle(GuiGraphicsExtractor g, Font font, int x, int y, int w, int h,

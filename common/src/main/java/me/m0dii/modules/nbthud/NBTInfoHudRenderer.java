@@ -9,7 +9,11 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import me.m0dii.utils.ModConfig;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
@@ -40,7 +44,7 @@ public class NBTInfoHudRenderer implements Toggleable {
                 HudCanvasDataHandler.ELEMENT_NBT_INSPECTOR,
                 NBTInfoHudRenderer::defaultCanvasElement
         );
-        if (!canvas.visible) {
+        if (!canvas.visible || !canvas.placed) {
             return;
         }
 
@@ -200,16 +204,18 @@ public class NBTInfoHudRenderer implements Toggleable {
             int power = client.level.getBestNeighborSignal(pos);
 
             lines.add("§f" + block.getName().getString());
-            lines.add("§7Pos: §f" + pos.getX() + ", " + pos.getY() + ", " + pos.getZ());
-            lines.add("§7Light: §e" + totalLight + " §7(B:" + blockLight + " S:" + skyLight + ")");
-            lines.add("§7Biome: §a" + biome);
-            if (power > 0) {
-                lines.add("§7Power: §c" + power);
+            if (ModConfig.nbtInspectorBlockInfo) {
+                lines.add("§7Pos: §f" + pos.getX() + ", " + pos.getY() + ", " + pos.getZ());
+                lines.add("§7Light: §e" + totalLight + " §7(B:" + blockLight + " S:" + skyLight + ")");
+                lines.add("§7Biome: §a" + biome);
+                if (power > 0) {
+                    lines.add("§7Power: §c" + power);
+                }
             }
 
             // Show block states/properties
             var properties = state.getProperties();
-            if (!properties.isEmpty()) {
+            if (ModConfig.nbtInspectorStates && !properties.isEmpty()) {
                 lines.add("§7States: §b" + properties.size());
                 for (var property : properties) {
                     String propertyName = property.getName();
@@ -224,11 +230,7 @@ public class NBTInfoHudRenderer implements Toggleable {
                 if (blockEntity != null) {
                     var nbt = blockEntity.saveWithoutMetadata(client.level.registryAccess());
                     if (!nbt.isEmpty()) {
-                        lines.add("§7NBT: §e" + nbt.size() + " tags");
-                        for (String key : nbt.keySet()) {
-                            var val = nbt.get(key);
-                            lines.add(" §8- §7" + key + ": §f" + (val != null ? val.asString() : ""));
-                        }
+                        addTagLines(lines, nbt, 16);
                     }
                 }
             }
@@ -242,29 +244,91 @@ public class NBTInfoHudRenderer implements Toggleable {
                 entityType = entityType.substring(entityType.lastIndexOf(":") + 1);
             }
             lines.add("§f" + entityName);
-            lines.add("§7Type: §b" + entityType);
-            lines.add("§7UUID: §8" + entity.getStringUUID());
-            if (entity instanceof net.minecraft.world.entity.LivingEntity living) {
-                lines.add("§7Health: §c" + String.format("%.1f", living.getHealth()) + "/" + String.format("%.1f", living.getMaxHealth()));
+            if (ModConfig.nbtInspectorEntityInfo) {
+                lines.add("§7Type: §b" + entityType);
+                lines.add("§7UUID: §8" + entity.getStringUUID());
+                if (entity instanceof net.minecraft.world.entity.LivingEntity living) {
+                    lines.add("§7Health: §c" + String.format("%.1f", living.getHealth()) + "/" + String.format("%.1f", living.getMaxHealth()));
+                }
             }
 
             CompoundTag entityNbt = NbtExtractors.extractEntityNbt(entity);
             if (entityNbt != null && !entityNbt.isEmpty()) {
-                lines.add("§7Entity NBT: §e" + entityNbt.size() + " tags");
-                int count = 0;
-                for (String key : entityNbt.keySet()) {
-                    var val = entityNbt.get(key);
-                    lines.add(" §8- §7" + key + ": §f" + (val != null ? val.asString() : ""));
-                    count++;
-                    if (count >= 12) {
-                        lines.add(" §8- ...");
-                        break;
-                    }
-                }
+                addTagLines(lines, entityNbt, 14);
             }
         }
 
         return lines;
+    }
+
+    /** Container contents first (slot, count, item), then the other tags in a readable form. */
+    private static void addTagLines(List<String> lines, CompoundTag nbt, int maxTags) {
+        for (String key : List.of("Items", "items")) {
+            if (ModConfig.nbtInspectorItems && nbt.get(key) instanceof ListTag items && !items.isEmpty()) {
+                lines.add("§7Items: §e" + items.size());
+                int shown = 0;
+                for (Tag entry : items) {
+                    if (shown++ >= 27) {
+                        lines.add(" §8- ...");
+                        break;
+                    }
+                    if (entry instanceof CompoundTag item) {
+                        String id = item.getString("id").orElse("?");
+                        int count = item.getInt("count").orElse(item.getByte("Count").map(Byte::intValue).orElse(1));
+                        int slot = item.getInt("Slot").orElse(item.getByte("Slot").map(Byte::intValue).orElse(-1));
+                        lines.add(" §8- §7" + (slot >= 0 ? "#" + slot + " " : "") + "§f" + count + " x " + shortId(id)
+                                + componentsHint(item));
+                    }
+                }
+            }
+        }
+        if (!ModConfig.nbtInspectorNbt) {
+            return;
+        }
+        lines.add("§7NBT: §e" + nbt.size() + " tags");
+        int count = 0;
+        for (String key : nbt.keySet()) {
+            if ((key.equalsIgnoreCase("items") && ModConfig.nbtInspectorItems)) {
+                continue;
+            }
+            if (count++ >= maxTags) {
+                lines.add(" §8- ...");
+                break;
+            }
+            lines.add(" §8- §7" + key + ": §f" + describe(nbt.get(key)));
+        }
+    }
+
+    private static String shortId(String id) {
+        return id.startsWith("minecraft:") ? id.substring(10) : id;
+    }
+
+    private static String componentsHint(CompoundTag item) {
+        if (item.get("components") instanceof CompoundTag components && !components.isEmpty()) {
+            return " §8(" + String.join(", ", components.keySet().stream().map(NBTInfoHudRenderer::shortId).toList()) + ")";
+        }
+        return "";
+    }
+
+    /** A tag as short readable text; compounds and lists are summarised instead of dumped. */
+    private static String describe(Tag tag) {
+        if (tag == null) {
+            return "";
+        }
+        if (tag instanceof StringTag string) {
+            return string.value();
+        }
+        if (tag instanceof CompoundTag compound) {
+            if (compound.isEmpty()) {
+                return "{}";
+            }
+            return "{" + String.join(", ", compound.keySet().stream().limit(4).toList())
+                    + (compound.size() > 4 ? ", +" + (compound.size() - 4) : "") + "}";
+        }
+        if (tag instanceof ListTag list) {
+            return list.isEmpty() ? "[]" : "[" + list.size() + " entries]";
+        }
+        return tag.toString();
     }
 
     @SuppressWarnings("unchecked")

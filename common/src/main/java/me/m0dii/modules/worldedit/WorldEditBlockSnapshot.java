@@ -38,6 +38,16 @@ final class WorldEditBlockSnapshot implements WorldEditBlockTarget {
                 data == null || data.isEmpty() ? null : data);
     }
 
+    /** The same block mirrored and rotated; block entity data is kept as is. */
+    WorldEditBlockSnapshot transformed(net.minecraft.world.level.block.Mirror mirror, net.minecraft.world.level.block.Rotation rotation) {
+        BlockState next = state.mirror(mirror).rotate(rotation);
+        return next == state ? this : new WorldEditBlockSnapshot(next, Set.copyOf(next.getProperties()), blockEntityNbt);
+    }
+
+    BlockState blockState() {
+        return state;
+    }
+
     static WorldEditBlockSnapshot air() {
         BlockState state = Blocks.AIR.defaultBlockState();
         return new WorldEditBlockSnapshot(state, Set.copyOf(state.getProperties()), null);

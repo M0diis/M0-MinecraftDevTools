@@ -31,7 +31,14 @@ public final class MacroPlaceholderCatalog {
             "entities.nearby.6.with_distance",
             "entities.nearby.10.with_distance.with_direction_arrow.nl",
             "entities.nearby.20.r96.unique.with_distance.with_direction.sort=name",
-            "players.nearby.10.nl"
+            "players.nearby.10.nl",
+            "players.nearby.8.r32.sort=name.nl",
+            "entities.nearby.6.r32.hostile.with_distance.with_direction_arrow.nl",
+            "entities.nearby.8.r48.hostile.unique.sort=name.nl",
+            "entities.nearby.6.r24.passive.with_distance.nl",
+            "entities.nearby.8.r16.items.with_distance.with_direction_arrow.nl",
+            "entities.nearby.5.r24.type=creeper.with_distance.with_direction_arrow.nl",
+            "entities.nearby.5.r24.type=villager.with_distance.nl"
     };
 
     public static final String[] STATE_SOURCE_PRESETS = {
@@ -39,7 +46,7 @@ public final class MacroPlaceholderCatalog {
     };
 
     public static final String[] ICON_KIND_PRESETS = {"item", "block", "entity", "entity_model"};
-    public static final String[] SHAPE_TYPE_PRESETS = {"rounded_rect", "rect", "circle", "line", "triangle", "cross", "diamond"};
+    public static final String[] SHAPE_TYPE_PRESETS = me.m0dii.modules.macros.hud.HudShapes.TYPES;
 
     private static final List<String> SUPPLEMENTAL_PLACEHOLDER_TOKENS = buildSupplementalPlaceholderTokens();
 

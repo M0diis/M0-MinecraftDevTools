@@ -45,7 +45,8 @@ public class EntityRadarModule extends Module implements me.m0dii.modules.Numeri
         registerPressedKeybind(KeybindCatalog.ENTITY_RADAR_SCREEN.translationKey(),
                 InputConstants.Type.KEYBOARD,
                 KeybindCatalog.ENTITY_RADAR_SCREEN.defaultKey(),
-                client -> client.gui.setScreen(EntityRadarScreen.create(client.gui.screen())));
+                client -> client.gui.setScreen(me.m0dii.modules.macros.gui.MacroWorkbenchScreen.create(
+                        client.gui.screen(), me.m0dii.modules.macros.gui.MacroWorkbenchScreen.Tab.ENTITY_RADAR)));
     }
 
     @Override
@@ -117,6 +118,50 @@ public class EntityRadarModule extends Module implements me.m0dii.modules.Numeri
         return getClient().level.getEntities(getClient().player, box).stream()
                 .sorted((a, b) -> Double.compare(a.distanceTo(getClient().player), b.distanceTo(getClient().player)))
                 .toList();
+    }
+
+    /** What kind of entity this is, for filtering and colouring. */
+    public enum Category {
+        HOSTILE("Hostile"), NEUTRAL("Neutral"), PASSIVE("Passive"), PLAYER("Players"), OTHER("Other");
+
+        public final String label;
+
+        Category(String label) {
+            this.label = label;
+        }
+    }
+
+    public static Category categoryOf(Entity entity) {
+        if (entity instanceof net.minecraft.world.entity.player.Player) {
+            return Category.PLAYER;
+        }
+        if (entity instanceof Enemy) {
+            return Category.HOSTILE;
+        }
+        if (entity instanceof net.minecraft.world.entity.NeutralMob) {
+            return Category.NEUTRAL;
+        }
+        if (entity instanceof net.minecraft.world.entity.Mob) {
+            return Category.PASSIVE;
+        }
+        return Category.OTHER;
+    }
+
+    /** Teleports to the entity (moves the freecam camera instead while freecam is on). */
+    public static void teleportTo(Entity entity) {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc.player == null) {
+            return;
+        }
+        if (me.m0dii.modules.freecam.FreecamModule.INSTANCE.isEnabled()) {
+            var camera = me.m0dii.modules.freecam.CameraEntity.getCamera();
+            if (camera != null) {
+                camera.setPos(entity.getX(), entity.getY(), entity.getZ());
+            }
+            return;
+        }
+        mc.player.connection.sendCommand(String.format(java.util.Locale.ROOT, "tp @s %.2f %.2f %.2f",
+                entity.getX(), entity.getY(), entity.getZ()));
     }
 
     public int getPassiveCount() {

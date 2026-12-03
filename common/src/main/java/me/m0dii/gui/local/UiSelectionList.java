@@ -19,6 +19,68 @@ public final class UiSelectionList {
     private int selectedIndex = -1;
     private String emptyText = "(empty)";
     private List<String> rows = List.of();
+    private List<net.minecraft.world.item.ItemStack> icons = List.of();
+    private List<Integer> rowColors = List.of();
+    private boolean selectable = true;
+    private RowPainter painter;
+
+    /** Draws the contents of a row itself (columns, swatches); the selection and hover backgrounds stay the list's. */
+    @FunctionalInterface
+    public interface RowPainter {
+        void paint(GuiGraphicsExtractor context, Font font, int row, int x, int y, int width, int height, boolean selected, boolean hovered);
+    }
+
+    public void setRowPainter(RowPainter painter) {
+        this.painter = painter;
+    }
+    private boolean allowNoSelection;
+    /** The list whose scrollbar is being dragged; the mouse is polled each frame, so no screen has to forward drags. */
+    private static UiSelectionList draggedBar;
+    private int dragGrab;
+
+    private boolean overBar(double mouseX, double mouseY) {
+        return this.rows.size() > visibleRows() && mouseX >= this.x + this.width - 9 && mouseX <= this.x + this.width
+                && mouseY >= this.y && mouseY <= this.y + this.height;
+    }
+
+    private int thumbHeight() {
+        int trackH = this.height - 6;
+        return Math.max(10, (trackH * visibleRows()) / Math.max(1, this.rows.size()));
+    }
+
+    private int thumbTop() {
+        int trackH = this.height - 6;
+        return this.y + 3 + ((trackH - thumbHeight()) * this.scroll) / Math.max(1, maxScroll());
+    }
+
+    private void dragTo(double mouseY) {
+        int room = Math.max(1, this.height - 6 - thumbHeight());
+        double fraction = (mouseY - this.dragGrab - (this.y + 3)) / room;
+        this.scroll = Math.clamp((int) Math.round(fraction * maxScroll()), 0, maxScroll());
+    }
+
+    /** When set, an empty selection stays empty instead of snapping to the first row. */
+    public void setAllowNoSelection(boolean allow) {
+        this.allowNoSelection = allow;
+    }
+
+    /** An item drawn at the start of each row (same order as the rows); empty for none. */
+    public void setIcons(List<net.minecraft.world.item.ItemStack> icons) {
+        this.icons = icons == null ? List.of() : icons;
+    }
+
+    /** Text colour per row (same order as the rows); empty for the default colours. */
+    public void setRowColors(List<Integer> colors) {
+        this.rowColors = colors == null ? List.of() : colors;
+    }
+
+    /** False for a read-only list: rows only highlight on hover and nothing is ever selected. */
+    public void setSelectable(boolean selectable) {
+        this.selectable = selectable;
+        if (!selectable) {
+            this.selectedIndex = -1;
+        }
+    }
 
     public UiSelectionList(int x, int y, int width, int height) {
         setBounds(x, y, width, height);
@@ -37,7 +99,8 @@ public final class UiSelectionList {
         if (this.rows.isEmpty()) {
             this.selectedIndex = -1;
         } else {
-            this.selectedIndex = Math.clamp(this.selectedIndex, 0, this.rows.size() - 1);
+            this.selectedIndex = !this.selectable || (this.allowNoSelection && this.selectedIndex < 0) ? -1
+                    : Math.clamp(this.selectedIndex, 0, this.rows.size() - 1);
         }
         clampScroll();
     }
@@ -52,7 +115,7 @@ public final class UiSelectionList {
     }
 
     public void setSelectedIndex(int index) {
-        if (this.rows.isEmpty()) {
+        if (this.rows.isEmpty() || !this.selectable || (this.allowNoSelection && index < 0)) {
             this.selectedIndex = -1;
         } else {
             this.selectedIndex = Math.clamp(index, 0, this.rows.size() - 1);
@@ -65,6 +128,13 @@ public final class UiSelectionList {
     }
 
     public void extractRenderState(GuiGraphicsExtractor context, Font textRenderer, int mouseX, int mouseY) {
+        if (draggedBar == this) {
+            if (net.minecraft.client.Minecraft.getInstance().mouseHandler.isLeftPressed()) {
+                dragTo(mouseY);
+            } else {
+                draggedBar = null;
+            }
+        }
         UiForms.drawPanel(context, this.x, this.y, this.width, this.height);
         if (this.rows.isEmpty()) {
             context.text(textRenderer, ThemeDraw.fit(textRenderer, this.emptyText, this.width - 16), this.x + 8, this.y + 8, Theme.TEXT_DIM, false);
@@ -89,20 +159,30 @@ public final class UiSelectionList {
                 ThemeDraw.box(context, this.x + 2, rowTop, this.width - 4, rowH, Theme.SURFACE_HOVER);
             }
 
+            if (this.painter != null) {
+                this.painter.paint(context, textRenderer, row, this.x + 8, rowTop, this.width - 20, rowH, selected, hovered);
+                continue;
+            }
             int textY = rowTop + (rowH - 8) / 2;
-            String text = ThemeDraw.fit(textRenderer, this.rows.get(row), Math.max(8, this.width - 16));
-            context.text(textRenderer, text, this.x + 8, textY, selected ? Theme.TEXT : Theme.TEXT_MUTED, false);
+            int textX = this.x + 8;
+            if (row < this.icons.size() && !this.icons.get(row).isEmpty()) {
+                // Items are 16px; a 1:1 draw keeps them crisp, so the row is tall enough for one.
+                context.item(this.icons.get(row), this.x + 6, rowTop + Math.max(0, (rowH - 16) / 2));
+                textX = this.x + 26;
+            }
+            String text = ThemeDraw.fit(textRenderer, this.rows.get(row), Math.max(8, this.width - 16 - (textX - this.x - 8)));
+            int color = row < this.rowColors.size() ? this.rowColors.get(row) : selected ? Theme.TEXT : Theme.TEXT_MUTED;
+            context.text(textRenderer, text, textX, textY, hovered && row >= this.rowColors.size() ? Theme.TEXT : color, false);
         }
 
         if (this.rows.size() > visibleRows) {
-            int trackX = this.x + this.width - 4;
+            int trackX = this.x + this.width - 5;
             int trackY = this.y + 3;
             int trackH = this.height - 6;
-            context.fill(trackX, trackY, trackX + 2, trackY + trackH, Theme.DIVIDER);
-            int thumbH = Math.max(10, (trackH * visibleRows) / this.rows.size());
-            int maxScroll = Math.max(1, this.rows.size() - visibleRows);
-            int thumbY = trackY + ((trackH - thumbH) * this.scroll) / maxScroll;
-            context.fill(trackX, thumbY, trackX + 2, thumbY + thumbH, Theme.BORDER_STRONG);
+            boolean grab = draggedBar == this || overBar(mouseX, mouseY);
+            context.fill(trackX, trackY, trackX + 3, trackY + trackH, Theme.DIVIDER);
+            int thumbY = thumbTop();
+            context.fill(trackX, thumbY, trackX + 3, thumbY + thumbHeight(), grab ? Theme.TEXT_DIM : Theme.BORDER_STRONG);
         }
     }
 
@@ -110,8 +190,16 @@ public final class UiSelectionList {
         if (!contains(mouseX, mouseY)) {
             return false;
         }
+        if (overBar(mouseX, mouseY)) {
+            int top = thumbTop();
+            // Grabbing the thumb keeps the offset; clicking the track centres the thumb on the pointer.
+            this.dragGrab = mouseY >= top && mouseY <= top + thumbHeight() ? (int) mouseY - top : thumbHeight() / 2;
+            draggedBar = this;
+            dragTo(mouseY);
+            return true;
+        }
         int row = rowAt(mouseX, mouseY);
-        if (row >= 0 && row < this.rows.size()) {
+        if (this.selectable && row >= 0 && row < this.rows.size()) {
             this.selectedIndex = row;
             ensureSelectionVisible();
         }

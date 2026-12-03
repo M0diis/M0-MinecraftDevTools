@@ -43,6 +43,8 @@ public final class M0DevTools {
         SchematicPayloads.registerPayloadTypes();
         CreativeNoClip.registerPayloadTypes();
         MetricsPayloads.registerPayloadTypes();
+        me.m0dii.modules.profiler.ProfilerPayloads.registerPayloadTypes();
+        me.m0dii.modules.loot.LootPayloads.registerPayloadTypes();
         GetDataSyncServer.registerReceivers();
         ItemDataSyncServer.registerReceivers();
         XrayOptInNetworking.registerReceivers();
@@ -51,6 +53,8 @@ public final class M0DevTools {
         SchematicPasteServer.registerReceivers();
         CreativeNoClip.registerReceivers();
         MetricsServer.registerReceivers();
+        me.m0dii.modules.profiler.ProfilerServer.register();
+        me.m0dii.modules.loot.LootServer.register();
         MobAiDebugCommands.register();
         MobDropTrackerServer.register();
         ConvenienceServerCommands.register();

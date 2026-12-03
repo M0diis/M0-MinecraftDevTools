@@ -40,7 +40,7 @@ final class OverlayPanel extends SidePanel {
 
     @Override
     protected List<Tab> tabs() {
-        return List.of(new Tab("Map", mapRows()), new Tab("Mobs", mobRows()),
+        return List.of(new Tab("Map", mapRows()), new Tab("Waypoints", waypointRows()), new Tab("Mobs", mobRows()),
                 new Tab("Structures", structureRows()), new Tab("Seed", seedRows()));
     }
 
@@ -61,6 +61,7 @@ final class OverlayPanel extends SidePanel {
         rows.add(new InspectorRow.Heading("Markers"));
         rows.add(toggle("waypoints", "Waypoints", map::isShowWaypoints, map::setShowWaypoints));
         rows.add(toggle("worldSpawn", "World spawn", map::isWorldSpawn, map::setWorldSpawn));
+        rows.add(toggle("worldBorder", "World border", map::isWorldBorder, map::setWorldBorder));
         rows.add(toggle("spawnRanges", "Mob spawn ranges", map::isSpawnRanges, map::setSpawnRanges));
         rows.add(new InspectorRow.Hint("Circles 24, 32 and 128 blocks around you."));
         rows.add(new InspectorRow.Heading("Grid and chunks"));
@@ -75,6 +76,35 @@ final class OverlayPanel extends SidePanel {
         }));
         rows.add(new InspectorRow.Hint("Biomes, slime chunks and structures come from the world seed, so they "
                 + "also show where you have never been."));
+        return rows;
+    }
+
+    private static final int[] EXPIRY_MINUTES = {0, 10, 30, 60, 360, 1440};
+
+    private List<InspectorRow> waypointRows() {
+        WorldMapModule map = WorldMapModule.INSTANCE;
+        List<InspectorRow> rows = new ArrayList<>();
+        rows.add(new InspectorRow.Heading("Categories"));
+        rows.add(new InspectorRow.Hint("Right-click a waypoint to change its category, or use /waypoint category."));
+        for (String category : WaypointHandler.categories()) {
+            rows.add(toggle("cat:" + category, category, () -> !WaypointHandler.HIDDEN_CATEGORIES.contains(category),
+                    shown -> WaypointHandler.setCategoryShown(category, shown)));
+        }
+        rows.add(new InspectorRow.Heading("Death points"));
+        rows.add(toggle("death", "Mark where I die", map::isDeathWaypoints, map::setDeathWaypoints));
+        rows.add(new InspectorRow.Choice("expiry", "Remove after", List.of("Never", "10 min", "30 min", "1 h", "6 h", "1 day"),
+                () -> {
+                    for (int i = 0; i < EXPIRY_MINUTES.length; i++) {
+                        if (EXPIRY_MINUTES[i] == map.getDeathExpiryMinutes()) {
+                            return i;
+                        }
+                    }
+                    return 0;
+                }, index -> {
+            map.setDeathExpiryMinutes(EXPIRY_MINUTES[index]);
+            changed();
+        }));
+        rows.add(new InspectorRow.Hint("A death point also goes when you get back to it."));
         return rows;
     }
 

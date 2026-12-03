@@ -45,11 +45,65 @@ import java.util.Locale;
  * so {@code /finditem <item>} or the search screen can tell you where you put things and highlight them.
  * Items inside shulker boxes count too.
  */
-public class ChestFinderModule extends Module {
+public class ChestFinderModule extends Module implements me.m0dii.modules.PersistentSettings {
     public static final ChestFinderModule INSTANCE = new ChestFinderModule();
     private static final Path DIR = Paths.get("config/m0-dev-tools/chest-memory");
     private static final String HIGHLIGHT_KEY = "chest_finder";
     private static final int GOLD = 0xFFC040;
+
+    /** Where the container preview appears. */
+    public enum PreviewPosition {
+        NEAR_CROSSHAIR("Next to the crosshair"), TOP_LEFT("Top left"), TOP_RIGHT("Top right"),
+        MIDDLE_LEFT("Middle left"), MIDDLE_RIGHT("Middle right"), BOTTOM_LEFT("Bottom left"), BOTTOM_RIGHT("Bottom right");
+
+        final String label;
+
+        PreviewPosition(String label) {
+            this.label = label;
+        }
+    }
+
+    public enum PreviewStyle {
+        LIST("Icons and names"), GRID("Icon grid"), COMPACT("Text only");
+
+        final String label;
+
+        PreviewStyle(String label) {
+            this.label = label;
+        }
+    }
+
+    public enum TimeFormat {
+        RELATIVE("5 min ago"), CLOCK("Date and time"), BOTH("Both"), HIDDEN("Hidden");
+
+        final String label;
+
+        TimeFormat(String label) {
+            this.label = label;
+        }
+    }
+
+    @lombok.Getter
+    @lombok.Setter
+    private boolean previewEnabled = true;
+    @lombok.Getter
+    @lombok.Setter
+    private boolean previewOnlyWhenSneaking = false;
+    @lombok.Getter
+    @lombok.Setter
+    private PreviewPosition previewPosition = PreviewPosition.NEAR_CROSSHAIR;
+    @lombok.Getter
+    @lombok.Setter
+    private PreviewStyle previewStyle = PreviewStyle.LIST;
+    @lombok.Getter
+    @lombok.Setter
+    private TimeFormat previewTime = TimeFormat.RELATIVE;
+    @lombok.Getter
+    @lombok.Setter
+    private int previewMaxRows = 8;
+    @lombok.Getter
+    @lombok.Setter
+    private int previewOpacity = 80;
 
     private ContainerMemory memory = new ContainerMemory();
     private String loadedWorld;
@@ -71,6 +125,7 @@ public class ChestFinderModule extends Module {
         registerPressedKeybind(KeybindCatalog.CHEST_FINDER.translationKey(), InputConstants.Type.KEYBOARD,
                 KeybindCatalog.CHEST_FINDER.defaultKey(), client -> openScreen(client, ""));
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
+        ContainerPreview.register();
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             save(true);
             loadedWorld = null;
@@ -122,6 +177,10 @@ public class ChestFinderModule extends Module {
     public ContainerMemory memory() {
         ensureLoaded();
         return memory;
+    }
+
+    public static String dimensionName() {
+        return dimension();
     }
 
     static String dimension() {
@@ -347,6 +406,13 @@ public class ChestFinderModule extends Module {
         settings.add("Open search");
         settings.add("Remembered: " + memory().size());
         settings.add("Clear highlights");
+        settings.add("Preview on hover: " + (previewEnabled ? "ON" : "OFF"));
+        settings.add("Preview position: " + previewPosition.label);
+        settings.add("Preview style: " + previewStyle.label);
+        settings.add("Preview time: " + previewTime.label);
+        settings.add("Preview rows: " + previewMaxRows);
+        settings.add("Preview opacity: " + previewOpacity + "%");
+        settings.add("Preview only when sneaking: " + (previewOnlyWhenSneaking ? "ON" : "OFF"));
         return settings;
     }
 
@@ -356,9 +422,44 @@ public class ChestFinderModule extends Module {
             case 0 -> toggleEnabled();
             case 1 -> openScreen(Minecraft.getInstance(), "");
             case 3 -> BlockHighlights.clear(HIGHLIGHT_KEY);
+            case 4 -> previewEnabled = !previewEnabled;
+            case 5 -> previewPosition = PreviewPosition.values()[(previewPosition.ordinal() + 1) % PreviewPosition.values().length];
+            case 6 -> previewStyle = PreviewStyle.values()[(previewStyle.ordinal() + 1) % PreviewStyle.values().length];
+            case 7 -> previewTime = TimeFormat.values()[(previewTime.ordinal() + 1) % TimeFormat.values().length];
+            case 8 -> previewMaxRows = previewMaxRows >= 16 ? 4 : previewMaxRows + 2;
+            case 9 -> previewOpacity = previewOpacity >= 100 ? 40 : previewOpacity + 20;
+            case 10 -> previewOnlyWhenSneaking = !previewOnlyWhenSneaking;
             default -> {
                 // info row
             }
+        }
+    }
+
+    @Override
+    public com.google.gson.JsonObject saveSettings() {
+        com.google.gson.JsonObject json = new com.google.gson.JsonObject();
+        json.addProperty("previewEnabled", previewEnabled);
+        json.addProperty("previewOnlyWhenSneaking", previewOnlyWhenSneaking);
+        json.addProperty("previewPosition", previewPosition.name());
+        json.addProperty("previewStyle", previewStyle.name());
+        json.addProperty("previewTime", previewTime.name());
+        json.addProperty("previewMaxRows", previewMaxRows);
+        json.addProperty("previewOpacity", previewOpacity);
+        return json;
+    }
+
+    @Override
+    public void loadSettings(com.google.gson.JsonObject json) {
+        previewEnabled = me.m0dii.modules.PersistentSettings.readBoolean(json, "previewEnabled", previewEnabled);
+        previewOnlyWhenSneaking = me.m0dii.modules.PersistentSettings.readBoolean(json, "previewOnlyWhenSneaking", previewOnlyWhenSneaking);
+        previewMaxRows = me.m0dii.modules.PersistentSettings.readInt(json, "previewMaxRows", previewMaxRows, 3, 24);
+        previewOpacity = me.m0dii.modules.PersistentSettings.readInt(json, "previewOpacity", previewOpacity, 20, 100);
+        try {
+            previewPosition = PreviewPosition.valueOf(me.m0dii.modules.PersistentSettings.readString(json, "previewPosition", previewPosition.name()));
+            previewStyle = PreviewStyle.valueOf(me.m0dii.modules.PersistentSettings.readString(json, "previewStyle", previewStyle.name()));
+            previewTime = TimeFormat.valueOf(me.m0dii.modules.PersistentSettings.readString(json, "previewTime", previewTime.name()));
+        } catch (IllegalArgumentException ignored) {
+            // keep the current choices
         }
     }
 }

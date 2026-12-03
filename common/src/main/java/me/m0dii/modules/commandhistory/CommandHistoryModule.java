@@ -17,6 +17,7 @@ public class CommandHistoryModule extends Module {
         registerPressedKeybind(KeybindCatalog.COMMAND_HISTORY.translationKey(),
                 InputConstants.Type.KEYBOARD,
                 KeybindCatalog.COMMAND_HISTORY.defaultKey(),
-                client -> client.gui.setScreen(CommandHistoryScreen.create(client.gui.screen())));
+                client -> client.gui.setScreen(me.m0dii.modules.macros.gui.MacroWorkbenchScreen.create(
+                        client.gui.screen(), me.m0dii.modules.macros.gui.MacroWorkbenchScreen.Tab.COMMAND_HISTORY)));
     }
 }

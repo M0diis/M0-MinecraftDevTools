@@ -76,8 +76,23 @@ val productionMods = configurations.create("productionMods") {
     isTransitive = false
 }
 
+repositories {
+    // Baritone's NeoForge jar, nested into the mod with jar-in-jar (LGPL-3.0, unmodified).
+    maven {
+        url = uri(rootProject.file("libs/maven"))
+        metadataSources { artifact() }
+        content { includeGroup("baritone") }
+    }
+}
+
 dependencies {
     libraryClosure(scriptingDependencies()).forEach { "jarJar"(it) }
+    "jarJar"("baritone:baritone-api-neoforge") {
+        version {
+            strictly("[1.20.0,2)")
+            prefer("1.20.0")
+        }
+    }
 }
 
 val installProductionMods = tasks.register<Sync>("installProductionMods") {

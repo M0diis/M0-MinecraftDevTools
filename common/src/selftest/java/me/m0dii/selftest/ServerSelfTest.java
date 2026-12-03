@@ -1,10 +1,31 @@
 package me.m0dii.selftest;
 
 import com.mojang.brigadier.tree.CommandNode;
+import me.m0dii.modules.loot.LootAnalysis;
+import me.m0dii.modules.loot.LootFormat;
+import me.m0dii.modules.loot.LootServer;
+import me.m0dii.modules.loot.LootStats;
+import me.m0dii.modules.profiler.ProfilerFormat;
+import me.m0dii.modules.profiler.ProfilerHooks;
+import me.m0dii.modules.profiler.TickProfiler;
 import me.m0dii.platform.Platform;
 import me.m0dii.platform.event.ServerLifecycleEvents;
 import me.m0dii.platform.event.ServerTickEvents;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.permissions.PermissionSet;
 
@@ -33,6 +54,8 @@ public final class ServerSelfTest {
 
     public static void start() {
         ServerLifecycleEvents.SERVER_STARTED.register(ServerSelfTest::checkCommands);
+        ServerLifecycleEvents.SERVER_STARTED.register(ServerSelfTest::startProfilerAndLootChecks);
+        ServerTickEvents.END_SERVER_TICK.register(ServerSelfTest::finishProfilerChecks);
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (!ticked) {
                 ticked = true;
@@ -54,6 +77,112 @@ public final class ServerSelfTest {
                 record("/" + name + " is open to ordinary players", node.canUse(player));
             }
         }
+    }
+
+    // ---- profiler and loot viewer ----
+
+    private static final int PROFILE_TICKS = 50;
+    private static int profileStartTick = -1;
+    private static BlockPos hopperPos;
+
+    private static void startProfilerAndLootChecks(MinecraftServer server) {
+        CommandSourceStack operator = server.createCommandSourceStack();
+        CommandSourceStack player = operator.withPermission(PermissionSet.NO_PERMISSIONS);
+        CommandNode<CommandSourceStack> profiler = server.getCommands().getDispatcher().getRoot().getChild("profiler");
+        record("/profiler is registered", profiler != null);
+        if (profiler != null) {
+            record("/profiler is open to operators", profiler.canUse(operator));
+            record("/profiler is closed to ordinary players", !profiler.canUse(player));
+        }
+        checkLootTables(server);
+
+        // Something to profile: a hopper (a ticking block entity) and an armor stand in a chunk that stays loaded.
+        ServerLevel level = server.overworld();
+        level.setChunkForced(0, 0, true);
+        level.getChunk(0, 0);
+        hopperPos = new BlockPos(1, 120, 1);
+        level.setBlock(hopperPos, Blocks.HOPPER.defaultBlockState(), 3);
+        ArmorStand stand = EntityTypes.ARMOR_STAND.create(level, EntitySpawnReason.COMMAND);
+        if (stand != null) {
+            stand.setPos(3.5, 120, 3.5);
+            level.addFreshEntity(stand);
+        }
+        ProfilerHooks.setServerActive(true);
+        profileStartTick = server.getTickCount();
+    }
+
+    private static void finishProfilerChecks(MinecraftServer server) {
+        if (profileStartTick < 0 || server.getTickCount() - profileStartTick < PROFILE_TICKS) {
+            return;
+        }
+        profileStartTick = -1;
+        TickProfiler.Report report = ProfilerHooks.SERVER.report(10, 5);
+        ProfilerHooks.setServerActive(false);
+        record("the profiler timed server ticks (mixin on tickServer)", report.ticks() > 0 && report.avgTickMs() > 0);
+        record("the profiler timed the overworld (mixin on ServerLevel.tick)",
+                report.levels().stream().anyMatch(entry -> entry.key().equals("minecraft:overworld")));
+        record("the profiler timed the armor stand (mixin on tickNonPassenger)",
+                report.entityTypes().stream().anyMatch(entry -> entry.key().equals("minecraft:armor_stand")
+                        && entry.count() > 0));
+        record("the profiler timed the hopper (mixin on Level.tickBlockEntities)",
+                report.blockEntityTypes().stream().anyMatch(entry -> entry.key().equals("minecraft:hopper")
+                        && entry.count() > 0));
+        record("the profiler attributes time to chunk 0, 0",
+                report.chunks().stream().anyMatch(chunk -> chunk.chunkX() == 0 && chunk.chunkZ() == 0));
+        record("the profiler names the single hopper", report.instances().stream().anyMatch(instance ->
+                instance.kind() == TickProfiler.Kind.BLOCK_ENTITY && instance.x() == hopperPos.getX()
+                        && instance.y() == hopperPos.getY() && instance.z() == hopperPos.getZ()));
+        record("the profiler is idle again when nobody watches", !ProfilerHooks.serverActive());
+        System.out.println("[ServerSelfTest] " + String.join(" | ", ProfilerFormat.lines("Server", report, 3)));
+        write();
+    }
+
+    /** Real loot tables of the running game: written out, read back, and rolled against what the reader predicts. */
+    private static void checkLootTables(MinecraftServer server) {
+        ServerLevel level = server.overworld();
+        for (String id : List.of("minecraft:chests/simple_dungeon", "minecraft:blocks/stone",
+                "minecraft:entities/zombie")) {
+            ResourceKey<LootTable> key = ResourceKey.create(Registries.LOOT_TABLE, Identifier.parse(id));
+            LootTable table = server.reloadableRegistries().getLootTable(key);
+            LootAnalysis.Table read;
+            try {
+                read = LootAnalysis.parse(LootServer.encode(server, table));
+            } catch (RuntimeException e) {
+                record(id + " can be written out and read back: " + e, false);
+                continue;
+            }
+            record(id + " can be written out and read back", !read.pools().isEmpty());
+            record(id + " shows its entries", read.pools().stream().anyMatch(pool -> !pool.entries().isEmpty()));
+            List<String> rows = LootFormat.structure(read);
+            record(id + " has readable rows", rows.size() > 1 && rows.stream().noneMatch(String::isBlank));
+        }
+
+        // The dungeon chest has no conditions, so what its structure predicts is what comes out.
+        ResourceKey<LootTable> dungeon = ResourceKey.create(Registries.LOOT_TABLE,
+                Identifier.parse("minecraft:chests/simple_dungeon"));
+        LootTable table = server.reloadableRegistries().getLootTable(dungeon);
+        LootAnalysis.Expected expected = LootAnalysis.expected(LootAnalysis.parse(LootServer.encode(server, table)));
+        LootStats stats = new LootStats();
+        LootParams params = new LootParams.Builder(level).withParameter(LootContextParams.ORIGIN, Vec3.ZERO)
+                .create(LootContextParamSets.CHEST);
+        String stopped = LootServer.roll(table, params, 4000, stats);
+        record("the simulation rolls the real dungeon chest 4000 times", stopped == null && stats.rolls() == 4000);
+        record("the simulation finds items in it", !stats.lines().isEmpty());
+        int compared = 0;
+        int off = 0;
+        for (LootStats.Line line : stats.lines()) {
+            Double predicted = expected.perRoll().get(LootAnalysis.shorten(line.item()));
+            if (predicted != null && predicted >= 0.2) {
+                compared++;
+                double deviation = LootStats.deviation(line.averagePerRoll(stats.rolls()), predicted);
+                if (Math.abs(deviation) > 0.15) {
+                    off++;
+                    System.out.println("[ServerSelfTest] loot deviation " + line.item() + " " + deviation);
+                }
+            }
+        }
+        record("the dungeon chest's simulated averages follow its structure (" + compared + " items compared)",
+                compared >= 3 && off == 0);
     }
 
     private static void record(String name, boolean passed) {

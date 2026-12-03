@@ -1,7 +1,14 @@
 package me.m0dii.modules.macros.gui.inspector;
 
+import me.m0dii.modules.hudcanvas.HudDim;
+import me.m0dii.modules.macros.hud.MacroKeybindLines;
+import me.m0dii.utils.ModConfig;
 import me.m0dii.modules.chat.SecondaryChatSettings;
 import me.m0dii.modules.macros.gui.MacroWorkbenchActionSuggestions;
+import me.m0dii.modules.macros.hud.HudImages;
+import me.m0dii.modules.macros.hud.HudShapes;
+import me.m0dii.modules.macros.hud.HudStyleTemplates;
+import me.m0dii.modules.macros.hud.HudWidgets;
 import me.m0dii.modules.macros.hud.MacroHudDataHandler;
 import me.m0dii.modules.macros.hud.MacroHudDataHandler.HudElement;
 import me.m0dii.modules.macros.hud.MacroInventoryWidgetSupport;
@@ -22,7 +29,7 @@ public final class ElementInspectorModel {
 
     /** Elements drawn by another module, shown on the canvas to move and style them. */
     public enum External {
-        NONE, SECONDARY_CHAT, NBT_INSPECTOR, MACRO_KEYBINDS, PICKUP_NOTIFIER, MINIMAP
+        NONE, SECONDARY_CHAT, NBT_INSPECTOR, PICKUP_NOTIFIER, MINIMAP
     }
 
     /** What the model needs from the canvas screen. */
@@ -35,6 +42,15 @@ public final class ElementInspectorModel {
         /** Keeps the element on screen after its size or position changed. */
         void keepOnScreen(HudElement element);
 
+        /** The group boxes this element could be placed in. */
+        List<HudElement> groupsFor(HudElement element);
+
+        /** Puts the element in a group (or none for ""), keeping it where it is on screen. */
+        void setParent(HudElement element, String parentId);
+
+        /** Saved look templates by name; changes are kept when the canvas is saved. */
+        Map<String, HudElement> templates();
+
         boolean moduleActive(HudElement element);
 
         void enableModule(HudElement element);
@@ -43,6 +59,10 @@ public final class ElementInspectorModel {
     public record Tab(String name, List<InspectorRow> rows) {
     }
 
+    /** Name typed for the next template, and the template chosen in the list. */
+    private static String templateDraft = "";
+    private static String templateChoice = "";
+
     private ElementInspectorModel() {
     }
 
@@ -50,7 +70,6 @@ public final class ElementInspectorModel {
         return switch (external) {
             case SECONDARY_CHAT -> "Secondary Chat";
             case NBT_INSPECTOR -> "NBT Inspector";
-            case MACRO_KEYBINDS -> "Macro Keybinds";
             case PICKUP_NOTIFIER -> "Pick-up Notifier";
             case MINIMAP -> "Minimap";
             case NONE -> typeName(element.type);
@@ -71,6 +90,12 @@ public final class ElementInspectorModel {
             case STATE_BADGE -> "State Badge";
             case REDSTONE_TIMELINE -> "Redstone Timeline";
             case STATUS -> "Status";
+            case RADIAL_GAUGE -> "Radial Gauge";
+            case SPARKLINE -> "Graph";
+            case CROSSHAIR -> "Crosshair";
+            case COMPASS -> "Compass";
+            case GROUP_BOX -> "Group Box";
+            case IMAGE -> "Image";
         };
     }
 
@@ -80,7 +105,7 @@ public final class ElementInspectorModel {
         List<InspectorRow> content = external == External.NONE
                 ? content(element, host) : externalContent(element, external, host);
         tabs.add(new Tab("Content", content));
-        tabs.add(new Tab("Style", style(element, external)));
+        tabs.add(new Tab("Style", style(element, external, host)));
         tabs.add(new Tab("Layout", layout(element, external, host)));
         return tabs;
     }
@@ -111,8 +136,35 @@ public final class ElementInspectorModel {
                 rows.add(new Hint("Use {placeholders} such as {player.name} or {client.fps}, and & colour codes."));
             }
             case MACRO_KEYBINDS -> {
-                rows.add(text("title", "Title", () -> e.text, v -> e.text = v));
-                rows.add(new Hint("Lists every macro that has a key, below the title."));
+                rows.add(toggle("mkShowTitle", "Show title", () -> e.mkShowTitle, v -> e.mkShowTitle = v));
+                if (e.mkShowTitle) {
+                    rows.add(text("title", "Title", () -> e.text, v -> e.text = v));
+                }
+                rows.add(new Heading("Lines"));
+                rows.add(choice("mkPreset", "Format preset", MacroKeybindLines.PRESET_LABELS,
+                        MacroKeybindLines.PRESET_FORMATS,
+                        () -> {
+                            for (String preset : MacroKeybindLines.PRESET_FORMATS) {
+                                if (preset.equals(e.mkFormat)) {
+                                    return preset;
+                                }
+                            }
+                            return null;
+                        }, v -> e.mkFormat = v));
+                rows.add(text("mkFormat", "Custom format", () -> e.mkFormat, v -> e.mkFormat = v));
+                rows.add(new Hint("Use {name} {id} {key} {delay} {pending} {wait} {runs} {commands}, {placeholders} and colour codes. "
+                        + "{pending} gives \"waiting 1.5s\" and {wait} just \"1.5s\" while a macro waits to run; both are empty otherwise."));
+                rows.add(choice("mkSort", "Order", List.of("Creation order", "Name", "Key"),
+                        new String[]{"created", "name", "key"}, () -> e.mkSort == null ? "created" : e.mkSort,
+                        v -> e.mkSort = v));
+                rows.add(choice("mkRunsStyle", "Several runs waiting", List.of("List each run", "Only count them"),
+                        new String[]{"stacked", "inline"}, () -> e.mkRunsStyle == null ? "stacked" : e.mkRunsStyle,
+                        v -> e.mkRunsStyle = v));
+                rows.add(toggle("mkHideUnbound", "Hide macros without a key", () -> e.mkHideUnbound,
+                        v -> e.mkHideUnbound = v));
+                rows.add(color("mkKeyColor", "Key colour", () -> e.mkKeyColor, v -> e.mkKeyColor = v));
+                rows.add(color("mkPendingColor", "Pending colour", () -> e.mkPendingColor, v -> e.mkPendingColor = v));
+                rows.add(new Hint("Only macros marked to show on the HUD are listed, once any macro is marked."));
             }
             case ICON -> icon(rows, e);
             case BAR -> {
@@ -132,8 +184,7 @@ public final class ElementInspectorModel {
                 if (e.segmented) {
                     rows.add(integer("segments", "Segments", () -> e.segments, v -> e.segments = v, 1, 120));
                 }
-                rows.add(color("colorStart", "Fill colour", () -> e.colorStart, v -> e.colorStart = v));
-                rows.add(color("colorEnd", "End colour", () -> e.colorEnd, v -> e.colorEnd = v));
+                colorRows(rows, e, "along the bar");
             }
             case VALUE -> {
                 rows.add(text("label", "Label", () -> e.label, v -> e.label = v));
@@ -183,11 +234,29 @@ public final class ElementInspectorModel {
                 rows.add(choice("shape", "Shape", pretty(MacroPlaceholderCatalog.SHAPE_TYPE_PRESETS),
                         MacroPlaceholderCatalog.SHAPE_TYPE_PRESETS, () -> e.shapeType, v -> e.shapeType = v));
                 rows.add(toggle("filled", "Filled", () -> e.shapeFilled, v -> e.shapeFilled = v));
-                rows.add(slider("radius", "Corner radius", () -> e.shapeRadius,
-                        v -> e.shapeRadius = (int) v, 0, 64, 1, 0, ""));
+                if (HudShapes.usesRadius(e.shapeType)) {
+                    rows.add(slider("radius", "Corner radius", () -> e.shapeRadius,
+                            v -> e.shapeRadius = (int) v, 0, 64, 1, 0, ""));
+                }
+                if (HudShapes.usesPoints(e.shapeType)) {
+                    rows.add(slider("points", "Points", () -> e.shapePoints,
+                            v -> e.shapePoints = (int) v, 3, 12, 1, 0, ""));
+                }
+                if (HudShapes.usesRotation(e.shapeType)) {
+                    rows.add(slider("rotation", "Rotation", () -> e.shapeRotation,
+                            v -> e.shapeRotation = (int) v, 0, 359, 5, 0, "°"));
+                }
                 rows.add(slider("thickness", "Line width", () -> e.shapeThickness,
                         v -> e.shapeThickness = (int) v, 1, 24, 1, 0, ""));
-                rows.add(new Hint("The shape uses the text colour from the Style tab."));
+                rows.add(choice("gradient", "Gradient", List.of("None", "Top to bottom", "Left to right"),
+                        MacroHudDataHandler.ShapeGradient.values(),
+                        () -> e.shapeGradient == null ? MacroHudDataHandler.ShapeGradient.NONE : e.shapeGradient,
+                        v -> e.shapeGradient = v));
+                if (e.shapeGradient != null && e.shapeGradient != MacroHudDataHandler.ShapeGradient.NONE) {
+                    rows.add(color("gradientEnd", "Gradient end", () -> e.shapeFillEnd, v -> e.shapeFillEnd = v));
+                }
+                rows.add(new Hint("Fill uses the background colour, the outline uses the border colour. "
+                        + "Lines and crosses use the border colour when the border is on."));
             }
             case STATE_BADGE -> {
                 rows.add(text("label", "Label", () -> e.label, v -> e.label = v));
@@ -213,6 +282,127 @@ public final class ElementInspectorModel {
                 rows.add(new Hint("Shows the busiest tracks of /rstimeline."));
             }
             case STATUS -> status(rows, e, host);
+            case RADIAL_GAUGE -> {
+                rows.add(text("label", "Label", () -> e.label, v -> e.label = v));
+                rows.add(source(e, "Value from"));
+                rows.add(choice("maxSource", "Maximum from",
+                        Arrays.stream(MacroPlaceholderCatalog.BAR_MAX_SOURCE_PRESETS)
+                                .map(v -> v.isBlank() ? "Fixed number" : v).toList(),
+                        MacroPlaceholderCatalog.BAR_MAX_SOURCE_PRESETS, () -> nullToEmpty(e.sourceTokenMax),
+                        v -> e.sourceTokenMax = v));
+                rows.add(new Heading("Range"));
+                rows.add(number("min", "Minimum", () -> e.minValue, v -> e.minValue = v, -1_000_000, 1_000_000, 1, 1));
+                rows.add(number("max", "Maximum", () -> e.maxValue,
+                        v -> e.maxValue = Math.max(v, e.minValue + 1), -1_000_000, 1_000_000, 1, 1));
+                rows.add(new Heading("Ring"));
+                rows.add(slider("ringWidth", "Ring width", () -> e.shapeThickness,
+                        v -> e.shapeThickness = (int) v, 1, 40, 1, 0, ""));
+                rows.add(slider("gaugeStart", "Start angle", () -> e.gaugeStart,
+                        v -> e.gaugeStart = (int) v, 0, 359, 5, 0, "°"));
+                rows.add(slider("gaugeSweep", "Sweep", () -> e.gaugeSweep,
+                        v -> e.gaugeSweep = (int) v, 30, 360, 5, 0, "°"));
+                colorRows(rows, e, "around the ring");
+                rows.add(color("trackColor", "Empty part", () -> e.trackColor, v -> e.trackColor = v));
+                rows.add(text("prefix", "Text before", () -> e.prefix, v -> e.prefix = v));
+                rows.add(text("suffix", "Text after", () -> e.suffix, v -> e.suffix = v));
+                rows.add(new Hint("Angles run clockwise from straight up. 225 and 270 make a speedometer; 0 and 360 a full ring."));
+            }
+            case SPARKLINE -> {
+                rows.add(source(e, "Value from"));
+                rows.add(text("prefix", "Text before", () -> e.prefix, v -> e.prefix = v));
+                rows.add(text("suffix", "Text after", () -> e.suffix, v -> e.suffix = v));
+                rows.add(new Heading("History"));
+                rows.add(integer("samples", "Samples kept", () -> e.graphSamples, v -> e.graphSamples = v, 10, 300));
+                rows.add(integer("interval", "Ticks per sample", () -> e.graphIntervalTicks,
+                        v -> e.graphIntervalTicks = v, 1, 200));
+                rows.add(toggle("autoScale", "Fit range to data", () -> e.graphAutoScale, v -> e.graphAutoScale = v));
+                if (!e.graphAutoScale) {
+                    rows.add(number("min", "Minimum", () -> e.minValue, v -> e.minValue = v, -1_000_000, 1_000_000, 1, 1));
+                    rows.add(number("max", "Maximum", () -> e.maxValue,
+                            v -> e.maxValue = Math.max(v, e.minValue + 1), -1_000_000, 1_000_000, 1, 1));
+                }
+                rows.add(new Heading("Look"));
+                colorRows(rows, e, "by height");
+                rows.add(slider("lineWidth", "Line width", () -> e.shapeThickness,
+                        v -> e.shapeThickness = (int) v, 1, 6, 1, 0, ""));
+                rows.add(choice("graphStyle", "Graph type",
+                        List.of("Line", "Smooth", "Steps", "Bars", "Dots"),
+                        HudWidgets.GRAPH_STYLES, () -> e.graphStyle == null ? "line" : e.graphStyle,
+                        v -> e.graphStyle = v));
+                rows.add(toggle("filled", "Fill under line", () -> e.graphFilled, v -> e.graphFilled = v));
+                rows.add(toggle("showValue", "Show latest value", () -> e.graphShowValue, v -> e.graphShowValue = v));
+                rows.add(new Hint("History is only recorded while the graph is on screen."));
+            }
+            case COMPASS -> {
+                rows.add(slider("compassRange", "Visible degrees", () -> e.compassRange,
+                        v -> e.compassRange = (int) v, 60, 360, 10, 0, "\u00b0"));
+                rows.add(toggle("compassDegrees", "Show heading", () -> e.compassShowDegrees, v -> e.compassShowDegrees = v));
+                rows.add(color("compassMarker", "Centre mark and north", () -> e.colorStart, v -> e.colorStart = v));
+                rows.add(new Hint("Shows the way you face. Colours of the strip and labels are on the Style tab."));
+            }
+            case CROSSHAIR -> {
+                rows.add(choice("crosshairStyle", "Style",
+                        List.of("Plus", "Plus with dot", "Dot", "X", "Ring", "Square", "T"),
+                        HudWidgets.CROSSHAIR_STYLES, () -> e.crosshairStyle == null ? "plus" : e.crosshairStyle,
+                        v -> e.crosshairStyle = v));
+                rows.add(slider("crosshairGap", "Centre gap", () -> e.crosshairGap,
+                        v -> e.crosshairGap = (int) v, 0, 20, 1, 0, ""));
+                rows.add(slider("lineWidth", "Line width", () -> e.shapeThickness,
+                        v -> e.shapeThickness = (int) v, 1, 6, 1, 0, ""));
+                rows.add(color("crosshairColor", "Colour", () -> e.crosshairColor, v -> e.crosshairColor = v));
+                rows.add(toggle("crosshairOutline", "Black outline", () -> e.crosshairOutline,
+                        v -> e.crosshairOutline = v));
+                rows.add(new Heading("When looking at"));
+                List<String> targetNames = List.of("Same as above", "Hidden", "Plus", "Plus with dot", "Dot", "X",
+                        "Ring", "Square", "T");
+                rows.add(choice("blockStyle", "A block", targetNames, HudWidgets.TARGET_STYLES,
+                        () -> nullToEmpty(e.crosshairBlockStyle), v -> e.crosshairBlockStyle = v));
+                rows.add(choice("matchStyle", "A listed block", targetNames, HudWidgets.TARGET_STYLES,
+                        () -> nullToEmpty(e.crosshairMatchStyle), v -> e.crosshairMatchStyle = v));
+                if (!"same".equals(e.crosshairMatchStyle)) {
+                    rows.add(text("blockList", "Listed blocks (comma separated)", () -> e.crosshairBlockList,
+                            v -> e.crosshairBlockList = v));
+                }
+                rows.add(choice("entityStyle", "An entity", targetNames, HudWidgets.TARGET_STYLES,
+                        () -> nullToEmpty(e.crosshairEntityStyle), v -> e.crosshairEntityStyle = v));
+                rows.add(choice("hostileStyle", "A hostile mob", targetNames, HudWidgets.TARGET_STYLES,
+                        () -> nullToEmpty(e.crosshairHostileStyle), v -> e.crosshairHostileStyle = v));
+                rows.add(choice("playerStyle", "A player", targetNames, HudWidgets.TARGET_STYLES,
+                        () -> nullToEmpty(e.crosshairPlayerStyle), v -> e.crosshairPlayerStyle = v));
+                rows.add(color("crosshairTarget", "Colour on an entity", () -> e.crosshairTargetColor,
+                        v -> e.crosshairTargetColor = v));
+                rows.add(color("crosshairBlockColor", "Colour on a block", () -> e.crosshairBlockColor,
+                        v -> e.crosshairBlockColor = v));
+                rows.add(new Hint("Transparent block colour keeps the normal colour. Hostile and player fall back "
+                        + "to the entity style, a listed block to the block style."));
+                rows.add(choice("crosshairPreview", "Preview as",
+                        List.of("Nothing", "Block", "Listed block", "Entity", "Hostile mob", "Player"),
+                        new String[]{"none", "block", "matched_block", "entity", "hostile", "player"},
+                        () -> nullToEmpty(e.crosshairPreview), v -> e.crosshairPreview = v));
+                rows.add(new Hint("The size is the smaller of width and height. The vanilla crosshair stays on "
+                        + "unless you hide it."));
+            }
+            case IMAGE -> {
+                rows.add(text("imageSource", "Image", () -> e.imageSource, v -> e.imageSource = v));
+                rows.add(toggle("flipX", "Flip horizontally", () -> e.imageFlipX, v -> e.imageFlipX = v));
+                rows.add(toggle("flipY", "Flip vertically", () -> e.imageFlipY, v -> e.imageFlipY = v));
+                rows.add(new Hint("A texture id such as minecraft:textures/item/diamond.png (resource packs "
+                        + "work), or file:name.png for a PNG in " + HudImages.FOLDER + ". It is stretched over "
+                        + "the element's size."));
+            }
+            case GROUP_BOX -> {
+                rows.add(text("label", "Title", () -> e.label, v -> e.label = v));
+                rows.add(choice("groupKind", "Kind",
+                        List.of("Outline with title", "Panel", "Panel with title bar", "Divider line"),
+                        HudWidgets.GROUP_KINDS, () -> e.groupKind == null ? "box" : e.groupKind,
+                        v -> e.groupKind = v));
+                if ("header".equals(e.groupKind)) {
+                    rows.add(color("groupHeader", "Title bar colour", () -> e.groupHeaderColor,
+                            v -> e.groupHeaderColor = v));
+                }
+                rows.add(new Hint("Sits behind other elements by default. A divider is horizontal, or vertical "
+                        + "when it is taller than wide."));
+            }
         }
         return rows;
     }
@@ -315,10 +505,21 @@ public final class ElementInspectorModel {
             case MINIMAP -> minimap(rows);
             case SECONDARY_CHAT -> secondaryChat(rows);
             case PICKUP_NOTIFIER -> pickup(rows);
-            case NBT_INSPECTOR -> rows.add(new Hint("Shows the NBT of what you look at. Change its look on the "
-                    + "Style tab, what it shows in the module browser."));
-            case MACRO_KEYBINDS -> rows.add(new Hint("Lists your macro keys. Change its look on the Style tab, "
-                    + "the macros on the Macros tab."));
+            case NBT_INSPECTOR -> {
+                rows.add(new Hint("Shows what you look at: for a block its position, light, biome, states, container "
+                        + "items and NBT; for a mob its type, health and NBT. Pick the parts below; its look is on the Style tab."));
+                rows.add(new Heading("Shows"));
+                rows.add(toggle("nbtBlockInfo", "Block: position, light, biome", () -> ModConfig.nbtInspectorBlockInfo,
+                        v -> ModConfig.updateAndSave(() -> ModConfig.nbtInspectorBlockInfo = v)));
+                rows.add(toggle("nbtStates", "Block: states", () -> ModConfig.nbtInspectorStates,
+                        v -> ModConfig.updateAndSave(() -> ModConfig.nbtInspectorStates = v)));
+                rows.add(toggle("nbtItems", "Container items", () -> ModConfig.nbtInspectorItems,
+                        v -> ModConfig.updateAndSave(() -> ModConfig.nbtInspectorItems = v)));
+                rows.add(toggle("nbtRaw", "Other NBT tags", () -> ModConfig.nbtInspectorNbt,
+                        v -> ModConfig.updateAndSave(() -> ModConfig.nbtInspectorNbt = v)));
+                rows.add(toggle("nbtEntity", "Mob: type, health, UUID", () -> ModConfig.nbtInspectorEntityInfo,
+                        v -> ModConfig.updateAndSave(() -> ModConfig.nbtInspectorEntityInfo = v)));
+            }
             case NONE -> {
                 // not external
             }
@@ -401,8 +602,6 @@ public final class ElementInspectorModel {
             rows.add(toggle("chatHover", "Full opacity on hover", () -> data.get().resetTransparencyWhenHovered,
                     v -> change.accept(() -> data.get().resetTransparencyWhenHovered = v)));
         }
-        rows.add(toggle("chatOpaque", "Full opacity while chat is open", () -> data.get().noTransparencyWhenChatOpen,
-                v -> change.accept(() -> data.get().noTransparencyWhenChatOpen = v)));
     }
 
     private static void pickup(List<InspectorRow> rows) {
@@ -432,7 +631,11 @@ public final class ElementInspectorModel {
 
     // ---- style and layout ---------------------------------------------------------------------------------------
 
-    private static List<InspectorRow> style(HudElement e, External external) {
+    private static int withBit(int mask, int bit, boolean on) {
+        return on ? mask | bit : mask & ~bit;
+    }
+
+    private static List<InspectorRow> style(HudElement e, External external, Host host) {
         boolean own = external == External.NONE;
         List<InspectorRow> rows = new ArrayList<>();
         rows.add(new Heading("Text"));
@@ -442,6 +645,91 @@ public final class ElementInspectorModel {
                 minScale, 4.0, 0.05, 2, "x"));
         rows.add(integer("lineHeight", "Line height", () -> e.lineHeight, v -> e.lineHeight = v,
                 external == External.SECONDARY_CHAT ? 1 : 6, external == External.SECONDARY_CHAT ? 30 : 24));
+
+        if (own) {
+            rows.add(new Heading("Look"));
+            rows.add(choice("style", "Style", List.of("Flat", "Rounded", "Vanilla panel", "Vanilla inset",
+                            "Vanilla button", "Vanilla tooltip"),
+                    MacroHudDataHandler.ElementStyle.values(),
+                    () -> e.style == null ? MacroHudDataHandler.ElementStyle.FLAT : e.style,
+                    v -> e.style = v));
+            if (e.style == MacroHudDataHandler.ElementStyle.ROUNDED) {
+                rows.add(integer("cornerRadius", "Corner radius", () -> e.cornerRadius, v -> e.cornerRadius = v, 0, 12));
+            }
+            rows.add(new Heading("Spacing"));
+            rows.add(slider("margin", "Margin (outside the frame)", () -> e.margin,
+                    v -> e.margin = (int) v, 0, 32, 1, 0, " px"));
+            rows.add(slider("paddingX", "Padding left/right (text)", () -> e.paddingX,
+                    v -> e.paddingX = (int) v, 0, 32, 1, 0, " px"));
+            rows.add(slider("paddingY", "Padding top/bottom (text)", () -> e.paddingY,
+                    v -> e.paddingY = (int) v, 0, 32, 1, 0, " px"));
+        }
+
+        if (own) {
+            rows.add(new Heading("Text options"));
+            rows.add(toggle("textShadow", "Shadow", () -> e.textShadow, v -> e.textShadow = v));
+            rows.add(toggle("textOutline", "Outline", () -> e.textOutline, v -> e.textOutline = v));
+            if (e.textOutline) {
+                rows.add(color("textOutlineColor", "Outline colour", () -> e.textOutlineColor,
+                        v -> e.textOutlineColor = v));
+            }
+            rows.add(toggle("textUppercase", "Capital letters", () -> e.textUppercase, v -> e.textUppercase = v));
+
+            rows.add(new Heading("Animation"));
+            rows.add(choice("animType", "Effect",
+                    List.of("None", "Blink", "Pulse", "Bounce", "Shake", "Slide in from left",
+                            "Slide in from right", "Slide in from top", "Slide in from bottom"),
+                    MacroHudDataHandler.AnimType.values(),
+                    () -> e.animType == null ? MacroHudDataHandler.AnimType.NONE : e.animType,
+                    v -> e.animType = v));
+            if (e.animType != null && e.animType != MacroHudDataHandler.AnimType.NONE) {
+                rows.add(choice("animTrigger", "Plays",
+                        List.of("Always", "While a rule holds", "Each time it appears"),
+                        MacroHudDataHandler.AnimTrigger.values(),
+                        () -> e.animTrigger == null ? MacroHudDataHandler.AnimTrigger.ALWAYS : e.animTrigger,
+                        v -> e.animTrigger = v));
+                if (e.animTrigger == MacroHudDataHandler.AnimTrigger.WHEN) {
+                    rows.add(text("animCondition", "Rule", () -> e.animCondition, v -> e.animCondition = v));
+                }
+                rows.add(slider("animPeriod", "Duration of one cycle", () -> e.animPeriodMs,
+                        v -> e.animPeriodMs = (int) v, 100, 5000, 50, 0, " ms"));
+                boolean slides = e.animType.name().startsWith("SLIDE_");
+                if (!slides && e.animType != MacroHudDataHandler.AnimType.BLINK) {
+                    boolean pulse = e.animType == MacroHudDataHandler.AnimType.PULSE;
+                    rows.add(slider("animAmount", pulse ? "Size change" : "Distance", () -> e.animAmount,
+                            v -> e.animAmount = (int) v, 1, pulse ? 50 : 40, 1, 0, pulse ? " %" : " px"));
+                }
+                rows.add(new Hint("Animations play in the game; the editor shows the element still."));
+            }
+
+            rows.add(new Heading("Templates"));
+            rows.add(text("templateName", "Name for a new template", () -> templateDraft, v -> templateDraft = v));
+            rows.add(new Action("templateSave", "Save this look as a template", () -> {
+                String name = templateDraft.isBlank() ? "Template " + (host.templates().size() + 1) : templateDraft.trim();
+                host.templates().put(name, MacroHudDataHandler.cloneElement(e));
+                templateChoice = name;
+                templateDraft = "";
+            }));
+            Map<String, HudElement> templates = host.templates();
+            if (!templates.isEmpty()) {
+                List<String> names = new ArrayList<>(templates.keySet());
+                if (!names.contains(templateChoice)) {
+                    templateChoice = names.getFirst();
+                }
+                rows.add(choice("template", "Template", names, names.toArray(new String[0]),
+                        () -> templateChoice, v -> templateChoice = v));
+                rows.add(new Action("templateApply", "Apply it to this element", () -> {
+                    HudElement template = host.templates().get(templateChoice);
+                    if (template != null) {
+                        HudStyleTemplates.copyStyle(template, e);
+                        host.keepOnScreen(e);
+                    }
+                }));
+                rows.add(new Action("templateDelete", "Delete this template", () -> host.templates().remove(templateChoice)));
+                rows.add(new Hint("A template keeps colours, box, spacing, text options and animation. Position, "
+                        + "size and content are not changed."));
+            }
+        }
 
         rows.add(new Heading("Background"));
         rows.add(toggle("background", "Draw background", () -> e.drawBackground, v -> e.drawBackground = v));
@@ -517,17 +805,83 @@ public final class ElementInspectorModel {
 
         rows.add(new Heading("Visibility"));
         rows.add(toggle("visible", "Visible", () -> e.visible, v -> e.visible = v));
+        rows.add(new Heading("Dimming"));
+        rows.add(slider("opacity", "Opacity", () -> e.opacity, v -> e.opacity = (int) v, 0, 100, 5, 0, "%"));
+        if (e.opacity < 100) {
+            rows.add(toggle("undimChat", "Full opacity while chat is open", () -> (e.undimMask & HudDim.CHAT) != 0,
+                    v -> e.undimMask = withBit(e.undimMask, HudDim.CHAT, v)));
+            rows.add(toggle("undimInventory", "Full opacity in inventory and containers",
+                    () -> (e.undimMask & HudDim.INVENTORY) != 0, v -> e.undimMask = withBit(e.undimMask, HudDim.INVENTORY, v)));
+            rows.add(toggle("undimScreen", "Full opacity in any screen", () -> (e.undimMask & HudDim.ANY_SCREEN) != 0,
+                    v -> e.undimMask = withBit(e.undimMask, HudDim.ANY_SCREEN, v)));
+        } else {
+            rows.add(new Hint("Lower the opacity to dim this element, and pick the screens where it shows fully."));
+        }
+        if (external == External.NONE) {
+            rows.add(new Heading("Conditions"));
+        }
         if (external == External.NONE) {
             rows.add(choice("visibility", "Show when",
                     List.of("Always", "Chat open", "Inventory", "Any container", "Chest", "Screen type"),
                     MacroHudDataHandler.VisibilityMode.values(), () -> e.visibilityMode, v -> e.visibilityMode = v));
             if (e.visibilityMode == MacroHudDataHandler.VisibilityMode.SCREEN) {
-                rows.add(text("screenType", "Screen class name contains",
+                rows.add(text("screenType", "Screen class name",
                         () -> e.visibilityScreenType, v -> e.visibilityScreenType = v));
+                rows.add(choice("screenMatch", "Match",
+                        List.of("Contains", "Does not contain", "Equals", "Does not equal", "Starts with",
+                                "Does not start with"),
+                        MacroHudDataHandler.ScreenMatch.values(),
+                        () -> e.visibilityScreenMatch == null ? MacroHudDataHandler.ScreenMatch.CONTAINS
+                                : e.visibilityScreenMatch,
+                        v -> e.visibilityScreenMatch = v));
+            }
+        }
+        if (external == External.NONE) {
+            rows.add(text("visibilityCondition", "Only show when", () -> e.visibilityCondition,
+                    v -> e.visibilityCondition = v));
+            rows.add(new Hint("Optional rule, for example {client.fps} < 30 && {hand.id} contains pickaxe. "
+                    + "Use ==, !=, <, <=, >, >=, contains, !contains, && and ||."));
+            List<HudElement> groups = host.groupsFor(e);
+            if (!groups.isEmpty() || !nullToEmpty(e.parentId).isEmpty()) {
+                List<String> names = new ArrayList<>();
+                List<String> ids = new ArrayList<>();
+                names.add("None");
+                ids.add("");
+                for (HudElement group : groups) {
+                    names.add(nullToEmpty(group.label).isBlank() ? "Group " + group.id : group.label);
+                    ids.add(group.id);
+                }
+                rows.add(choice("group", "In group", names, ids.toArray(new String[0]),
+                        () -> nullToEmpty(e.parentId), v -> host.setParent(e, v)));
+                if (!nullToEmpty(e.parentId).isEmpty()) {
+                    rows.add(new Hint("Position is relative to the group, and the group's visibility rules apply "
+                            + "to this element too."));
+                }
             }
         }
         rows.add(integer("layer", "Layer (draw order)", () -> e.zIndex, v -> e.zIndex = v, -9999, 9999));
         return rows;
+    }
+
+    /** Colour mode, start, optional middle and end colour for bars, gauges and graphs. */
+    private static void colorRows(List<InspectorRow> rows, HudElement e, String alongName) {
+        rows.add(choice("colorMode", "Colour",
+                List.of("One colour", "Gradient " + alongName, "By value"),
+                MacroHudDataHandler.ColorMode.values(),
+                () -> e.colorMode == null ? MacroHudDataHandler.ColorMode.ALONG : e.colorMode,
+                v -> e.colorMode = v));
+        boolean solid = e.colorMode == MacroHudDataHandler.ColorMode.SOLID;
+        rows.add(color("colorStart", solid ? "Colour" : "Start colour", () -> e.colorStart, v -> e.colorStart = v));
+        if (!solid) {
+            rows.add(toggle("useColorMid", "Middle colour", () -> e.useColorMid, v -> e.useColorMid = v));
+            if (e.useColorMid) {
+                rows.add(color("colorMid", "Middle", () -> e.colorMid, v -> e.colorMid = v));
+            }
+            rows.add(color("colorEnd", "End colour", () -> e.colorEnd, v -> e.colorEnd = v));
+            if (e.colorMode == MacroHudDataHandler.ColorMode.BY_VALUE) {
+                rows.add(new Hint("By value: the start colour shows when empty and the end colour when full."));
+            }
+        }
     }
 
     // ---- row helpers --------------------------------------------------------------------------------------------

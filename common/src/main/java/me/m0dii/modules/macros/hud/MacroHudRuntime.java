@@ -43,6 +43,7 @@ public final class MacroHudRuntime {
         int screenW = client.getWindow().getGuiScaledWidth();
         int screenH = client.getWindow().getGuiScaledHeight();
         List<MacroHudDataHandler.HudElement> layeredElements = HudElementUtils.sortedByLayer(cfg.elements);
+        indexElements(layeredElements);
         String hoveredButtonId = interactiveMode ? resolveHoveredButtonId(layeredElements, client, screenW, screenH) : null;
 
         for (MacroHudDataHandler.HudElement element : layeredElements) {
@@ -50,28 +51,182 @@ public final class MacroHudRuntime {
                 continue;
             }
 
-            if (!matchesVisibility(element, client.gui.screen())) {
+            if (!isShown(element, client.gui.screen())) {
                 continue;
             }
 
             int x = resolveX(element, screenW);
             int y = resolveY(element, screenH);
 
-            switch (element.type) {
-                case TEXT -> renderTextElement(context, element, x, y);
-                case BUTTON -> renderButtonElement(context, element, x, y, interactiveMode, element.id.equals(hoveredButtonId));
-                case MACRO_KEYBINDS -> renderMacroKeybindElement(context, element, x, y);
-                case ICON -> renderIconElement(context, element, x, y);
-                case BAR -> renderBarElement(context, element, x, y);
-                case VALUE -> renderValueElement(context, element, x, y);
-                case LIST -> renderListElement(context, element, x, y);
-                case INVENTORY -> renderInventoryElement(context, element, x, y);
-                case SHAPE -> renderShapeElement(context, element, x, y);
-                case STATE_BADGE -> renderStateBadgeElement(context, element, x, y);
-                case REDSTONE_TIMELINE -> renderRedstoneTimelineElement(context, element, x, y);
-                case STATUS -> renderStatusElement(context, element, x, y);
+            // Margin: draw the whole element inside a box that is smaller on every side.
+            int fullW = element.width;
+            int fullH = element.height;
+            int margin = Math.min(element.margin, Math.max(0, Math.min(fullW, fullH) / 2 - 2));
+            if (margin > 0) {
+                x += margin;
+                y += margin;
+                element.width = fullW - margin * 2;
+                element.height = fullH - margin * 2;
+            }
+
+            Animation anim = animate(element, x, y, screenW, screenH);
+            boolean transformed = anim != null && (anim.dx != 0 || anim.dy != 0 || anim.scale != 1f);
+            if (anim != null && anim.hidden) {
+                element.width = fullW;
+                element.height = fullH;
+                continue;
+            }
+            if (transformed) {
+                context.pose().pushMatrix();
+                context.pose().translate(anim.dx, anim.dy);
+                if (anim.scale != 1f) {
+                    float cx = x + element.width / 2f;
+                    float cy = y + element.height / 2f;
+                    context.pose().translate(cx, cy);
+                    context.pose().scale(anim.scale, anim.scale);
+                    context.pose().translate(-cx, -cy);
+                }
+            }
+            textOptions = element;
+            float previousDim = me.m0dii.modules.hudcanvas.HudDim.begin(element.opacity, element.undimMask);
+            try {
+                renderElement(context, element, x, y, interactiveMode, hoveredButtonId);
+            } finally {
+                me.m0dii.modules.hudcanvas.HudDim.end(previousDim);
+                textOptions = null;
+                if (transformed) {
+                    context.pose().popMatrix();
+                }
+                element.width = fullW;
+                element.height = fullH;
             }
         }
+    }
+
+    private static void renderElement(GuiGraphicsExtractor context, MacroHudDataHandler.HudElement element, int x, int y,
+                                      boolean interactiveMode, String hoveredButtonId) {
+        switch (element.type) {
+            case TEXT -> renderTextElement(context, element, x, y);
+            case BUTTON -> renderButtonElement(context, element, x, y, interactiveMode, element.id.equals(hoveredButtonId));
+            case MACRO_KEYBINDS -> renderMacroKeybindElement(context, element, x, y);
+            case ICON -> renderIconElement(context, element, x, y);
+            case BAR -> renderBarElement(context, element, x, y);
+            case VALUE -> renderValueElement(context, element, x, y);
+            case LIST -> renderListElement(context, element, x, y);
+            case INVENTORY -> renderInventoryElement(context, element, x, y);
+            case SHAPE -> renderShapeElement(context, element, x, y);
+            case STATE_BADGE -> renderStateBadgeElement(context, element, x, y);
+            case REDSTONE_TIMELINE -> renderRedstoneTimelineElement(context, element, x, y);
+            case STATUS -> renderStatusElement(context, element, x, y);
+            case RADIAL_GAUGE -> renderGaugeElement(context, element, x, y);
+            case SPARKLINE -> renderSparklineElement(context, element, x, y);
+            case CROSSHAIR -> renderCrosshairElement(context, element, x, y);
+            case COMPASS -> renderCompassElement(context, element, x, y);
+            case GROUP_BOX -> renderGroupBoxElement(context, element, x, y);
+            case IMAGE -> HudWidgets.image(context, Minecraft.getInstance().font, element, x, y, element.width,
+                    element.height, false);
+        }
+    }
+
+    // ---- Groups, conditions and animation -----------------------------------------------------------------------
+
+    private static Map<String, MacroHudDataHandler.HudElement> elementIndex = Map.of();
+    private static MacroHudDataHandler.HudElement textOptions;
+    private static final Map<String, long[]> ANIMATION_STATE = new HashMap<>();
+
+    private static void indexElements(List<MacroHudDataHandler.HudElement> elements) {
+        Map<String, MacroHudDataHandler.HudElement> index = new HashMap<>();
+        for (MacroHudDataHandler.HudElement e : elements) {
+            index.put(e.id, e);
+        }
+        elementIndex = index;
+    }
+
+    private static MacroHudDataHandler.HudElement parentOf(MacroHudDataHandler.HudElement element) {
+        if (element.parentId == null || element.parentId.isEmpty()) {
+            return null;
+        }
+        MacroHudDataHandler.HudElement parent = elementIndex.get(element.parentId);
+        return parent == element ? null : parent;
+    }
+
+    /** Whether the element and every group it sits in is visible right now. */
+    private static boolean isShown(MacroHudDataHandler.HudElement element, Screen screen) {
+        MacroHudDataHandler.HudElement current = element;
+        for (int depth = 0; current != null && depth < 6; depth++) {
+            if (!current.visible || !matchesVisibility(current, screen)
+                    || !HudConditions.holds(current.visibilityCondition)) {
+                return false;
+            }
+            current = parentOf(current);
+        }
+        return true;
+    }
+
+    private static final class Animation {
+        boolean hidden;
+        float dx;
+        float dy;
+        float scale = 1f;
+    }
+
+    private static Animation animate(MacroHudDataHandler.HudElement e, int x, int y, int screenW, int screenH) {
+        MacroHudDataHandler.AnimType type = e.animType == null ? MacroHudDataHandler.AnimType.NONE : e.animType;
+        if (type == MacroHudDataHandler.AnimType.NONE) {
+            ANIMATION_STATE.remove(e.id);
+            return null;
+        }
+        long now = System.currentTimeMillis();
+        long period = Math.max(100, e.animPeriodMs);
+        long[] state = ANIMATION_STATE.computeIfAbsent(e.id, k -> new long[]{0, now, 0});
+        boolean justShown = now - state[0] > 250;
+        state[0] = now;
+        MacroHudDataHandler.AnimTrigger trigger = e.animTrigger == null
+                ? MacroHudDataHandler.AnimTrigger.ALWAYS : e.animTrigger;
+        boolean slide = type.name().startsWith("SLIDE_");
+        long elapsed;
+        switch (trigger) {
+            case ON_SHOW -> {
+                if (justShown) {
+                    state[1] = now;
+                }
+                elapsed = now - state[1];
+                if (elapsed > period) {
+                    return null;
+                }
+            }
+            case WHEN -> {
+                boolean on = HudConditions.holds(e.animCondition);
+                if (on && state[2] == 0) {
+                    state[1] = now;
+                }
+                state[2] = on ? 1 : 0;
+                if (!on) {
+                    return null;
+                }
+                elapsed = slide ? now - state[1] : now;
+            }
+            default -> elapsed = slide ? now % period : now;
+        }
+        double phase = (elapsed % period) / (double) period;
+        Animation a = new Animation();
+        switch (type) {
+            case BLINK -> a.hidden = phase >= 0.5;
+            case PULSE -> a.scale = 1f + e.animAmount / 100f * (float) (0.5 - 0.5 * Math.cos(phase * Math.PI * 2));
+            case BOUNCE -> a.dy = (float) (-Math.abs(Math.sin(phase * Math.PI)) * e.animAmount);
+            case SHAKE -> a.dx = (float) (Math.sin(phase * Math.PI * 8) * e.animAmount / 2.0);
+            default -> {
+                double t = Math.min(1.0, elapsed / (double) period);
+                float remaining = (float) ((1.0 - t) * (1.0 - t) * (1.0 - t));
+                switch (type) {
+                    case SLIDE_LEFT -> a.dx = -remaining * (x + e.width);
+                    case SLIDE_RIGHT -> a.dx = remaining * (screenW - x);
+                    case SLIDE_UP -> a.dy = -remaining * (y + e.height);
+                    default -> a.dy = remaining * (screenH - y);
+                }
+            }
+        }
+        return a;
     }
 
     public static boolean handleClick(double mouseX, double mouseY, int button) {
@@ -93,12 +248,13 @@ public final class MacroHudRuntime {
         int screenH = client.getWindow().getGuiScaledHeight();
 
         List<MacroHudDataHandler.HudElement> layeredElements = HudElementUtils.sortedByLayer(cfg.elements);
+        indexElements(layeredElements);
         for (int i = layeredElements.size() - 1; i >= 0; i--) {
             MacroHudDataHandler.HudElement element = layeredElements.get(i);
             if (!element.visible || element.type != MacroHudDataHandler.ElementType.BUTTON) {
                 continue;
             }
-            if (!matchesVisibility(element, client.gui.screen())) {
+            if (!isShown(element, client.gui.screen())) {
                 continue;
             }
             int x = resolveX(element, screenW);
@@ -145,11 +301,12 @@ public final class MacroHudRuntime {
             case INVENTORY -> screen instanceof InventoryScreen;
             case CONTAINER -> screen instanceof AbstractContainerScreen<?> handled && !(handled instanceof InventoryScreen);
             case CHEST -> screen instanceof ContainerScreen;
-            case SCREEN -> matchesScreenTypeFilter(screen, element.visibilityScreenType);
+            case SCREEN -> matchesScreenTypeFilter(screen, element.visibilityScreenType, element.visibilityScreenMatch);
         };
     }
 
-    private static boolean matchesScreenTypeFilter(Screen screen, String filter) {
+    private static boolean matchesScreenTypeFilter(Screen screen, String filter,
+                                                   MacroHudDataHandler.ScreenMatch match) {
         if (screen == null) {
             return false;
         }
@@ -159,7 +316,15 @@ public final class MacroHudRuntime {
         }
         String simple = screen.getClass().getSimpleName().toLowerCase(Locale.ROOT);
         String fqcn = screen.getClass().getName().toLowerCase(Locale.ROOT);
-        return simple.contains(needle) || fqcn.contains(needle);
+        MacroHudDataHandler.ScreenMatch mode = match == null ? MacroHudDataHandler.ScreenMatch.CONTAINS : match;
+        return switch (mode) {
+            case CONTAINS -> simple.contains(needle) || fqcn.contains(needle);
+            case NOT_CONTAINS -> !(simple.contains(needle) || fqcn.contains(needle));
+            case EQUALS -> simple.equals(needle) || fqcn.equals(needle);
+            case NOT_EQUALS -> !(simple.equals(needle) || fqcn.equals(needle));
+            case STARTS_WITH -> simple.startsWith(needle) || fqcn.startsWith(needle);
+            case NOT_STARTS_WITH -> !(simple.startsWith(needle) || fqcn.startsWith(needle));
+        };
     }
 
     private static String resolveHoveredButtonId(List<MacroHudDataHandler.HudElement> layeredElements,
@@ -173,7 +338,7 @@ public final class MacroHudRuntime {
             if (!element.visible || element.type != MacroHudDataHandler.ElementType.BUTTON) {
                 continue;
             }
-            if (!matchesVisibility(element, client.gui.screen())) {
+            if (!isShown(element, client.gui.screen())) {
                 continue;
             }
             int x = resolveX(element, screenW);
@@ -187,13 +352,7 @@ public final class MacroHudRuntime {
 
     private static void renderTextElement(GuiGraphicsExtractor context, MacroHudDataHandler.HudElement element, int x, int y) {
         List<String> lines = splitLines(expanded(element.text));
-        if (element.drawBackground) {
-            context.fill(x, y, x + element.width, y + element.height,
-                    effectiveBackgroundColor(element.backgroundColor, element.backgroundOpaque, element.backgroundAlpha));
-        }
-        if (element.drawBorder) {
-            drawBorder(context, x, y, element.width, element.height, element.borderColor, element.borderMode);
-        }
+        drawFrame(context, element, x, y);
 
         int startY;
         float scale = Math.clamp(element.fontScale, 0.5f, 4.0f);
@@ -221,20 +380,26 @@ public final class MacroHudRuntime {
         int y2 = y + element.height;
         List<String> lines = splitLines(expanded(element.label));
 
-        if (element.drawBackground) {
-            int bg = interactiveMode ? brighten(element.backgroundColor, hovered ? 0x30303030 : 0x10101010) : element.backgroundColor;
-            bg = effectiveBackgroundColor(bg, element.backgroundOpaque, element.backgroundAlpha);
-            context.fill(x1, y1, x2, y2, bg);
-        }
-
-        if (element.drawBorder) {
-            int border = hovered ? brighten(element.borderColor, 0x00181818) : element.borderColor;
-            drawBorder(context, x1, y1, element.width, element.height, border, element.borderMode);
-        }
-
-        if (hovered) {
-            context.fill(x1 + 1, y1 + 1, x2 - 1, y1 + 2, 0x60FFFFFF);
-            context.fill(x1 + 1, y2 - 2, x2 - 1, y2 - 1, 0x50000000);
+        if (isVanillaStyle(element)) {
+            drawVanillaFrame(context, element.style, x1, y1, element.width, element.height, hovered);
+        } else if (element.style == MacroHudDataHandler.ElementStyle.ROUNDED) {
+            drawRoundedFrame(context, element, x1, y1,
+                    interactiveMode ? brighten(element.backgroundColor, hovered ? 0x30303030 : 0x10101010) : element.backgroundColor,
+                    hovered ? brighten(element.borderColor, 0x00181818) : element.borderColor);
+        } else {
+            if (element.drawBackground) {
+                int bg = interactiveMode ? brighten(element.backgroundColor, hovered ? 0x30303030 : 0x10101010) : element.backgroundColor;
+                bg = effectiveBackgroundColor(bg, element.backgroundOpaque, element.backgroundAlpha);
+                context.fill(x1, y1, x2, y2, bg);
+            }
+            if (element.drawBorder) {
+                int border = hovered ? brighten(element.borderColor, 0x00181818) : element.borderColor;
+                drawBorder(context, x1, y1, element.width, element.height, border, element.borderMode);
+            }
+            if (hovered) {
+                context.fill(x1 + 1, y1 + 1, x2 - 1, y1 + 2, 0x60FFFFFF);
+                context.fill(x1 + 1, y2 - 2, x2 - 1, y2 - 1, 0x50000000);
+            }
         }
 
         float scale = Math.clamp(element.fontScale, 0.5f, 4.0f);
@@ -250,38 +415,17 @@ public final class MacroHudRuntime {
     }
 
     private static void renderMacroKeybindElement(GuiGraphicsExtractor context, MacroHudDataHandler.HudElement element, int x, int y) {
-        List<String> lines = new ArrayList<>();
-        String title = expanded(element.text);
-        lines.add(title == null || title.isBlank() ? "Macro Keybinds" : title);
-
-        Map<String, MacroDataHandler.MacroEntry> all = MacroDataHandler.getAllMacros();
-        if (all.isEmpty()) {
-            lines.add("(none)");
-        } else {
-            for (MacroDataHandler.MacroEntry macro : all.values()) {
-                if (macro == null || macro.keyCode < 0) {
-                    continue;
-                }
-                String name = macro.name == null || macro.name.isBlank() ? "Unnamed" : macro.name;
-                String key = safeKeyName(macro.keyCode);
-                lines.add(name + " - [" + key + "]");
-            }
-            if (lines.size() == 1) {
-                lines.add("(none)");
-            }
+        if (!me.m0dii.modules.macros.gui.MacroKeybindHudModule.INSTANCE.isEnabled()
+                || !me.m0dii.utils.ModConfig.showMacroKeybindOverlay) {
+            return;
         }
-
+        List<String> lines = MacroKeybindLines.build(element, false);
+        lines.replaceAll(line -> { String done = expanded(line); return done == null ? line : done; });
         renderLinesElement(context, element, x, y, lines);
     }
 
     private static void renderIconElement(GuiGraphicsExtractor context, MacroHudDataHandler.HudElement element, int x, int y) {
-        if (element.drawBackground) {
-            context.fill(x, y, x + element.width, y + element.height,
-                    effectiveBackgroundColor(element.backgroundColor, element.backgroundOpaque, element.backgroundAlpha));
-        }
-        if (element.drawBorder) {
-            drawBorder(context, x, y, element.width, element.height, element.borderColor, element.borderMode);
-        }
+        drawFrame(context, element, x, y);
 
         if ("entity_model".equalsIgnoreCase(safe(element.iconKind))) {
             drawPlayerModelIcon(context, element, x, y);
@@ -331,13 +475,7 @@ public final class MacroHudRuntime {
     }
 
     private static void renderBarElement(GuiGraphicsExtractor context, MacroHudDataHandler.HudElement element, int x, int y) {
-        if (element.drawBackground) {
-            context.fill(x, y, x + element.width, y + element.height,
-                    effectiveBackgroundColor(element.backgroundColor, element.backgroundOpaque, element.backgroundAlpha));
-        }
-        if (element.drawBorder) {
-            drawBorder(context, x, y, element.width, element.height, element.borderColor, element.borderMode);
-        }
+        drawFrame(context, element, x, y);
 
         double min = element.minValue;
         double max = element.maxValue;
@@ -371,7 +509,7 @@ public final class MacroHudRuntime {
                 context.fill(sx, innerY, sx + segW, innerY + innerH, 0x33000000);
                 if (fillW > 0) {
                     float t = segments == 1 ? progress : (i / (float) (segments - 1));
-                    int c = blendColor(element.colorStart, element.colorEnd, t);
+                    int c = HudWidgets.fillColor(element, t, progress);
                     context.fill(sx, innerY, sx + fillW, innerY + innerH, c);
                 }
             }
@@ -380,7 +518,7 @@ public final class MacroHudRuntime {
             context.fill(innerX, innerY, innerX + innerW, innerY + innerH, 0x33000000);
             for (int px = 0; px < fillW; px++) {
                 float t = innerW == 1 ? progress : (px / (float) (innerW - 1));
-                int c = blendColor(element.colorStart, element.colorEnd, t);
+                int c = HudWidgets.fillColor(element, t, progress);
                 context.fill(innerX + px, innerY, innerX + px + 1, innerY + innerH, c);
             }
         }
@@ -393,13 +531,7 @@ public final class MacroHudRuntime {
     }
 
     private static void renderValueElement(GuiGraphicsExtractor context, MacroHudDataHandler.HudElement element, int x, int y) {
-        if (element.drawBackground) {
-            context.fill(x, y, x + element.width, y + element.height,
-                    effectiveBackgroundColor(element.backgroundColor, element.backgroundOpaque, element.backgroundAlpha));
-        }
-        if (element.drawBorder) {
-            drawBorder(context, x, y, element.width, element.height, element.borderColor, element.borderMode);
-        }
+        drawFrame(context, element, x, y);
 
         Double valueToken = resolveNumericToken(element.sourceToken);
         double value = valueToken == null ? 0.0 : valueToken;
@@ -425,13 +557,7 @@ public final class MacroHudRuntime {
     }
 
     private static void renderListElement(GuiGraphicsExtractor context, MacroHudDataHandler.HudElement element, int x, int y) {
-        if (element.drawBackground) {
-            context.fill(x, y, x + element.width, y + element.height,
-                    effectiveBackgroundColor(element.backgroundColor, element.backgroundOpaque, element.backgroundAlpha));
-        }
-        if (element.drawBorder) {
-            drawBorder(context, x, y, element.width, element.height, element.borderColor, element.borderMode);
-        }
+        drawFrame(context, element, x, y);
 
         String src = MacroPlaceholders.expand(Minecraft.getInstance(), "{" + element.sourceToken + "}");
         if (src == null) {
@@ -453,13 +579,7 @@ public final class MacroHudRuntime {
     }
 
     private static void renderInventoryElement(GuiGraphicsExtractor context, MacroHudDataHandler.HudElement element, int x, int y) {
-        if (element.drawBackground) {
-            context.fill(x, y, x + element.width, y + element.height,
-                    effectiveBackgroundColor(element.backgroundColor, element.backgroundOpaque, element.backgroundAlpha));
-        }
-        if (element.drawBorder) {
-            drawBorder(context, x, y, element.width, element.height, element.borderColor, element.borderMode);
-        }
+        drawFrame(context, element, x, y);
 
         Minecraft client = Minecraft.getInstance();
         if (client.player == null) {
@@ -478,55 +598,73 @@ public final class MacroHudRuntime {
     }
 
     private static void renderShapeElement(GuiGraphicsExtractor context, MacroHudDataHandler.HudElement element, int x, int y) {
-        String shape = Objects.toString(element.shapeType, "rounded_rect").toLowerCase(Locale.ROOT);
-        int w = Math.max(1, element.width);
-        int h = Math.max(1, element.height);
+        HudShapes.render(context, element, x, y, Math.max(1, element.width), Math.max(1, element.height),
+                effectiveBackgroundColor(element.backgroundColor, element.backgroundOpaque, element.backgroundAlpha),
+                element.borderColor);
+    }
 
-        switch (shape) {
-            case "line" -> drawLineShape(context, x, y, w, h,
-                    effectiveBackgroundColor(element.drawBorder ? element.borderColor : element.backgroundColor,
-                            element.backgroundOpaque, element.backgroundAlpha),
-                    Math.max(1, element.shapeThickness),
-                    element.drawBorder || element.shapeFilled);
-            case "cross" -> drawCrossShape(context, x, y, w, h,
-                    effectiveBackgroundColor(element.drawBorder ? element.borderColor : element.backgroundColor,
-                            element.backgroundOpaque, element.backgroundAlpha),
-                    Math.max(1, element.shapeThickness),
-                    element.drawBorder || element.shapeFilled);
-            case "triangle" -> drawTriangleShape(context, x, y, w, h,
-                    effectiveBackgroundColor(element.backgroundColor, element.backgroundOpaque, element.backgroundAlpha),
-                    effectiveBackgroundColor(element.borderColor, element.backgroundOpaque, element.backgroundAlpha),
-                    element.shapeFilled || element.drawBackground,
-                    element.drawBorder,
-                    Math.max(1, element.shapeThickness));
-            case "diamond" -> drawDiamondShape(context, x, y, w, h,
-                    effectiveBackgroundColor(element.backgroundColor, element.backgroundOpaque, element.backgroundAlpha),
-                    effectiveBackgroundColor(element.borderColor, element.backgroundOpaque, element.backgroundAlpha),
-                    element.shapeFilled || element.drawBackground,
-                    element.drawBorder,
-                    Math.max(1, element.shapeThickness));
-            case "circle" -> drawCircleShape(context, x + (w / 2), y + (h / 2), Math.max(1, Math.min(w, h) / 2),
-                    effectiveBackgroundColor(element.backgroundColor, element.backgroundOpaque, element.backgroundAlpha),
-                    effectiveBackgroundColor(element.borderColor, element.backgroundOpaque, element.backgroundAlpha),
-                    element.shapeFilled || element.drawBackground,
-                    element.drawBorder,
-                    Math.max(1, element.shapeThickness));
-            case "rect" -> {
-                if (element.shapeFilled || element.drawBackground) {
-                    context.fill(x, y, x + w, y + h,
-                            effectiveBackgroundColor(element.backgroundColor, element.backgroundOpaque, element.backgroundAlpha));
-                }
-                if (element.drawBorder) {
-                    drawBorder(context, x, y, w, h, element.borderColor, element.borderMode);
-                }
+    private static void renderGaugeElement(GuiGraphicsExtractor context, MacroHudDataHandler.HudElement element, int x, int y) {
+        drawFrame(context, element, x, y);
+        double min = element.minValue;
+        double max = element.maxValue;
+        if (!element.sourceTokenMax.isBlank()) {
+            Double maxToken = resolveNumericToken(element.sourceTokenMax);
+            if (maxToken != null) {
+                max = maxToken;
             }
-            default -> drawRoundedRectShape(context, x, y, w, h, Math.max(0, element.shapeRadius),
-                    effectiveBackgroundColor(element.backgroundColor, element.backgroundOpaque, element.backgroundAlpha),
-                    effectiveBackgroundColor(element.borderColor, element.backgroundOpaque, element.backgroundAlpha),
-                    element.shapeFilled || element.drawBackground,
-                    element.drawBorder,
-                    Math.max(1, element.shapeThickness));
         }
+        Double valueToken = resolveNumericToken(element.sourceToken);
+        double value = valueToken == null ? min : valueToken;
+        HudWidgets.radialGauge(context, Minecraft.getInstance().font, element, x, y, element.width, element.height,
+                value, min, max, preserve(element.prefix) + formatValue(value) + preserve(element.suffix));
+    }
+
+    private static void renderSparklineElement(GuiGraphicsExtractor context, MacroHudDataHandler.HudElement element, int x, int y) {
+        drawFrame(context, element, x, y);
+        HudWidgets.sparkline(context, Minecraft.getInstance().font, element, x, y, element.width, element.height,
+                resolveNumericToken(element.sourceToken), false);
+    }
+
+    private static void renderCompassElement(GuiGraphicsExtractor context, MacroHudDataHandler.HudElement element, int x, int y) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.player == null) {
+            return;
+        }
+        drawFrame(context, element, x, y);
+        // Yaw 0 faces south; a heading of 0 is north.
+        HudWidgets.compass(context, client.font, element, x, y, element.width, element.height, client.player.getYRot() + 180f);
+    }
+
+    private static void renderCrosshairElement(GuiGraphicsExtractor context, MacroHudDataHandler.HudElement element, int x, int y) {
+        drawFrame(context, element, x, y);
+        HudWidgets.crosshair(context, element, x, y, element.width, element.height, crosshairTarget(element));
+    }
+
+    private static HudWidgets.CrosshairTarget crosshairTarget(MacroHudDataHandler.HudElement element) {
+        Minecraft client = Minecraft.getInstance();
+        net.minecraft.world.phys.HitResult hit = client.hitResult;
+        if (hit instanceof net.minecraft.world.phys.EntityHitResult entityHit) {
+            Entity entity = entityHit.getEntity();
+            if (entity instanceof net.minecraft.world.entity.player.Player) {
+                return HudWidgets.CrosshairTarget.PLAYER;
+            }
+            return entity.getType().getCategory() == net.minecraft.world.entity.MobCategory.MONSTER
+                    ? HudWidgets.CrosshairTarget.HOSTILE : HudWidgets.CrosshairTarget.ENTITY;
+        }
+        if (hit instanceof net.minecraft.world.phys.BlockHitResult) {
+            String id = MacroPlaceholders.expand(client, "{look.block.id}");
+            return HudWidgets.matchesBlockList(element, id)
+                    ? HudWidgets.CrosshairTarget.MATCHED_BLOCK : HudWidgets.CrosshairTarget.BLOCK;
+        }
+        return HudWidgets.CrosshairTarget.NONE;
+    }
+
+    private static void renderGroupBoxElement(GuiGraphicsExtractor context, MacroHudDataHandler.HudElement element, int x, int y) {
+        if (HudWidgets.groupUsesFrame(element)) {
+            drawFrame(context, element, x, y);
+        }
+        HudWidgets.groupBox(context, Minecraft.getInstance().font, element, x, y, element.width, element.height,
+                expanded(element.label));
     }
 
     private static void renderStateBadgeElement(GuiGraphicsExtractor context, MacroHudDataHandler.HudElement element, int x, int y) {
@@ -534,9 +672,16 @@ public final class MacroHudRuntime {
         boolean on = resolveStateBoolean(raw, element);
         int bg = effectiveBackgroundColor(on ? element.colorStart : element.colorEnd, element.backgroundOpaque, element.backgroundAlpha);
 
-        context.fill(x, y, x + element.width, y + element.height, bg);
-        if (element.drawBorder) {
-            drawBorder(context, x, y, element.width, element.height, element.borderColor, element.borderMode);
+        if (isVanillaStyle(element)) {
+            drawVanillaFrame(context, element.style, x, y, element.width, element.height, false);
+            context.fill(x + 2, y + 2, x + element.width - 2, y + element.height - 2, bg);
+        } else if (element.style == MacroHudDataHandler.ElementStyle.ROUNDED) {
+            drawRoundedFrame(context, element, x, y, bg, element.borderColor);
+        } else {
+            context.fill(x, y, x + element.width, y + element.height, bg);
+            if (element.drawBorder) {
+                drawBorder(context, x, y, element.width, element.height, element.borderColor, element.borderMode);
+            }
         }
 
         String label = safe(element.label).isBlank() ? "STATE" : element.label;
@@ -552,24 +697,12 @@ public final class MacroHudRuntime {
         if (!StatusHudWidget.hasContent(element, false)) {
             return;
         }
-        if (element.drawBackground) {
-            context.fill(x, y, x + element.width, y + element.height,
-                    effectiveBackgroundColor(element.backgroundColor, element.backgroundOpaque, element.backgroundAlpha));
-        }
-        if (element.drawBorder) {
-            drawBorder(context, x, y, element.width, element.height, element.borderColor, element.borderMode);
-        }
+        drawFrame(context, element, x, y);
         StatusHudWidget.render(context, Minecraft.getInstance().font, x, y, element.width, element.height, element, false);
     }
 
     private static void renderRedstoneTimelineElement(GuiGraphicsExtractor context, MacroHudDataHandler.HudElement element, int x, int y) {
-        if (element.drawBackground) {
-            context.fill(x, y, x + element.width, y + element.height,
-                    effectiveBackgroundColor(element.backgroundColor, element.backgroundOpaque, element.backgroundAlpha));
-        }
-        if (element.drawBorder) {
-            drawBorder(context, x, y, element.width, element.height, element.borderColor, element.borderMode);
-        }
+        drawFrame(context, element, x, y);
         me.m0dii.modules.redstonetimeline.RedstoneTimelineWidget.render(context, Minecraft.getInstance().font,
                 x, y, element.width, element.height, safe(element.label).isBlank() ? "Redstone" : element.label,
                 Math.max(1, element.maxLines), element.timelineWindowTicks, element.timelineShowLabels,
@@ -577,13 +710,7 @@ public final class MacroHudRuntime {
     }
 
     private static void renderLinesElement(GuiGraphicsExtractor context, MacroHudDataHandler.HudElement element, int x, int y, List<String> lines) {
-        if (element.drawBackground) {
-            context.fill(x, y, x + element.width, y + element.height,
-                    effectiveBackgroundColor(element.backgroundColor, element.backgroundOpaque, element.backgroundAlpha));
-        }
-        if (element.drawBorder) {
-            drawBorder(context, x, y, element.width, element.height, element.borderColor, element.borderMode);
-        }
+        drawFrame(context, element, x, y);
 
         float scale = Math.clamp(element.fontScale, 0.5f, 4.0f);
         int lineHeight = Math.max(6, Math.round(Math.max(6, element.lineHeight) * scale));
@@ -647,6 +774,102 @@ public final class MacroHudRuntime {
         int g = Math.round(g1 + (g2 - g1) * tt);
         int b = Math.round(b1 + (b2 - b1) * tt);
         return (a << 24) | (r << 16) | (g << 8) | b;
+    }
+
+    /** For the editor preview: draws a non-flat style frame and returns true, or returns false for FLAT. */
+    public static boolean drawStyleFrame(GuiGraphicsExtractor context, MacroHudDataHandler.HudElement element,
+                                         int x, int y, int w, int h, boolean hovered) {
+        if (isVanillaStyle(element)) {
+            drawVanillaFrame(context, element.style, x, y, w, h, hovered);
+            return true;
+        }
+        if (element.style == MacroHudDataHandler.ElementStyle.ROUNDED) {
+            drawRoundedFrame(context, element, x, y, element.backgroundColor, element.borderColor);
+            return true;
+        }
+        return false;
+    }
+
+    private static boolean isVanillaStyle(MacroHudDataHandler.HudElement element) {
+        MacroHudDataHandler.ElementStyle st = element.style;
+        return st == MacroHudDataHandler.ElementStyle.VANILLA_PANEL || st == MacroHudDataHandler.ElementStyle.VANILLA_INSET
+                || st == MacroHudDataHandler.ElementStyle.VANILLA_BUTTON || st == MacroHudDataHandler.ElementStyle.VANILLA_TOOLTIP;
+    }
+
+    /** Draws the element's box according to its style (background and border settings apply to FLAT and ROUNDED). */
+    private static void drawFrame(GuiGraphicsExtractor context, MacroHudDataHandler.HudElement element, int x, int y) {
+        if (isVanillaStyle(element)) {
+            drawVanillaFrame(context, element.style, x, y, element.width, element.height, false);
+            return;
+        }
+        if (element.style == MacroHudDataHandler.ElementStyle.ROUNDED) {
+            drawRoundedFrame(context, element, x, y, element.backgroundColor, element.borderColor);
+            return;
+        }
+        if (element.drawBackground) {
+            context.fill(x, y, x + element.width, y + element.height,
+                    effectiveBackgroundColor(element.backgroundColor, element.backgroundOpaque, element.backgroundAlpha));
+        }
+        if (element.drawBorder) {
+            drawBorder(context, x, y, element.width, element.height, element.borderColor, element.borderMode);
+        }
+    }
+
+    private static void drawRoundedFrame(GuiGraphicsExtractor context, MacroHudDataHandler.HudElement element,
+                                         int x, int y, int fill, int border) {
+        int bg = effectiveBackgroundColor(fill, element.backgroundOpaque, element.backgroundAlpha);
+        int r = Math.clamp(element.cornerRadius, 0, Math.max(0, Math.min(element.width, element.height) / 2));
+        drawRoundedShape(context, x, y, element.width, element.height, r, bg, border,
+                element.drawBackground, element.drawBorder, 1);
+    }
+
+    /** Procedural look-alikes of the vanilla GUI: bevelled panel, sunken slot, button and tooltip. */
+    private static void drawVanillaFrame(GuiGraphicsExtractor context, MacroHudDataHandler.ElementStyle style,
+                                         int x, int y, int w, int h, boolean hovered) {
+        int x2 = x + w;
+        int y2 = y + h;
+        switch (style) {
+            case VANILLA_PANEL -> {
+                context.fill(x, y, x2, y2, 0xFF000000);
+                context.fill(x + 1, y + 1, x2 - 1, y2 - 1, 0xFFC6C6C6);
+                context.fill(x + 1, y + 1, x2 - 2, y + 3, 0xFFFFFFFF);
+                context.fill(x + 1, y + 1, x + 3, y2 - 2, 0xFFFFFFFF);
+                context.fill(x + 2, y2 - 3, x2 - 1, y2 - 1, 0xFF555555);
+                context.fill(x2 - 3, y + 2, x2 - 1, y2 - 1, 0xFF555555);
+            }
+            case VANILLA_INSET -> {
+                context.fill(x, y, x2, y2, 0xFF8B8B8B);
+                context.fill(x, y, x2 - 1, y + 1, 0xFF373737);
+                context.fill(x, y, x + 1, y2 - 1, 0xFF373737);
+                context.fill(x + 1, y2 - 1, x2, y2, 0xFFFFFFFF);
+                context.fill(x2 - 1, y + 1, x2, y2, 0xFFFFFFFF);
+            }
+            case VANILLA_BUTTON -> {
+                context.fill(x, y, x2, y2, hovered ? 0xFFFFFFFF : 0xFF000000);
+                context.fill(x + 1, y + 1, x2 - 1, y2 - 1, hovered ? 0xFF8F8FB8 : 0xFF6C6C6C);
+                context.fill(x + 1, y + 1, x2 - 1, y + 2, 0xFFB0B0B0);
+                context.fill(x + 1, y + 1, x + 2, y2 - 1, 0xFFB0B0B0);
+                context.fill(x + 1, y2 - 2, x2 - 1, y2 - 1, 0xFF3A3A3A);
+                context.fill(x2 - 2, y + 1, x2 - 1, y2 - 1, 0xFF3A3A3A);
+            }
+            case VANILLA_TOOLTIP -> {
+                context.fill(x + 1, y, x2 - 1, y2, 0xF0100010);
+                context.fill(x, y + 1, x2, y2 - 1, 0xF0100010);
+                // Vanilla draws a translucent purple gradient border over the dark background.
+                int topEdge = 0x505000FF;
+                int bottomEdge = 0x5028007F;
+                context.fill(x + 1, y + 1, x2 - 1, y + 2, topEdge);
+                context.fill(x + 1, y2 - 2, x2 - 1, y2 - 1, bottomEdge);
+                int rows = Math.max(1, h - 4);
+                for (int i = 0; i < rows; i++) {
+                    int c = HudShapes.lerp(topEdge, bottomEdge, i / (float) Math.max(1, rows - 1));
+                    context.fill(x + 1, y + 2 + i, x + 2, y + 3 + i, c);
+                    context.fill(x2 - 2, y + 2 + i, x2 - 1, y + 3 + i, c);
+                }
+            }
+            default -> {
+            }
+        }
     }
 
     private static int effectiveBackgroundColor(int color, boolean forceOpaque, int alphaOverride) {
@@ -1397,20 +1620,6 @@ public final class MacroHudRuntime {
         return out;
     }
 
-    private static void drawRoundedRectShape(GuiGraphicsExtractor context, int x, int y, int w, int h, int radius,
-                                             int fillColor, int borderColor, boolean filled,
-                                             boolean drawBorder, int thickness) {
-        drawRoundedShape(context, x, y, w, h, radius, fillColor, borderColor, filled, drawBorder, thickness);
-    }
-
-    private static void drawCircleShape(GuiGraphicsExtractor context, int cx, int cy, int radius,
-                                        int fillColor, int borderColor, boolean filled,
-                                        boolean drawBorder, int thickness) {
-        int r = Math.max(1, radius);
-        int d = r * 2;
-        drawRoundedShape(context, cx - r, cy - r, d, d, r, fillColor, borderColor, filled, drawBorder, thickness);
-    }
-
     /**
      * Rounded rectangle (a circle when the radius is half the size) drawn one row at a time, so translucent colors
      * never overlap and the border follows the rounded outline.
@@ -1471,127 +1680,6 @@ public final class MacroHudRuntime {
         return (int) Math.round(radius - Math.sqrt(Math.max(0.0, radius * (double) radius - dy * dy)));
     }
 
-    private static void drawLineShape(GuiGraphicsExtractor context, int x, int y, int w, int h, int color, int thickness, boolean visible) {
-        if (!visible) {
-            return;
-        }
-        int x1 = x;
-        int y1 = y + h - 1;
-        int x2 = x + w - 1;
-        int y2 = y;
-        int dx = Math.abs(x2 - x1);
-        int dy = Math.abs(y2 - y1);
-        int sx = x1 < x2 ? 1 : -1;
-        int sy = y1 < y2 ? 1 : -1;
-        int err = dx - dy;
-        while (true) {
-            context.fill(x1, y1, x1 + thickness, y1 + thickness, color);
-            if (x1 == x2 && y1 == y2) {
-                break;
-            }
-            int e2 = 2 * err;
-            if (e2 > -dy) {
-                err -= dy;
-                x1 += sx;
-            }
-            if (e2 < dx) {
-                err += dx;
-                y1 += sy;
-            }
-        }
-    }
-
-    private static void drawCrossShape(GuiGraphicsExtractor context, int x, int y, int w, int h, int color, int thickness, boolean visible) {
-        if (!visible) {
-            return;
-        }
-        int cx = x + (w / 2);
-        int cy = y + (h / 2);
-        int half = Math.max(1, Math.min(w, h) / 2);
-        context.fill(cx - thickness / 2, y, cx - thickness / 2 + thickness, y + h, color);
-        context.fill(x, cy - thickness / 2, x + w, cy - thickness / 2 + thickness, color);
-        // Keep center crisp on small widgets.
-        context.fill(cx - 1, cy - 1, cx + 2, cy + 2, color);
-    }
-
-    private static void drawTriangleShape(GuiGraphicsExtractor context, int x, int y, int w, int h,
-                                          int fillColor, int borderColor, boolean filled,
-                                          boolean drawBorder, int thickness) {
-        int apexX = x + w / 2;
-        int apexY = y;
-        int leftX = x;
-        int rightX = x + w - 1;
-        int baseY = y + h - 1;
-        for (int row = 0; row < h; row++) {
-            float t = h == 1 ? 1.0f : (row / (float) (h - 1));
-            int rowHalfW = Math.max(0, Math.round((w / 2f) * t));
-            int yy = apexY + row;
-            int rowLeft = apexX - rowHalfW;
-            int rowRight = apexX + rowHalfW;
-            if (filled) {
-                context.fill(rowLeft, yy, rowRight + 1, yy + 1, fillColor);
-            }
-            if (drawBorder) {
-                context.fill(rowLeft, yy, rowLeft + 1, yy + 1, borderColor);
-                context.fill(rowRight, yy, rowRight + 1, yy + 1, borderColor);
-            }
-        }
-        if (drawBorder) {
-            for (int i = 0; i < thickness; i++) {
-                context.fill(leftX + i, baseY - i, rightX - i + 1, baseY - i + 1, borderColor);
-            }
-        }
-    }
-
-    private static void drawDiamondShape(GuiGraphicsExtractor context, int x, int y, int w, int h,
-                                         int fillColor, int borderColor, boolean filled,
-                                         boolean drawBorder, int thickness) {
-        int cx = x + w / 2;
-        int cy = y + h / 2;
-        int ry = Math.max(1, h / 2);
-        for (int row = -ry; row <= ry; row++) {
-            float t = 1.0f - (Math.abs(row) / (float) ry);
-            int halfW = Math.max(0, Math.round((w / 2f) * t));
-            int yy = cy + row;
-            int left = cx - halfW;
-            int right = cx + halfW;
-            if (filled) {
-                context.fill(left, yy, right + 1, yy + 1, fillColor);
-            }
-            if (drawBorder) {
-                context.fill(left, yy, left + 1, yy + 1, borderColor);
-                context.fill(right, yy, right + 1, yy + 1, borderColor);
-            }
-        }
-        if (drawBorder) {
-            for (int i = 1; i < Math.max(1, thickness); i++) {
-                context.fill(cx - i, y + i, cx + i + 1, y + i + 1, borderColor);
-                context.fill(cx - i, y + h - i - 1, cx + i + 1, y + h - i, borderColor);
-            }
-        }
-    }
-
-    private static void fillCircleQuadrants(GuiGraphicsExtractor context, int cx, int cy, int radius, int color, boolean filled, int thickness) {
-        if (radius <= 0) {
-            return;
-        }
-        if (filled) {
-            for (int y = -radius; y <= radius; y++) {
-                int xLen = (int) Math.sqrt(Math.max(0, radius * radius - y * y));
-                context.fill(cx - xLen, cy + y, cx + xLen + 1, cy + y + 1, color);
-            }
-            return;
-        }
-        for (int t = 0; t < Math.max(1, thickness); t++) {
-            int rr = Math.max(1, radius - t);
-            for (int y = -rr; y <= rr; y++) {
-                int xLen = (int) Math.sqrt(Math.max(0, rr * rr - y * y));
-                context.fill(cx - xLen, cy + y, cx - xLen + 1, cy + y + 1, color);
-                context.fill(cx + xLen, cy + y, cx + xLen + 1, cy + y + 1, color);
-            }
-        }
-    }
-
     private static String safe(String value) {
         return value == null ? "" : value;
     }
@@ -1632,7 +1720,7 @@ public final class MacroHudRuntime {
     }
 
     private static int alignedStartX(int x, MacroHudDataHandler.HudElement element, String line, boolean insideBox, float scale) {
-        int pad = insideBox ? 4 : 0;
+        int pad = insideBox ? element.paddingX : 0;
         int textWidth = Math.max(1, Math.round(styledLineWidth(line) * scale));
         return switch (element.horizontalAlign) {
             case LEFT -> x + pad;
@@ -1644,7 +1732,8 @@ public final class MacroHudRuntime {
     private static int styledLineWidth(String rawLine) {
         int width = 0;
         for (TextRun run : parseColorRuns(rawLine, 0xFFFFFFFF)) {
-            width += Minecraft.getInstance().font.width(run.text());
+            String shown = textOptions != null && textOptions.textUppercase ? run.text().toUpperCase(Locale.ROOT) : run.text();
+            width += Minecraft.getInstance().font.width(shown);
         }
         return width;
     }
@@ -1663,12 +1752,21 @@ public final class MacroHudRuntime {
         int cursor = logicalX;
 
         var tr = Minecraft.getInstance().font;
+        MacroHudDataHandler.HudElement options = textOptions;
         for (TextRun run : runs) {
             if (run.text().isEmpty()) {
                 continue;
             }
-            context.text(tr, run.text(), cursor, logicalY, run.color());
-            cursor += tr.width(run.text());
+            String shown = options != null && options.textUppercase ? run.text().toUpperCase(Locale.ROOT) : run.text();
+            if (options != null && options.textOutline) {
+                int outline = options.textOutlineColor;
+                context.text(tr, shown, cursor + 1, logicalY, outline, false);
+                context.text(tr, shown, cursor - 1, logicalY, outline, false);
+                context.text(tr, shown, cursor, logicalY + 1, outline, false);
+                context.text(tr, shown, cursor, logicalY - 1, outline, false);
+            }
+            context.text(tr, shown, cursor, logicalY, run.color(), options == null || options.textShadow);
+            cursor += tr.width(shown);
         }
 
         context.pose().popMatrix();
@@ -1678,51 +1776,13 @@ public final class MacroHudRuntime {
     }
 
     private static List<TextRun> parseColorRuns(String raw, int defaultColor) {
+        // The same parser as the editor preview: & codes (with &r), <#rrggbb> and #rrggbb.
         List<TextRun> runs = new ArrayList<>();
-        if (raw == null || raw.isEmpty()) {
+        for (me.m0dii.utils.StyledTextParser.ColorRun run : me.m0dii.utils.StyledTextParser.parseColorRuns(raw, defaultColor)) {
+            runs.add(new TextRun(run.text(), run.color()));
+        }
+        if (runs.isEmpty()) {
             runs.add(new TextRun("", defaultColor));
-            return runs;
-        }
-
-        StringBuilder chunk = new StringBuilder();
-        int color = defaultColor;
-        int i = 0;
-        while (i < raw.length()) {
-            char c = raw.charAt(i);
-
-            if (c == '&' && i + 1 < raw.length()) {
-                int mapped = mapLegacyColor(raw.charAt(i + 1));
-                if (mapped != Integer.MIN_VALUE) {
-                    if (!chunk.isEmpty()) {
-                        runs.add(new TextRun(chunk.toString(), color));
-                        chunk.setLength(0);
-                    }
-                    color = mapped;
-                    i += 2;
-                    continue;
-                }
-            }
-
-            if (c == '#') {
-                int end = Math.min(raw.length(), i + 7);
-                String token = raw.substring(i, end);
-                if (token.length() == 7 && HEX_COLOR.matcher(token).matches()) {
-                    if (!chunk.isEmpty()) {
-                        runs.add(new TextRun(chunk.toString(), color));
-                        chunk.setLength(0);
-                    }
-                    color = 0xFF000000 | Integer.parseInt(token.substring(1), 16);
-                    i += 7;
-                    continue;
-                }
-            }
-
-            chunk.append(c);
-            i++;
-        }
-
-        if (!chunk.isEmpty() || runs.isEmpty()) {
-            runs.add(new TextRun(chunk.toString(), color));
         }
         return runs;
     }
@@ -1750,7 +1810,7 @@ public final class MacroHudRuntime {
     }
 
     private static int alignedStartY(int y, MacroHudDataHandler.HudElement element, int totalTextHeight, boolean insideBox) {
-        int pad = insideBox ? 2 : 0;
+        int pad = insideBox ? element.paddingY : 0;
         return switch (element.verticalAlign) {
             case TOP -> y + pad;
             case BOTTOM -> y + Math.max(pad, element.height - totalTextHeight - pad);
@@ -1759,6 +1819,14 @@ public final class MacroHudRuntime {
     }
 
     private static int resolveX(MacroHudDataHandler.HudElement element, int screenW) {
+        return resolveX(element, screenW, 0);
+    }
+
+    private static int resolveX(MacroHudDataHandler.HudElement element, int screenW, int depth) {
+        MacroHudDataHandler.HudElement parent = depth < 6 ? parentOf(element) : null;
+        if (parent != null) {
+            return resolveX(parent, screenW, depth + 1) + element.x;
+        }
         return switch (element.anchor) {
             case TOP_LEFT, MIDDLE_LEFT, BOTTOM_LEFT -> element.x;
             case TOP_RIGHT, MIDDLE_RIGHT, BOTTOM_RIGHT -> screenW - element.width - element.x;
@@ -1767,6 +1835,14 @@ public final class MacroHudRuntime {
     }
 
     private static int resolveY(MacroHudDataHandler.HudElement element, int screenH) {
+        return resolveY(element, screenH, 0);
+    }
+
+    private static int resolveY(MacroHudDataHandler.HudElement element, int screenH, int depth) {
+        MacroHudDataHandler.HudElement parent = depth < 6 ? parentOf(element) : null;
+        if (parent != null) {
+            return resolveY(parent, screenH, depth + 1) + element.y;
+        }
         return switch (element.anchor) {
             case TOP_LEFT, TOP_CENTER, TOP_RIGHT -> element.y;
             case MIDDLE_LEFT, MIDDLE_CENTER, MIDDLE_RIGHT, CENTER -> (screenH - element.height) / 2 + element.y;

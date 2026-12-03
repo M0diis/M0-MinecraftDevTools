@@ -8,6 +8,7 @@ import me.m0dii.platform.command.ClientCommandRegistrationCallback;
 import me.m0dii.platform.command.ClientCommands;
 import me.m0dii.platform.command.ClientCommandSource;
 import net.minecraft.ChatFormatting;
+import me.m0dii.utils.ModText;
 import net.minecraft.network.chat.Component;
 
 import java.util.Locale;
@@ -80,7 +81,7 @@ public class WaypointCommands {
                         .executes(context -> {
                             if (context.getSource().getClient().gui.screen() == null) {
                                 context.getSource().getClient().execute(() ->
-                                        context.getSource().getClient().gui.setScreen(WaypointScreen.create(null))
+                                        context.getSource().getClient().gui.setScreen(me.m0dii.modules.macros.gui.MacroWorkbenchScreen.create(null, me.m0dii.modules.macros.gui.MacroWorkbenchScreen.Tab.WAYPOINTS))
                                 );
                             }
                             return 1;
@@ -121,6 +122,48 @@ public class WaypointCommands {
                                     return 1;
                                 })))
 
+                // /waypoint category list | show <category> | hide <category> | set <id> <category>
+                .then(ClientCommands.literal("category")
+                        .then(ClientCommands.literal("list").executes(context -> {
+                            context.getSource().sendFeedback(ModText.line("Waypoints", "Categories: "
+                                    + String.join(", ", WaypointHandler.categories()) + ". Hidden: "
+                                    + (WaypointHandler.HIDDEN_CATEGORIES.isEmpty() ? "none"
+                                    : String.join(", ", WaypointHandler.HIDDEN_CATEGORIES))));
+                            return 1;
+                        }))
+                        .then(ClientCommands.literal("show")
+                                .then(ClientCommands.argument("category", StringArgumentType.greedyString())
+                                        .suggests(categories())
+                                        .executes(context -> {
+                                            WaypointHandler.setCategoryShown(
+                                                    StringArgumentType.getString(context, "category"), true);
+                                            me.m0dii.modules.state.ModuleStateStore.onSettingsChanged(me.m0dii.modules.map.WorldMapModule.INSTANCE);
+                                            return 1;
+                                        })))
+                        .then(ClientCommands.literal("hide")
+                                .then(ClientCommands.argument("category", StringArgumentType.greedyString())
+                                        .suggests(categories())
+                                        .executes(context -> {
+                                            WaypointHandler.setCategoryShown(
+                                                    StringArgumentType.getString(context, "category"), false);
+                                            me.m0dii.modules.state.ModuleStateStore.onSettingsChanged(me.m0dii.modules.map.WorldMapModule.INSTANCE);
+                                            return 1;
+                                        })))
+                        .then(ClientCommands.literal("set")
+                                .then(ClientCommands.argument("id", StringArgumentType.word())
+                                        .suggests(waypointIds())
+                                        .then(ClientCommands.argument("category", StringArgumentType.greedyString())
+                                                .suggests(categories())
+                                                .executes(context -> {
+                                                    boolean done = WaypointHandler.setCategory(
+                                                            StringArgumentType.getString(context, "id"),
+                                                            StringArgumentType.getString(context, "category"));
+                                                    context.getSource().sendFeedback(ModText.line("Waypoints", done
+                                                            ? "Category set."
+                                                            : "No such waypoint, or the name is empty or over 24 characters."));
+                                                    return 1;
+                                                })))))
+
                 // /waypoint rename <id> <name>
                 .then(ClientCommands.literal("rename")
                         .then(ClientCommands.argument("id", StringArgumentType.word())
@@ -133,6 +176,18 @@ public class WaypointCommands {
                                             return 1;
                                         }))))
         );
+    }
+
+    private static SuggestionProvider<ClientCommandSource> categories() {
+        return (context, builder) -> {
+            String typed = builder.getRemaining().toLowerCase(Locale.ROOT);
+            for (String category : WaypointHandler.categories()) {
+                if (category.toLowerCase(Locale.ROOT).startsWith(typed)) {
+                    builder.suggest(category);
+                }
+            }
+            return builder.buildFuture();
+        };
     }
 
     /** Ids of this world's waypoints, with the name as tooltip; typing part of a name finds the id too. */

@@ -13,6 +13,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.phys.Vec3;
 
@@ -30,9 +32,6 @@ public final class XrayOutlineRenderer {
     private static final Map<Block, XrayManager.XrayBlockConfig> activeConfigsByBlock = new HashMap<>();
 
     private static ClientLevel cachedWorld;
-    private static int cachedRange = Integer.MIN_VALUE;
-    private static int cachedScanMinY = Integer.MIN_VALUE;
-    private static int cachedScanMaxY = Integer.MIN_VALUE;
 
     private XrayOutlineRenderer() {
     }
@@ -67,21 +66,9 @@ public final class XrayOutlineRenderer {
             }
 
             BlockPos center = client.player.blockPosition();
-            int minY = Math.max(client.level.getMinY(), center.getY() - searchRadius);
-            int maxY = Math.min(client.level.getMaxY(), center.getY() + searchRadius);
-            int scanMinY = Math.max(client.level.getMinY(), Math.floorDiv(minY, 16) * 16);
-            int scanMaxY = Math.min(client.level.getMaxY(), Math.floorDiv(maxY, 16) * 16 + 15);
-
-            if (client.level != cachedWorld
-                    || searchRadius != cachedRange
-                    || scanMinY != cachedScanMinY
-                    || scanMaxY != cachedScanMaxY
-                    || trackedBlocksChanged) {
+            if (client.level != cachedWorld || trackedBlocksChanged) {
                 clearCache();
                 cachedWorld = client.level;
-                cachedRange = searchRadius;
-                cachedScanMinY = scanMinY;
-                cachedScanMaxY = scanMaxY;
             }
 
             int centerChunkX = center.getX() >> 4;
@@ -89,7 +76,7 @@ public final class XrayOutlineRenderer {
             int chunkRadius = Math.max(1, (int) Math.ceil(searchRadius / 16.0));
 
             syncDesiredChunks(client.level, centerChunkX, centerChunkZ, chunkRadius);
-            processPendingChunkScans(client.level, scanMinY, scanMaxY);
+            processPendingChunkScans(client.level);
 
             OverlayBufferSource consumers = context.consumers();
             if (consumers == null) {
@@ -110,9 +97,6 @@ public final class XrayOutlineRenderer {
         pendingChunkKeys.clear();
         desiredChunkKeys.clear();
         cachedWorld = null;
-        cachedRange = Integer.MIN_VALUE;
-        cachedScanMinY = Integer.MIN_VALUE;
-        cachedScanMaxY = Integer.MIN_VALUE;
     }
 
     private static boolean refreshActiveConfigsByBlock() {
@@ -183,7 +167,7 @@ public final class XrayOutlineRenderer {
         pendingChunkKeys.addAll(retainedKeys);
     }
 
-    private static void processPendingChunkScans(ClientLevel world, int scanMinY, int scanMaxY) {
+    private static void processPendingChunkScans(ClientLevel world) {
         int processed = 0;
         while (processed < SCAN_CHUNK_BUDGET_PER_FRAME && !pendingChunkScans.isEmpty()) {
             ChunkPos chunkPos = pendingChunkScans.pollFirst();
@@ -194,37 +178,40 @@ public final class XrayOutlineRenderer {
                 continue;
             }
 
-            cachedHitsByChunk.put(key, scanChunk(world, chunkPos, scanMinY, scanMaxY));
+            cachedHitsByChunk.put(key, scanChunk(world, chunkPos));
             processed++;
         }
     }
 
-    private static List<XrayHit> scanChunk(ClientLevel world, ChunkPos chunkPos, int scanMinY, int scanMaxY) {
-        if (world.getChunkSource().getChunk(chunkPos.x(), chunkPos.z(), ChunkStatus.FULL, false) == null) {
+    private static List<XrayHit> scanChunk(ClientLevel world, ChunkPos chunkPos) {
+        if (!(world.getChunkSource().getChunk(chunkPos.x(), chunkPos.z(), ChunkStatus.FULL, false) instanceof LevelChunk chunk)) {
             return List.of();
         }
 
         List<XrayHit> hits = new ArrayList<>();
-        BlockPos.MutableBlockPos mutablePos = new BlockPos.MutableBlockPos();
-        int startX = chunkPos.getMinBlockX();
-        int endX = chunkPos.getMaxBlockX();
-        int startZ = chunkPos.getMinBlockZ();
-        int endZ = chunkPos.getMaxBlockZ();
-
-        for (int x = startX; x <= endX; x++) {
-            for (int y = scanMinY; y <= scanMaxY; y++) {
-                for (int z = startZ; z <= endZ; z++) {
-                    mutablePos.set(x, y, z);
-                    Block block = world.getBlockState(mutablePos).getBlock();
-                    if (!activeConfigsByBlock.containsKey(block)) {
-                        continue;
+        LevelChunkSection[] sections = chunk.getSections();
+        int baseX = chunkPos.getMinBlockX();
+        int baseZ = chunkPos.getMinBlockZ();
+        // Whole column, section by section: results never depend on where the player is standing,
+        // so moving around never invalidates the cache (that used to redraw every highlight).
+        for (int i = 0; i < sections.length; i++) {
+            LevelChunkSection section = sections[i];
+            if (section == null || section.hasOnlyAir()
+                    || !section.maybeHas(state -> activeConfigsByBlock.containsKey(state.getBlock()))) {
+                continue;
+            }
+            int baseY = world.getMinY() + i * 16;
+            for (int y = 0; y < 16; y++) {
+                for (int z = 0; z < 16; z++) {
+                    for (int x = 0; x < 16; x++) {
+                        Block block = section.getBlockState(x, y, z).getBlock();
+                        if (activeConfigsByBlock.containsKey(block)) {
+                            hits.add(new XrayHit(new BlockPos(baseX + x, baseY + y, baseZ + z), block));
+                        }
                     }
-
-                    hits.add(new XrayHit(mutablePos.immutable(), block));
                 }
             }
         }
-
         return hits;
     }
 

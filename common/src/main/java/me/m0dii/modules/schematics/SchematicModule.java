@@ -3,6 +3,10 @@ package me.m0dii.modules.schematics;
 import com.mojang.blaze3d.platform.InputConstants;
 import me.m0dii.modules.Module;
 import me.m0dii.platform.event.ClientTickEvents;
+import me.m0dii.M0DevToolsClient;
+import me.m0dii.platform.client.HudElementRegistry;
+import me.m0dii.platform.client.VanillaHudElements;
+import net.minecraft.resources.Identifier;
 import me.m0dii.utils.KeybindCatalog;
 import me.m0dii.utils.ModConfig;
 import net.minecraft.client.Minecraft;
@@ -23,6 +27,7 @@ public final class SchematicModule extends Module {
 
     /** Set by commands: the chat closes after them, which would close a screen opened right away. */
     private boolean adjustRequested;
+    private boolean toolsRequested;
 
     private SchematicModule() {
         super("schematics", "Schematics", ModConfig.schematicsModuleEnabled);
@@ -32,6 +37,9 @@ public final class SchematicModule extends Module {
     public void register() {
         SchematicCommands.register();
         SchematicRenderer.register();
+        HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT,
+                Identifier.fromNamespaceAndPath(M0DevToolsClient.MOD_ID, "schematic_tracker_hud"),
+                SchematicTrackerHud::render);
         registerPressedKeybind(KeybindCatalog.SCHEMATIC_ADJUST.translationKey(), InputConstants.Type.KEYBOARD,
                 KeybindCatalog.SCHEMATIC_ADJUST.defaultKey(), client -> overlay(openAdjustScreen()));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -43,9 +51,14 @@ public final class SchematicModule extends Module {
                 adjustRequested = false;
                 overlay(openAdjustScreen());
             }
+            if (toolsRequested && client.gui.screen() == null) {
+                toolsRequested = false;
+                client.gui.setScreen(new SchematicToolsScreen(null));
+            }
             SchematicRenderer.tickClipboard(client);
             if (isEnabled()) {
                 SchematicRenderer.tick(client);
+                SchematicSession.tickVerify(client);
             } else {
                 SchematicRenderer.reset();
             }
@@ -62,6 +75,11 @@ public final class SchematicModule extends Module {
         }
         Minecraft.getInstance().gui.setScreen(new SchematicPlacementScreen());
         return "";
+    }
+
+    /** Opens the tools screen once the chat has closed. */
+    void requestToolsScreen() {
+        toolsRequested = true;
     }
 
     String requestAdjustScreen() {
@@ -110,6 +128,10 @@ public final class SchematicModule extends Module {
         // Enter steps through the files in the schematics folder.
         rows.add(new Row("File: " + (placement == null ? "none" : placement.file()), this::loadNextFile));
         rows.add(action("Adjust in world", this::openAdjustScreen));
+        rows.add(action("Tools: materials, check, edit", () -> {
+            Minecraft.getInstance().gui.setScreen(new SchematicToolsScreen(Minecraft.getInstance().gui.screen()));
+            return "";
+        }));
         for (SchematicSession.Nudge nudge : SchematicSession.Nudge.values()) {
             String name = nudge.name().charAt(0) + nudge.name().substring(1).toLowerCase(Locale.ROOT);
             rows.add(action("Nudge " + name, () -> SchematicSession.nudge(nudge)));
@@ -126,6 +148,11 @@ public final class SchematicModule extends Module {
         rows.add(action("Paste", () -> SchematicSession.paste(false)));
         rows.add(action("Paste with air", () -> SchematicSession.paste(true)));
         rows.add(action("Unload", SchematicSession::unload));
+        rows.add(action("Undo", SchematicSession::undo));
+        rows.add(action("Redo", SchematicSession::redo));
+        rows.add(action("Check build", SchematicSession::startVerify));
+        rows.add(new Row("Build Tracker: " + onOff(ModConfig.schematicShowTracker),
+                () -> ModConfig.updateAndSave(() -> ModConfig.schematicShowTracker = !ModConfig.schematicShowTracker)));
         rows.add(new Row("Ghost Blocks: " + onOff(ModConfig.schematicShowGhost),
                 () -> ModConfig.updateAndSave(() -> ModConfig.schematicShowGhost = !ModConfig.schematicShowGhost)));
         rows.add(new Row("Mistake Outlines: " + onOff(ModConfig.schematicShowErrors),

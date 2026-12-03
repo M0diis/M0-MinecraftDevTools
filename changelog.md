@@ -2,6 +2,226 @@
 
 Version names follow `j<java>-mc<minecraft>-<version>`. Dates are when the version was set in the project.
 
+## 2.4.0-BETA - `j25-mc26.3-2.4.0-BETA` (2026-12-02)
+
+### New
+- **Autopilot tab** in the workbench sidebar, with **Baritone** support and an **action recorder**.
+  - **Baritone** is bundled inside the mod on Fabric and NeoForge (a newer installed Baritone is used instead). The tab
+    can walk to coordinates or your tracked waypoint, mine a block, follow, farm, explore, pause, cancel and run any
+    Baritone command, with switches for Break, Place, Sprint, Parkour, Items, Drops (allow drops of 8 blocks instead of
+    3) and Debug (Baritone says in chat why it found no path). `thisway`, `forward` and `goal` also start pathing, and
+    Parkour includes parkour-ascend. Go there with only x z reaches that column at any height; give y for an exact spot.
+    `runClient` and `runDebugMap` start with Baritone installed.
+  - **Action recorder** records movement, looking, attack, use, the hotbar slot, the inventory and clicks in chests and
+    other menus every tick, saves it in `config/m0-dev-tools-recordings`, and replays it, once or in a loop. A replay
+    waits for a chest to open and stops if you open a menu the recording did not have.
+  - **Walk to start**: Baritone walks to the recorded start (drops of 8 allowed), then the recorder walks the last
+    stretch onto the exact position and facing and waits until you stand still. Without Baritone it does this for
+    starts up to 8 blocks away. It says why when it cannot (another dimension, no path).
+  - **Drift correction**: positions are recorded too. If a replay drifts off the path (falling off a jump at a
+    different spot), it pauses, backs up to the last moment you stood still, walks back there and carries on, up to 6
+    times. Recordings made without positions replay without this.
+  - Both are in the Click GUI (Navigation), with unbound keys for recording, replaying and cancelling Baritone.
+    Placeholders: `{baritone.status}`, `{recorder.state}`, `{recorder.frames}`.
+- **Fast Join** (Technical): joining a world no longer waits on the "Loading terrain" screen. You are let in at once
+  and held in place, as if paused, until the ground around you is ready (at most 20 seconds). Portals keep their
+  screens, and the singleplayer server still prepares its spawn area first.
+- **Collapsible sidebar** in the workbench: the chevron at the bottom folds it to an icon rail. When the window is
+  too short for every tab the list scrolls (wheel, or click its bar), and the chevron never covers a tab.
+- **Floating key editor** on the Keyboard tab: the keyboard uses the full width and the macro editor opens over it
+  (on the side away from the key you clicked), with a close button. The Game toggle moved to the toolbar.
+- **Command builder** replaces typing commands separated by `;`: one command per row with add, remove, reorder,
+  placeholder suggestions (type `{`, Tab completes), colouring and a preview of what it resolves to.
+- **Placeholders in chat**: known `{placeholders}` are coloured while typing, suggested after `{`, previewed with
+  the resolved text, and expanded when the message or command is sent. Unknown braces are left alone.
+- **Builder steps**: besides commands, the command builder has Wait (ticks) and If (condition, then, else) steps.
+  Macros understand `wait:<ticks>` and `if:` conditions with `<`, `>`, `<=`, `>=`, `contains`, `&&` and `||`.
+- **Waypoints tab**: columns for name, coordinates, distance and category, with each waypoint's colour. The
+  Category button opens a list to assign one, and the new Color button picks a colour (or Automatic).
+- Keyboard keys are drawn as rounded, solid caps in their category colour.
+- **Graph types**: the Graph element can be a line, smooth curve, steps, bars or dots.
+- **NBT inspector**: container items show as `#slot count x item`, compounds and lists are summarised (it used to
+  print `Optional.empty`), and the canvas settings choose which parts it shows.
+- **Cave Finder** (new module, same server opt-in as X-Ray; also in the X-Ray tab): outlines the caves around you
+  through the walls. It does not search for cave air, because only carver caves are made of it and most big caves
+  are plain air. A 4x4x4 cell counts as cave when enough of it is air below the surface of its column; touching cells
+  form one cave, small pockets are dropped, and only the outside of each cave is drawn, fading with distance, with
+  an optional line to the nearest one. No block is hidden. Placeholders: `{cave.count}`, `{cave.nearest.distance}`,
+  `{cave.nearest.dir}`, `{cave.nearest.xyz}`.
+  Scanning runs on a background thread, the surface is found from the chunk itself, leaves are not a roof, and it
+  does nothing in the Nether.
+- **Minimap**: smooth round frame with a bevel, compass plates on the frame, waypoint badges with their first
+  letter (the followed one shows its distance), a larger player arrow, rounded entity dots and a plate behind the
+  info lines.
+- **Macro Keybinds**: when a macro has several runs waiting, the line shows "2x waiting 2.0s" and each run is
+  listed under it ("1. starts in 2.0s"); an option switches that to counting only. New token `{runs}`.
+- **Add element** is three columns again, with descriptions.
+- **Starter scripts**: three Groovy and three JavaScript examples are written to the scripts folder the first time,
+  with comments on what each part does.
+- **More placeholders**: `{player.speed}`, `{player.armor}`, `{player.air}`, `{player.fall_distance}`, `{player.ping}`,
+  `{player.effects}`, `{player.xp.progress}`, `{world.weather}`, `{world.moon_phase}`, `{world.day}`, `{module.<id>}`,
+  `{xray.*}`, `{minimap.*}`, `{radar.*}`, `{macro.count}`, `{macro.pending}`, `{waypoint.*}`, `{schematic.*}`.
+- **X-Ray tab** in the workbench sidebar (the `[` key opens it): block list with icons and colour swatches, range, the
+  on/off switch, and per-block colour (swatches or hex). The old X-Ray screen is gone.
+- **Macro Keybinds**: `{wait}` shows only the time ("1.5s"), and the Macros tab has an Overlap switch; off ignores the
+  key while an earlier run of that macro still waits.
+- **Canvas is the one place for HUD elements.** The "unified" elements are gone: Secondary Chat, NBT Inspector,
+  Pick-up Notifier and Minimap are now picked in Add element like any other, and removing one from the canvas
+  switches it off in game. Switching the module on in the module list puts it back on the canvas. A module that is
+  switched off still shows on the canvas as switched off.
+- **Macro Keybinds** is now one canvas element, with pending macros shown on its lines instead of a separate Pending
+  Macros HUD (removed). The line format is custom: `{name}`, `{id}`, `{key}`, `{delay}`, `{pending}`, `{commands}`,
+  with presets, order, key and pending colours. `{pending}` shows how long a macro still waits (its delay or a wait step).
+- **Dimming for every canvas element**: Opacity, and the screens where it shows fully (chat, inventory and containers,
+  any screen). Items and pictures inside an element are not dimmed. Secondary Chat's "full opacity while chat is open"
+  moved here (it keeps its message fade).
+- Renamed: NBT Info HUD Overlay is NBT Info HUD, and Macro HUD is Canvas HUD.
+- **Compass** canvas element: a heading strip with the eight points, ticks, a centre mark and the heading in degrees.
+- **Macro Keybinds settings** in the canvas: line format (Name - [Key], [Key] Name, Key: Name, name or key only), order,
+  key colour, hide unbound macros, show delay, title text and text shadow.
+- Secondary Chat: the scrollbar can be dragged, and the border, tabs, scrollbar and buttons fade with the rest.
+- **More HUD canvas elements**: radial gauge, sparkline graph (samples kept, interval, fill), crosshair (7 styles),
+  group box (box, panel, header, divider), and image (a resource id, or `file:name.png` from
+  `config/m0-dev-tools/images`). Elements can be put in a group.
+- **More shapes**: pill, ellipse, ring, polygon, star, arrow, chevron, heart and more line directions, with corner
+  radius, points, rotation and gradient (top to bottom or left to right).
+- **Visibility and animation rules** for HUD elements: short conditions such as
+  `{client.fps} < 30 && {hand.id} contains pickaxe` (`==`, `!=`, `<`, `<=`, `>`, `>=`, `contains`, `!contains`,
+  `&&`, `||`), and a Screen rule that can match the screen name by contains, equals and so on.
+- **Style templates**: save the look of an element and apply it to others (colours, box, text and spacing; position,
+  size and content stay).
+- **Nearby entity placeholders** accept `.hostile`, `.passive`, `.items` and `.type=<id>`, with new examples in the
+  placeholder list.
+
+- **WorldEdit expansion** (needs the mod on the server, which singleplayer has):
+  - Weighted patterns (`50%stone,30%dirt,gravel`) and masks (`!m`, `>m`, `<m`, `%25`, `a,b`, `a&b`, `#existing`,
+    `#solid`) work in `//set`, `//replace`, `//walls`, `//cyl`, `//sphere` and the rest.
+  - New commands: `//pyramid`, `//hpyramid`, `//line`, `//curve`, `//generate` and `//deform` (expressions, also
+    `//calc`), `//revolve`, `//hollow`, `//center`, `//forestgen`, `//flora`, `//overlay`, `//naturalize`, `//smooth`,
+    `//drain`, `//fixwater`, `//fixlava`, `//snow`, `//thaw`, `//green`, `//removeabove`, `//removebelow`,
+    `//removenear`, `//replacenear`, `//fill`, `//fillr`, `//count`, `//distr`, `//cut`, `//chunk`, `//butcher`,
+    `//remove`, `//gmask`, `//limit`, `//help`, and `/ascend`, `/descend`, `/ceil`, `/thru`, `/jumpto`, `/up`,
+    `/unstuck`, `//up`.
+  - **Brushes** on any item (`/brush sphere|cylinder|clipboard|smooth|gravity|surface|paint|flatten|extinguish`,
+    `/mask`, `/material`, `/size`, `/range`, `/none`) and **tools** (`/tool tree|deltree|repl|flood|info|lrbuild|farwand|navwand`).
+  - **Symmetry** (`/sym x|y|z|radial <n>|off`): mirrors or radially copies every edit and brush stroke.
+  - **Gizmo**: an Axiom-style transform handle that is always shown on the clipboard (turn "Always show gizmo" off in
+    the WorldEdit settings to raise it with `/gizmo` instead). Hold left-click on an axis arrow and drag to move,
+    drag a ring to rotate around X, Y or Z by any angle (the ghost turns as you drag; the step is the "Gizmo
+    rotation snap" setting, Shift gives 1 degree), drag the centre to place it on the block you look at and
+    right-click the centre to paste. What is under the crosshair is drawn bold and named in the action bar, and the
+    handles stay grabbable from far away. Also `/gizmo move|rotate [x|y|z] <deg>|reset|snap|flip|here|aim|apply|cancel`.
+  - **Resize the selection by its faces**: look at a face of the selection box, hold the middle mouse button and drag
+    out to grow it or in to shrink it.
+
+- **Profiler** (Utilities > Profiler, `/m0profiler`, a bindable key): a live overlay and a tab in the Canvas sidebar (the key, `/m0profiler` and the Click GUI row open it) showing which
+  entity types, block entity types, chunks and single entities take the tick, with per-tick milliseconds, how often
+  they ran and the worst tick (the same idea as Spark and Observable). On the server it times
+  `ServerLevel.tickNonPassenger`, every block entity ticker and every dimension's tick, so a hopper line or one mob
+  farm chunk shows up by name and position. Start and Stop, and the last results stay until you start again. Click a chunk or single entity row to copy a `/tp` to it. Source can be
+  the server (needs the mod there and operator rights; singleplayer has both) or the client's own entity ticking.
+  `/profiler start [seconds]`, `/profiler stop` and `/profiler report [seconds]` run a timed profile from chat or the
+  console and print the result; `/m0profiler export` saves it as text. Timing is off whenever nobody is looking, so it
+  costs nothing then.
+- **Schematic material list and tracker**: the list now counts what is inside containers (chests, barrels, shulker
+  boxes, even boxes inside boxes) and what entities hold (item frames, armor stands, minecart and boat chests),
+  breaks everything down into **raw materials** through the crafting recipes (planks into logs; singleplayer, as only
+  the integrated server knows the recipes), and shows what is **missing** after what is already built and what you
+  carry. Rows can be edited: give an item a fixed amount, leave it out, or restore it (saved next to the schematic as
+  `<name>.materials.json`). `//litematic materials [missing|raw [missing]]`, and `//litematic tracker` shows a small
+  HUD panel with progress, the next unfinished layer and the missing items.
+- **Schematic verifier** (`//litematic verify`, `verify live`, `verify report`, or Check build in the schematic tools):
+  compares the world with the placed schematic, a few thousand blocks per tick, and reports the share built, what is
+  missing, wrong block, wrong state or extra, per layer, per block type and block by block. Click an error to copy a
+  `/tp` to it. Entities in schematics (item frames, armor stands, minecarts, boats) are now saved and read in
+  `.litematic` files, for counting; pasting still does not spawn them.
+- **Schematic editing** (`//litematic tools`, the Tools button in the workbench tab, or the commands):
+  - **Palette replace**: `//litematic swap <block> <block>` swaps every state of one block for the same state of
+    another (stairs keep their facing and half).
+  - **Block equivalence**: `//litematic equiv add <a> <b> [<c> <d>]`, `equiv remove`, `equiv ignore <property>`,
+    `equiv list|clear`: blocks that count as the same when the build is checked and outlined (cobblestone for stone),
+    and block state properties that are never compared. Kept in `schematics/equivalence.txt`.
+  - **Vertical rotation**: `//litematic tilt x|z [quarter turns]` turns the build on its side. Blocks that can face up
+    and down turn with it; stairs, doors and signs keep their state.
+  - **Layer-limited paste**: `//litematic paste layer`, `paste layers <from> <to> [air]`, and a paste with one layer
+    shown only builds that layer.
+  - **Undo and redo** (`//litematic undo`, `redo`, and buttons) for swaps, tilts and pastes, in the order they were
+    done; undoing a paste reverts your latest WorldEdit edit on the server.
+- **Loot table viewer and roll simulator** (Utilities > Loot Viewer, `/m0loot`): look at a block, a chest, a container
+  minecart or a mob and press the button (or `/m0loot look`, or name a table with `/m0loot table <id>`, find ids with
+  `/m0loot list <text>`). It shows every pool and entry with its chance, count range and conditions, and rolls the
+  real table thousands of times with your luck, held item (Fortune, Looting, Silk Touch) and "killed by a player",
+  with the average per roll, the chance of getting an item at all and the best and worst roll next to what the
+  structure predicts. Unopened structure chests show what they will hold. Needs the mod on the server and operator
+  rights; singleplayer has both.
+- **World border on the map**: the world map tints everything outside the border and draws its edge (orange while it
+  moves); the minimap tints what lies outside it. Overlays > Map > World border.
+- **Waypoint categories**: waypoints can be put in General, Home, Farm, Mine, Portal, Shop, Danger or any name you make
+  up (right-click a waypoint on the map to cycle, or `/waypoint category set <id> <name>`). Each category can be shown or
+  hidden on the world map, the minimap and in the world (Overlays > Waypoints, or `/waypoint category show|hide`).
+- **Death points can expire**: Overlays > Waypoints > "Remove after" (never, 10 min ... 1 day). They still go when you
+  get back to them.
+- **Fast Quit**: leaving a singleplayer world takes you to the title screen at once while it keeps saving in the
+  background; a toast with the elapsed time and a moving bar stays up, title screen included, until it says "World saved". Reopening that world, or closing the game, waits for the save. The
+  world list shows a world that is still saving as normal. Inspired by the FastQuit mod (MIT); written from scratch.
+- **Extra keybinds and conflicts**: `/keybind extra add <action> <key>` makes any number of further keys or mouse
+  buttons trigger an action (the Controls screen is unchanged); `/keybind conflicts` lists keys that do several things
+  with a button to free each one. In the Keyboard tab of the workbench every key now shows a tooltip on hover (game
+  binds, extra keys, macros), keys with conflicts have a red corner and a legend entry, and the game binds of the
+  selected key have an x to unbind them or remove the extra key.
+- **Keep Chunks** (off by default): the client keeps chunks the server stopped sending, within a radius of up to 64
+  chunks, and draws as far as your own render distance even when the server's is smaller. Chunks out there show what the
+  server last sent. Takes effect when you next join or change dimension.
+- **Chunk pregeneration** (singleplayer / LAN host): `/pregen start <radius> [x z]` generates a square of chunks from the
+  middle outwards a little each tick, with progress on the action bar, `/pregen pause|resume|cancel|status`.
+- **World downloader** (also in the ClickHUD under Technical): `/worlddl start [name]` writes every chunk a multiplayer server sends into a new save in
+  `saves/` (blocks, signs, banners, spawners and other block entities, lighting). `/worlddl save` writes what is
+  loaded, `/worlddl stop` finishes and writes `level.dat`. No entities, no chest contents; unvisited terrain is
+  generated fresh. Use it where the server allows it.
+- **Container preview**: look at a chest, barrel, shulker box or other container you have opened before and the items
+  it held are shown with the time you last saw it. Chest Finder settings choose where it appears (next to the crosshair
+  or any corner), the style (icons and names, icon grid, text only), the time format (5 min ago, date, both, none), the
+  number of rows, the opacity and whether it needs sneaking.
+- **Waypoints tab** (workbench sidebar, also `/waypoint gui` and the waypoint key): every waypoint of the world with
+  search, a category filter, and buttons for Track, Teleport, Rename, Category, Copy xyz and Delete (a second click
+  confirms). Categories are managed on the left: add your own (they exist with no waypoint in them), rename, delete
+  (its waypoints go back to General), and show or hide each one on the maps and in the world. This replaces the old
+  waypoint screen.
+- **Entity Radar, Command History and Message History** now live only in the workbench tabs; the R, `;` and `'` keys
+  open those tabs. Radar has a search by name, a filter (Hostile, Neutral, Passive, Players, Other) and click-to-teleport
+  (it moves the freecam camera while freecam is on). Both histories have a search.
+- **Typing a number**: Ctrl+click or middle-click a number setting (Render Distance, Printer Blocks per Tick, ...) to
+  type its value; Enter or Escape closes the box.
+- **Keyboard tab**: keys are coloured by the category of the game action on them, with a pip per binding, the legend
+  chips filter the keys (Macro, each category, Conflict), a search box highlights the keys of an action, the tooltip
+  shows each action's category, and **Bind...** adds a game action to the selected key from a searchable list.
+
+### Fixed
+- **X-Ray** no longer redraws every highlight while you move. Chunks are scanned over their full height once, instead of
+  being rescanned whenever you crossed a 16-block step in height or changed the range.
+- **Script editor** no longer reports "Unclosed string literal" for an apostrophe in a comment (comments and
+  triple-quoted strings are skipped).
+- The **ID** and **Name** labels in the Macros tab no longer overlap, and the sidebar tooltip no longer stays on screen
+  after clicking a tab.
+- **Macro Keybinds** line colours (`<#rrggbb>` and `&r`) were not applied in game.
+- **Secondary Chat** hover no longer works through other screens such as the canvas.
+- **Canvas menu tooltip** stayed on screen after clicking the menu button (a clicked button kept keyboard focus).
+- **Macro Keybind HUD** showed on the canvas and in the HUD even when switched off; every switch for it now means the
+  same thing.
+- **Script editor layout**: the buttons overlapped the list and ran past the pane; they are now a grid across the pane
+  and the status bar no longer runs into its key hints.
+- **Map overlay panel**: the scrollbar can be dragged (also in lists such as Secondary Chat's), and small wheel steps
+  move a visible amount. A secondary chat window no longer takes clicks meant for the map panel, the Quit button of the
+  pause menu or any other button behind it (**Remove after** for death points was one of those clicks).
+- **Structure search on the map** runs on its own threads, drops the work for a view you zoomed away from, and no
+  longer recalculates the whole view every frame, so the map stays responsive.
+
+### Changed
+- **ClickHUD categories** are now task-based: Building, World Overlays, Vision, Navigation, Inventory & Items,
+  Movement, Gameplay, Technical, HUD, Chat & UI. Dynamic FPS and Quick Teleportation are listed too.
+- The HUD editor was reworked: new toolbar icons (save, exit, check, arrows, plus, menu), margin and label options, and
+  a slimmer inspector that only shows what the chosen element uses.
+
 ## 2.3.0-BETA - `j25-mc26.3-2.3.0-BETA` (2026-12-01)
 
 ### New
