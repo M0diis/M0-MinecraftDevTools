@@ -18,7 +18,15 @@ See version changelog for the full list.
 
 ## What's new in 2.4.0-BETA
 
-- **HUD canvas** gets gauge, graph, crosshair, group and image elements, many more shapes, condition rules, style templates and new entity placeholders.
+- **Autopilot** tab with bundled **Baritone** (walk to coordinates, mine, follow, farm, explore) and an **action recorder** that records and replays movement, looking, inventory and chest clicks, can walk back to where it started, and recovers when a replay drifts off its path.
+- **Profiler** tab in the Canvas sidebar: see which entity types, block entities and chunks take the tick, live, on the server or the client.
+- **Cave Finder** outlines the caves around you through the walls.
+- **Fast Join** skips the "Loading terrain" screen and holds you in place until the ground is ready; **Fast Quit** leaves a world at once while it saves in the background.
+- **HUD canvas** gets gauge, graph, crosshair, group, image and compass elements, many more shapes, condition rules, style templates and new entity placeholders. The Canvas is now the one place for HUD elements, with a collapsible, scrolling sidebar.
+- **Workbench**: a rebuilt Keyboard tab with a floating macro editor, a command builder with wait and if steps, new Waypoints (with categories) and X-Ray tabs, and placeholders you can type in chat.
+- **Schematics** count container contents, break down raw materials and what is missing, verify the build against the world, and can be edited (palette swap, tilt, layer paste, undo).
+- **WorldEdit expansion**: weighted patterns and masks, many new commands, brushes, symmetry and an Axiom-style gizmo.
+- **Loot viewer** rolls any loot table and shows its chances; the world map shows the world border; **chunk pregeneration** and a **world downloader**.
 
 ## What's new in 2.3.0-BETA
 
@@ -34,24 +42,6 @@ See version changelog for the full list.
 - **`/m0info`**: a copyable report of versions, script engines and server-side features.
 - **Smaller download**: Kotlin scripting moved to a separate add-on, and JavaScript now runs on Rhino (see the changelog before updating scripts).
 - **Fixes**: JavaScript and Kotlin scripting in the released jar, JavaScript `server.execute` callbacks, getting kicked in freecam, a command block settings crash.
-
-## What's new in 2.1.0-BETA
-
-- **New tools**: Chest Finder (`/finditem`, with a contents preview in its GUI), Freelook, Tick Controls, `/glow`, and a Status HUD element (durability, effects, durability alert).
-- **Improvements**: Redstone Timeline freeze/step, `/scanblocks`, `/math` variables and units, SNBT/NBT/component command completion, Packet Inspector bandwidth graphs and `/packets stats`, slider settings in the Module Browser, restyled script editor with recent files and better completions.
-- **Safer**: slow chat highlight rules are skipped instead of freezing the game, and config files are written atomically.
-- **Fixes**: JavaScript scripts on the shared engine, `m0.print`, typing in the SNBT editor on 26.3.
-
-## What's new in 2.0.0-BETA
-
-- **Minecraft 26.3.** Macros and script key bindings saved by 1.21.x versions are converted automatically (a backup is kept).
-- **New flat dark theme** across every screen, with sidebar navigation in the Macro Workbench.
-- **Redesigned ClickHUD**: scrolling lists, switches, coloured setting values, hold-to-repeat keys, and a mouse-driven **Module Browser** with a settings panel.
-- **Module states, favourites and profiles** are saved between launches.
-- **New tools**: Redstone Timeline, Range Overlays, Debug Views, Portal Linker, Packet Inspector, Ruler, Farm Rate Meter, Placement Restriction, Chat Highlights, Quick Edit, camera path recording, `//materials` and more.
-- **Script editor upgraded to a small IDE**, plus async scripts, a script console and a Scripts tab in the Macro Workbench.
-- **Fixes**: Redstone Overlay labels on repeaters and comparators, Structure Bounding Boxes, Held Light lag, Freecam "Show Player Model".
-- **Default keys** no longer clash with vanilla 26.3. See [Default keybindings](#default-keybindings).
 
 ## Default keybindings
 
