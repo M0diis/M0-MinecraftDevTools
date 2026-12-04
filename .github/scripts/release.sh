@@ -23,6 +23,18 @@ check() {
         fail "Tag '$1' does not match mod_version '$version' in gradle.properties. Tag the commit that sets that version."
 }
 
+# The changelog section whose heading names this version, without the heading itself.
+changelog() {
+    awk -v name="\`$1\`" '
+        /^## / { inside = index($0, name) > 0; next }
+        inside
+    ' changelog.md > "$2"
+    if ! grep -q '[^[:space:]]' "$2"; then
+        echo "::warning::changelog.md has no section for $1."
+        echo "No changelog entry for $1." > "$2"
+    fi
+}
+
 collect() {
     local tag=$1 out=$2 base addon jar
     check "$tag"
@@ -39,15 +51,7 @@ collect() {
         cp "build/libs/$jar" "$out/jars/"
     done
 
-    # The changelog section whose heading names this version, without the heading itself.
-    awk -v name="\`$tag\`" '
-        /^## / { inside = index($0, name) > 0; next }
-        inside
-    ' changelog.md > "$out/notes.md"
-    if ! grep -q '[^[:space:]]' "$out/notes.md"; then
-        echo "::warning::changelog.md has no section for $tag."
-        echo "No changelog entry for $tag." > "$out/notes.md"
-    fi
+    changelog "$tag" "$out/notes.md"
 
     cat >> "$out/notes.md" <<EOF
 
@@ -61,5 +65,6 @@ EOF
 case "${1:-}" in
     check) check "${2:?tag}" ;;
     collect) collect "${2:?tag}" "${3:?output folder}" ;;
-    *) fail "Usage: release.sh check <tag> | collect <tag> <folder>" ;;
+    changelog) changelog "${2:?tag}" "${3:?output file}" ;;
+    *) fail "Usage: release.sh check <tag> | collect <tag> <folder> | changelog <tag> <file>" ;;
 esac

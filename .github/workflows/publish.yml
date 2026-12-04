@@ -1,0 +1,121 @@
+name: publish
+
+# Manually publishes the jars of an existing GitHub release (created by release.yml) to Modrinth and/or CurseForge.
+# Nothing is rebuilt: the jars are downloaded from the release, so the sites get exactly what GitHub has.
+#
+# Required repository secrets:   MODRINTH_TOKEN, CURSEFORGE_TOKEN
+# Required repository variable:  CURSEFORGE_PROJECT_ID (the numeric "Project ID" on the CurseForge project page)
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to publish (e.g. j25-mc26.3-2.5.0-BETA). Must already have a GitHub release.'
+        type: string
+        required: true
+      platform:
+        description: 'Where to publish'
+        type: choice
+        options: [both, modrinth, curseforge]
+        default: both
+      loader:
+        description: 'Which loader jar to publish'
+        type: choice
+        options: [both, fabric, neoforge]
+        default: both
+      kotlin_addon:
+        description: 'Also upload the Kotlin scripting add-on jar (as an extra file of each version)'
+        type: boolean
+        default: false
+
+concurrency:
+  group: publish-${{ inputs.tag }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  MODRINTH_PROJECT: m0-devtools # https://modrinth.com/mod/m0-devtools
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        loader: ${{ fromJSON(inputs.loader == 'both' && '["fabric","neoforge"]' || format('["{0}"]', inputs.loader)) }}
+    steps:
+      - name: Checkout the release tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+
+      - name: Check the tag matches the mod version
+        run: bash .github/scripts/release.sh check "$TAG"
+        env:
+          TAG: ${{ inputs.tag }}
+
+      - name: Read versions and file names
+        id: meta
+        env:
+          TAG: ${{ inputs.tag }}
+          LOADER: ${{ matrix.loader }}
+        run: |
+          prop() { sed -n "s/^$1=//p" gradle.properties | tr -d '\r'; }
+          base=$(prop archives_base_name)
+          addon=$(prop kotlin_addon_version)
+          case "$TAG" in
+            *ALPHA*) type=alpha ;;
+            *BETA* | *-rc*) type=beta ;;
+            *) type=release ;;
+          esac
+          {
+            echo "mod_jar=$base-$LOADER-$TAG.jar"
+            echo "addon_jar=$base-Kotlin-$LOADER-$addon.jar"
+            echo "mc=$(prop minecraft_version)"
+            echo "type=$type"
+          } >> "$GITHUB_OUTPUT"
+          bash .github/scripts/release.sh changelog "$TAG" changelog-section.md
+
+      - name: Download jars from the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+          MOD_JAR: ${{ steps.meta.outputs.mod_jar }}
+          ADDON_JAR: ${{ steps.meta.outputs.addon_jar }}
+          WITH_ADDON: ${{ inputs.kotlin_addon }}
+        run: |
+          patterns=(--pattern "$MOD_JAR")
+          [ "$WITH_ADDON" = "true" ] && patterns+=(--pattern "$ADDON_JAR")
+          gh release download "$TAG" --dir jars "${patterns[@]}"
+          ls -l jars
+
+      # The first file is the main one (its metadata names the mod); the second is attached to the same version.
+      - name: Publish ${{ matrix.loader }}
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          modrinth-id: ${{ inputs.platform != 'curseforge' && env.MODRINTH_PROJECT || '' }}
+          modrinth-token: ${{ inputs.platform != 'curseforge' && secrets.MODRINTH_TOKEN || '' }}
+          curseforge-id: ${{ inputs.platform != 'modrinth' && vars.CURSEFORGE_PROJECT_ID || '' }}
+          curseforge-token: ${{ inputs.platform != 'modrinth' && secrets.CURSEFORGE_TOKEN || '' }}
+
+          files: |
+            jars/${{ steps.meta.outputs.mod_jar }}
+            ${{ inputs.kotlin_addon && format('jars/{0}', steps.meta.outputs.addon_jar) || '' }}
+
+          name: ${{ inputs.tag }} (${{ matrix.loader }})
+          version: ${{ inputs.tag }}
+          version-type: ${{ steps.meta.outputs.type }}
+          changelog-file: changelog-section.md
+
+          loaders: ${{ matrix.loader }}
+          game-versions: ${{ steps.meta.outputs.mc }}
+          java: 25
+
+          dependencies: |
+            midnightlib(required){modrinth:midnightlib}{curseforge:midnightlib}
+            ${{ matrix.loader == 'fabric' && 'fabric-api(required){modrinth:fabric-api}{curseforge:fabric-api}' || '' }}
+
+          fail-mode: fail
