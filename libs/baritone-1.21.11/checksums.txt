@@ -1,0 +1,3 @@
+5fb9df93125239c276e498d194deeac8b8da371c *baritone-api-1.17.0.jar
+553bf1f57179e7d765a6131659b62b4c865ed47e *baritone-api-fabric-1.17.0.jar
+bc76c0beaa6005f827dae3a3ac1a58ebfdf58131 *baritone-api-neoforge-1.17.0.jar

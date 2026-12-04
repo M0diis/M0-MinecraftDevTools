@@ -945,6 +945,9 @@ public final class SelfTest {
             require(SchematicSession.placement() != null, message);
             BlockPos target = chest.get().above(4);
             copy.set(target);
+            // Whatever an earlier case left here (a tree, say) would make the paste, its undo and the checks differ.
+            server("fill %d %d %d %d %d %d minecraft:air".formatted(target.getX() - 2, target.getY() - 1,
+                    target.getZ() - 2, target.getX() + 4, target.getY() + 3, target.getZ() + 4));
             BlockPos origin = SchematicSession.placement().origin();
             SchematicSession.move(Direction.EAST, target.getX() - origin.getX());
             SchematicSession.move(Direction.UP, target.getY() - origin.getY());

@@ -241,7 +241,7 @@ public final class LitematicCodec {
     /** The state of a block state tag from any game version; unknown blocks become air and are reported. */
     static BlockState blockState(CompoundTag tag, int dataVersion, Set<String> unknown) {
         CompoundTag entry = currentKeys(upgrade(References.BLOCK_STATE, tag, dataVersion));
-        String name = entry.getStringOr("id", "");
+        String name = entry.getStringOr(NAME_KEYS ? "Name" : "id", "");
         Identifier id = Identifier.tryParse(name);
         if (id == null || !BuiltInRegistries.BLOCK.containsKey(id)) {
             unknown.add(name);
@@ -250,14 +250,23 @@ public final class LitematicCodec {
         return NbtUtils.readBlockState(BuiltInRegistries.BLOCK, entry);
     }
 
-    /** Game versions before 26 called the keys of a block state {@code Name} and {@code Properties}. */
+    /**
+     * Whether this game version names the keys of a block state tag {@code Name} and {@code Properties} (before 26)
+     * rather than {@code id} and {@code properties}.
+     */
+    private static final boolean NAME_KEYS = NbtUtils.writeBlockState(Blocks.AIR.defaultBlockState()).contains("Name");
+
+    /** The block state tag with the keys of this game version, whichever version it was saved by. */
     private static CompoundTag currentKeys(CompoundTag entry) {
-        if (entry.contains("id") || !entry.contains("Name")) {
+        String idKey = NAME_KEYS ? "Name" : "id";
+        String otherId = NAME_KEYS ? "id" : "Name";
+        if (entry.contains(idKey) || !entry.contains(otherId)) {
             return entry;
         }
         CompoundTag renamed = new CompoundTag();
-        renamed.putString("id", entry.getStringOr("Name", ""));
-        entry.getCompound("Properties").ifPresent(properties -> renamed.put("properties", properties));
+        renamed.putString(idKey, entry.getStringOr(otherId, ""));
+        entry.getCompound(NAME_KEYS ? "properties" : "Properties")
+                .ifPresent(properties -> renamed.put(NAME_KEYS ? "Properties" : "properties", properties));
         return renamed;
     }
 

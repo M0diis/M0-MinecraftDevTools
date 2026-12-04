@@ -1,0 +1,11 @@
+# Rewrites that only the NeoForge build needs (applied after rules.txt).
+sub@neoforge.mods.toml versionRange="\[26\.3\.0\.118,\)" => versionRange="[21.11.48,)"
+sub@neoforge.mods.toml versionRange="\[26\.3\]" => versionRange="[1.21.11]"
+sub@m0dev.mixins.json "refmap": "m0-dev-tools-refmap.json",\r?\n  =>
+sub@bettercommandblockui.mixins.json "refmap": "m0-dev-tools-refmap.json",\r?\n  =>
+# the command source of NeoForge is a CommandSourceStack, which still has sendSystemMessage
+nocall NeoForgeCommandSource.java
+
+# NeoForge runs on the Mojang names, where lambdas keep their compiler names (Fabric runs on intermediary names)
+sub "method_43418" => "lambda\$loadLevelSummaries\$3"
+sub "method_68890" => "lambda\$static\$0"

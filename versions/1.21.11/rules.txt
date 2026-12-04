@@ -1,0 +1,241 @@
+# Rewrites that turn the 26.3 sources into 1.21.11 sources. See buildSrc/VersionTransform.kt for the syntax.
+# Things that need more than a rename live in overlay/ (whole files) instead.
+
+# --- resources -------------------------------------------------------------------------------------------------
+sub@.mixins.json "compatibilityLevel": "JAVA_25" => "refmap": "m0-dev-tools-refmap.json",\n  "compatibilityLevel": "JAVA_21"
+sub@fabric.mod.json "minecraft": "26.3" => "minecraft": "1.21.11"
+sub@fabric.mod.json "java": ">=25" => "java": ">=21"
+sub@fabric.mod.json "fabric-api": ">=[0-9.]+" => "fabric-api": ">=0.141.0"
+
+# --- GUI drawing: 26.x extracts render state, 1.21.11 draws immediately ----------------------------------------
+sub \bGuiGraphicsExtractor\b => GuiGraphics
+sub \bextractRenderState\b => render
+sub \bextractWidgetRenderState\b => renderWidget
+sub \bextractBackground\b => renderBackground
+sub \b(context|ctx|g|graphics)\.text\( => $1.drawString(
+sub \b(context|ctx|g|graphics)\.centeredText\( => $1.drawCenteredString(
+sub \b(context|ctx|g|graphics)\.item\( => $1.renderItem(
+sub \b(context|ctx|g|graphics)\.itemDecorations\( => $1.renderItemDecorations(
+sub \b(context|ctx|g|graphics)\.outline\( => $1.renderOutline(
+sub \b(matrices|pose)\.rotate\( => $1.mulPose(
+call mainCamera => getMainCamera
+
+# --- screens and the player ------------------------------------------------------------------------------------
+sub \.gui\.screen\(\) => .screen
+sub \.gui\.setScreen\( => .setScreen(
+sub \.gui\.hud\. => .gui.
+call sendSystemMessage => displayClientMessage + false
+call sendOverlayMessage => displayClientMessage + true
+sub \.swing\((hand|InteractionHand\.MAIN_HAND), [^;]*?getInteractAnimation\(\), false\) => .swing($1, false)
+sub \bContainerInput\b => ClickType
+
+# --- input: 1.21.11 still uses GLFW key codes ---------------------------------------------------------------------
+sub InputConstants\.Type\.KEYBOARD => InputConstants.Type.KEYSYM
+sub InputConstants\.isKeyDown\( => me.m0dii.compat.KeyCompat.isKeyDown(
+sub import static com\.mojang\.blaze3d\.platform\.InputConstants\.isKeyDown; => import static me.m0dii.compat.KeyCompat.isKeyDown;
+
+# --- chunk positions are plain classes with fields here, records in 26.x ---------------------------------------
+sub \bChunkPos\.pack\( => ChunkPos.asLong(
+sub \b(pos|chunkPos)\.pack\(\) => $1.toLong()
+sub \b(pos|chunk|chunkPos|center|startPos|playerChunk)\.([xz])\(\) => $1.$2
+sub \b(chunkPosition|getPos)\(\)\.([xz])\(\) => $1().$2
+sub \bnet\.minecraft\.world\.level\.ChunkPos\.pack\( => net.minecraft.world.level.ChunkPos.asLong(
+
+# --- world ----------------------------------------------------------------------------------------------------
+sub \.getOverworldClockTime\(\) => .getDayTime()
+
+# --- smaller API differences -----------------------------------------------------------------------------------
+sub \.gui\.isHidden\(\) => .options.hideGui
+sub \b\w+\.gameMode\.dropItem\(player, (\w+)\) => player.drop($1)
+sub \.nonEmptyItemCopyStream\(\) => .nonEmptyItemsCopy()
+sub \bentity\.typeHolder\(\) => entity.getType().builtInRegistryHolder()
+sub \.componentHoverEffect\( => .renderComponentHoverEffect(
+sub \.textWithBackdrop\( => .drawStringWithBackdrop(
+sub \.verticalLine\( => .vLine(
+sub \.horizontalLine\( => .hLine(
+sub@FabricNetworkService.java \.serverboundPlay\(\) => .playC2S()
+sub@FabricNetworkService.java \.clientboundPlay\(\) => .playS2C()
+sub \.resizeGui\(\) => .resizeDisplay()
+sub \.levelExtractor\. => .levelRenderer.
+sub \.gui\.toastManager\(\) => .getToastManager()
+sub \bloadTracker\.startClientLoad\(player, newLevel\) => loadTracker.startClientLoad(player, newLevel, net.minecraft.client.Minecraft.getInstance().levelRenderer)
+sub \.assemble\(CraftingInput\.EMPTY\) => .assemble(CraftingInput.EMPTY, net.minecraft.client.Minecraft.getInstance().level.registryAccess())
+sub \bhandleContainerInput\( => handleInventoryMouseClick(
+sub (?:[a-z]+\.)*ChunkPos\.(?:unpack|containing)\( => new net.minecraft.world.level.ChunkPos(
+sub \b(debugNodeInfo)\.(openSet|closedSet)\(\)\.size\(\) => $1.$2().length
+sub \s*RenderSystem\.pumpEvents\(\(\(MinecraftSdlAccessor\) client\)\.m0dev\$sdlEventHandler\(\)\); => 
+sub \bclient\.renderFrame\(false\) => client.runTick(false)
+sub , null, false, mc\.player\.chatAbilities\(\), new net\.minecraft\.client\.player\.ItemActivation\(\)\) => , null, false)
+
+# --- features that do not exist in 1.21.11 (see docs/version-support.md) -----------------------------------------
+delete me/m0dii/mixin/fastquit/MinecraftSdlAccessor.java
+
+# --- more renames ---------------------------------------------------------------------------------------------------
+sub protected void extractContents\( => protected void renderContents(
+sub \bextractContents\( => renderContents(
+sub \bextractImage\( => renderImage(
+sub \bextractText\( => renderText(
+sub \.gui\.setOverlay\( => .setOverlay(
+sub \bextractRenderStateWithTooltipAndSubtitles\( => renderWithTooltipAndSubtitles(
+sub \bextractEntityInInventoryFollowsMouse\( => renderEntityInInventoryFollowsMouse(
+sub \bmapping\.matches\(key\) => mapping.key.equals(key)
+sub \bentry\.getKey\(\)\.matches\(key\) => entry.getKey().key.equals(key)
+sub org\.lwjgl\.sdl\.SDLScancode\.SDL_SCANCODE_KP_MINUS => org.lwjgl.glfw.GLFW.GLFW_KEY_KP_SUBTRACT
+sub org\.lwjgl\.sdl\.SDLScancode\.SDL_SCANCODE_KP_DIVIDE => org.lwjgl.glfw.GLFW.GLFW_KEY_KP_DIVIDE
+sub org\.lwjgl\.sdl\.SDLScancode\.SDL_SCANCODE_KP_PERIOD => org.lwjgl.glfw.GLFW.GLFW_KEY_KP_DECIMAL
+
+# --- the Fabric API of 1.21.11 -------------------------------------------------------------------------------------
+sub@FabricClientService.java net\.fabricmc\.fabric\.api\.client\.keymapping\.v1\.KeyMappingHelper => net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper
+sub@FabricClientService.java KeyMappingHelper\.registerKeyMapping\( => KeyBindingHelper.registerKeyBinding(
+sub@FabricClientService.java ClientTooltipComponentCallback => TooltipComponentCallback
+sub@FabricClientService.java VanillaHudElements\.MOB_EFFECTS => VanillaHudElements.STATUS_EFFECTS
+
+# --- the custom line pipeline (1.21.11 has no separate colour and depth state objects) -------------------------------
+sub@CustomRenderLayers.java import com\.mojang\.renderpearl\.api\.pipeline\.RenderPipeline; => import com.mojang.blaze3d.pipeline.RenderPipeline;\nimport com.mojang.blaze3d.platform.DepthTestFunction;
+sub@CustomRenderLayers.java import com\.mojang\.renderpearl\.api\.pipeline\.(ColorTargetState|CompareOp|DepthStencilState);\r?\n => 
+sub@CustomRenderLayers.java \s*\.withColorTargetState\(ColorTargetState\.DEFAULT\) => 
+sub@CustomRenderLayers.java \.withDepthStencilState\(new DepthStencilState\(CompareOp\.ALWAYS_PASS, false\)\) => .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST).withDepthWrite(false)
+
+# --- mixins for render code that was rewritten in 26.x; features switched off in 1.21.11 for now -------------------
+
+# --- the HUD class is called Gui in 1.21.11 -----------------------------------------------------------------------------
+sub@Mixin.java \bHud\b => Gui
+sub@Accessor.java \bHud\b => Gui
+sub@Mixin.java "extract(Food|Hearts|CameraOverlays|PortalOverlay|ConfusionOverlay)" => "render$1"
+sub@MinecraftClientInvMoveMixin.java \bisKeyDown\(KEY_ => me.m0dii.compat.KeyCompat.isKeyDown(KEY_
+
+# --- text input: 1.21.11 delivers characters without the SDL text input switch ----------------------------------------
+sub [ \t]*\w+\.textInputManager\(\)\.\w+\([^;]*\);[ \t]*\r?\n =>
+sub [ \t]*\w+\.onTextInputFocusChange\([^;]*\);[ \t]*\r?\n =>
+
+# --- Baritone: the release for 1.21.11 (Java 21) -----------------------------------------------------------------------
+sub@fabric.mod.json baritone-api-fabric-1\.20\.0\.jar => baritone-api-fabric-1.17.0.jar
+sub@CyclingTexturedButtonWidget.java public void renderWidget\( => protected void renderContents(
+sub import me\.m0dii\.mixin\.fastquit\.MinecraftSdlAccessor;\r?\n => 
+
+# --- block models and tints (the model API of 1.21.11 has no separate model set and tint sources) -----------------------
+sub import net\.minecraft\.client\.renderer\.block\.BlockStateModelSet;\r?\n =>
+sub import net\.minecraft\.client\.renderer\.block\.dispatch\.BlockStateModel;\r?\n => import net.minecraft.client.renderer.block.model.BlockStateModel;\n
+sub import net\.minecraft\.client\.renderer\.block\.dispatch\.BlockStateModelPart; => import net.minecraft.client.renderer.block.model.BlockModelPart;
+sub import net\.minecraft\.client\.resources\.model\.geometry\.BakedQuad; => import net.minecraft.client.renderer.block.model.BakedQuad;
+sub import net\.minecraft\.client\.color\.block\.BlockTintSource;\r?\n =>
+sub import net\.minecraft\.util\.LightCoordsUtil;\r?\n =>
+sub \bBlockStateModelPart\b => BlockModelPart
+sub BlockStateModelSet current = Minecraft\.getInstance\(\)\.getModelManager\(\)\.getBlockStateModelSet\(\); => BlockStateModel current = Minecraft.getInstance().getModelManager().getMissingBlockStateModel();
+sub private static BlockStateModelSet builtFrom; => private static BlockStateModel builtFrom;
+sub \.getModelManager\(\)\.getBlockStateModelSet\(\)\.get\( => .getModelManager().getBlockModelShaper().getBlockModel(
+sub \.materialInfo\(\)\.tintIndex\(\) => .tintIndex()
+sub \.particleMaterial\(\)\.sprite\(\) => .particleIcon()
+sub var fluid = Minecraft\.getInstance\(\)\.getModelManager\(\)\.getFluidStateModelSet\(\)\.get\(state\.getFluidState\(\)\);\s*System\.arraycopy\(texture\(fluid\.stillMaterial\(\)\.sprite\(\)\), 0, pixels, 0, pixels\.length\);\s*tintIndex = fluid\.tintSource\(\) == null \? -1 : 0; => System.arraycopy(texture(Minecraft.getInstance().getModelManager().getBlockModelShaper().getParticleIcon(state)), 0, pixels, 0, pixels.length);\n                tintIndex = state.getFluidState().is(net.minecraft.tags.FluidTags.WATER) ? 0 : -1;
+sub Minecraft\.getInstance\(\)\.getBlockColors\(\)\.getTintSources\(state\)\.isEmpty\(\) \? -1 : 0 => Minecraft.getInstance().getBlockColors().getColor(state, (net.minecraft.world.level.BlockAndTintGetter) null, (net.minecraft.core.BlockPos) null, 0) == -1 ? -1 : 0
+sub BlockTintSource source = Minecraft\.getInstance\(\)\.getBlockColors\(\)\.getTintSource\(state, style\.tintIndex\(\)\);\s*return source == null \? MapDetail\.NO_TINT : source\.colorInWorld\(state, level, pos\) & 0xFFFFFF; => int color = Minecraft.getInstance().getBlockColors().getColor(state, level, pos, style.tintIndex());\n        return color == -1 ? MapDetail.NO_TINT : color & 0xFFFFFF;
+sub BlockTintSource source = client\.getBlockColors\(\)\.getTintSource\(state, quad\.tintIndex\(\)\);\s*if \(source != null\) \{\s*tint = source\.colorInWorld\(state, level, pos\) & 0xFFFFFF;\s*\} => int blockColor = client.getBlockColors().getColor(state, level, pos, quad.tintIndex());\n                if (blockColor != -1) {\n                    tint = blockColor \& 0xFFFFFF;\n                }
+sub \bLightCoordsUtil\.FULL_BRIGHT => net.minecraft.client.renderer.LightTexture.FULL_BRIGHT
+sub import net\.minecraft\.client\.gui\.components\.PlayerFaceExtractor; => import net.minecraft.client.gui.components.PlayerFaceRenderer;
+sub \bPlayerFaceExtractor\.render\( => PlayerFaceRenderer.draw(
+sub \bRedstoneWireBlock\b => RedStoneWireBlock
+sub \bEntityTypes\b => EntityType
+
+# --- world generation and the map -----------------------------------------------------------------------------------
+sub \.getWorldGenSettings\(\)\.options\(\)\.seed\(\) => .getWorldData().worldGenOptions().seed()
+sub import net\.minecraft\.world\.level\.biome\.BiomeResolver; => import me.m0dii.compat.BiomeLookup;
+sub \bBiomeResolver\b => BiomeLookup
+sub source\.createUncachedResolver\(randomState\) => BiomeLookup.of(source, randomState)
+sub RandomState\.create\(registries\.lookupOrThrow\(Registries\.NOISE\), seed,\s*noise\.generatorSettings\(\)\.value\(\)\) => RandomState.create(noise.generatorSettings().value(), registries.lookupOrThrow(Registries.NOISE), seed)
+sub \.createVanillaPackSource\(\)\.fullResources\(\) => .createVanillaPackSource()
+sub \bRegistryLayer\.WORLD\b => RegistryLayer.WORLDGEN
+sub RegistryDataLoader\.load\(\s*resources, lookups, RegistryDataLoader\.WORLD_REGISTRIES, Runnable::run\)\.join\(\) => RegistryDataLoader.load(resources, lookups, RegistryDataLoader.WORLDGEN_REGISTRIES)
+sub import net\.minecraft\.world\.level\.levelgen\.structure\.placement\.DimensionOriginStructurePlacement;\r?\n =>
+sub [ \t]*case DimensionOriginStructurePlacement ignored -> [^;]*;[ \t]*\r?\n =>
+sub UpgradeData\.EMPTY,\s*heightmaps => UpgradeData.EMPTY, null, heightmaps
+sub \.materialInfo\(\)\.sprite\(\) => .sprite()
+sub consumers\.addSubmission\(collector -> collector\.submitCustomGeometry\(pose, type,\s*\(matrix, buffer\) -> write\(buffer, matrix, vertices\)\)\); => write(consumers.getBuffer(type), pose.last(), vertices);
+
+# --- /tree and the other generators use configured features here (26.x merged them into the feature registry) -----------
+sub@WorldEditGenerationOps.java net\.minecraft\.world\.level\.levelgen\.feature\.Feature\b => net.minecraft.world.level.levelgen.feature.ConfiguredFeature<?, ?>
+sub@WorldEditGenerationOps.java \bRegistries\.FEATURE\b => Registries.CONFIGURED_FEATURE
+
+# --- the self test (common/src/selftest) -------------------------------------------------------------------------------
+sub \b(here|far\[0\])\.([xz])\(\) => $1.$2
+sub \.gui\.overlay\(\) => .getOverlay()
+sub \.gameRenderer\.mainRenderTarget\(\) => .getMainRenderTarget()
+sub mc\(\)\.gui\.toggle\(\) => mc().options.hideGui = !mc().options.hideGui
+sub import net\.minecraft\.client\.multiplayer\.chat\.GuiMessage; => import net.minecraft.client.GuiMessage;
+sub new LevelSettings\(name, GameType\.CREATIVE,\s*LevelSettings\.DifficultySettings\.DEFAULT, true, WorldDataConfiguration\.DEFAULT\) => new LevelSettings(name, GameType.CREATIVE, false, net.minecraft.world.Difficulty.NORMAL, true, new net.minecraft.world.level.gamerules.GameRules(net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS), WorldDataConfiguration.DEFAULT)
+sub WorldPresets::createTestWorldDimensions => registries -> registries.lookupOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getOrThrow(WorldPresets.FLAT).value().createWorldDimensions()
+sub access\.fixAndGetSummary\(\) => access.getSummary(access.getDataTag())
+sub mc\(\)\.gameMode\.interact\(mc\(\)\.player, mc\(\)\.player, new EntityHitResult\(mc\(\)\.player\),\s*InteractionHand\.MAIN_HAND\) => mc().gameMode.interactAt(mc().player, mc().player, new EntityHitResult(mc().player), InteractionHand.MAIN_HAND)
+
+# --- mixin targets that were renamed -------------------------------------------------------------------------------------
+sub method = "exitWorldAndClose" => method = "destroy"
+
+# --- mixins rewritten for 1.21.11 (the new ones are in overlay/java/me/m0dii/mixin) --------------------------------
+sub@m0dev.mixins.json "client": \[ => "client": [\n    "GameRendererFovMixin",\n    "WeatherEffectRendererMixin",
+sub@CameraMixin.java (?s)    @Inject\(method = "calculateFov".*?\r?\n    }\r?\n\r?\n => 
+sub@ClientWorldMixin.java (?s)    @Inject\(method = "tickWeatherEffects".*?\r?\n    }\r?\n => 
+sub@GameRendererBlockAttributesMixin.java @Mixin\(Minecraft\.class\) => @Mixin(net.minecraft.client.renderer.GameRenderer.class)
+sub@GameRendererBlockAttributesMixin.java \(\(Minecraft\) \(Object\) this\) => Minecraft.getInstance()
+sub@GameRendererMixin.java method = "update" => method = "render"
+sub@GameRendererMixin.java applyCameraPathRenderPose\(DeltaTracker tickCounter, CallbackInfo ci\) => applyCameraPathRenderPose(DeltaTracker tickCounter, boolean renderLevel, CallbackInfo ci)
+sub "extractContents" => "renderContents"
+
+sub@GuiGraphicsDimMixin.java "innerFill" => "submitColoredRectangle"
+sub@GuiGraphicsDimMixin.java "text\(Lnet/minecraft/client/gui/Font;Lnet/minecraft/util/FormattedCharSequence;IIIZ\)V" => "drawString(Lnet/minecraft/client/gui/Font;Lnet/minecraft/util/FormattedCharSequence;IIIZ)V"
+sub@GuiGraphicsDimMixin.java "innerTiledBlit" => "submitTiledBlit"
+sub@GuiMinGuiSizeMixin.java @Mixin\(Gui\.class\) => @Mixin(Minecraft.class)
+sub "handleContainerInput" => "handleInventoryMouseClick"
+sub "lambda\$loadLevelSummaries\$0" => "method_43418"
+sub@ScreenEffectTweaksMixin.java "submitFire" => "renderFire"
+sub@ScreenEffectTweaksMixin.java "submitWater" => "renderWater"
+sub@DebugHudMixin.java "extractLines\(Lnet/minecraft/client/gui/GuiGraphics;Ljava/util/List;ZI\)V" => "renderLines(Lnet/minecraft/client/gui/GuiGraphics;Ljava/util/List;Z)V"
+sub@DebugHudMixin.java boolean alignLeft, int scaledWidth, CallbackInfo ci => boolean alignLeft, CallbackInfo ci
+
+sub@ClientPlayerInteractionManagerMixin.java @Inject\(method = "interact", => @Inject(method = "interactAt",
+sub@MouseSecondaryChatMixin.java double x, double y, double xRel, double yRel, CallbackInfo ci => double x, double y, CallbackInfo ci
+sub@EntityRenderManagerMixin.java double z,\s*float partialTicks, => double z,
+
+sub@.groovy \.sendSystemMessage\(Component\.literal\(message\)\) => .displayClientMessage(Component.literal(message), false)
+sub@.js \.sendSystemMessage\(Component\.literal\(message\)\) => .displayClientMessage(Component.literal(message), false)
+sub@.kts \.sendSystemMessage\(Component\.literal\(message\)\) => .displayClientMessage(Component.literal(message), false)
+
+sub "method_43418", remap = false, => "method_43418",
+
+# --- the mixins that 1.21.11 needs written differently (they were dropped at first, now ported) -------------------------
+# package moves of the render state classes
+sub client\.renderer\.state\.gui\. => client.gui.render.state.
+sub client/renderer/state/gui/ => client/gui/render/state/
+sub client\.renderer\.state\.level\. => client.renderer.state.
+sub client/renderer/state/level/ => client/renderer/state/
+sub contextualbar\.ContextualBar\b => contextualbar.ContextualBarRenderer
+sub@ContextualBarMixin.java \bContextualBar\b => ContextualBarRenderer
+sub com\.mojang\.renderpearl\.api\.pipeline\. => com.mojang.blaze3d.pipeline.
+sub com/mojang/renderpearl/api/pipeline/ => com/mojang/blaze3d/pipeline/
+sub com\.mojang\.renderpearl\.api\.commands\.RenderPass => com.mojang.blaze3d.systems.RenderPass
+sub com/mojang/renderpearl/api/commands/RenderPass => com/mojang/blaze3d/systems/RenderPass
+
+# secondary chat routing and chat highlights: the chat component keeps its message hooks, with other signatures
+sub@ChatHudMixin.java import net\.minecraft\.client\.multiplayer\.chat\.GuiMessageTag; => import net.minecraft.client.GuiMessageTag;
+sub@ChatHudMixin.java IIILnet/minecraft/client/gui/components/ChatComponent\$DisplayMode;Z\)V => IIIZZ)V
+sub@ChatHudMixin.java ChatComponent\.DisplayMode focused, => boolean focused,
+sub@ChatHudMixin.java Lnet/minecraft/client/multiplayer/chat/GuiMessageSource;Lnet/minecraft/client/multiplayer/chat/GuiMessageTag; => Lnet/minecraft/client/GuiMessageTag;
+sub@ChatHudMixin.java MessageSignature signature, net\.minecraft\.client\.multiplayer\.chat\.GuiMessageSource source, GuiMessageTag indicator => MessageSignature signature, GuiMessageTag indicator
+sub@ChatHudMixin.java Lnet/minecraft/client/multiplayer/chat/GuiMessage; => Lnet/minecraft/client/GuiMessage;
+
+# held light: the brightness lookup of the level renderer
+sub@WorldRendererHeldLightMixin.java \bLightCoordsUtil\.BrightnessGetter => net.minecraft.client.renderer.LevelRenderer.BrightnessGetter
+sub@WorldRendererHeldLightMixin.java import net\.minecraft\.world\.level\.BlockAndLightGetter; => import net.minecraft.world.level.BlockAndTintGetter;
+sub@WorldRendererHeldLightMixin.java \bBlockAndLightGetter\b => BlockAndTintGetter
+sub@WorldRendererHeldLightMixin.java "lambda\$static\$0" => "method_68890"
+
+# freecam shows the player model: the level renderer collects the visible entities
+sub@LevelExtractorFreecamPlayerMixin.java import net\.minecraft\.client\.renderer\.extract\.LevelExtractor; => import net.minecraft.client.renderer.LevelRenderer;
+sub@LevelExtractorFreecamPlayerMixin.java \bLevelExtractor\b => LevelRenderer
+
+# rain rendering and creative no-clip: same ideas, other classes
+sub@WeatherRenderingMixin.java method = "render" => method = "extractRenderState"
+sub@WeatherRenderingMixin.java ClientLevel world,\s*float tickProgress,\s*Vec3 cameraPos, => net.minecraft.world.level.Level world, int ticks, float tickProgress, Vec3 cameraPos,
+sub@CameraNoClipMixin.java import net\.minecraft\.client\.Camera; => import net.minecraft.client.renderer.LevelRenderer;
+sub@CameraNoClipMixin.java @Mixin\(Camera\.class\) => @Mixin(LevelRenderer.class)
+sub@CameraNoClipMixin.java method = "render" => method = "renderLevel"
+
+delete me/m0dii/mixin/hudtweaks/GuiRenderStateMixin.java

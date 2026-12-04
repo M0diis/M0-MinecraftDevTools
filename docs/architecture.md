@@ -33,3 +33,5 @@ a class between layers needs no import changes.
 - `./gradlew :fabric:runSelfTest :neoforge:runSelfTest :fabric:runServerSelfTest :fabric:runProductionSelfTest` - the in-game
   self test with screenshots (the last one runs from the built jars, which proves all three layers are packaged).
 - `./gradlew :fabric:runDebugMap -Pm0dev.debugmap.exit` - station tour with HUD screenshots.
+
+See `version-support.md` for what it takes to support other Minecraft versions (measured with `tools/version-probe`).
