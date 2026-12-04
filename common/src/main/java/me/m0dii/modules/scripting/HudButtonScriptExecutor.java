@@ -1,6 +1,6 @@
 package me.m0dii.modules.scripting;
 
-import me.m0dii.M0DevTools;
+import me.m0dii.ModInfo;
 import me.m0dii.modules.macros.hud.MacroHudDataHandler;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -50,7 +50,7 @@ public final class HudButtonScriptExecutor {
                 script = ScriptStorage.readScript(script);
             } catch (Exception e) {
                 client.player.sendOverlayMessage(Component.literal("Script button '" + actionName + "' failed to load script file."));
-                M0DevTools.LOGGER.error("Failed to load script for HUD button '{}': {}", actionName, e.getMessage());
+                ModInfo.LOGGER.error("Failed to load script for HUD button '{}': {}", actionName, e.getMessage());
                 return false;
             }
         }
@@ -60,7 +60,7 @@ public final class HudButtonScriptExecutor {
         }
 
         boolean runAsync = async || ScriptDirectives.isAsync(script);
-        Map<String, Object> context = new HashMap<>(ScriptTypes.defaultContext());
+        Map<String, Object> context = new HashMap<>(ScriptEnvironment.defaultContext());
         ScriptRunner.run(name, engine, script, context, runAsync, outcome -> {
             LocalPlayer player = Minecraft.getInstance().player;
             if (player == null) {

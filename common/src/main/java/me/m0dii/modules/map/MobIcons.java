@@ -1,7 +1,7 @@
 package me.m0dii.modules.map;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import me.m0dii.M0DevTools;
+import me.m0dii.ModInfo;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.model.Model;
@@ -63,7 +63,7 @@ public final class MobIcons {
             }
         } catch (RuntimeException e) {
             if (FAILED.add(renderer)) {
-                M0DevTools.LOGGER.warn("No map icon for {}: {}", renderer.getClass().getSimpleName(), e.toString());
+                ModInfo.LOGGER.warn("No map icon for {}: {}", renderer.getClass().getSimpleName(), e.toString());
             }
         }
     }
@@ -129,7 +129,7 @@ public final class MobIcons {
             return look;
         } catch (RuntimeException e) {
             FAILED.add(renderer);
-            M0DevTools.LOGGER.warn("No map icon for {}: {}", renderer.getClass().getSimpleName(), e.toString());
+            ModInfo.LOGGER.warn("No map icon for {}: {}", renderer.getClass().getSimpleName(), e.toString());
             return null;
         }
     }

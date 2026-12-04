@@ -1,7 +1,7 @@
 package me.m0dii.modules.fastquit;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import me.m0dii.M0DevTools;
+import me.m0dii.ModInfo;
 import me.m0dii.mixin.fastquit.MinecraftSdlAccessor;
 import me.m0dii.mixin.fastquit.MinecraftServerStorageAccessor;
 import net.minecraft.client.Minecraft;
@@ -49,7 +49,7 @@ public final class FastQuitManager {
         if (FastQuitModule.INSTANCE.isLowPriority()) {
             server.getRunningThread().setPriority(Thread.MIN_PRIORITY + 1);
         }
-        M0DevTools.LOGGER.info("[FastQuit] Left \"{}\"; it keeps saving in the background.", name(server));
+        ModInfo.LOGGER.info("[FastQuit] Left \"{}\"; it keeps saving in the background.", name(server));
         if (FastQuitModule.INSTANCE.isToasts()) {
             SavingToast toast = new SavingToast(server, name(server));
             TOASTS.put(server, toast);
@@ -66,7 +66,7 @@ public final class FastQuitManager {
         }
         double seconds = (System.nanoTime() - since) / 1.0E9;
         String text = String.format(Locale.ROOT, "\"%s\" saved (%.1fs)", name(server), seconds);
-        M0DevTools.LOGGER.info("[FastQuit] {}", text);
+        ModInfo.LOGGER.info("[FastQuit] {}", text);
         SavingToast toast = TOASTS.remove(server);
         if (toast != null) {
             toast.finish(seconds);
@@ -126,7 +126,7 @@ public final class FastQuitManager {
         try {
             waitFor(new ArrayList<>(SAVING.keySet()));
         } catch (RuntimeException e) {
-            M0DevTools.LOGGER.warn("[FastQuit] Could not wait for the saves", e);
+            ModInfo.LOGGER.warn("[FastQuit] Could not wait for the saves", e);
             for (IntegratedServer server : new ArrayList<>(SAVING.keySet())) {
                 try {
                     server.getRunningThread().join();
@@ -158,7 +158,7 @@ public final class FastQuitManager {
         for (IntegratedServer server : servers) {
             names.append(names.isEmpty() ? "" : "\" & \"").append(name(server));
         }
-        M0DevTools.LOGGER.info("[FastQuit] Waiting for \"{}\" to finish saving.", names);
+        ModInfo.LOGGER.info("[FastQuit] Waiting for \"{}\" to finish saving.", names);
         for (IntegratedServer server : servers) {
             server.getRunningThread().setPriority(Thread.NORM_PRIORITY);
         }

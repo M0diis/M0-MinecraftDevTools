@@ -1,6 +1,6 @@
 package me.m0dii.modules.scripting;
 
-import me.m0dii.M0DevTools;
+import me.m0dii.ModInfo;
 import me.m0dii.modules.macros.CommandMacros;
 import me.m0dii.modules.macros.MacroPlaceholders;
 import net.minecraft.client.Minecraft;
@@ -118,11 +118,11 @@ public final class ScriptApi {
     public void print(Object text) {
         String value = job.text(text);
         ScriptConsole.add(ScriptConsole.Level.INFO, value);
-        M0DevTools.LOGGER.info("[script {}] {}", job.name(), value);
+        ModInfo.LOGGER.info("[script {}] {}", job.name(), value);
     }
 
     public void log(Object text) {
-        M0DevTools.LOGGER.info("[script {}] {}", job.name(), job.text(text));
+        ModInfo.LOGGER.info("[script {}] {}", job.name(), job.text(text));
     }
 
     /** One-line help for each helper, shown next to the editor's completion suggestions. */

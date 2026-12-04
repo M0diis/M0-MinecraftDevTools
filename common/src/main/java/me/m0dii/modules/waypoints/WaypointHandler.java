@@ -4,7 +4,7 @@ import me.m0dii.utils.ModText;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
-import me.m0dii.M0DevTools;
+import me.m0dii.ModInfo;
 import me.m0dii.utils.ConfigFileSafety;
 import me.m0dii.platform.Platform;
 import net.minecraft.client.Minecraft;
@@ -91,7 +91,7 @@ public class WaypointHandler {
         try {
             ConfigFileSafety.writeAtomically(CATEGORY_FILE, GSON.toJson(new ArrayList<>(CUSTOM_CATEGORIES)));
         } catch (IOException e) {
-            M0DevTools.LOGGER.error("Failed to save waypoint categories: {}", e.getMessage());
+            ModInfo.LOGGER.error("Failed to save waypoint categories: {}", e.getMessage());
         }
     }
 
@@ -313,7 +313,7 @@ public class WaypointHandler {
         try {
             ConfigFileSafety.writeAtomically(CONFIG_FILE, GSON.toJson(waypoints));
         } catch (IOException e) {
-            M0DevTools.LOGGER.error("Failed to save waypoints: {}", e.getMessage());
+            ModInfo.LOGGER.error("Failed to save waypoints: {}", e.getMessage());
         }
     }
 

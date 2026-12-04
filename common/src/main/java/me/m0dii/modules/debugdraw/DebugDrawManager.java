@@ -77,15 +77,6 @@ public final class DebugDrawManager {
         }
     }
 
-    public enum SelectionColorSlot {
-        POS1,
-        POS2,
-        CONNECTOR,
-        BOX,
-        GRID,
-        SHAPE
-    }
-
     private static boolean selectionEnabled = false;
     private static boolean selectionUseAnyClick = false;
     private static final RegionSelection REGION = new RegionSelection();

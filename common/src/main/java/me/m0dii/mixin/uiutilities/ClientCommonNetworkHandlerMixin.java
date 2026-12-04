@@ -1,6 +1,6 @@
 package me.m0dii.mixin.uiutilities;
 
-import me.m0dii.M0DevTools;
+import me.m0dii.ModInfo;
 import me.m0dii.modules.uiutilities.UiUtilitiesModule;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientCommonPacketListenerImpl;
@@ -41,7 +41,7 @@ public abstract class ClientCommonNetworkHandlerMixin {
                             ? "<EMPTY>"
                             : packet.url());
 
-            M0DevTools.LOGGER.info(message);
+            ModInfo.LOGGER.info(message);
 
             ci.cancel();
         }

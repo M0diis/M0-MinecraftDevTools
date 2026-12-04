@@ -1,6 +1,6 @@
 package me.m0dii.modules.map;
 
-import me.m0dii.M0DevTools;
+import me.m0dii.ModInfo;
 import me.m0dii.M0DevToolsClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
@@ -110,7 +110,7 @@ final class BiomeTiles {
             }
             return colors;
         } catch (RuntimeException e) {
-            M0DevTools.LOGGER.warn("Could not compute biomes: {}", e.toString());
+            ModInfo.LOGGER.warn("Could not compute biomes: {}", e.toString());
             return null;
         }
     }
@@ -136,7 +136,7 @@ final class BiomeTiles {
         worker.shutdownNow();
         try {
             if (!worker.awaitTermination(200, TimeUnit.MILLISECONDS)) {
-                M0DevTools.LOGGER.debug("Biome worker still running");
+                ModInfo.LOGGER.debug("Biome worker still running");
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

@@ -3,7 +3,7 @@ package me.m0dii.modules.variables;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
-import me.m0dii.M0DevTools;
+import me.m0dii.ModInfo;
 import me.m0dii.modules.automation.AutomationEvent;
 import me.m0dii.modules.automation.AutomationEventType;
 import me.m0dii.modules.automation.EventBus;
@@ -72,7 +72,7 @@ public final class UserVariables {
                 });
             }
         } catch (IOException | RuntimeException e) {
-            M0DevTools.LOGGER.warn("Could not read {}: {}", path, e.toString());
+            ModInfo.LOGGER.warn("Could not read {}: {}", path, e.toString());
         }
         Runtime.getRuntime().addShutdownHook(new Thread(UserVariables::saveNow, "m0-variables-save"));
     }
@@ -237,7 +237,7 @@ public final class UserVariables {
             Files.createDirectories(path.getParent());
             Files.writeString(path, GSON.toJson(VALUES, MAP_TYPE), StandardCharsets.UTF_8);
         } catch (IOException e) {
-            M0DevTools.LOGGER.warn("Could not save variables: {}", e.toString());
+            ModInfo.LOGGER.warn("Could not save variables: {}", e.toString());
         }
     }
 

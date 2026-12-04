@@ -6,7 +6,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.reflect.TypeToken;
 import lombok.Getter;
-import me.m0dii.M0DevTools;
+import me.m0dii.ModInfo;
 import me.m0dii.utils.ConfigFileSafety;
 import me.m0dii.platform.Platform;
 import net.minecraft.resources.Identifier;
@@ -137,11 +137,11 @@ public final class XrayManager {
             ensureDefaultsIfEmpty();
             save(); // Persist migrated IDs + new schema.
         } catch (IOException e) {
-            M0DevTools.LOGGER.error("Failed to load xray blocks: {}", e.getMessage());
+            ModInfo.LOGGER.error("Failed to load xray blocks: {}", e.getMessage());
             ensureDefaultsIfEmpty();
             displayRange = DEFAULT_DISPLAY_RANGE;
         } catch (Exception e) {
-            M0DevTools.LOGGER.error("Invalid xray config format, resetting defaults: {}", e.getMessage());
+            ModInfo.LOGGER.error("Invalid xray config format, resetting defaults: {}", e.getMessage());
             xrayBlocks.clear();
             ensureDefaultsIfEmpty();
             displayRange = DEFAULT_DISPLAY_RANGE;
@@ -156,7 +156,7 @@ public final class XrayManager {
             root.add("blocks", GSON.toJsonTree(xrayBlocks));
             ConfigFileSafety.writeAtomically(CONFIG_FILE, GSON.toJson(root));
         } catch (IOException e) {
-            M0DevTools.LOGGER.error("Failed to save xray blocks: {}", e.getMessage());
+            ModInfo.LOGGER.error("Failed to save xray blocks: {}", e.getMessage());
         }
     }
 

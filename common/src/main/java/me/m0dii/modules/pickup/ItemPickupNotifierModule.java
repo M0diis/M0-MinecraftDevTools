@@ -22,6 +22,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.Rarity;
 
 import java.util.*;
+import static me.m0dii.modules.hudcanvas.HudCanvasLayout.*;
 
 public class ItemPickupNotifierModule extends Module {
 
@@ -376,35 +377,6 @@ public class ItemPickupNotifierModule extends Module {
         e.visible = true;
         return e;
     }
-
-    private static int resolvePanelX(HudCanvasDataHandler.HudCanvasElement canvas, int panelW, int screenW) {
-        return switch (canvas.anchor) {
-            case TOP_CENTER, MIDDLE_CENTER, BOTTOM_CENTER ->
-                    Math.clamp((screenW - panelW) / 2 + canvas.x, 0, Math.max(0, screenW - panelW));
-            case TOP_RIGHT, MIDDLE_RIGHT, BOTTOM_RIGHT ->
-                    Math.clamp(screenW - panelW - canvas.x, 0, Math.max(0, screenW - panelW));
-            default -> Math.clamp(canvas.x, 0, Math.max(0, screenW - panelW));
-        };
-    }
-
-    private static int resolvePanelY(HudCanvasDataHandler.HudCanvasElement canvas, int panelH, int screenH) {
-        return switch (canvas.anchor) {
-            case MIDDLE_LEFT, MIDDLE_CENTER, MIDDLE_RIGHT ->
-                    Math.clamp((screenH - panelH) / 2 + canvas.y, 0, Math.max(0, screenH - panelH));
-            case BOTTOM_LEFT, BOTTOM_CENTER, BOTTOM_RIGHT ->
-                    Math.clamp(screenH - panelH - canvas.y, 0, Math.max(0, screenH - panelH));
-            default -> Math.clamp(canvas.y, 0, Math.max(0, screenH - panelH));
-        };
-    }
-
-    private static int alignedTextY(HudCanvasDataHandler.HudCanvasElement canvas, int logicalInnerH, int textBlockHeight) {
-        return switch (canvas.verticalAlign) {
-            case CENTER -> Math.max(0, (logicalInnerH - textBlockHeight) / 2);
-            case BOTTOM -> Math.max(0, logicalInnerH - textBlockHeight);
-            default -> 0;
-        };
-    }
-
     private static String trimTextToWidth(Font tr, String raw, int maxWidth) {
         String text = raw == null ? "" : raw;
         if (maxWidth <= 0 || tr.width(text) <= maxWidth) {

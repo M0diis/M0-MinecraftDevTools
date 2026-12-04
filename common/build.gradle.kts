@@ -11,6 +11,8 @@ neoForge {
 }
 
 dependencies {
+    implementation(project(":core"))
+    implementation(project(":platform"))
     compileOnly("net.fabricmc:sponge-mixin:${property("mixin_version")}")
     compileOnly("io.github.llamalad7:mixinextras-common:${property("mixinextras_version")}")
 

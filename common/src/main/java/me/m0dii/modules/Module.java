@@ -10,18 +10,17 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import me.m0dii.modules.state.ModuleStateStore;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.function.Consumer;
 
 /**
  * Base class with common module utilities.
  */
-public abstract class Module {
+public abstract class Module extends ModuleBase {
     private static final String SERVER_SIDE_OPT_IN_DEBUG_BYPASS_PROPERTY = "m0dev.debug.bypassServerSideOptIn";
 
     @Getter
@@ -35,19 +34,10 @@ public abstract class Module {
     protected final LocalPlayer player = client.player;
 
     @Getter
-    protected final String id;
-    @Getter
-    protected final String displayName;
-    @Getter
-    protected boolean enabled;
-
-    @Getter
     protected KeyMapping keyBinding;
 
     protected Module(@NotNull String id, @NotNull String displayName, boolean defaultEnabled) {
-        this.id = Objects.requireNonNull(id);
-        this.displayName = Objects.requireNonNull(displayName);
-        this.enabled = defaultEnabled;
+        super(id, displayName, defaultEnabled);
     }
 
     protected boolean isClientNull() {
@@ -103,63 +93,31 @@ public abstract class Module {
         }
     }
 
-    public void setEnabled(boolean enabled) {
-        if (this.enabled == enabled) {
-            return;
-        }
-
-        if (enabled && !hasRequiredServerSideOptIn()) {
-            notifyMissingServerSideOptIn();
-            return;
-        }
-
-        this.enabled = enabled;
-
-        if (enabled) {
-            onEnable();
-        } else {
-            onDisable();
-        }
-
-        // onEnable may refuse (e.g. no world yet) and reset the flag; remember what actually happened.
-        me.m0dii.modules.state.ModuleStateStore.onModuleToggled(this);
+    @Override
+    protected boolean canEnable() {
+        return hasRequiredServerSideOptIn();
     }
 
-    public void toggleEnabled() {
-        boolean wasEnabled = isEnabled();
-        setEnabled(!wasEnabled);
-        if (!wasEnabled && isEnabled()) {
-            onUserEnabled();
-        }
+    @Override
+    protected void onEnableRefused() {
+        notifyMissingServerSideOptIn();
+    }
 
-        if (getClient().player != null && wasEnabled != isEnabled()) {
-            getClient().player.sendOverlayMessage(Component.literal(displayName + " " + (isEnabled() ? "enabled" : "disabled")));
+    @Override
+    protected void showStatus(String message) {
+        if (getClient().player != null) {
+            getClient().player.sendOverlayMessage(Component.literal(message));
         }
     }
 
-    /**
-     * Called when the module is enabled. Override to start listeners/overlays/etc.
-     */
-    protected void onEnable() {
+    @Override
+    protected String keyLabel() {
+        return keyName(keyBinding);
     }
 
-    /**
-     * Called when the player switches the module on (not when its saved state is restored). Modules that draw an
-     * element of the HUD canvas put it back on the canvas here.
-     */
-    protected void onUserEnabled() {
-    }
-
-    /**
-     * Called when the module is disabled. Override to stop listeners/overlays/etc.
-     */
-    protected void onDisable() {
-    }
-
-    /**
-     * Called at mod initialization so modules can register things (keybinds, screens, etc.).
-     */
-    public void register() {
+    @Override
+    protected void onToggled() {
+        ModuleStateStore.onModuleToggled(this);
     }
 
     /**
@@ -187,39 +145,13 @@ public abstract class Module {
         return kb;
     }
 
-    /**
-     * Check if this module has configurable settings that can be shown in the ClickGUI.
-     * Override this to return true if your module has settings.
-     */
-    public boolean hasSettings() {
-        return true;
-    }
-
-    /**
-     * Get a list of setting names and values for display in the ClickGUI.
-     * Override this to provide your module's settings.
-     * Format: ["Setting Name: value", "Another Setting: value"]
-     */
+    @Override
     public List<String> getSettingsDisplay() {
-        List<String> settings = new ArrayList<>();
-        settings.add("Key: " + keyName(keyBinding));
-        settings.add("Toggle: " + (isEnabled() ? "ON" : "OFF"));
+        List<String> settings = super.getSettingsDisplay();
         if (requiresServerSideOptIn()) {
             settings.add("Server Opt-In: " + getServerSideOptInStatus());
         }
         return settings;
-    }
-
-    /**
-     * Called when a setting is selected in the ClickGUI (Enter pressed).
-     * Override this to handle setting changes.
-     *
-     * @param settingIndex The index of the selected setting
-     */
-    public void onSettingSelected(int settingIndex) {
-        if (settingIndex == 1) {
-            toggleEnabled();
-        }
     }
 
     /** The key as the player knows it ("Right Shift", "'"), not its internal id ("key.keyboard.apostrophe"). */

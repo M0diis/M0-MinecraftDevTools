@@ -1,4 +1,5 @@
-// Shared setup for the loader projects: compile the common sources and resources into this project's jar.
+// Shared setup for the loader projects: compile the sources of all three layers (core, platform, common) and the
+// common resources into this project's jar.
 // Applied scripts get no generated accessors, so extensions and configurations are looked up explicitly.
 val commonJava = configurations.create("commonJava") {
     isCanBeResolved = true
@@ -14,6 +15,8 @@ val withKotlin = !rootProject.hasProperty("withoutKotlin")
 extra["withKotlin"] = withKotlin
 
 dependencies {
+    commonJava(project(path = ":core", configuration = "layerJava"))
+    commonJava(project(path = ":platform", configuration = "layerJava"))
     commonJava(project(path = ":common", configuration = "commonJava"))
     commonResources(project(path = ":common", configuration = "commonResources"))
 

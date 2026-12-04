@@ -1,7 +1,7 @@
 package me.m0dii.modules.profiler;
 
 import com.mojang.brigadier.arguments.IntegerArgumentType;
-import me.m0dii.M0DevTools;
+import me.m0dii.ModInfo;
 import me.m0dii.platform.event.CommandRegistrationCallback;
 import me.m0dii.platform.event.ServerLifecycleEvents;
 import me.m0dii.platform.event.ServerTickEvents;
@@ -17,6 +17,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import static me.m0dii.modules.optin.ServerAccess.allowed;
 
 /**
  * The server half of the profiler: it keeps timing switched on while an operator is watching (the overlay) or a timed
@@ -78,12 +79,6 @@ public final class ProfilerServer {
                                         .executes(context -> report(context.getSource(),
                                                 IntegerArgumentType.getInteger(context, "seconds")))))));
     }
-
-    private static boolean allowed(MinecraftServer server, ServerPlayer player) {
-        return server.isSingleplayerOwner(player.nameAndId())
-                || Commands.hasPermission(Commands.LEVEL_GAMEMASTERS).test(player.createCommandSourceStack());
-    }
-
     private static void refreshActive() {
         ProfilerHooks.setServerActive(!SUBSCRIBERS.isEmpty() || sessionRunning);
     }
@@ -135,7 +130,7 @@ public final class ProfilerServer {
         if (owner != null && (source == null || source.getEntity() != owner)) {
             lines.forEach(line -> owner.sendSystemMessage(ModText.line("Profiler", line)));
         }
-        lines.forEach(line -> M0DevTools.LOGGER.info("[profiler] {}", line));
+        lines.forEach(line -> ModInfo.LOGGER.info("[profiler] {}", line));
         sessionOwner = null;
     }
 

@@ -25,6 +25,11 @@ import org.jetbrains.annotations.NotNull;
 import java.lang.reflect.Method;
 import java.util.*;
 import java.util.regex.Pattern;
+import static me.m0dii.utils.ColorUtils.blendColor;
+import static me.m0dii.utils.ColorUtils.mapLegacyColor;
+import static me.m0dii.utils.NumberText.parseFirstDouble;
+import static me.m0dii.utils.NumberText.formatValue;
+import static me.m0dii.modules.macros.hud.HudShapeInfo.roundedInset;
 
 public final class MacroHudRuntime {
 
@@ -758,24 +763,6 @@ public final class MacroHudRuntime {
         long out = Math.min(0x00FFFFFFL, rgb + (add & 0x00FFFFFFL));
         return (int) (a | out);
     }
-
-    private static int blendColor(int c1, int c2, float t) {
-        float tt = Math.clamp(t, 0.0f, 1.0f);
-        int a1 = (c1 >>> 24) & 0xFF;
-        int r1 = (c1 >>> 16) & 0xFF;
-        int g1 = (c1 >>> 8) & 0xFF;
-        int b1 = c1 & 0xFF;
-        int a2 = (c2 >>> 24) & 0xFF;
-        int r2 = (c2 >>> 16) & 0xFF;
-        int g2 = (c2 >>> 8) & 0xFF;
-        int b2 = c2 & 0xFF;
-        int a = Math.round(a1 + (a2 - a1) * tt);
-        int r = Math.round(r1 + (r2 - r1) * tt);
-        int g = Math.round(g1 + (g2 - g1) * tt);
-        int b = Math.round(b1 + (b2 - b1) * tt);
-        return (a << 24) | (r << 16) | (g << 8) | b;
-    }
-
     /** For the editor preview: draws a non-flat style frame and returns true, or returns false for FLAT. */
     public static boolean drawStyleFrame(GuiGraphicsExtractor context, MacroHudDataHandler.HudElement element,
                                          int x, int y, int w, int h, boolean hovered) {
@@ -862,7 +849,7 @@ public final class MacroHudRuntime {
                 context.fill(x + 1, y2 - 2, x2 - 1, y2 - 1, bottomEdge);
                 int rows = Math.max(1, h - 4);
                 for (int i = 0; i < rows; i++) {
-                    int c = HudShapes.lerp(topEdge, bottomEdge, i / (float) Math.max(1, rows - 1));
+                    int c = HudShapeInfo.lerp(topEdge, bottomEdge, i / (float) Math.max(1, rows - 1));
                     context.fill(x + 1, y + 2 + i, x + 2, y + 3 + i, c);
                     context.fill(x2 - 2, y + 2 + i, x2 - 1, y + 3 + i, c);
                 }
@@ -1513,50 +1500,6 @@ public final class MacroHudRuntime {
         String expanded = MacroPlaceholders.expand(Minecraft.getInstance(), "{" + token + "}");
         return parseFirstDouble(expanded);
     }
-
-    private static Double parseFirstDouble(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return null;
-        }
-        String cleaned = raw.trim().replace(',', '.');
-        try {
-            return Double.parseDouble(cleaned);
-        } catch (Exception ignored) {
-            StringBuilder num = new StringBuilder();
-            boolean dotSeen = false;
-            for (int i = 0; i < cleaned.length(); i++) {
-                char c = cleaned.charAt(i);
-                if ((c >= '0' && c <= '9') || (num.isEmpty() && (c == '-' || c == '+'))) {
-                    num.append(c);
-                } else if (c == '.' && !dotSeen) {
-                    dotSeen = true;
-                    num.append(c);
-                } else if (!num.isEmpty()) {
-                    break;
-                }
-            }
-            if (!num.isEmpty()) {
-                try {
-                    return Double.parseDouble(num.toString());
-                } catch (Exception ignored2) {
-                    return null;
-                }
-            }
-            return null;
-        }
-    }
-
-    private static String formatValue(double value) {
-        if (!Double.isFinite(value)) {
-            return "0";
-        }
-        double rounded = Math.rint(value);
-        if (Math.abs(value - rounded) < 0.0001) {
-            return Integer.toString((int) rounded);
-        }
-        return String.format(Locale.ROOT, "%.2f", value);
-    }
-
     private static List<String> splitListSource(String src) {
         if (src == null || src.isBlank()) {
             return new ArrayList<>();
@@ -1667,19 +1610,6 @@ public final class MacroHudRuntime {
         }
     }
 
-    /** Horizontal inset of a rounded rectangle's edge at {@code row}. */
-    private static int roundedInset(int row, int height, int radius) {
-        if (radius <= 0) {
-            return 0;
-        }
-        int fromEdge = Math.min(row, height - 1 - row);
-        if (fromEdge >= radius) {
-            return 0;
-        }
-        double dy = radius - fromEdge - 0.5;
-        return (int) Math.round(radius - Math.sqrt(Math.max(0.0, radius * (double) radius - dy * dy)));
-    }
-
     private static String safe(String value) {
         return value == null ? "" : value;
     }
@@ -1786,29 +1716,6 @@ public final class MacroHudRuntime {
         }
         return runs;
     }
-
-    private static int mapLegacyColor(char code) {
-        return switch (Character.toLowerCase(code)) {
-            case '0' -> 0xFF000000;
-            case '1' -> 0xFF0000AA;
-            case '2' -> 0xFF00AA00;
-            case '3' -> 0xFF00AAAA;
-            case '4' -> 0xFFAA0000;
-            case '5' -> 0xFFAA00AA;
-            case '6' -> 0xFFFFAA00;
-            case '7' -> 0xFFAAAAAA;
-            case '8' -> 0xFF555555;
-            case '9' -> 0xFF5555FF;
-            case 'a' -> 0xFF55FF55;
-            case 'b' -> 0xFF55FFFF;
-            case 'c' -> 0xFFFF5555;
-            case 'd' -> 0xFFFF55FF;
-            case 'e' -> 0xFFFFFF55;
-            case 'f' -> 0xFFFFFFFF;
-            default -> Integer.MIN_VALUE;
-        };
-    }
-
     private static int alignedStartY(int y, MacroHudDataHandler.HudElement element, int totalTextHeight, boolean insideBox) {
         int pad = insideBox ? element.paddingY : 0;
         return switch (element.verticalAlign) {

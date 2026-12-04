@@ -4,7 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
 import com.mojang.blaze3d.platform.InputConstants;
-import me.m0dii.M0DevTools;
+import me.m0dii.ModInfo;
 import me.m0dii.platform.Platform;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -62,7 +62,7 @@ public final class KeybindExtras {
         try {
             ConfigFileSafety.writeAtomically(FILE, GSON.toJson(new LinkedHashMap<>(BY_ACTION)));
         } catch (IOException e) {
-            M0DevTools.LOGGER.warn("Could not save the extra keybinds: {}", e.getMessage());
+            ModInfo.LOGGER.warn("Could not save the extra keybinds: {}", e.getMessage());
         }
     }
 

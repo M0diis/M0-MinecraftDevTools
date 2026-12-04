@@ -64,6 +64,7 @@ import java.util.function.Consumer;
 
 import static me.m0dii.modules.macros.gui.MacroWorkbenchExternalProxies.*;
 import static me.m0dii.modules.macros.gui.MacroWorkbenchVanillaHud.*;
+import me.m0dii.utils.NumberText;
 
 public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0dii.gui.theme.MinGuiSize {
 
@@ -3217,7 +3218,7 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
                 Double valueToken = resolveCanvasNumericToken(e.sourceToken);
                 double value = valueToken == null ? (min + max) * 0.65 : valueToken;
                 me.m0dii.modules.macros.hud.HudWidgets.radialGauge(context, this.font, e, x1, y1, x2 - x1, y2 - y1, value, min, max,
-                        StringUtils.preserve(e.prefix) + MacroWorkbenchCanvasUtils.formatValue(value) + StringUtils.preserve(e.suffix));
+                        StringUtils.preserve(e.prefix) + NumberText.formatValue(value) + StringUtils.preserve(e.suffix));
             }
             case SPARKLINE -> {
                 drawCanvasFrame(context, e, x1, y1, x2, y2);
@@ -3326,7 +3327,7 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
                 prefix = label + ": ";
             }
         }
-        String text = prefix + MacroWorkbenchCanvasUtils.formatValue(value) + StringUtils.preserve(e.suffix);
+        String text = prefix + NumberText.formatValue(value) + StringUtils.preserve(e.suffix);
         float scale = Math.max(0.5f, e.fontScale);
         int tw = Math.max(1, Math.round(styledLineWidth(text) * scale));
         int tx = alignedStartX(x1, e, tw, true);
@@ -6342,7 +6343,7 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
             return null;
         }
         String expanded = MacroPlaceholders.expandForCanvas(this.minecraft, "{" + token + "}");
-        return MacroWorkbenchCanvasUtils.parseFirstDouble(expanded);
+        return NumberText.parseFirstDouble(expanded);
     }
 
     private static int blendColor(int c1, int c2, float t) {

@@ -3,7 +3,7 @@ package me.m0dii.modules.state;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
-import me.m0dii.M0DevTools;
+import me.m0dii.ModInfo;
 import me.m0dii.modules.Module;
 import me.m0dii.modules.PersistentSettings;
 import me.m0dii.modules.clickgui.ModuleRegistry;
@@ -84,7 +84,7 @@ public final class ModuleStateStore {
             dirty = true;
             saveIfDirty();
         } catch (RuntimeException e) {
-            M0DevTools.LOGGER.warn("Could not save settings of {}: {}", module.getId(), e.getMessage());
+            ModInfo.LOGGER.warn("Could not save settings of {}: {}", module.getId(), e.getMessage());
         }
     }
 
@@ -192,7 +192,7 @@ public final class ModuleStateStore {
                     try {
                         persistent.loadSettings(json);
                     } catch (RuntimeException e) {
-                        M0DevTools.LOGGER.warn("Could not apply saved settings of {}: {}", id, e.getMessage());
+                        ModInfo.LOGGER.warn("Could not apply saved settings of {}: {}", id, e.getMessage());
                     }
                 }
             });
@@ -221,7 +221,7 @@ public final class ModuleStateStore {
                     try {
                         module.setEnabled(entry.getValue());
                     } catch (RuntimeException e) {
-                        M0DevTools.LOGGER.warn("Could not restore {}: {}", entry.getKey(), e.getMessage());
+                        ModInfo.LOGGER.warn("Could not restore {}: {}", entry.getKey(), e.getMessage());
                     }
                 }
             }
@@ -275,7 +275,7 @@ public final class ModuleStateStore {
             ConfigFileSafety.writeAtomically(FILE, GSON.toJson(data));
             dirty = false;
         } catch (IOException e) {
-            M0DevTools.LOGGER.error("Failed to save module states: {}", e.getMessage());
+            ModInfo.LOGGER.error("Failed to save module states: {}", e.getMessage());
         }
     }
 }

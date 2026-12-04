@@ -2,7 +2,7 @@ package me.m0dii.modules.map;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import me.m0dii.M0DevTools;
+import me.m0dii.ModInfo;
 import me.m0dii.modules.waypoints.WaypointHandler;
 import me.m0dii.utils.ConfigFileSafety;
 import net.minecraft.client.Minecraft;
@@ -140,7 +140,7 @@ final class SeedWorlds {
                     .map(found -> SeedWorld.ofVanilla(registries, key.dimension(), key.seed(), found.generator(), WORKER))
                     .orElse(null);
         }, WORKER).exceptionally(error -> {
-            M0DevTools.LOGGER.warn("Could not set up world generation for the map", error);
+            ModInfo.LOGGER.warn("Could not set up world generation for the map", error);
             return null;
         });
     }
@@ -184,7 +184,7 @@ final class SeedWorlds {
                 JsonObject json = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
                 return new Entered(json.get("seed").getAsString(), WorldType.valueOf(json.get("type").getAsString()));
             } catch (IOException | RuntimeException e) {
-                M0DevTools.LOGGER.warn("Could not read {}: {}", file, e.getMessage());
+                ModInfo.LOGGER.warn("Could not read {}: {}", file, e.getMessage());
                 return Entered.NONE;
             }
         });
@@ -198,7 +198,7 @@ final class SeedWorlds {
         try {
             ConfigFileSafety.writeAtomically(file(world), json.toString());
         } catch (IOException e) {
-            M0DevTools.LOGGER.warn("Could not save the seed: {}", e.getMessage());
+            ModInfo.LOGGER.warn("Could not save the seed: {}", e.getMessage());
         }
     }
 

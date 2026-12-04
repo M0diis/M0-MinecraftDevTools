@@ -2,7 +2,7 @@ package bettercommandblockui.main;
 
 import bettercommandblockui.main.config.SimpleConfig;
 import com.mojang.blaze3d.platform.InputConstants;
-import me.m0dii.M0DevTools;
+import me.m0dii.ModInfo;
 import me.m0dii.utils.KeybindManager;
 import me.m0dii.platform.event.ClientTickEvents;
 import me.m0dii.platform.client.KeyMappingHelper;
@@ -186,11 +186,11 @@ public class BetterCommandBlockUI {
         });
 
         if (CONFIG.isBroken()) {
-            M0DevTools.LOGGER.warn("[BCBUI] Config found to be corrupted or outdated, resetting...");
+            ModInfo.LOGGER.warn("[BCBUI] Config found to be corrupted or outdated, resetting...");
             CONFIG.reconstructFile();
         }
 
-        M0DevTools.LOGGER.info("[BCBUI] Initialized.");
+        ModInfo.LOGGER.info("[BCBUI] Initialized.");
     }
 
     public static void setConfig(String key, String value) {

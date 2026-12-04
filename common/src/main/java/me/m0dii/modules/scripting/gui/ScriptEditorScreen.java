@@ -26,6 +26,8 @@ import static me.m0dii.modules.scripting.ide.ScriptCompletions.*;
 import static me.m0dii.modules.scripting.ide.ScriptNames.*;
 import static me.m0dii.modules.scripting.ide.ScriptText.*;
 import static me.m0dii.modules.scripting.ide.ScriptValidation.*;
+import me.m0dii.modules.scripting.KotlinAddonPrompt;
+import me.m0dii.modules.scripting.ScriptEnvironment;
 
 public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii.gui.theme.MinGuiSize {
     /** Editor-only colours derived from the theme accent (selection and the current line). */
@@ -2286,7 +2288,7 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii
         }
 
         String scriptSnapshot = editor.text;
-        Map<String, Object> context = ScriptTypes.defaultContext();
+        Map<String, Object> context = ScriptEnvironment.defaultContext();
         ScriptManager manager = ScriptTypes.managerFor(currentScriptName);
         boolean async = scriptRunsAsync(scriptSnapshot);
         return startRun(currentScriptName, manager, scriptSnapshot, context, async);
@@ -2374,7 +2376,7 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii
         }
         String selection = selectedTextOrAll();
         ScriptManager manager = ScriptTypes.managerFor(currentScriptName);
-        return startRun(currentScriptName + " (selection)", manager, selection, ScriptTypes.defaultContext(),
+        return startRun(currentScriptName + " (selection)", manager, selection, ScriptEnvironment.defaultContext(),
                 scriptRunsAsync(editor.text));
     }
 
@@ -2420,7 +2422,7 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii
     private List<Diagnostic> validateKotlinScript(String source) {
         List<Diagnostic> out = new ArrayList<>();
         if (!KotlinAddon.isInstalled()) {
-            KotlinAddon.prompt();
+            KotlinAddonPrompt.prompt();
             out.add(new Diagnostic("ERROR", currentScriptName, 1, 1, KotlinAddon.MISSING_MESSAGE));
             return out;
         }

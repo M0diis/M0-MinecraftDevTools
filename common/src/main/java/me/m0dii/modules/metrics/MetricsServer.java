@@ -3,7 +3,6 @@ package me.m0dii.modules.metrics;
 import me.m0dii.platform.event.ServerLifecycleEvents;
 import me.m0dii.platform.event.ServerTickEvents;
 import me.m0dii.platform.network.ServerPlayNetworking;
-import net.minecraft.commands.Commands;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.MobCategory;
@@ -14,6 +13,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import static me.m0dii.modules.optin.ServerAccess.allowed;
 
 /** Reports tick times and mob caps once a second to operators who asked for them. */
 public final class MetricsServer {
@@ -46,12 +46,6 @@ public final class MetricsServer {
         ServerTickEvents.END_SERVER_TICK.register(MetricsServer::tick);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> SUBSCRIBERS.clear());
     }
-
-    private static boolean allowed(MinecraftServer server, ServerPlayer player) {
-        return server.isSingleplayerOwner(player.nameAndId())
-                || Commands.hasPermission(Commands.LEVEL_GAMEMASTERS).test(player.createCommandSourceStack());
-    }
-
     private static void tick(MinecraftServer server) {
         if (++ticks < INTERVAL_TICKS) {
             return;

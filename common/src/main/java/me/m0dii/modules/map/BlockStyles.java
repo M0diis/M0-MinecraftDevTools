@@ -2,7 +2,7 @@ package me.m0dii.modules.map;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import me.m0dii.M0DevTools;
+import me.m0dii.ModInfo;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.builders.UVPair;
 import net.minecraft.client.renderer.block.BlockStateModelSet;
@@ -119,7 +119,7 @@ final class BlockStyles {
             }
             return withAverage(name, pixels, tintIndex);
         } catch (RuntimeException e) {
-            M0DevTools.LOGGER.warn("No map texture for {}: {}", name, e.toString());
+            ModInfo.LOGGER.warn("No map texture for {}: {}", name, e.toString());
             return NOTHING;
         }
     }
@@ -215,7 +215,7 @@ final class BlockStyles {
                     }
                 }
             } catch (IOException e) {
-                M0DevTools.LOGGER.warn("Could not read {}: {}", file, e.getMessage());
+                ModInfo.LOGGER.warn("Could not read {}: {}", file, e.getMessage());
             }
             return result;
         });

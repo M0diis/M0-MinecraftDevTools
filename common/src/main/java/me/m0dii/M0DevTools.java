@@ -20,13 +20,9 @@ import me.m0dii.modules.worldedit.WorldEditSyncPayloads;
 import me.m0dii.modules.worldedit.WorldEditSyncServer;
 import me.m0dii.modules.xray.network.XrayOptInNetworking;
 import me.m0dii.utils.ModConfig;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
 
 /** Shared (client and dedicated server) initialisation, called by each loader's entrypoint. */
 public final class M0DevTools {
-    public static final Logger LOGGER = LogManager.getLogger(M0DevToolsClient.MOD_ID);
-
     private M0DevTools() {
     }
 

@@ -115,7 +115,7 @@ public final class DebugDrawScreen extends Screen implements ThemedScreen {
     private int selectedId = -1;
     private int listScroll;
     private Card list;
-    private DebugDrawManager.SelectionColorSlot colorSlot = DebugDrawManager.SelectionColorSlot.BOX;
+    private SelectionColorSlot colorSlot = SelectionColorSlot.BOX;
     private int colorRowsY;
     private int colorRowH;
     private String status = "";
@@ -531,7 +531,7 @@ public final class DebugDrawScreen extends Screen implements ThemedScreen {
         cy += 10;
         colorRowsY = cy;
         colorRowH = rowH;
-        for (DebugDrawManager.SelectionColorSlot slot : DebugDrawManager.SelectionColorSlot.values()) {
+        for (SelectionColorSlot slot : SelectionColorSlot.values()) {
             label(slotName(slot), cx + SWATCH + 6, cy - 1, cw - SWATCH - 70, slot == colorSlot ? Theme.TEXT : Theme.TEXT_MUTED);
             EditBox box = field(cx + cw - 58, cy, 58, h,
                     DebugDrawManager.formatColor(DebugDrawManager.getSelectionColor(slot)), v -> typedColor(slot, v));
@@ -551,7 +551,7 @@ public final class DebugDrawScreen extends Screen implements ThemedScreen {
         }
     }
 
-    private String slotName(DebugDrawManager.SelectionColorSlot slot) {
+    private String slotName(SelectionColorSlot slot) {
         // Short names where the card is narrow.
         return switch (slot) {
             case POS1 -> narrow ? "First" : "First corner";
@@ -563,7 +563,7 @@ public final class DebugDrawScreen extends Screen implements ThemedScreen {
         };
     }
 
-    private void typedColor(DebugDrawManager.SelectionColorSlot slot, String value) {
+    private void typedColor(SelectionColorSlot slot, String value) {
         if (value.trim().matches("#?[0-9a-fA-F]{6}")) {
             colorSlot = slot;
             DebugDrawManager.setSelectionColor(slot, Integer.parseInt(value.trim().replace("#", ""), 16));
@@ -624,7 +624,7 @@ public final class DebugDrawScreen extends Screen implements ThemedScreen {
         Card colors = cards.getLast();
         int x = colors.x() + PAD;
         int y = colorRowsY;
-        for (DebugDrawManager.SelectionColorSlot slot : DebugDrawManager.SelectionColorSlot.values()) {
+        for (SelectionColorSlot slot : SelectionColorSlot.values()) {
             if (slot == colorSlot) {
                 ThemeDraw.box(context, colors.x() + 2, y - 1, colors.width() - 4, colorRowH, Theme.ACCENT_SOFT);
             }
@@ -701,7 +701,7 @@ public final class DebugDrawScreen extends Screen implements ThemedScreen {
         if (tab == Tab.SELECTION && !cards.isEmpty()) {
             Card colors = cards.getLast();
             int row = (int) Math.floor((click.y() - colorRowsY + 1) / colorRowH);
-            DebugDrawManager.SelectionColorSlot[] slots = DebugDrawManager.SelectionColorSlot.values();
+            SelectionColorSlot[] slots = SelectionColorSlot.values();
             if (click.x() >= colors.x() && click.x() < colors.x() + colors.width() && row >= 0 && row < slots.length) {
                 colorSlot = slots[row];
                 // The hex field still gets the click.

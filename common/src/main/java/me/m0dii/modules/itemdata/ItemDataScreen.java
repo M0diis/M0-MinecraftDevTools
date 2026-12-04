@@ -24,6 +24,7 @@ import net.minecraft.world.item.ItemStack;
 
 import java.util.*;
 import java.util.function.IntConsumer;
+import static me.m0dii.utils.StringUtils.appendWrapped;
 
 public final class ItemDataScreen extends Screen implements ThemedScreen {
     private static final int LIST_ROW_HEIGHT = 12;
@@ -765,7 +766,7 @@ public final class ItemDataScreen extends Screen implements ThemedScreen {
         HolderLookup.Provider registryLookup = registryLookup();
         boolean present = isComponentPresent(this.selectedComponentId);
         List<String> lines = new ArrayList<>();
-        appendWrapped(lines, "Desc: ", ItemComponentMetadata.description(this.selectedComponentId));
+        appendWrapped(lines, "Desc: ", ItemComponentMetadata.description(this.selectedComponentId), DETAIL_WRAP);
         lines.add(" ");
 
         if (present) {
@@ -782,7 +783,7 @@ public final class ItemDataScreen extends Screen implements ThemedScreen {
         lines.add(" ");
             appendWrapped(lines, "Hint: ", present
                 ? "Edit opens a focused SNBT editor for this component. Copy puts the raw value on your clipboard."
-                : "Add opens the same editor with the starter template prefilled, then validates it against the real component codec.");
+                : "Add opens the same editor with the starter template prefilled, then validates it against the real component codec.", DETAIL_WRAP);
         return lines;
     }
 
@@ -915,29 +916,6 @@ public final class ItemDataScreen extends Screen implements ThemedScreen {
         }
         return prefix;
     }
-
-    private static void appendWrapped(List<String> lines, String prefix, String text) {
-        if (text == null || text.isBlank()) {
-            lines.add(prefix.trim());
-            return;
-        }
-        String[] words = text.split("\\s+");
-        StringBuilder current = new StringBuilder(prefix);
-        for (String word : words) {
-            if (current.length() > prefix.length() && current.length() + 1 + word.length() > DETAIL_WRAP) {
-                lines.add(current.toString());
-                current = new StringBuilder("    ");
-            }
-            if (current.length() > prefix.length() && current.charAt(current.length() - 1) != ' ') {
-                current.append(' ');
-            }
-            current.append(word);
-        }
-        if (!current.isEmpty()) {
-            lines.add(current.toString());
-        }
-    }
-
     private static String prettySnbt(String raw) {
         return NbtEditorUtils.prettySnbt(raw);
     }

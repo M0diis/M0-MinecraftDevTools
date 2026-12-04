@@ -1,6 +1,6 @@
 package me.m0dii.modules.worldedit;
 
-import me.m0dii.M0DevTools;
+import me.m0dii.ModInfo;
 import me.m0dii.modules.schematics.Schematic;
 import me.m0dii.modules.schematics.SchematicSession;
 import me.m0dii.platform.event.ClientTickEvents;
@@ -104,7 +104,7 @@ public final class WorldEditClipboard {
             set(new Content(schematic, offset));
             return copied(schematic);
         } catch (RuntimeException e) {
-            M0DevTools.LOGGER.warn("Could not copy the selection", e);
+            ModInfo.LOGGER.warn("Could not copy the selection", e);
             return "Could not copy: " + e.getMessage();
         }
     }

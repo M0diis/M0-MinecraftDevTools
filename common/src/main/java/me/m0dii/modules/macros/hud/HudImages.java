@@ -1,6 +1,6 @@
 package me.m0dii.modules.macros.hud;
 
-import me.m0dii.M0DevTools;
+import me.m0dii.ModInfo;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
@@ -98,14 +98,14 @@ public final class HudImages {
                 }
             }
             if (path == null) {
-                M0DevTools.LOGGER.warn("HUD image {} not found in {} or config/images", name, FOLDER);
+                ModInfo.LOGGER.warn("HUD image {} not found in {} or config/images", name, FOLDER);
                 return null;
             }
             List<BufferedImage> images = new ArrayList<>();
             List<Integer> delays = new ArrayList<>();
             readFrames(path, images, delays);
             if (images.isEmpty()) {
-                M0DevTools.LOGGER.warn("Could not decode HUD image {}", path);
+                ModInfo.LOGGER.warn("Could not decode HUD image {}", path);
                 return null;
             }
             Loaded out = new Loaded();
@@ -127,7 +127,7 @@ public final class HudImages {
             }
             return out;
         } catch (Throwable e) {
-            M0DevTools.LOGGER.warn("Could not load HUD image {}: {}", path != null ? path : name, e.toString());
+            ModInfo.LOGGER.warn("Could not load HUD image {}: {}", path != null ? path : name, e.toString());
             return null;
         }
     }

@@ -21,7 +21,7 @@ pluginManagement {
 
 rootProject.name = "m0-dev-tools"
 
-include("common", "fabric", "neoforge")
+include("core", "platform", "common", "fabric", "neoforge")
 
 // Kotlin scripting, shipped separately because of its size.
 include("kotlin-fabric", "kotlin-neoforge")

@@ -1,6 +1,6 @@
 package me.m0dii.modules.clickgui;
 
-import me.m0dii.M0DevTools;
+import me.m0dii.ModInfo;
 import me.m0dii.modules.Module;
 import me.m0dii.modules.bridging.BridgingTweaksModule;
 import me.m0dii.modules.chat.SecondaryChatModule;
@@ -56,7 +56,7 @@ public class ModuleRegistry {
                 modulesById.putIfAbsent(mod.getId().toLowerCase(Locale.ROOT), mod);
             }
         } catch (Exception t) {
-            M0DevTools.LOGGER.error("ModuleRegistry: failed to add module to category '{}': {}", cat.getName(), t);
+            ModInfo.LOGGER.error("ModuleRegistry: failed to add module to category '{}': {}", cat.getName(), t);
         }
     }
 

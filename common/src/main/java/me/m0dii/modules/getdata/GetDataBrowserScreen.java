@@ -21,6 +21,7 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.IntConsumer;
+import static me.m0dii.utils.StringUtils.appendWrapped;
 
 public final class GetDataBrowserScreen extends Screen implements GetDataTargetView, ThemedScreen {
     private static final int LIST_ROW_HEIGHT = 12;
@@ -396,13 +397,13 @@ public final class GetDataBrowserScreen extends Screen implements GetDataTargetV
         lines.add("Summary: " + NbtEditorUtils.summary(entry.value()));
         lines.add(" ");
         if (NbtEditorUtils.isContainer(entry.value())) {
-            appendWrapped(lines, "Hint: ", "Open descends into this " + NbtEditorUtils.typeName(entry.value()) + ". Edit opens the raw value editor for this subtree only.");
+            appendWrapped(lines, "Hint: ", "Open descends into this " + NbtEditorUtils.typeName(entry.value()) + ". Edit opens the raw value editor for this subtree only.", DETAIL_WRAP);
             lines.add(" ");
         }
         lines.add("Current Value:");
         appendPretty(lines, entry.value() == null ? "{}" : entry.value().toString());
         lines.add(" ");
-        appendWrapped(lines, "Copy: ", "Copies only the selected field value. Copy Full copies the entire root payload.");
+        appendWrapped(lines, "Copy: ", "Copies only the selected field value. Copy Full copies the entire root payload.", DETAIL_WRAP);
         return lines;
     }
 
@@ -541,28 +542,6 @@ public final class GetDataBrowserScreen extends Screen implements GetDataTargetV
         String[] split = NbtEditorUtils.prettySnbt(raw).split("\\n", -1);
         for (String line : split) {
             lines.add(line.isEmpty() ? " " : line);
-        }
-    }
-
-    private static void appendWrapped(List<String> lines, String prefix, String text) {
-        if (text == null || text.isBlank()) {
-            lines.add(prefix.trim());
-            return;
-        }
-        String[] words = text.split("\\s+");
-        StringBuilder current = new StringBuilder(prefix);
-        for (String word : words) {
-            if (current.length() > prefix.length() && current.length() + 1 + word.length() > DETAIL_WRAP) {
-                lines.add(current.toString());
-                current = new StringBuilder("    ");
-            }
-            if (current.length() > prefix.length() && current.charAt(current.length() - 1) != ' ') {
-                current.append(' ');
-            }
-            current.append(word);
-        }
-        if (!current.isEmpty()) {
-            lines.add(current.toString());
         }
     }
 }

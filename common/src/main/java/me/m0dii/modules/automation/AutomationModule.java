@@ -1,7 +1,7 @@
 package me.m0dii.modules.automation;
 
 import com.mojang.brigadier.CommandDispatcher;
-import me.m0dii.M0DevTools;
+import me.m0dii.ModInfo;
 import me.m0dii.modules.clickgui.ModuleRegistry;
 import me.m0dii.modules.macros.CommandMacros;
 import me.m0dii.modules.macros.MacroPlaceholders;
@@ -61,7 +61,7 @@ public final class AutomationModule {
             ScriptStorage.ensureAutomationExamples();
             ScriptStorage.ensureExamples();
         } catch (Exception e) {
-            M0DevTools.LOGGER.warn("Failed to prepare automation example scripts: {}", e.getMessage());
+            ModInfo.LOGGER.warn("Failed to prepare automation example scripts: {}", e.getMessage());
         }
         engine.start();
         ClientCommandRegistrationCallback.EVENT.register(this::registerCommands);
@@ -812,7 +812,7 @@ public final class AutomationModule {
                 script = ScriptStorage.readScript(scriptFile);
                 manager = managerForScript(scriptFile);
             } catch (Exception e) {
-                M0DevTools.LOGGER.warn("Automation script '{}' could not be loaded: {}", scriptFile, e.getMessage());
+                ModInfo.LOGGER.warn("Automation script '{}' could not be loaded: {}", scriptFile, e.getMessage());
                 return ActionExecutor.ActionResult.error("Script '" + scriptFile + "' could not be loaded: " + e.getMessage());
             }
 

@@ -5,7 +5,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.shorts.ShortArrayList;
 import it.unimi.dsi.fastutil.shorts.ShortList;
-import me.m0dii.M0DevTools;
+import me.m0dii.ModInfo;
 import me.m0dii.platform.command.ClientCommandRegistrationCallback;
 import me.m0dii.platform.command.ClientCommandSource;
 import me.m0dii.platform.command.ClientCommands;
@@ -197,7 +197,7 @@ public final class WorldDownloader {
             client.player.sendSystemMessage(ModText.line("WorldDL", reason + " Saved " + ended.written
                     + " chunks into saves/" + ended.name + "."));
         }
-        M0DevTools.LOGGER.info("[WorldDL] Wrote {} chunks into {}", ended.written, ended.folder);
+        ModInfo.LOGGER.info("[WorldDL] Wrote {} chunks into {}", ended.written, ended.folder);
     }
 
     private static final class Session {
@@ -292,7 +292,7 @@ public final class WorldDownloader {
                 saved.computeIfAbsent(level.dimension(), k -> new Long2ObjectOpenHashMap<>()).put(pos.pack(), chunk);
                 written++;
             } catch (IOException | RuntimeException e) {
-                M0DevTools.LOGGER.warn("[WorldDL] Could not write chunk {}", pos, e);
+                ModInfo.LOGGER.warn("[WorldDL] Could not write chunk {}", pos, e);
             }
         }
 
@@ -326,14 +326,14 @@ public final class WorldDownloader {
                 try {
                     storage.close();
                 } catch (IOException e) {
-                    M0DevTools.LOGGER.warn("[WorldDL] Could not close a region file", e);
+                    ModInfo.LOGGER.warn("[WorldDL] Could not close a region file", e);
                 }
             }
             storages.clear();
             try {
                 writeLevelData();
             } catch (IOException e) {
-                M0DevTools.LOGGER.warn("[WorldDL] Could not write level.dat", e);
+                ModInfo.LOGGER.warn("[WorldDL] Could not write level.dat", e);
             }
         }
 

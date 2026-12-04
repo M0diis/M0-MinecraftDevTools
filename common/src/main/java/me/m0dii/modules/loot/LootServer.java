@@ -3,9 +3,8 @@ package me.m0dii.modules.loot;
 import com.google.gson.JsonElement;
 import com.mojang.serialization.JsonOps;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import me.m0dii.M0DevTools;
+import me.m0dii.ModInfo;
 import me.m0dii.platform.network.ServerPlayNetworking;
-import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -33,6 +32,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import static me.m0dii.modules.optin.ServerAccess.allowed;
 
 /**
  * Answers the loot table viewer. For a table, a block, a container or an entity it finds the loot table, writes it
@@ -65,19 +65,13 @@ public final class LootServer {
                         reply = allowed(context.server(), player) ? handle(context.server(), player, payload)
                                 : LootPayloads.ReplyPayload.error("You need permission level 2 to look at loot tables.");
                     } catch (RuntimeException e) {
-                        M0DevTools.LOGGER.warn("Loot table request failed", e);
+                        ModInfo.LOGGER.warn("Loot table request failed", e);
                         reply = LootPayloads.ReplyPayload.error("The server could not read that loot table: "
                                 + e.getMessage());
                     }
                     ServerPlayNetworking.send(player, reply);
                 }));
     }
-
-    private static boolean allowed(MinecraftServer server, ServerPlayer player) {
-        return server.isSingleplayerOwner(player.nameAndId())
-                || Commands.hasPermission(Commands.LEVEL_GAMEMASTERS).test(player.createCommandSourceStack());
-    }
-
     /** Where a loot table was found, and what to roll it with. */
     private record Target(ResourceKey<LootTable> key, String kind, @Nullable BlockState state,
                           @Nullable Entity entity, Vec3 origin, String note) {

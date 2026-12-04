@@ -6,7 +6,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
-import me.m0dii.M0DevTools;
+import me.m0dii.ModInfo;
 import me.m0dii.modules.Module;
 import me.m0dii.utils.ConfigFileSafety;
 import me.m0dii.platform.command.ClientCommandRegistrationCallback;
@@ -225,7 +225,7 @@ public class ChatHighlightModule extends Module {
         try {
             ConfigFileSafety.writeAtomically(FILE, GSON.toJson(rules));
         } catch (IOException e) {
-            M0DevTools.LOGGER.error("Failed to save chat highlights: {}", e.getMessage());
+            ModInfo.LOGGER.error("Failed to save chat highlights: {}", e.getMessage());
         }
     }
 }

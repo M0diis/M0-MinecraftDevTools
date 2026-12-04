@@ -3,7 +3,7 @@ package me.m0dii.modules.messagehistory;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
-import me.m0dii.M0DevTools;
+import me.m0dii.ModInfo;
 import me.m0dii.utils.ConfigFileSafety;
 import me.m0dii.utils.ModConfig;
 import me.m0dii.platform.Platform;
@@ -97,7 +97,7 @@ public class MessageHistoryManager {
             String json = GSON.toJson(messageHistory);
             ConfigFileSafety.writeAtomically(HISTORY_FILE, json);
         } catch (IOException e) {
-            M0DevTools.LOGGER.error("Failed to save message history", e);
+            ModInfo.LOGGER.error("Failed to save message history", e);
         }
     }
 }

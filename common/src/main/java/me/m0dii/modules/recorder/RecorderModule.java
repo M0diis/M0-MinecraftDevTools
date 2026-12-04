@@ -3,7 +3,7 @@ package me.m0dii.modules.recorder;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.InputConstants;
-import me.m0dii.M0DevTools;
+import me.m0dii.ModInfo;
 import me.m0dii.mixin.KeyMappingAccessor;
 import me.m0dii.modules.Module;
 import me.m0dii.modules.baritone.BaritoneBridge;
@@ -585,7 +585,7 @@ public final class RecorderModule extends Module {
             Files.createDirectories(DIR);
             ConfigFileSafety.writeAtomically(DIR.resolve(recording.name + ".json"), GSON.toJson(recording.toJson()));
         } catch (IOException e) {
-            M0DevTools.LOGGER.error("Failed to save recording {}: {}", recording.name, e.getMessage());
+            ModInfo.LOGGER.error("Failed to save recording {}: {}", recording.name, e.getMessage());
         }
     }
 
@@ -608,11 +608,11 @@ public final class RecorderModule extends Module {
                 try {
                     saved.add(Recording.fromJson(GSON.fromJson(Files.readString(path), JsonObject.class)));
                 } catch (Exception e) {
-                    M0DevTools.LOGGER.warn("Skipping unreadable recording {}: {}", path.getFileName(), e.getMessage());
+                    ModInfo.LOGGER.warn("Skipping unreadable recording {}: {}", path.getFileName(), e.getMessage());
                 }
             });
         } catch (IOException e) {
-            M0DevTools.LOGGER.error("Failed to list recordings: {}", e.getMessage());
+            ModInfo.LOGGER.error("Failed to list recordings: {}", e.getMessage());
         }
         saved.sort((a, b) -> b.name.compareTo(a.name));
     }
@@ -630,7 +630,7 @@ public final class RecorderModule extends Module {
         try {
             Files.deleteIfExists(DIR.resolve(name + ".json"));
         } catch (IOException e) {
-            M0DevTools.LOGGER.error("Failed to delete recording {}: {}", name, e.getMessage());
+            ModInfo.LOGGER.error("Failed to delete recording {}: {}", name, e.getMessage());
         }
         loadAll();
     }

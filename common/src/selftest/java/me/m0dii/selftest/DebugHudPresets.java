@@ -1,6 +1,5 @@
 package me.m0dii.selftest;
 
-import me.m0dii.modules.macros.hud.HudShapes;
 import me.m0dii.modules.macros.hud.MacroHudDataHandler;
 import me.m0dii.modules.macros.hud.MacroHudDataHandler.Anchor;
 import me.m0dii.modules.macros.hud.MacroHudDataHandler.BorderMode;
@@ -17,6 +16,7 @@ import me.m0dii.modules.macros.hud.MacroHudDataHandler.VisibilityMode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import me.m0dii.modules.macros.hud.HudShapeInfo;
 
 /**
  * Three HUD canvas presets for the debug map: "builder" for placing and checking blocks, "technical" for numbers about
@@ -156,7 +156,7 @@ final class DebugHudPresets {
         model.iconId = "minecraft:creeper";
         out.add(place(model, Anchor.TOP_LEFT, 276, 6, 40, 52));
         // Every shape; odd ones are outlined only, every third has a gradient, some are rotated.
-        String[] shapes = HudShapes.TYPES;
+        String[] shapes = HudShapeInfo.TYPES;
         for (int i = 0; i < shapes.length; i++) {
             HudElement shape = MacroHudDataHandler.createElement(ElementType.SHAPE);
             shape.shapeType = shapes[i];

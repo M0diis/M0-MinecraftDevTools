@@ -2,7 +2,7 @@ package me.m0dii.modules.pregen;
 
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
-import me.m0dii.M0DevTools;
+import me.m0dii.ModInfo;
 import me.m0dii.modules.Module;
 import me.m0dii.platform.command.ClientCommandRegistrationCallback;
 import me.m0dii.platform.command.ClientCommandSource;
@@ -90,7 +90,7 @@ public class PregenModule extends Module {
         int centerX = (blockX != null ? blockX : client.player.getBlockX()) >> 4;
         int centerZ = (blockZ != null ? blockZ : client.player.getBlockZ()) >> 4;
         job = new Job(dimension, centerX, centerZ, radius);
-        M0DevTools.LOGGER.info("[Pregen] {} chunks around {}, {} in {}", job.total, centerX, centerZ, dimension.identifier());
+        ModInfo.LOGGER.info("[Pregen] {} chunks around {}, {} in {}", job.total, centerX, centerZ, dimension.identifier());
         return "Generating " + job.total + " chunks (" + (radius * 2 + 1) + " x " + (radius * 2 + 1)
                 + ") around chunk " + centerX + ", " + centerZ + ". /pregen pause | cancel | status";
     }

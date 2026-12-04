@@ -29,6 +29,7 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import me.m0dii.modules.scripting.ScriptEnvironment;
 
 /**
  * Workbench "Scripts" tab: every script in {@code config/m0-dev-tools/scripts} with a preview, run/stop, a key
@@ -312,7 +313,7 @@ final class MacroWorkbenchScriptsTab {
         boolean async = ScriptDirectives.isAsync(source);
         ScriptConsole.add(ScriptConsole.Level.INFO, "▶ " + name + (async ? " (async)" : ""));
         this.status = async ? "Running " + name + " in the background…" : "Running " + name + "…";
-        ScriptRunner.run(name, ScriptTypes.managerFor(name), source, ScriptTypes.defaultContext(), async, outcome -> {
+        ScriptRunner.run(name, ScriptTypes.managerFor(name), source, ScriptEnvironment.defaultContext(), async, outcome -> {
             if (outcome.success()) {
                 ScriptConsole.add(ScriptConsole.Level.RESULT, "✔ " + name + " → " + outcome.displayText());
                 this.status = "✔ " + name + " finished.";

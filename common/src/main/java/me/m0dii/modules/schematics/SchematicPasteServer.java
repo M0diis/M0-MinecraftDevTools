@@ -1,7 +1,7 @@
 package me.m0dii.modules.schematics;
 
 import me.m0dii.utils.ModText;
-import me.m0dii.M0DevTools;
+import me.m0dii.ModInfo;
 import me.m0dii.modules.worldedit.WorldEditSyncServer;
 import me.m0dii.platform.event.ServerLifecycleEvents;
 import me.m0dii.platform.network.ServerPlayNetworking;
@@ -73,7 +73,7 @@ public final class SchematicPasteServer {
                     .schematic();
             WorldEditSyncServer.paste(player, schematic, part.origin(), part.includeAir());
         } catch (IOException | RuntimeException e) {
-            M0DevTools.LOGGER.warn("Could not paste a schematic from {}", player.getName().getString(), e);
+            ModInfo.LOGGER.warn("Could not paste a schematic from {}", player.getName().getString(), e);
             player.sendSystemMessage(ModText.line("WE", "Could not paste: " + e.getMessage()));
         }
     }

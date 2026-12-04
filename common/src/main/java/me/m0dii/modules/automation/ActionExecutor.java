@@ -247,7 +247,7 @@ public class ActionExecutor {
         Map<String, Object> context = new LinkedHashMap<>();
         try {
             // Same bindings as every other script entry point (server, options, ...).
-            context.putAll(me.m0dii.modules.scripting.ScriptTypes.defaultContext());
+            context.putAll(me.m0dii.modules.scripting.ScriptEnvironment.defaultContext());
         } catch (RuntimeException ignored) {
             // no client available (tests); fall through to the bridge values
         }

@@ -4,7 +4,7 @@ import me.m0dii.utils.ModText;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
-import me.m0dii.M0DevTools;
+import me.m0dii.ModInfo;
 import me.m0dii.M0DevToolsClient;
 import me.m0dii.modules.Module;
 import me.m0dii.modules.waypoints.WaypointHandler;
@@ -287,7 +287,7 @@ public class PortalLinkerModule extends Module {
         try {
             ConfigFileSafety.writeAtomically(FILE, GSON.toJson(portals));
         } catch (IOException e) {
-            M0DevTools.LOGGER.error("Failed to save known portals: {}", e.getMessage());
+            ModInfo.LOGGER.error("Failed to save known portals: {}", e.getMessage());
         }
     }
 }

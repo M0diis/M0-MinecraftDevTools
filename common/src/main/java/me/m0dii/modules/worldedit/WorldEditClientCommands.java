@@ -21,7 +21,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ServerboundSetCreativeModeSlotPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
@@ -29,6 +28,8 @@ import net.minecraft.world.item.ItemStack;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
+import static me.m0dii.utils.CommandSuggestions.suggestToken;
+import static me.m0dii.utils.CommandSuggestions.tokenBuilder;
 
 public final class WorldEditClientCommands {
     // Both loaders merge client commands into the server's command tree, so the signature has to include commands this
@@ -1323,24 +1324,6 @@ public final class WorldEditClientCommands {
         int lastSpace = remaining.lastIndexOf(' ');
         return (lastSpace >= 0 ? remaining.substring(lastSpace + 1) : remaining).toLowerCase(Locale.ROOT);
     }
-
-    private static SuggestionsBuilder tokenBuilder(SuggestionsBuilder builder) {
-        String remaining = builder.getRemaining();
-        int lastSpace = remaining.lastIndexOf(' ');
-        int offset = lastSpace < 0 ? builder.getStart() : builder.getStart() + lastSpace + 1;
-        return builder.createOffset(offset);
-    }
-
-    private static CompletableFuture<Suggestions> suggestToken(SuggestionsBuilder builder, String prefix, List<String> candidates) {
-        SuggestionsBuilder tokenBuilder = tokenBuilder(builder);
-        for (String candidate : candidates) {
-            if (candidate.toLowerCase(Locale.ROOT).startsWith(prefix)) {
-                tokenBuilder.suggest(candidate);
-            }
-        }
-        return tokenBuilder.buildFuture();
-    }
-
     private static int firstWhitespace(String value) {
         for (int i = 0; i < value.length(); i++) {
             if (Character.isWhitespace(value.charAt(i))) {

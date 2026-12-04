@@ -11,7 +11,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import me.m0dii.M0DevTools;
+import me.m0dii.ModInfo;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -444,7 +444,7 @@ public final class WorldEditSyncServer {
     static void reportFailure(ServerPlayer player, String label, RuntimeException error) {
         String rollback = error.getSuppressed().length == 0 ? "" : " Rollback was incomplete; see the game log.";
         player.sendSystemMessage(ModText.line("WE", label + " failed: " + error.getMessage() + rollback));
-        M0DevTools.LOGGER.warn("WorldEdit {} failed", label, error);
+        ModInfo.LOGGER.warn("WorldEdit {} failed", label, error);
     }
 
     private static boolean areChunksLoaded(ServerLevel world, List<WorldEditSelection> selections) {

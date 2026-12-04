@@ -88,7 +88,7 @@ public class KotlinScriptManager implements ScriptManager {
 
     private EngineSlot acquireEngine() {
         if (!KotlinAddon.isInstalled()) {
-            KotlinAddon.prompt();
+            KotlinAddonPrompt.prompt();
             throw new ScriptExecutionException(KotlinAddon.MISSING_MESSAGE);
         }
         EngineSlot slot = engines.get();

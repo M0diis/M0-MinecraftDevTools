@@ -3,7 +3,7 @@ package me.m0dii.modules.uiutilities;
 import com.mojang.blaze3d.platform.InputConstants;
 import lombok.Getter;
 import lombok.Setter;
-import me.m0dii.M0DevTools;
+import me.m0dii.ModInfo;
 import me.m0dii.modules.Module;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -88,7 +88,7 @@ public class UiUtilitiesModule extends Module {
                 if (mc.getConnection() != null && mc.player != null) {
                     mc.getConnection().send(new ServerboundContainerClosePacket(mc.player.containerMenu.containerId));
                 } else {
-                    M0DevTools.LOGGER.warn("Minecraft network handler or player was null while using 'De-sync'.");
+                    ModInfo.LOGGER.warn("Minecraft network handler or player was null while using 'De-sync'.");
                 }
             }).width(115).pos(5, yPosition).build());
             yPosition += spacing;
@@ -142,7 +142,7 @@ public class UiUtilitiesModule extends Module {
                     }
                     mc.getConnection().getConnection().disconnect(Component.nullToEmpty("Disconnecting (M0-Dev-Tools)"));
                 } else {
-                    M0DevTools.LOGGER.warn("Minecraft network handler is null while client is disconnecting.");
+                    ModInfo.LOGGER.warn("Minecraft network handler is null while client is disconnecting.");
                 }
                 delayedUiPackets.clear();
             }).width(115).pos(5, yPosition).build());
@@ -153,10 +153,10 @@ public class UiUtilitiesModule extends Module {
                     if (mc.gui.screen() != null) {
                         mc.keyboardHandler.setClipboard(mc.gui.screen().getTitle().getString());
                     } else {
-                        M0DevTools.LOGGER.warn("Current screen was null while copying title JSON to clipboard.");
+                        ModInfo.LOGGER.warn("Current screen was null while copying title JSON to clipboard.");
                     }
                 } catch (IllegalStateException e) {
-                    M0DevTools.LOGGER.error("Error while copying title JSON to clipboard", e);
+                    ModInfo.LOGGER.error("Error while copying title JSON to clipboard", e);
                 }
             }).width(115).pos(5, yPosition).build());
         }
@@ -177,7 +177,7 @@ public class UiUtilitiesModule extends Module {
                             mc.getConnection().sendChat(this.getValue());
                         }
                     } else {
-                        M0DevTools.LOGGER.warn("Minecraft network handler was null while trying to send chat message.");
+                        ModInfo.LOGGER.warn("Minecraft network handler was null while trying to send chat message.");
                     }
 
                     this.setValue("");

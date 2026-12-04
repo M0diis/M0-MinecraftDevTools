@@ -1,6 +1,6 @@
 package me.m0dii.modules.scripting;
 
-import me.m0dii.M0DevTools;
+import me.m0dii.ModInfo;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -138,7 +138,7 @@ public final class ScriptRunner {
             throw e;
         } catch (Throwable e) {
             // Includes StackOverflowError from runaway recursion and LinkageError from missing engine classes.
-            M0DevTools.LOGGER.error("Script '{}' failed", job.name(), e);
+            ModInfo.LOGGER.error("Script '{}' failed", job.name(), e);
             String text = cancelledOr(job, ScriptExecutionException.wrap("Script", e).getMessage());
             if (!job.isCancelled()) {
                 ScriptErrors.record(job.name(), e, text);
@@ -165,7 +165,7 @@ public final class ScriptRunner {
         }
         if (!job.isAsync() && !job.isStoppable()) {
             // e.g. Kotlin on the client thread: it cannot be interrupted, so don't throw away its result either.
-            M0DevTools.LOGGER.warn("Script '{}' is taking longer than {} ms on the client thread; mark it '// @async on' if it is meant to run long.",
+            ModInfo.LOGGER.warn("Script '{}' is taking longer than {} ms on the client thread; mark it '// @async on' if it is meant to run long.",
                     job.name(), job.timeoutMs());
             return;
         }
@@ -177,7 +177,7 @@ public final class ScriptRunner {
                 }
             }, ABANDON_GRACE_MS, TimeUnit.MILLISECONDS);
         } else {
-            M0DevTools.LOGGER.warn("Script '{}' exceeded {} ms on the client thread; mark it '// @async on' if it is meant to run long.",
+            ModInfo.LOGGER.warn("Script '{}' exceeded {} ms on the client thread; mark it '// @async on' if it is meant to run long.",
                     job.name(), job.timeoutMs());
         }
     }
@@ -195,13 +195,13 @@ public final class ScriptRunner {
                 worker.execute(task);
             }
         }
-        M0DevTools.LOGGER.warn("Script '{}' did not stop after cancellation; its worker thread was abandoned ({} queued script(s) moved).",
+        ModInfo.LOGGER.warn("Script '{}' did not stop after cancellation; its worker thread was abandoned ({} queued script(s) moved).",
                 stuck.name(), pending.size());
     }
 
     private static void deliver(@Nullable Consumer<Outcome> callback, Outcome outcome, boolean fromWorker) {
         if (!outcome.success()) {
-            M0DevTools.LOGGER.warn("Script '{}': {}", outcome.job().name(), outcome.error());
+            ModInfo.LOGGER.warn("Script '{}': {}", outcome.job().name(), outcome.error());
         }
         if (callback == null) {
             return;
@@ -210,7 +210,7 @@ public final class ScriptRunner {
             try {
                 callback.accept(outcome);
             } catch (RuntimeException e) {
-                M0DevTools.LOGGER.error("Script result handler failed for '{}'", outcome.job().name(), e);
+                ModInfo.LOGGER.error("Script result handler failed for '{}'", outcome.job().name(), e);
             }
         };
         if (fromWorker) {

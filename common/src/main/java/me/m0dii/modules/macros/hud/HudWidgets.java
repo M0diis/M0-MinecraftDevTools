@@ -30,10 +30,10 @@ public final class HudWidgets {
     /** The start, optional middle and end colour at {@code t} (0 to 1). */
     public static int gradient(HudElement e, float t) {
         if (e.useColorMid) {
-            return t < 0.5f ? HudShapes.lerp(e.colorStart, e.colorMid, t * 2f)
-                    : HudShapes.lerp(e.colorMid, e.colorEnd, (t - 0.5f) * 2f);
+            return t < 0.5f ? HudShapeInfo.lerp(e.colorStart, e.colorMid, t * 2f)
+                    : HudShapeInfo.lerp(e.colorMid, e.colorEnd, (t - 0.5f) * 2f);
         }
-        return HudShapes.lerp(e.colorStart, e.colorEnd, t);
+        return HudShapeInfo.lerp(e.colorStart, e.colorEnd, t);
     }
 
     /**

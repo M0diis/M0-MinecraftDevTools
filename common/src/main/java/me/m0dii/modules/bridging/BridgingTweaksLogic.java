@@ -150,7 +150,7 @@ public final class BridgingTweaksLogic {
         BridgingAxisMode axisMode = player.isShiftKeyDown()
                 ? ModConfig.bridgingSupportedAxesWhenCrouched.resolve(ModConfig.bridgingSupportedAxes)
                 : ModConfig.bridgingSupportedAxes;
-        if (!axisMode.supports(supportDirection)) {
+        if (!axisMode.supports(supportDirection.getAxis().isHorizontal())) {
             return false;
         }
 

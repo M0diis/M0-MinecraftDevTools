@@ -1,11 +1,8 @@
 package me.m0dii.modules.scripting;
 
-import net.minecraft.client.Minecraft;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.LinkedHashMap;
 import java.util.Locale;
-import java.util.Map;
 
 public final class ScriptTypes {
     public static final String GROOVY_EXT = ".groovy";
@@ -60,19 +57,6 @@ public final class ScriptTypes {
         }
         throw new IllegalArgumentException("Unsupported script type: " + name);
     }
-
-    public static @NotNull Map<String, Object> defaultContext() {
-        Minecraft client = Minecraft.getInstance();
-        Map<String, Object> context = new LinkedHashMap<>();
-        context.put("client", client);
-        context.put("source", client.player);
-        context.put("player", client.player);
-        context.put("world", client.level);
-        context.put("options", client.options);
-        context.put("server", client.getSingleplayerServer());
-        return context;
-    }
-
     public static @NotNull String formatResult(Object result) {
         if (result == null) {
             return "Script completed.";

@@ -5,7 +5,7 @@ import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
-import me.m0dii.M0DevTools;
+import me.m0dii.ModInfo;
 import me.m0dii.modules.Module;
 import me.m0dii.modules.PersistentSettings;
 import me.m0dii.modules.macros.MacroPlaceholderProvider;
@@ -205,7 +205,7 @@ public class FreecamModule extends Module implements PersistentSettings {
         try {
             ConfigFileSafety.writeAtomically(spotsFile(), spots().toJson());
         } catch (IOException e) {
-            M0DevTools.LOGGER.error("Failed to save freecam spots: {}", e.getMessage());
+            ModInfo.LOGGER.error("Failed to save freecam spots: {}", e.getMessage());
         }
     }
 

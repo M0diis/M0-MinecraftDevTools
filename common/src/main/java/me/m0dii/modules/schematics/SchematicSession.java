@@ -1,6 +1,6 @@
 package me.m0dii.modules.schematics;
 
-import me.m0dii.M0DevTools;
+import me.m0dii.ModInfo;
 import me.m0dii.modules.schematics.edit.EditHistory;
 import me.m0dii.modules.schematics.edit.SchematicEdits;
 import me.m0dii.modules.schematics.materials.MaterialEdits;
@@ -139,7 +139,7 @@ public final class SchematicSession {
                     + (result.unknownBlocks().isEmpty() ? "" : " Unknown blocks became air: "
                     + String.join(", ", result.unknownBlocks()));
         } catch (IOException | RuntimeException e) {
-            M0DevTools.LOGGER.warn("Could not load schematic {}", name, e);
+            ModInfo.LOGGER.warn("Could not load schematic {}", name, e);
             return "Could not load " + name + ": " + e.getMessage();
         }
     }
@@ -192,7 +192,7 @@ public final class SchematicSession {
         } catch (FileAlreadyExistsException e) {
             return name + " already exists.";
         } catch (IOException | RuntimeException e) {
-            M0DevTools.LOGGER.warn("Could not save schematic {}", name, e);
+            ModInfo.LOGGER.warn("Could not save schematic {}", name, e);
             return "Could not save " + name + ": " + e.getMessage();
         }
     }
@@ -427,7 +427,7 @@ public final class SchematicSession {
             }
             return null;
         } catch (IOException | RuntimeException e) {
-            M0DevTools.LOGGER.warn("Could not send blocks to paste", e);
+            ModInfo.LOGGER.warn("Could not send blocks to paste", e);
             return "Could not paste: " + e.getMessage();
         }
     }
@@ -582,7 +582,7 @@ public final class SchematicSession {
             try {
                 materialEdits = MaterialEdits.fromJson(Files.readString(file));
             } catch (IOException e) {
-                M0DevTools.LOGGER.warn("Could not read {}", file, e);
+                ModInfo.LOGGER.warn("Could not read {}", file, e);
             }
         }
     }
@@ -605,7 +605,7 @@ public final class SchematicSession {
             }
             return "";
         } catch (IOException e) {
-            M0DevTools.LOGGER.warn("Could not save {}", file, e);
+            ModInfo.LOGGER.warn("Could not save {}", file, e);
             return "Could not save the material edits: " + e.getMessage();
         }
     }
@@ -665,9 +665,9 @@ public final class SchematicSession {
                 try {
                     List<String> problems = new ArrayList<>();
                     equivalence = BlockEquivalence.parse(Files.readAllLines(file), problems);
-                    problems.forEach(problem -> M0DevTools.LOGGER.warn("equivalence.txt: {}", problem));
+                    problems.forEach(problem -> ModInfo.LOGGER.warn("equivalence.txt: {}", problem));
                 } catch (IOException e) {
-                    M0DevTools.LOGGER.warn("Could not read {}", file, e);
+                    ModInfo.LOGGER.warn("Could not read {}", file, e);
                 }
             }
         }
@@ -691,7 +691,7 @@ public final class SchematicSession {
                 Files.write(file, rules.toLines());
             }
         } catch (IOException e) {
-            M0DevTools.LOGGER.warn("Could not save {}", file, e);
+            ModInfo.LOGGER.warn("Could not save {}", file, e);
             return "Changed, but could not save: " + e.getMessage();
         }
         invalidateVerify();

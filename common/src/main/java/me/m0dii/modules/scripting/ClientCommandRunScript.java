@@ -94,7 +94,7 @@ public class ClientCommandRunScript {
             return Command.SINGLE_SUCCESS;
         }
 
-        Map<String, Object> context = new LinkedHashMap<>(ScriptTypes.defaultContext());
+        Map<String, Object> context = new LinkedHashMap<>(ScriptEnvironment.defaultContext());
         context.put("commandSource", ctx.getSource());
 
         String name;

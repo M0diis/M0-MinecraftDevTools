@@ -6,6 +6,9 @@ import me.m0dii.modules.macros.hud.MacroHudDataHandler.ShapeGradient;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 import java.util.Locale;
+import static me.m0dii.modules.macros.hud.HudShapeInfo.normalize;
+import static me.m0dii.modules.macros.hud.HudShapeInfo.lerp;
+import static me.m0dii.modules.macros.hud.HudShapeInfo.roundedInset;
 
 /**
  * Draws the canvas SHAPE element. The HUD and the editor preview both call {@link #render}, so they always match.
@@ -13,35 +16,10 @@ import java.util.Locale;
  * filled with a scanline and outlined edge by edge.
  */
 public final class HudShapes {
-    /** Shape ids in the order the inspector lists them. */
-    public static final String[] TYPES = {"rounded_rect", "rect", "pill", "circle", "ellipse", "ring", "triangle",
-            "diamond", "polygon", "star", "arrow", "chevron", "heart", "cross", "line", "line_down", "line_h", "line_v"};
-
     private static final double STAR_INNER = 0.42;
 
     private HudShapes() {
     }
-
-    public static boolean usesRotation(String type) {
-        return switch (normalize(type)) {
-            case "triangle", "diamond", "polygon", "star", "arrow", "chevron", "heart" -> true;
-            default -> false;
-        };
-    }
-
-    public static boolean usesPoints(String type) {
-        String t = normalize(type);
-        return t.equals("polygon") || t.equals("star");
-    }
-
-    public static boolean usesRadius(String type) {
-        return normalize(type).equals("rounded_rect");
-    }
-
-    private static String normalize(String type) {
-        return type == null ? "rounded_rect" : type.toLowerCase(Locale.ROOT);
-    }
-
     /**
      * @param fill   fill colour (ARGB, opacity already applied)
      * @param stroke outline colour (ARGB)
@@ -94,18 +72,6 @@ public final class HudShapes {
             }
         }
     }
-
-    public static int lerp(int a, int b, float f) {
-        float t = Math.clamp(f, 0f, 1f);
-        int out = 0;
-        for (int shift = 24; shift >= 0; shift -= 8) {
-            int ca = (a >>> shift) & 0xFF;
-            int cb = (b >>> shift) & 0xFF;
-            out |= Math.round(ca + (cb - ca) * t) << shift;
-        }
-        return out;
-    }
-
     // ---- Rectangles and round shapes --------------------------------------------------------------------
 
     private static void rect(GuiGraphicsExtractor ctx, HudElement e, Paint paint, int x, int y, int w, int h,
@@ -177,19 +143,6 @@ public final class HudShapes {
             }
         }
     }
-
-    private static int roundedInset(int row, int height, int radius) {
-        if (radius <= 0) {
-            return 0;
-        }
-        int fromEdge = Math.min(row, height - 1 - row);
-        if (fromEdge >= radius) {
-            return 0;
-        }
-        double dy = radius - fromEdge - 0.5;
-        return (int) Math.round(radius - Math.sqrt(Math.max(0.0, radius * (double) radius - dy * dy)));
-    }
-
     /** Ellipse filling its box. {@code ring} paints the band itself with the fill colour. */
     private static void ellipse(GuiGraphicsExtractor ctx, Paint paint, int x, int y, int w, int h, int stroke,
                                 boolean filled, boolean outlined, int t, boolean ring) {

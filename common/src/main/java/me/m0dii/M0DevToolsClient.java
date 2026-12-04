@@ -57,10 +57,15 @@ import me.m0dii.utils.KeybindManager;
 import me.m0dii.utils.ModConfig;
 import me.m0dii.utils.TickHandler;
 import java.io.File;
+import me.m0dii.modules.hudcanvas.HudDim;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 
 /** Client initialisation, called by each loader's client entrypoint after {@link M0DevTools#init()}. */
 public final class M0DevToolsClient {
-    public static final String MOD_ID = "m0-dev-tools";
+    public static final String MOD_ID = ModInfo.MOD_ID;
     public static final File SETTINGS_FOLDER = new File(MOD_ID);
 
     private M0DevToolsClient() {

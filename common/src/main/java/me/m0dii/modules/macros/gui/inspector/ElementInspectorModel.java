@@ -1,12 +1,12 @@
 package me.m0dii.modules.macros.gui.inspector;
 
+import me.m0dii.modules.macros.hud.HudShapeInfo;
 import me.m0dii.modules.hudcanvas.HudDim;
 import me.m0dii.modules.macros.hud.MacroKeybindLines;
 import me.m0dii.utils.ModConfig;
 import me.m0dii.modules.chat.SecondaryChatSettings;
 import me.m0dii.modules.macros.gui.MacroWorkbenchActionSuggestions;
 import me.m0dii.modules.macros.hud.HudImages;
-import me.m0dii.modules.macros.hud.HudShapes;
 import me.m0dii.modules.macros.hud.HudStyleTemplates;
 import me.m0dii.modules.macros.hud.HudWidgets;
 import me.m0dii.modules.macros.hud.MacroHudDataHandler;
@@ -234,15 +234,15 @@ public final class ElementInspectorModel {
                 rows.add(choice("shape", "Shape", pretty(MacroPlaceholderCatalog.SHAPE_TYPE_PRESETS),
                         MacroPlaceholderCatalog.SHAPE_TYPE_PRESETS, () -> e.shapeType, v -> e.shapeType = v));
                 rows.add(toggle("filled", "Filled", () -> e.shapeFilled, v -> e.shapeFilled = v));
-                if (HudShapes.usesRadius(e.shapeType)) {
+                if (HudShapeInfo.usesRadius(e.shapeType)) {
                     rows.add(slider("radius", "Corner radius", () -> e.shapeRadius,
                             v -> e.shapeRadius = (int) v, 0, 64, 1, 0, ""));
                 }
-                if (HudShapes.usesPoints(e.shapeType)) {
+                if (HudShapeInfo.usesPoints(e.shapeType)) {
                     rows.add(slider("points", "Points", () -> e.shapePoints,
                             v -> e.shapePoints = (int) v, 3, 12, 1, 0, ""));
                 }
-                if (HudShapes.usesRotation(e.shapeType)) {
+                if (HudShapeInfo.usesRotation(e.shapeType)) {
                     rows.add(slider("rotation", "Rotation", () -> e.shapeRotation,
                             v -> e.shapeRotation = (int) v, 0, 359, 5, 0, "°"));
                 }

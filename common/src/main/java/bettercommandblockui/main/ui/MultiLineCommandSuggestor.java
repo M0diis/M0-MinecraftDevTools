@@ -9,7 +9,7 @@ import com.mojang.brigadier.ParseResults;
 import com.mojang.brigadier.context.CommandContextBuilder;
 import com.mojang.brigadier.context.ParsedArgument;
 import lombok.Getter;
-import me.m0dii.M0DevTools;
+import me.m0dii.ModInfo;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -72,7 +72,7 @@ public class MultiLineCommandSuggestor extends CommandSuggestions {
                 window.setRect(area);
             }
         } catch (Exception e) {
-            M0DevTools.LOGGER.error("[MLCS::refreshRenderPos] Could not reposition the suggestion window", e);
+            ModInfo.LOGGER.error("[MLCS::refreshRenderPos] Could not reposition the suggestion window", e);
         }
     }
 

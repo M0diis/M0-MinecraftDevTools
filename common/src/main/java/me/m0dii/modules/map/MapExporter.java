@@ -1,7 +1,7 @@
 package me.m0dii.modules.map;
 
 import com.mojang.blaze3d.platform.NativeImage;
-import me.m0dii.M0DevTools;
+import me.m0dii.ModInfo;
 import me.m0dii.platform.Platform;
 
 import java.io.IOException;
@@ -29,7 +29,7 @@ final class MapExporter {
             try {
                 report.accept(write(storage, key, textureColors, target));
             } catch (IOException | RuntimeException | OutOfMemoryError e) {
-                M0DevTools.LOGGER.warn("Map export failed", e);
+                ModInfo.LOGGER.warn("Map export failed", e);
                 report.accept("Map export failed: " + e.getMessage());
             }
         });

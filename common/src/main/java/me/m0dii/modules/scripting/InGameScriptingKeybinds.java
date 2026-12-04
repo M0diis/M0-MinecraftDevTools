@@ -3,7 +3,7 @@ package me.m0dii.modules.scripting;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.InputConstants;
-import me.m0dii.M0DevTools;
+import me.m0dii.ModInfo;
 import me.m0dii.M0DevToolsClient;
 import me.m0dii.modules.scripting.gui.ScriptEditorScreen;
 import me.m0dii.utils.ConfigFileSafety;
@@ -86,7 +86,7 @@ public class InGameScriptingKeybinds {
      */
     private static void executeScriptByName(String scriptName) {
         if (!ScriptTypes.isScriptFile(scriptName)) {
-            M0DevTools.LOGGER.warn("Unknown script extension for '{}'. Supported: .groovy, .kts, .js", scriptName);
+            ModInfo.LOGGER.warn("Unknown script extension for '{}'. Supported: .groovy, .kts, .js", scriptName);
             return;
         }
         String script;
@@ -96,7 +96,7 @@ public class InGameScriptingKeybinds {
             reportFailure("Script '" + scriptName + "' could not be read: " + e.getMessage());
             return;
         }
-        ScriptRunner.run(scriptName, ScriptTypes.managerFor(scriptName), script, ScriptTypes.defaultContext(),
+        ScriptRunner.run(scriptName, ScriptTypes.managerFor(scriptName), script, ScriptEnvironment.defaultContext(),
                 ScriptDirectives.isAsync(script), outcome -> {
                     if (!outcome.success()) {
                         reportFailure(outcome.error());
@@ -105,7 +105,7 @@ public class InGameScriptingKeybinds {
     }
 
     private static void reportFailure(String message) {
-        M0DevTools.LOGGER.warn(message);
+        ModInfo.LOGGER.warn(message);
         if (Minecraft.getInstance().player != null) {
             Minecraft.getInstance().player.sendOverlayMessage(Component.literal(message));
         }
@@ -122,11 +122,11 @@ public class InGameScriptingKeybinds {
                 Path backup = KEYBINDS_FILE.resolveSibling(KEYBINDS_FILE.getFileName() + ".pre-26.bak");
                 Files.copy(KEYBINDS_FILE, backup, StandardCopyOption.REPLACE_EXISTING);
                 saveKeybinds();
-                M0DevTools.LOGGER.info("Converted {} script key binding(s) to the 26.x key format (backup: {})",
+                ModInfo.LOGGER.info("Converted {} script key binding(s) to the 26.x key format (backup: {})",
                         scriptKeybinds.size(), backup.getFileName());
             }
         } catch (Exception e) {
-            M0DevTools.LOGGER.error("Failed to load script keybinds: {}", e.getMessage());
+            ModInfo.LOGGER.error("Failed to load script keybinds: {}", e.getMessage());
         }
     }
 

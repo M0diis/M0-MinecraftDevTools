@@ -20,6 +20,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import static me.m0dii.utils.CommandSuggestions.suggestToken;
+import static me.m0dii.utils.CommandSuggestions.tokenBuilder;
 
 public final class DrawClientCommand {
     private static final int DEFAULT_COLOR = 0x00FFFF;
@@ -675,7 +677,7 @@ public final class DrawClientCommand {
         }
 
         if (t.length < 4) {
-            DebugDrawManager.SelectionColorSlot slot = parseSelectionColorSlot(token);
+            SelectionColorSlot slot = parseSelectionColorSlot(token);
             if (slot == null && !"all".equals(token)) {
                 send(context, "Unknown selection color slot: " + t[2]);
                 return 0;
@@ -697,14 +699,14 @@ public final class DrawClientCommand {
         }
 
         if ("all".equals(token)) {
-            for (DebugDrawManager.SelectionColorSlot slot : DebugDrawManager.SelectionColorSlot.values()) {
+            for (SelectionColorSlot slot : SelectionColorSlot.values()) {
                 DebugDrawManager.setSelectionColor(slot, color);
             }
             send(context, "Set all selection colors to " + DebugDrawManager.formatColor(color) + ".");
             return 1;
         }
 
-        DebugDrawManager.SelectionColorSlot slot = parseSelectionColorSlot(token);
+        SelectionColorSlot slot = parseSelectionColorSlot(token);
         if (slot == null) {
             send(context, "Unknown selection color slot: " + t[2]);
             return 0;
@@ -717,12 +719,12 @@ public final class DrawClientCommand {
 
     private static void sendSelectionColors(CommandContext<ClientCommandSource> context) {
         send(context, "Selection colors:"
-                + " pos1=" + DebugDrawManager.formatColor(DebugDrawManager.getSelectionColor(DebugDrawManager.SelectionColorSlot.POS1))
-                + " pos2=" + DebugDrawManager.formatColor(DebugDrawManager.getSelectionColor(DebugDrawManager.SelectionColorSlot.POS2))
-                + " connector=" + DebugDrawManager.formatColor(DebugDrawManager.getSelectionColor(DebugDrawManager.SelectionColorSlot.CONNECTOR))
-                + " box=" + DebugDrawManager.formatColor(DebugDrawManager.getSelectionColor(DebugDrawManager.SelectionColorSlot.BOX))
-                + " grid=" + DebugDrawManager.formatColor(DebugDrawManager.getSelectionColor(DebugDrawManager.SelectionColorSlot.GRID))
-                + " shape=" + DebugDrawManager.formatColor(DebugDrawManager.getSelectionColor(DebugDrawManager.SelectionColorSlot.SHAPE)));
+                + " pos1=" + DebugDrawManager.formatColor(DebugDrawManager.getSelectionColor(SelectionColorSlot.POS1))
+                + " pos2=" + DebugDrawManager.formatColor(DebugDrawManager.getSelectionColor(SelectionColorSlot.POS2))
+                + " connector=" + DebugDrawManager.formatColor(DebugDrawManager.getSelectionColor(SelectionColorSlot.CONNECTOR))
+                + " box=" + DebugDrawManager.formatColor(DebugDrawManager.getSelectionColor(SelectionColorSlot.BOX))
+                + " grid=" + DebugDrawManager.formatColor(DebugDrawManager.getSelectionColor(SelectionColorSlot.GRID))
+                + " shape=" + DebugDrawManager.formatColor(DebugDrawManager.getSelectionColor(SelectionColorSlot.SHAPE)));
     }
 
     private static int remove(CommandContext<ClientCommandSource> context, String[] t) {
@@ -965,24 +967,6 @@ public final class DrawClientCommand {
         int lastSpace = remaining.lastIndexOf(' ');
         return (lastSpace >= 0 ? remaining.substring(lastSpace + 1) : remaining).toLowerCase(Locale.ROOT);
     }
-
-    private static SuggestionsBuilder tokenBuilder(SuggestionsBuilder builder) {
-        String remaining = builder.getRemaining();
-        int lastSpace = remaining.lastIndexOf(' ');
-        int offset = lastSpace < 0 ? builder.getStart() : builder.getStart() + lastSpace + 1;
-        return builder.createOffset(offset);
-    }
-
-    private static CompletableFuture<Suggestions> suggestToken(SuggestionsBuilder builder, String prefix, List<String> candidates) {
-        SuggestionsBuilder tokenBuilder = tokenBuilder(builder);
-        for (String candidate : candidates) {
-            if (candidate.toLowerCase(Locale.ROOT).startsWith(prefix)) {
-                tokenBuilder.suggest(candidate);
-            }
-        }
-        return tokenBuilder.buildFuture();
-    }
-
     private static List<String> colorSuggestions() {
         return List.of("#00FFFF", "red", "green", "blue", "cyan", "magenta", "yellow", "orange", "white", "gray");
     }
@@ -997,14 +981,14 @@ public final class DrawClientCommand {
         };
     }
 
-    private static DebugDrawManager.SelectionColorSlot parseSelectionColorSlot(String token) {
+    private static SelectionColorSlot parseSelectionColorSlot(String token) {
         return switch (token.toLowerCase(Locale.ROOT)) {
-            case "pos1", "p1", "primary" -> DebugDrawManager.SelectionColorSlot.POS1;
-            case "pos2", "p2", "secondary" -> DebugDrawManager.SelectionColorSlot.POS2;
-            case "connector", "line", "link" -> DebugDrawManager.SelectionColorSlot.CONNECTOR;
-            case "box", "bounds", "outline" -> DebugDrawManager.SelectionColorSlot.BOX;
-            case "grid", "subdivides", "subdivisions" -> DebugDrawManager.SelectionColorSlot.GRID;
-            case "shape", "preview" -> DebugDrawManager.SelectionColorSlot.SHAPE;
+            case "pos1", "p1", "primary" -> SelectionColorSlot.POS1;
+            case "pos2", "p2", "secondary" -> SelectionColorSlot.POS2;
+            case "connector", "line", "link" -> SelectionColorSlot.CONNECTOR;
+            case "box", "bounds", "outline" -> SelectionColorSlot.BOX;
+            case "grid", "subdivides", "subdivisions" -> SelectionColorSlot.GRID;
+            case "shape", "preview" -> SelectionColorSlot.SHAPE;
             default -> null;
         };
     }

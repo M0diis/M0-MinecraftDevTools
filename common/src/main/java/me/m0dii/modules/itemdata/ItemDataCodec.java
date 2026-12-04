@@ -4,7 +4,7 @@ import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import com.mojang.serialization.Codec;
-import me.m0dii.M0DevTools;
+import me.m0dii.ModInfo;
 import me.m0dii.utils.StringUtils;
 import me.m0dii.utils.StyledTextParser;
 import net.minecraft.core.HolderLookup;
@@ -32,7 +32,7 @@ public final class ItemDataCodec {
         }
 
         return ItemStack.CODEC.encodeStart(registryLookup.createSerializationContext(NbtOps.INSTANCE), stack)
-                .resultOrPartial(message -> M0DevTools.LOGGER.warn("[ItemData] Failed to encode item stack: {}", message))
+                .resultOrPartial(message -> ModInfo.LOGGER.warn("[ItemData] Failed to encode item stack: {}", message))
                 .filter(CompoundTag.class::isInstance)
                 .map(CompoundTag.class::cast)
                 .map(CompoundTag::copy);
@@ -44,7 +44,7 @@ public final class ItemDataCodec {
         }
 
         return ItemStack.CODEC.parse(registryLookup.createSerializationContext(NbtOps.INSTANCE), nbt)
-                .resultOrPartial(message -> M0DevTools.LOGGER.warn("[ItemData] Failed to decode item stack: {}", message));
+                .resultOrPartial(message -> ModInfo.LOGGER.warn("[ItemData] Failed to decode item stack: {}", message));
     }
 
     public static CompoundTag encodeOrEmpty(ItemStack stack, HolderLookup.Provider registryLookup) {
@@ -116,10 +116,10 @@ public final class ItemDataCodec {
         }
         Codec<Object> codec = (Codec<Object>) componentType.codecOrThrow();
         Object decoded = codec.parse(registryLookup.createSerializationContext(NbtOps.INSTANCE), rawValue)
-                .resultOrPartial(message -> M0DevTools.LOGGER.warn("[ItemData] Failed to parse component {}: {}", componentId, message))
+                .resultOrPartial(message -> ModInfo.LOGGER.warn("[ItemData] Failed to parse component {}: {}", componentId, message))
                 .orElseThrow(() -> invalid("Invalid value for component " + componentId));
         return codec.encodeStart(registryLookup.createSerializationContext(NbtOps.INSTANCE), decoded)
-                .resultOrPartial(message -> M0DevTools.LOGGER.warn("[ItemData] Failed to encode component {}: {}", componentId, message))
+                .resultOrPartial(message -> ModInfo.LOGGER.warn("[ItemData] Failed to encode component {}: {}", componentId, message))
                 .orElseThrow(() -> invalid("Invalid value for component " + componentId));
     }
 
@@ -205,7 +205,7 @@ public final class ItemDataCodec {
             return "\"" + value.replace("\"", "\\\"") + "\"";
         }
         return ComponentSerialization.CODEC.encodeStart(registryLookup.createSerializationContext(NbtOps.INSTANCE), Component.literal(value))
-                .resultOrPartial(message -> M0DevTools.LOGGER.warn("[ItemData] Failed to encode text literal: {}", message))
+                .resultOrPartial(message -> ModInfo.LOGGER.warn("[ItemData] Failed to encode text literal: {}", message))
                 .map(Tag::toString)
                 .orElse("\"" + value.replace("\"", "\\\"") + "\"");
     }
@@ -215,7 +215,7 @@ public final class ItemDataCodec {
             return "";
         }
         return ComponentSerialization.CODEC.parse(registryLookup.createSerializationContext(NbtOps.INSTANCE), value)
-                .resultOrPartial(message -> M0DevTools.LOGGER.warn("[ItemData] Failed to decode text component: {}", message))
+                .resultOrPartial(message -> ModInfo.LOGGER.warn("[ItemData] Failed to decode text component: {}", message))
                 .map(Component::getString)
                 .orElse("");
     }
@@ -266,7 +266,7 @@ public final class ItemDataCodec {
 
     private static Tag encodeTextElement(Component text, HolderLookup.Provider registryLookup) throws CommandSyntaxException {
         return ComponentSerialization.CODEC.encodeStart(registryLookup.createSerializationContext(NbtOps.INSTANCE), text)
-                .resultOrPartial(message -> M0DevTools.LOGGER.warn("[ItemData] Failed to encode text component: {}", message))
+                .resultOrPartial(message -> ModInfo.LOGGER.warn("[ItemData] Failed to encode text component: {}", message))
                 .orElseThrow(() -> invalid("Unable to encode the text component."));
     }
 

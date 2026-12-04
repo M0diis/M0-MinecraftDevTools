@@ -107,6 +107,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
+import me.m0dii.modules.scripting.ScriptEnvironment;
 
 /**
  * An end-to-end check that runs the same way on every loader: it starts a world, drives screens, commands,
@@ -1556,7 +1557,7 @@ public final class SelfTest {
                 run("example script " + name, () -> {
                     String source = readResource("example_scripts/" + name);
                     String result = String.valueOf(
-                            ScriptTypes.managerFor(name).runScript(source, ScriptTypes.defaultContext()));
+                            ScriptTypes.managerFor(name).runScript(source, ScriptEnvironment.defaultContext()));
                     require(SCRIPT_SUCCESS_PREFIXES.stream().anyMatch(result::startsWith), result);
                 });
                 if (script.startsWith("world/")) {
@@ -1578,7 +1579,7 @@ public final class SelfTest {
     private static void planMissingKotlin() {
         run("running Kotlin without the add-on explains what is missing", () -> {
             try {
-                ScriptTypes.kotlin().runScript("1 + 1", ScriptTypes.defaultContext());
+                ScriptTypes.kotlin().runScript("1 + 1", ScriptEnvironment.defaultContext());
                 throw new AssertionError("the script ran");
             } catch (ScriptExecutionException e) {
                 require(e.getMessage().contains("add-on"), e.getMessage());
@@ -1604,7 +1605,7 @@ public final class SelfTest {
                 run("snippet " + language + ": " + snippet.label(), () -> {
                     AtomicReference<ScriptRunner.Outcome> outcome = new AtomicReference<>();
                     ScriptRunner.run("snippet" + extension, ScriptTypes.managerFor("snippet" + extension),
-                            snippet.body(), ScriptTypes.defaultContext(), false, outcome::set);
+                            snippet.body(), ScriptEnvironment.defaultContext(), false, outcome::set);
                     require(outcome.get().success(), outcome.get().error());
                 });
                 pause(2);

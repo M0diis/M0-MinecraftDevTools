@@ -1,6 +1,6 @@
 package me.m0dii.modules.map;
 
-import me.m0dii.M0DevTools;
+import me.m0dii.ModInfo;
 import net.minecraft.core.Holder;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.biome.BiomeResolver;
@@ -223,7 +223,7 @@ final class StructureFinder {
                 try {
                     task.work().accept(resolver);
                 } catch (Exception e) {
-                    M0DevTools.LOGGER.warn("Structure search failed for {}: {}", task.cell(), e.toString());
+                    ModInfo.LOGGER.warn("Structure search failed for {}: {}", task.cell(), e.toString());
                     results.put(task.cell(), List.of());
                 } finally {
                     running.remove(task.cell());
@@ -231,7 +231,7 @@ final class StructureFinder {
                 }
             } while (System.nanoTime() < end);
         } catch (RuntimeException e) {
-            M0DevTools.LOGGER.warn("Structure search could not start: {}", e.toString());
+            ModInfo.LOGGER.warn("Structure search could not start: {}", e.toString());
         } finally {
             scheduled.set(false);
         }

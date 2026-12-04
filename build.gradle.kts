@@ -49,7 +49,7 @@ subprojects {
 }
 
 // The mod itself. The add-on projects only package libraries.
-configure(listOf(project(":common"), project(":fabric"), project(":neoforge"))) {
+configure(listOf(project(":core"), project(":platform"), project(":common"), project(":fabric"), project(":neoforge"))) {
     version = rootProject.property("mod_version") as String
 
     dependencies {
