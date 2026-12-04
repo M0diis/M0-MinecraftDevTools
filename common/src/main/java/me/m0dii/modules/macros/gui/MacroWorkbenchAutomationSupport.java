@@ -73,6 +73,8 @@ public final class MacroWorkbenchAutomationSupport {
             case PLAYER_HEALTH_CHANGED -> "Health rules can match toHealth or deltaHealth.";
             case PLAYER_FOOD_CHANGED -> "Food rules can match toFood or deltaFood.";
             case PLAYER_DEATH -> "Death rules run once when the client player dies.";
+            case AT_TIME -> "Schedule rules fire at wall-clock times, e.g. 30 8 * * * for 08:30 every day.";
+            default -> "Use the rule editor for this event.";
         };
     }
 

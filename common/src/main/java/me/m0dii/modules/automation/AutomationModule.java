@@ -34,6 +34,7 @@ public final class AutomationModule {
     private final AutomationEngine engine = new AutomationEngine(eventBus, new ActionExecutor(new ClientBridge()), new ClientContextSnapshotProvider());
 
     private long clientTickCounter = 0L;
+    private final AutomationPollers pollers = new AutomationPollers(engine, this::emit);
     private boolean wasWorldLoaded = false;
     private @Nullable String lastDimensionId = null;
     private @Nullable Vec3 lastPlayerPos = null;
@@ -73,7 +74,7 @@ public final class AutomationModule {
 
     public void openScreen(@Nullable Screen parent) {
         Minecraft client = Minecraft.getInstance();
-        client.gui.setScreen(MacroWorkbenchScreen.create(parent, MacroWorkbenchScreen.Tab.AUTOMATION));
+        client.gui.setScreen(new me.m0dii.modules.macros.gui.AutomationEditorScreen(parent));
     }
 
     public void onChatMessage(@Nullable Component message) {
@@ -131,6 +132,12 @@ public final class AutomationModule {
                 case PLAYER_HEALTH_CHANGED -> firePlayerHealthChangeTest(20.0F, parseFloat(arg, 6.0F));
                 case PLAYER_FOOD_CHANGED -> firePlayerFoodChangeTest(20, parseInt(arg, 6));
                 case PLAYER_DEATH -> firePlayerDeathTest(0.0F);
+                case AT_TIME -> fireTimeTest();
+                case VARIABLE_CHANGED -> fireSample(type, Map.of("name", "counter", "oldValue", "1", "value", "2"));
+                case ITEM_GAINED -> fireSample(type, Map.of("itemId", arg.isEmpty() ? "minecraft:diamond" : arg, "itemName", "Diamond", "count", 3, "delta", 1));
+                case ITEM_LOST -> fireSample(type, Map.of("itemId", arg.isEmpty() ? "minecraft:diamond" : arg, "itemName", "Diamond", "count", 2, "delta", -1));
+                case ENTITY_NEARBY -> fireSample(type, Map.of("entityType", arg.isEmpty() ? "minecraft:zombie" : arg, "name", "Zombie", "distance", 12.5, "x", 0.0, "y", 64.0, "z", 0.0, "hostile", true, "player", false));
+                case KEY_PRESSED -> fireSample(type, Map.of("key", arg.isEmpty() ? "g" : arg, "keyCode", 0));
                 default -> {
                     // unknown types produce no sample
                 }
@@ -161,6 +168,30 @@ public final class AutomationModule {
         long nowMs = System.currentTimeMillis();
         Map<String, Object> attributes = buildTickAttributes(Minecraft.getInstance());
         emit(new AutomationEvent(AutomationEventType.TICK_INTERVAL, nowMs, ++clientTickCounter, attributes));
+    }
+
+    private void fireSample(AutomationEventType type, Map<String, Object> attributes) {
+        emit(new AutomationEvent(type, System.currentTimeMillis(), clientTickCounter, new LinkedHashMap<>(attributes)));
+    }
+
+    /** A sample clock event; marked synthetic so a rule's schedule does not have to match the current second. */
+    public void fireTimeTest() {
+        emit(new AutomationEvent(AutomationEventType.AT_TIME, System.currentTimeMillis(), clientTickCounter, timeAttributes(System.currentTimeMillis(), true)));
+    }
+
+    private static Map<String, Object> timeAttributes(long epochMs, boolean synthetic) {
+        java.time.ZonedDateTime t = java.time.Instant.ofEpochMilli(epochMs).atZone(java.time.ZoneId.systemDefault());
+        Map<String, Object> values = new LinkedHashMap<>();
+        values.put("time", String.format(java.util.Locale.ROOT, "%02d:%02d:%02d", t.getHour(), t.getMinute(), t.getSecond()));
+        values.put("hour", t.getHour());
+        values.put("minute", t.getMinute());
+        values.put("second", t.getSecond());
+        values.put("dayOfWeek", t.getDayOfWeek().getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH).toLowerCase(java.util.Locale.ROOT));
+        values.put("dayOfMonth", t.getDayOfMonth());
+        values.put("month", t.getMonthValue());
+        values.put("year", t.getYear());
+        values.put("synthetic", synthetic);
+        return values;
     }
 
     public void firePlayerMoveTest() {
@@ -281,15 +312,81 @@ public final class AutomationModule {
         emit(new AutomationEvent(AutomationEventType.PLAYER_DEATH, System.currentTimeMillis(), clientTickCounter, attributes));
     }
 
+    private long lastClockSecond = -1L;
+
+    /** Posts one clock event per wall-clock second (catching up after a lag spike) while a schedule rule exists. */
+    private void fireClockEvents(long nowMs) {
+        long second = nowMs / 1000L;
+        if (lastClockSecond < 0L || second - lastClockSecond > 5L) {
+            lastClockSecond = second - 1L;
+        }
+        if (second == lastClockSecond) {
+            return;
+        }
+        boolean wanted = capture != null || engine.hasEnabledRules(AutomationEventType.AT_TIME);
+        for (long s = lastClockSecond + 1L; s <= second; s++) {
+            if (wanted) {
+                emit(new AutomationEvent(AutomationEventType.AT_TIME, s * 1000L, clientTickCounter, timeAttributes(s * 1000L, false)));
+            }
+        }
+        lastClockSecond = second;
+    }
+
+    private record Delayed(int[] ticksLeft, Runnable task) {
+    }
+
+    private static final java.util.List<Delayed> DELAYED = new java.util.ArrayList<>();
+
+    public static void runLaterTicks(int ticks, Runnable task) {
+        synchronized (DELAYED) {
+            DELAYED.add(new Delayed(new int[]{Math.max(1, ticks)}, task));
+        }
+    }
+
+    private void runDelayed() {
+        java.util.List<Runnable> due = null;
+        synchronized (DELAYED) {
+            if (DELAYED.isEmpty()) {
+                return;
+            }
+            for (java.util.Iterator<Delayed> it = DELAYED.iterator(); it.hasNext(); ) {
+                Delayed d = it.next();
+                if (--d.ticksLeft()[0] <= 0) {
+                    if (due == null) {
+                        due = new java.util.ArrayList<>();
+                    }
+                    due.add(d.task());
+                    it.remove();
+                }
+            }
+        }
+        if (due != null) {
+            for (Runnable task : due) {
+                try {
+                    task.run();
+                } catch (RuntimeException ignored) {
+                    // a failing delayed action must not break the tick
+                }
+            }
+        }
+    }
+
     private void registerCommands(CommandDispatcher<ClientCommandSource> dispatcher, net.minecraft.commands.CommandBuildContext registryAccess) {
         AutomationCommands.register(dispatcher, this);
+        me.m0dii.modules.variables.VariableCommands.register(dispatcher);
     }
 
     private void onClientTick(Minecraft client) {
         clientTickCounter++;
         long nowMs = System.currentTimeMillis();
-        emit(new AutomationEvent(AutomationEventType.TICK_INTERVAL, nowMs, clientTickCounter, buildTickAttributes(client)));
+        runDelayed();
+        fireClockEvents(nowMs);
+        if (capture != null || engine.hasEnabledRules(AutomationEventType.TICK_INTERVAL)) {
+            emit(new AutomationEvent(AutomationEventType.TICK_INTERVAL, nowMs, clientTickCounter, buildTickAttributes(client)));
+        }
         detectScreenChange(client, nowMs);
+        pollers.tick(client, clientTickCounter);
+        me.m0dii.modules.variables.UserVariables.tick();
 
         LocalPlayer player = client.player;
         ClientLevel world = client.level;
@@ -446,6 +543,7 @@ public final class AutomationModule {
     }
 
     private void postWorldLeaveEvent() {
+        pollers.reset();
         Map<String, Object> attributes = new LinkedHashMap<>();
         attributes.put("fromDimension", safe(lastDimensionId));
         attributes.put("playerName", safe(lastPlayerName));
@@ -656,7 +754,20 @@ public final class AutomationModule {
             values.put("experienceLevel", player.experienceLevel);
             values.put("experienceProgress", player.experienceProgress);
             values.put("alive", player.isAlive());
+            if (world != null) {
+                values.put("blockBelow", blockId(world, player.blockPosition().below()));
+                values.put("blockAtFeet", blockId(world, player.blockPosition()));
+                Minecraft mc = Minecraft.getInstance();
+                if (mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit
+                        && hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) {
+                    values.put("lookingAtBlock", blockId(world, hit.getBlockPos()));
+                }
+            }
             return values;
+        }
+
+        private static String blockId(ClientLevel world, net.minecraft.core.BlockPos pos) {
+            return net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(world.getBlockState(pos).getBlock()).toString();
         }
 
         private static Map<String, Object> worldSnapshot(@Nullable ClientLevel world) {
@@ -753,6 +864,53 @@ public final class AutomationModule {
             if (ping) {
                 player.playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.6F, 1.4F);
             }
+            return true;
+        }
+
+        @Override
+        public boolean playSound(@NotNull String soundId, float volume, float pitch) {
+            LocalPlayer player = Minecraft.getInstance().player;
+            net.minecraft.resources.Identifier id = net.minecraft.resources.Identifier.tryParse(soundId.contains(":") ? soundId : "minecraft:" + soundId);
+            if (player == null || id == null) {
+                return false;
+            }
+            var sound = net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.getOptional(id);
+            if (sound.isEmpty()) {
+                return false;
+            }
+            player.playSound(sound.get(), Math.clamp(volume, 0.0F, 4.0F), Math.clamp(pitch, 0.5F, 2.0F));
+            return true;
+        }
+
+        @Override
+        public boolean showTitle(@NotNull String title, @NotNull String subtitle) {
+            Minecraft client = Minecraft.getInstance();
+            if (client.player == null) {
+                return false;
+            }
+            client.gui.hud.setSubtitle(Component.literal(subtitle));
+            client.gui.hud.setTitle(Component.literal(title));
+            return true;
+        }
+
+        @Override
+        public @Nullable String runRule(@NotNull String ruleId, @NotNull AutomationEvent event) {
+            return INSTANCE.engine.runRuleNow(ruleId, event);
+        }
+
+        @Override
+        public @Nullable String sendWebhook(@NotNull String url, @NotNull String text, @NotNull String username) {
+            return Webhooks.send(url, text, username);
+        }
+
+        @Override
+        public boolean appendLog(@NotNull String fileName, @NotNull String text) {
+            return Webhooks.appendLog(fileName, text);
+        }
+
+        @Override
+        public boolean runLater(int ticks, @NotNull Runnable task) {
+            runLaterTicks(ticks, task);
             return true;
         }
 

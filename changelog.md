@@ -2,6 +2,105 @@
 
 Version names follow `j<java>-mc<minecraft>-<version>`. Dates are when the version was set in the project.
 
+## 2.5.0-BETA - `j25-mc26.3-2.5.0-BETA` (2026-12-04)
+
+### New
+- **Automation editor, rebuilt.** The Automation tab now opens a new editor with the workbench sidebar and header kept
+  on the left. The rule list sits on the left and the selected rule is one page that reads like a sentence: name,
+  **Settings**, **WHEN** (event), **ONLY IF** (event filters), **AND** (conditions) and **THEN** (actions).
+  - **Settings first**: priority, cooldown (shown as **Every N ticks** for tick rules), debounce and rate limit are
+    always visible under the name, with a line that spells out the limits in force ("at most once every 3.0 s").
+  - **Dropdowns instead of cycling buttons** for the event, operator, source, action type, group mode and field.
+    Each has a search box and a description per entry.
+  - **Suggestions while typing** (Tab completes, Up/Down choose, Esc hides): fields, block ids (`blockBelow`,
+    `blockAtFeet`, `lookingAtBlock`), item ids, dimensions, true/false, event types, your macros, scripts and module
+    ids, and `{placeholders}` including `{event.<field>}`.
+  - **Regex tester** under every regex row: a sample text, an ignore-case switch, a Snippets list (capture groups,
+    your name as a whole word and more) and a live result (MATCH with the groups, NO MATCH, or INVALID with the
+    position of the error).
+  - **Condition groups**: ONLY IF and AND both take nested groups. Each group is **ALL** (AND), **ANY** (OR) or
+    **NONE** (NOT), so `(a AND b) OR c` is an ANY holding an ALL group and `c`. A "Reads as:" line shows the logic.
+  - **At time** event with a cron-style schedule (`minute hour day month weekday`, or six fields with leading
+    seconds; `*`, ranges, lists, `*/5`, `mon-fri`, `jan`). It has presets and shows the next three firing times. New
+    event fields: `time`, `hour`, `minute`, `second`, `dayOfWeek`, `dayOfMonth`, `month`, `year`.
+  - **Wait ticks** action: pauses the actions below it (20 ticks = 1 second).
+  - **Only run if** on any action (the `if` button): that action runs only when its own conditions hold, with the
+    same groups. The rest of the rule still runs.
+  - **Dry run** lists, test by test, how a rule treats a sample event without running anything; **Test fire** runs the
+    rules as they are on screen without saving; **Copy** duplicates a rule; **Template** adds a ready-made rule.
+  - New player fields `blockBelow`, `blockAtFeet` and `lookingAtBlock`.
+- **User variables**: named values saved in `m0-dev-tools-variables.json` and shared by rules, macros, scripts and the HUD.
+  Read one with `{var.name}` (or `{var.name:fallback}`); set it with `/var set|add|toggle|remove|list|clear`, the new
+  **Set variable** action (`value`, `+=1`, `-=1`, `toggle`, `delete`) or `m0.vars`. Changing one posts a **Variable
+  changed** event.
+- **Placeholder functions**: `{round(player.x,1)}`, `{calc(hp/max_hp*100)}`, `{if(hp<10,LOW,ok)}`, `{pad(var.n,3,0)}`,
+  `{time(HH:mm:ss)}`, `{pick(a,b,c)}`, `{join(-,a,b)}`, `floor`, `ceil`, `abs`, `min`, `max`, `len`, `substr`,
+  `replace`, `default`. An argument that names a placeholder is replaced by its value.
+- **Item component placeholders**: `{hand.enchants}`, `{hand.lore}`, `{armor.helmet.rarity}`, `{offhand.trim}`,
+  `{hotbar.3.enchant:efficiency}` and more, for the slots `hand`, `offhand`, `armor.helmet|chestplate|leggings|boots`,
+  `hotbar.1-9` and `slot.0-40`. Properties: `enchants` (`.nl`, `.count`), `enchant:<id>` (level), `enchanted`,
+  `stored_enchants`, `lore` (`.nl`, `.count`, `lore:<n>`), `name` (custom name), `rarity`, `unbreakable`, `repair_cost`,
+  `durability_percent`, `custom_model_data`, `dyed_color`, `trim`, `potion`, `components`, `has:<component>`,
+  `component:<id>` (the raw value of any component) and `tooltip` (`.nl`).
+- **Custom placeholders**: `/var define <name> <template>` makes `{name}` expand to the template (placeholders and
+  functions allowed); `/var defined` and `/var undefine` manage them.
+- **Placeholders tab**: each row shows the token's live value in green, and the docs list variables, functions and your
+  own placeholders.
+- **Custom...** button on the Placeholders tab opens a manager for your own placeholders and saved variables: a list,
+  an editor with `{` suggestions and a live preview, Save (rename included) and a two-click Delete.
+- **Script API additions**: `m0.on(event, fn)` hooks (chat, tick, move, join, leave, death, health, food, level, key,
+  item_gained, item_lost, entity_nearby, variable_changed, ...), `m0.every(ticks, fn)`, `m0.after(ticks, fn)`,
+  `m0.cancel(id)` and `m0.clearHooks()`; `m0.modules` (enable, disable, toggle, isEnabled, list); `m0.inventory`
+  (count, find, held, select, selectItem, slots); `m0.blockAt`, `m0.lookingAt`, `m0.nearbyEntities`; `m0.vars`;
+  `m0.fs` (small files in `config/m0-dev-tools/script-data`); `m0.http` (get and post, `// @async on` scripts only);
+  `m0.getClipboard` and `m0.setClipboard`. Hooks keep running after the script ends: `/runscript hooks` lists them and
+  `/runscript hooks clear` stops them.
+- **Script error history**: `/runscript errors` lists the last failures with the script and line number, and failures
+  also appear in the editor's Console. A hook that fails 5 times in a row is removed.
+- **More automation triggers**: **Item gained** and **Item lost** (inventory changes), **Entity nearby** (an entity comes
+  within 32 blocks), **Key pressed** (while no screen is open) and **Variable changed**.
+- **More automation actions**: **Set variable**, **Play sound**, **Show title**, **Run rule** (another rule's actions;
+  chains stop after three levels), **Webhook** (Discord or any JSON endpoint, https only, 30 per minute) and **Log to
+  file** (`config/m0-dev-tools/automation-logs`).
+- **Run history**: the editor's **History** button lists the last 50 runs of a rule with time, result, event and
+  duration. Rules in the list can be **reordered by dragging**.
+- **Script editor**: **Placeholders** is its own tab (type to filter, live values in green, click to copy a `{token}`,
+  Shift+click to insert it). **Docs** now cover the whole `m0` API (hooks, variables, modules, inventory, world, files,
+  web, debugging, scripts in automation), and the snippet palette (Ctrl+J) has hooks, timers, saved counters, modules,
+  inventory, files, HTTP and error handling for Groovy, Kotlin and JavaScript. `m0.definePlaceholder(name, template)`
+  and `m0.removePlaceholder(name)` create your own placeholders from a script.
+- **Starter scripts**: nine new ones (chat reactor, timers, hotbar helper, look and scan, data and web, placeholder
+  tricks, module switcher, debugging tour, diamond counter). Existing installs get them too; scripts you deleted stay
+  deleted. The repository's `example_scripts` folder has every example in Groovy, Kotlin and JavaScript, with a table of
+  which feature each covers, and a test checks that the Groovy and JavaScript ones parse.
+- **Update checker** (Modrinth): tells you in chat when a newer release of the mod exists for your loader and
+  Minecraft version. It asks once per session, in the background, the first time you join a world.
+- **Canvas images** are found in `config/m0-dev-tools/images` and `config/images`, and `.gif` and `.jpg` load as well
+  as `.png`. GIFs animate (per-frame delays, up to 200 frames).
+- **Starter script** `replace-grass-below-with-stone.groovy` (world scripts).
+- **`./gradlew runDebugMap`** starts the debug map in both loaders; `-Ploader=fabric` or `-Ploader=neoforge` starts
+  just one.
+
+### Changed
+- The workbench sidebar is only as wide as its longest label needs ("Placeholders") plus padding, so the pages get
+  more room.
+- Automation rules run scripts with the same variables as everywhere else (`server` and `options` were missing).
+- Tick interval and Player move rules are no longer held back by the loop guard (5 runs per 1.5 s) or the global rate
+  limit (25 per 5 s): they run every tick when asked to. Tick-rule cooldowns count game ticks, not milliseconds. Tick
+  events are only built while a rule listens for them.
+- The rule editor's sidebar has the collapse button and the scroll bar again, like the other workbench pages.
+- Failed image lookups are retried every 3 seconds, so a file added while the game runs shows up.
+
+### Fixed
+- On the Keyboard tab, keys no longer light up or show their tooltip through the floating key editor.
+- The rule editor fits narrow windows: group headers move their buttons to a second row, filter, condition and action
+  rows split in two, the settings boxes wrap, and long labels and hints are cut or wrapped instead of running off the
+  pane.
+- A `"` or other invalid path character in an image name crashed the Canvas; it now shows "not found".
+- The script editor could not be typed into and a new script could not be renamed. Text input is now switched on,
+  and rename works on the open tab (an unsaved script is only renamed in the tab).
+- A rule with a short cooldown ran every other tick because the cooldown was measured in wall-clock milliseconds.
+
 ## 2.4.0-BETA - `j25-mc26.3-2.4.0-BETA` (2026-12-02)
 
 ### New

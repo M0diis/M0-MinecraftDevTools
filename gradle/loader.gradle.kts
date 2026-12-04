@@ -88,8 +88,14 @@ tasks.register<Jar>("selftestJar") {
 }
 
 // `./gradlew :<loader>:runDebugMap` builds its playground in a new world every time; older ones are removed.
+// `./gradlew runDebugMap` runs it in both loaders; `-Ploader=fabric` or `-Ploader=neoforge` limits it to one.
 tasks.configureEach {
     if (name != "runDebugMap") return@configureEach
+    val wanted = providers.gradleProperty("loader").orNull?.trim()?.lowercase()
+    if (wanted != null && wanted.isNotEmpty() && wanted != "both" && wanted != "fabric" && wanted != "neoforge") {
+        throw GradleException("Unknown loader '$wanted'. Use -Ploader=fabric or -Ploader=neoforge, or omit it to run both.")
+    }
+    onlyIf { wanted.isNullOrEmpty() || wanted == "both" || wanted == project.name }
     val saves = project.file("run-debugmap/saves")
     val report = project.file("run-debugmap/debugmap-report.txt")
     val mapData = project.file("run-debugmap/m0-dev-tools/map")

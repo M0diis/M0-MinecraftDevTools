@@ -21,11 +21,47 @@ public class ClientCommandRunScript {
                                     .executes(ClientCommandRunScript::stopScripts))
                             .then(ClientCommands.literal("running")
                                     .executes(ClientCommandRunScript::listScripts))
+                            .then(ClientCommands.literal("errors")
+                                    .executes(ClientCommandRunScript::listErrors)
+                                    .then(ClientCommands.literal("clear").executes(ctx -> {
+                                        ScriptErrors.clear();
+                                        ctx.getSource().sendFeedback(Component.literal("Script error history cleared."));
+                                        return Command.SINGLE_SUCCESS;
+                                    })))
+                            .then(ClientCommands.literal("hooks")
+                                    .executes(ClientCommandRunScript::listHooks)
+                                    .then(ClientCommands.literal("clear").executes(ctx -> {
+                                        int n = ScriptHooks.clear(null);
+                                        ctx.getSource().sendFeedback(Component.literal("Removed " + n + " hook(s)."));
+                                        return Command.SINGLE_SUCCESS;
+                                    })))
                             .then(ClientCommands.argument("script", StringArgumentType.greedyString())
                                     .executes(ctx -> runScript(ctx, StringArgumentType.getString(ctx, "script")))
                             )
             );
         });
+    }
+
+    private static int listErrors(CommandContext<ClientCommandSource> ctx) {
+        List<ScriptErrors.Entry> errors = ScriptErrors.all();
+        if (errors.isEmpty()) {
+            ctx.getSource().sendFeedback(Component.literal("No script errors since the game started."));
+            return 0;
+        }
+        java.time.format.DateTimeFormatter fmt = java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss");
+        errors.stream().limit(15).forEach(e -> ctx.getSource().sendFeedback(Component.literal(
+                fmt.format(java.time.Instant.ofEpochMilli(e.timeMs()).atZone(java.time.ZoneId.systemDefault())) + "  " + e.describe())));
+        return errors.size();
+    }
+
+    private static int listHooks(CommandContext<ClientCommandSource> ctx) {
+        List<ScriptHooks.Hook> hooks = ScriptHooks.list();
+        if (hooks.isEmpty()) {
+            ctx.getSource().sendFeedback(Component.literal("No script hooks are active."));
+            return 0;
+        }
+        hooks.forEach(h -> ctx.getSource().sendFeedback(Component.literal(h.describe())));
+        return hooks.size();
     }
 
     private static int stopScripts(CommandContext<ClientCommandSource> ctx) {

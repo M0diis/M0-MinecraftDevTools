@@ -144,8 +144,182 @@ public final class ScriptApi {
             case "isAsync" -> "true in @async scripts";
             case "scriptName" -> "this script's file name";
             case "client", "player", "world" -> "Minecraft " + method;
+            case "getVars", "vars" -> "saved variables: get, set, add, toggle";
+            case "getModules", "modules" -> "switch modules: toggle, enable, list";
+            case "getInventory", "inventory" -> "count, find, select items";
+            case "getFs", "fs" -> "small files: read, write, append";
+            case "getHttp", "http" -> "get / post (@async scripts)";
+            case "getClipboard", "setClipboard" -> "read or set the clipboard";
+            case "definePlaceholder" -> "make {name} expand to a template";
+            case "removePlaceholder" -> "remove your placeholder";
+            case "blockAt" -> "block id at x, y, z";
+            case "lookingAt" -> "block or entity under the crosshair";
+            case "nearbyEntities" -> "entities within a radius";
+            case "on" -> "run a function on every chat/tick/... event";
+            case "every" -> "run a function every N ticks";
+            case "after" -> "run a function once after N ticks";
+            case "cancel" -> "stop a hook or timer by its id";
+            case "clearHooks" -> "stop all hooks of this script";
             default -> "";
         };
+    }
+
+    // ---- helpers: variables, modules, inventory, files, network ------------------------------------------------
+
+    private static final ScriptHelpers.Vars VARS = new ScriptHelpers.Vars();
+    private static final ScriptHelpers.Fs FS = new ScriptHelpers.Fs();
+    private static final ScriptHelpers.Http HTTP = new ScriptHelpers.Http();
+    private ScriptHelpers.Modules modules;
+    private ScriptHelpers.Inventory inventory;
+
+    /** Saved values shared with rules, macros and the HUD: m0.vars.set("kills", 3); {var.kills} shows it. */
+    public ScriptHelpers.Vars getVars() {
+        return VARS;
+    }
+
+    /** Turn the mod's modules on and off: m0.modules.toggle("xray"). */
+    public ScriptHelpers.Modules getModules() {
+        if (modules == null) {
+            modules = new ScriptHelpers.Modules(this);
+        }
+        return modules;
+    }
+
+    /** Count, find and select items: m0.inventory.count("diamond"). */
+    public ScriptHelpers.Inventory getInventory() {
+        if (inventory == null) {
+            inventory = new ScriptHelpers.Inventory(this);
+        }
+        return inventory;
+    }
+
+    /** Small files in config/m0-dev-tools/script-data: m0.fs.write("notes.txt", "hi"). */
+    public ScriptHelpers.Fs getFs() {
+        return FS;
+    }
+
+    /** m0.http.get(url) / post(url, body); @async scripts only. */
+    public ScriptHelpers.Http getHttp() {
+        return HTTP;
+    }
+
+    /** Makes {name} expand to {@code template} everywhere placeholders work; returns false for an invalid name. */
+    public boolean definePlaceholder(String name, String template) {
+        return me.m0dii.modules.variables.CustomPlaceholders.define(name, template);
+    }
+
+    public boolean removePlaceholder(String name) {
+        return me.m0dii.modules.variables.CustomPlaceholders.remove(name);
+    }
+
+    public String getClipboard() {
+        return call(() -> Minecraft.getInstance().keyboardHandler.getClipboard());
+    }
+
+    public void setClipboard(Object text) {
+        String value = job.text(text);
+        sync(() -> Minecraft.getInstance().keyboardHandler.setClipboard(value));
+    }
+
+    // ---- world --------------------------------------------------------------------------------------------------
+
+    /** The block id at a position, e.g. "minecraft:stone"; "minecraft:air" when unloaded. */
+    public String blockAt(int x, int y, int z) {
+        return call(() -> {
+            ClientLevel level = Minecraft.getInstance().level;
+            return level == null ? "minecraft:air"
+                    : net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(new net.minecraft.core.BlockPos(x, y, z)).getBlock()).toString();
+        });
+    }
+
+    /** What the crosshair points at: {type: "block"|"entity", id, name, x, y, z}, or null. */
+    public java.util.Map<String, Object> lookingAt() {
+        return call(() -> {
+            Minecraft mc = Minecraft.getInstance();
+            java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
+            if (mc.level != null && mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit
+                    && hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) {
+                var state = mc.level.getBlockState(hit.getBlockPos());
+                out.put("type", "block");
+                out.put("id", net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString());
+                out.put("name", state.getBlock().getName().getString());
+                out.put("x", hit.getBlockPos().getX());
+                out.put("y", hit.getBlockPos().getY());
+                out.put("z", hit.getBlockPos().getZ());
+                return out;
+            }
+            if (mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit) {
+                var e = hit.getEntity();
+                out.put("type", "entity");
+                out.put("id", net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString());
+                out.put("name", e.getName().getString());
+                out.put("x", e.getX());
+                out.put("y", e.getY());
+                out.put("z", e.getZ());
+                return out;
+            }
+            return null;
+        });
+    }
+
+    /** Entities within {@code radius} blocks (max 64), nearest first: {type, name, distance, x, y, z, hostile, player}. */
+    public java.util.List<java.util.Map<String, Object>> nearbyEntities(double radius) {
+        return call(() -> {
+            java.util.List<java.util.Map<String, Object>> out = new java.util.ArrayList<>();
+            LocalPlayer p = Minecraft.getInstance().player;
+            if (p == null) {
+                return out;
+            }
+            double r = Math.clamp(radius, 1.0D, 64.0D);
+            for (var e : p.level().getEntities(p, p.getBoundingBox().inflate(r))) {
+                double d = Math.sqrt(e.distanceToSqr(p));
+                if (d > r) {
+                    continue;
+                }
+                java.util.Map<String, Object> row = new java.util.LinkedHashMap<>();
+                row.put("type", net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString());
+                row.put("name", e.getName().getString());
+                row.put("distance", Math.round(d * 10.0D) / 10.0D);
+                row.put("x", e.getX());
+                row.put("y", e.getY());
+                row.put("z", e.getZ());
+                row.put("hostile", e instanceof net.minecraft.world.entity.monster.Enemy);
+                row.put("player", e instanceof net.minecraft.world.entity.player.Player);
+                out.add(row);
+            }
+            out.sort(java.util.Comparator.comparingDouble(m -> (Double) m.get("distance")));
+            return out;
+        });
+    }
+
+    // ---- hooks and timers ---------------------------------------------------------------------------------------
+
+    /**
+     * Calls {@code handler(event)} for every event of that kind, until cancelled. Events: chat, tick, move, join,
+     * leave, death, health, food, level, key, or any automation event name (item_gained, entity_nearby, ...). The
+     * event is a map of its fields ({@code event.message} for chat). Returns an id for {@link #cancel(long)}.
+     */
+    public long on(String event, java.util.function.Consumer<java.util.Map<String, Object>> handler) {
+        return ScriptHooks.on(job.name(), event, handler);
+    }
+
+    /** Runs {@code task} every {@code ticks} game ticks (20 = one second) until cancelled. */
+    public long every(int ticks, Runnable task) {
+        return ScriptHooks.every(job.name(), ticks, task);
+    }
+
+    /** Runs {@code task} once after {@code ticks} game ticks. */
+    public long after(int ticks, Runnable task) {
+        return ScriptHooks.after(job.name(), ticks, task);
+    }
+
+    public boolean cancel(long hookId) {
+        return ScriptHooks.cancel(hookId);
+    }
+
+    /** Cancels every hook and timer this script registered. */
+    public int clearHooks() {
+        return ScriptHooks.clear(job.name());
     }
 
     // ---- macros -----------------------------------------------------------------------------------------------

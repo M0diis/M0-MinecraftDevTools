@@ -29,6 +29,33 @@ public class ActionExecutor {
 
         @Nullable ClientLevel world();
 
+        /** Runs {@code task} after {@code ticks} game ticks; false when the bridge cannot schedule. */
+        default boolean runLater(int ticks, @NotNull Runnable task) {
+            return false;
+        }
+
+        default boolean playSound(@NotNull String soundId, float volume, float pitch) {
+            return false;
+        }
+
+        default boolean showTitle(@NotNull String title, @NotNull String subtitle) {
+            return false;
+        }
+
+        /** Runs another rule's actions with {@code event}; null means it was run, otherwise the reason it was not. */
+        default @Nullable String runRule(@NotNull String ruleId, @NotNull AutomationEvent event) {
+            return "Running other rules is not available here.";
+        }
+
+        /** Sends {@code text} to a webhook in the background; null means it was queued, otherwise the reason it was not. */
+        default @Nullable String sendWebhook(@NotNull String url, @NotNull String text, @NotNull String username) {
+            return "Webhooks are not available here.";
+        }
+
+        default boolean appendLog(@NotNull String fileName, @NotNull String text) {
+            return false;
+        }
+
         /** Shows a message only to the local player. */
         default boolean showMessage(@NotNull String text, boolean actionbar, boolean ping) {
             return false;
@@ -57,7 +84,18 @@ public class ActionExecutor {
         }
     }
 
+    /** Decides whether an action's "only if" guard holds; set by the engine. */
+    public interface GuardEvaluator {
+        boolean holds(@NotNull List<AutomationRule.Condition> conditions, @Nullable AutomationRule.GroupMode mode,
+                      @NotNull AutomationEvent event);
+    }
+
     private final Bridge bridge;
+    private volatile @Nullable GuardEvaluator guardEvaluator;
+
+    public void setGuardEvaluator(@Nullable GuardEvaluator evaluator) {
+        this.guardEvaluator = evaluator;
+    }
 
     public ActionExecutor(@NotNull Bridge bridge) {
         this.bridge = Objects.requireNonNull(bridge);
@@ -68,11 +106,36 @@ public class ActionExecutor {
             return ActionResult.error("Rule has no actions.");
         }
 
+        return runActions(rule, event, 0);
+    }
+
+    /** Runs {@code rule.actions} from {@code start}; a wait action schedules the rest for later and stops here. */
+    private ActionResult runActions(AutomationRule rule, AutomationEvent event, int start) {
         List<String> failures = new ArrayList<>();
         int executed = 0;
-        for (AutomationRule.Action action : rule.actions) {
+        int skipped = 0;
+        String waiting = null;
+        for (int i = start; i < rule.actions.size(); i++) {
+            AutomationRule.Action action = rule.actions.get(i);
             if (action == null || !action.enabled) {
                 continue;
+            }
+            if (!guardHolds(action, event)) {
+                skipped++;
+                continue;
+            }
+            if (action.type == AutomationActionType.WAIT_TICKS) {
+                int ticks = (int) Math.clamp(parseTicks(expandActionText(action.target, event)), 0L, 72_000L);
+                int next = i + 1;
+                if (ticks > 0 && next < rule.actions.size()) {
+                    if (!bridge.runLater(ticks, () -> runActions(rule, event, next))) {
+                        failures.add("Waiting is not available here.");
+                    } else {
+                        waiting = "then " + (rule.actions.size() - next) + " more after " + ticks + " tick(s)";
+                    }
+                }
+                executed++;
+                break;
             }
             ActionResult result = executeAction(action, event);
             if (!result.success()) {
@@ -81,17 +144,34 @@ public class ActionExecutor {
                 executed++;
             }
         }
-
+        String extra = (skipped > 0 ? ", " + skipped + " skipped by their condition" : "") + (waiting == null ? "" : ", " + waiting);
         if (executed <= 0 && failures.isEmpty()) {
-            return ActionResult.error("Rule has no enabled actions.");
+            return skipped > 0 ? ActionResult.ok("No action ran: " + skipped + " skipped by their condition.")
+                    : ActionResult.error("Rule has no enabled actions.");
         }
         if (failures.isEmpty()) {
-            return ActionResult.ok("Executed " + executed + " action(s).");
+            return ActionResult.ok("Executed " + executed + " action(s)" + extra + ".");
         }
         if (executed > 0) {
             return ActionResult.error("Executed " + executed + " action(s), " + failures.size() + " failed: " + String.join(" | ", failures));
         }
         return ActionResult.error(String.join(" | ", failures));
+    }
+
+    private boolean guardHolds(AutomationRule.Action action, AutomationEvent event) {
+        if (action.onlyIf == null || action.onlyIf.isEmpty()) {
+            return true;
+        }
+        GuardEvaluator evaluator = guardEvaluator;
+        return evaluator == null || evaluator.holds(action.onlyIf, action.onlyIfMode, event);
+    }
+
+    private static long parseTicks(String text) {
+        try {
+            return (long) Double.parseDouble(text.trim());
+        } catch (NumberFormatException e) {
+            return 0L;
+        }
     }
 
     public ActionResult executeAction(@NotNull AutomationRule.Action action, @NotNull AutomationEvent event) {
@@ -119,6 +199,41 @@ public class ActionExecutor {
                         ? ActionResult.ok("Module '" + target + "' " + suffix + " dispatched.")
                         : ActionResult.error("Module '" + target + "' was not found.");
             }
+            case WAIT_TICKS -> ActionResult.ok("Wait " + target + " tick(s).");
+            case SET_VARIABLE -> {
+                String done = me.m0dii.modules.variables.UserVariables.apply(target, argument);
+                yield done != null ? ActionResult.ok("Variable " + done + ".")
+                        : ActionResult.error("'" + target + "' is not a valid variable name (letters, digits, _ . -).");
+            }
+            case PLAY_SOUND -> {
+                String[] parts = argument.isBlank() ? new String[0] : argument.trim().split("\s+");
+                float volume = 1.0F;
+                float pitch = 1.0F;
+                try {
+                    if (parts.length > 0) {
+                        volume = Float.parseFloat(parts[0]);
+                    }
+                    if (parts.length > 1) {
+                        pitch = Float.parseFloat(parts[1]);
+                    }
+                } catch (NumberFormatException ignored) {
+                    // keep the defaults
+                }
+                yield bridge.playSound(target, volume, pitch) ? ActionResult.ok("Played sound '" + target + "'.")
+                        : ActionResult.error("Sound '" + target + "' was not found.");
+            }
+            case SHOW_TITLE -> bridge.showTitle(target, argument) ? ActionResult.ok("Showed title.")
+                    : ActionResult.error("Could not show the title (not in a world?).");
+            case RUN_RULE -> {
+                String problem = bridge.runRule(target, event);
+                yield problem == null ? ActionResult.ok("Ran rule '" + target + "'.") : ActionResult.error(problem);
+            }
+            case WEBHOOK -> {
+                String problem = bridge.sendWebhook(target, argument, parameters.getOrDefault("username", ""));
+                yield problem == null ? ActionResult.ok("Webhook queued.") : ActionResult.error(problem);
+            }
+            case LOG_FILE -> bridge.appendLog(target, argument) ? ActionResult.ok("Logged to '" + target + "'.")
+                    : ActionResult.error("Could not write the log file '" + target + "'.");
             case SHOW_MESSAGE -> {
                 String options = (argument + " " + parameters.getOrDefault("options", "")).toLowerCase(Locale.ROOT);
                 yield bridge.showMessage(target, options.contains("actionbar"), options.contains("ping"))
@@ -130,6 +245,12 @@ public class ActionExecutor {
 
     protected Map<String, Object> buildScriptContext(@NotNull AutomationEvent event) {
         Map<String, Object> context = new LinkedHashMap<>();
+        try {
+            // Same bindings as every other script entry point (server, options, ...).
+            context.putAll(me.m0dii.modules.scripting.ScriptTypes.defaultContext());
+        } catch (RuntimeException ignored) {
+            // no client available (tests); fall through to the bridge values
+        }
         context.put("event", event);
         context.put("client", bridge.client());
         context.put("player", bridge.player());

@@ -81,8 +81,8 @@ per loader (`fabric/run`, `neoforge/run`).
 1. Set `mod_version` in `gradle.properties` and add a `changelog.md` section whose heading names it in backticks.
 2. Commit, then push a tag with exactly that name:
    ```bash
-   git tag j25-mc26.3-2.4.0-BETA
-   git push origin j25-mc26.3-2.4.0-BETA
+   git tag j25-mc26.3-2.5.0-BETA
+   git push origin j25-mc26.3-2.5.0-BETA
    ```
 
 The `release` workflow builds and tests, then publishes a GitHub release with the Fabric and NeoForge jars and both

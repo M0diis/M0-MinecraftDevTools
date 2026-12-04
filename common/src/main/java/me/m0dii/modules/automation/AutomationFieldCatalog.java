@@ -121,6 +121,49 @@ public final class AutomationFieldCatalog {
                 field("z", "Z", "Player Z position at death.")
         )));
 
+        EVENT_FILTER_FIELDS.put(AutomationEventType.AT_TIME, join(EVENT_META_FIELDS, List.of(
+                field("time", "Time", "Wall-clock time as HH:mm:ss."),
+                field("hour", "Hour", "Hour of the day, 0-23."),
+                field("minute", "Minute", "Minute, 0-59."),
+                field("second", "Second", "Second, 0-59."),
+                field("dayOfWeek", "Day Of Week", "mon, tue, wed, thu, fri, sat or sun."),
+                field("dayOfMonth", "Day Of Month", "1-31."),
+                field("month", "Month", "1-12."),
+                field("year", "Year", "Four digit year.")
+        )));
+
+        EVENT_FILTER_FIELDS.put(AutomationEventType.VARIABLE_CHANGED, join(EVENT_META_FIELDS, List.of(
+                field("name", "Variable Name", "Name of the variable that changed."),
+                field("oldValue", "Old Value", "Value before the change (empty when it was new)."),
+                field("value", "New Value", "Value after the change (empty when it was removed).")
+        )));
+        EVENT_FILTER_FIELDS.put(AutomationEventType.ITEM_GAINED, join(EVENT_META_FIELDS, List.of(
+                field("itemId", "Item Id", "Item that increased, e.g. minecraft:diamond."),
+                field("itemName", "Item Name", "Display name of the item."),
+                field("count", "Count Now", "How many of the item the inventory holds now."),
+                field("delta", "Change", "How many were gained.")
+        )));
+        EVENT_FILTER_FIELDS.put(AutomationEventType.ITEM_LOST, join(EVENT_META_FIELDS, List.of(
+                field("itemId", "Item Id", "Item that decreased, e.g. minecraft:arrow."),
+                field("itemName", "Item Name", "Display name of the item."),
+                field("count", "Count Now", "How many of the item the inventory holds now."),
+                field("delta", "Change", "How many were lost (negative).")
+        )));
+        EVENT_FILTER_FIELDS.put(AutomationEventType.ENTITY_NEARBY, join(EVENT_META_FIELDS, List.of(
+                field("entityType", "Entity Type", "Entity id, e.g. minecraft:creeper."),
+                field("name", "Name", "Display name of the entity."),
+                field("distance", "Distance", "Blocks from you (within 32)."),
+                field("hostile", "Hostile", "True for monsters."),
+                field("player", "Player", "True when it is another player."),
+                field("x", "X", "Entity X position."),
+                field("y", "Y", "Entity Y position."),
+                field("z", "Z", "Entity Z position.")
+        )));
+        EVENT_FILTER_FIELDS.put(AutomationEventType.KEY_PRESSED, join(EVENT_META_FIELDS, List.of(
+                field("key", "Key", "Key name, e.g. g, f6, space (only while no screen is open)."),
+                field("keyCode", "Key Code", "Numeric key code.")
+        )));
+
         EVENT_CONDITION_FIELDS.put(AutomationEventType.TICK_INTERVAL, join(EVENT_META_FIELDS, List.of(
                 field("tick", "Tick Counter", "Current client tick counter."),
                 field("worldLoaded", "World Loaded", "True when a world is loaded."),
@@ -130,6 +173,12 @@ public final class AutomationFieldCatalog {
                 field("dimension", "Dimension", "Current world dimension id."),
                 field("worldTime", "World Time", "Current world time.")
         )));
+        EVENT_CONDITION_FIELDS.put(AutomationEventType.AT_TIME, EVENT_FILTER_FIELDS.get(AutomationEventType.AT_TIME));
+        EVENT_CONDITION_FIELDS.put(AutomationEventType.VARIABLE_CHANGED, EVENT_FILTER_FIELDS.get(AutomationEventType.VARIABLE_CHANGED));
+        EVENT_CONDITION_FIELDS.put(AutomationEventType.ITEM_GAINED, EVENT_FILTER_FIELDS.get(AutomationEventType.ITEM_GAINED));
+        EVENT_CONDITION_FIELDS.put(AutomationEventType.ITEM_LOST, EVENT_FILTER_FIELDS.get(AutomationEventType.ITEM_LOST));
+        EVENT_CONDITION_FIELDS.put(AutomationEventType.ENTITY_NEARBY, EVENT_FILTER_FIELDS.get(AutomationEventType.ENTITY_NEARBY));
+        EVENT_CONDITION_FIELDS.put(AutomationEventType.KEY_PRESSED, EVENT_FILTER_FIELDS.get(AutomationEventType.KEY_PRESSED));
         EVENT_CONDITION_FIELDS.put(AutomationEventType.PLAYER_MOVE, EVENT_FILTER_FIELDS.get(AutomationEventType.PLAYER_MOVE));
         EVENT_CONDITION_FIELDS.put(AutomationEventType.WORLD_JOIN, EVENT_FILTER_FIELDS.get(AutomationEventType.WORLD_JOIN));
         EVENT_CONDITION_FIELDS.put(AutomationEventType.WORLD_LEAVE, EVENT_FILTER_FIELDS.get(AutomationEventType.WORLD_LEAVE));
@@ -168,7 +217,10 @@ public final class AutomationFieldCatalog {
                 field("mainHandItemName", "Main Hand Item Name", "Current main-hand item display name."),
                 field("experienceLevel", "Experience Level", "Current player experience level."),
                 field("experienceProgress", "Experience Progress", "Current progress toward the next experience level."),
-                field("alive", "Alive", "True when the player is alive.")
+                field("alive", "Alive", "True when the player is alive."),
+                field("blockBelow", "Block Below", "Block id under the player's feet, e.g. minecraft:grass_block."),
+                field("blockAtFeet", "Block At Feet", "Block id the player's feet are in (water, air, ...)."),
+                field("lookingAtBlock", "Looking At Block", "Block id of the block the crosshair points at (missing if none).")
         ));
         SNAPSHOT_FIELDS.put(AutomationRule.ConditionSource.WORLD, List.of(
                 field("dimension", "Dimension", "Current dimension id."),

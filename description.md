@@ -2,9 +2,20 @@
 
 M0-Dev Tools is a client-side toolbox for Minecraft modders, builders, and technical players, on Fabric and NeoForge. It bundles overlays, HUDs, movement helpers, macros, scripting, automation, and debugging tools into one mod.
 
-**Version 2.4.0-BETA for Minecraft 26.3 (Java 25). Needs either Fabric Loader and Fabric API, or NeoForge.**
+**Version 2.5.0-BETA for Minecraft 26.3 (Java 25). Needs either Fabric Loader and Fabric API, or NeoForge.**
 
 **Some modules (X-Ray, Freecam, Reach, Instant Break, Entity Radar, schematic Easy Place and Printer, creative no-clip) only work when the server also has the mod installed and opts in.**
+
+## Installation
+
+1. Download the jar for your loader (`M0-DevTools-fabric-…` or `M0-DevTools-neoforge-…`).
+2. Fabric also needs Fabric API. No config library is needed.
+3. Optional: for Kotlin (`.kts`) scripts, add the separate Kotlin add-on for your loader (about 62 MB).
+4. Put the jars in your `mods` folder and launch.
+
+It works client-only on any server. With the mod also on a server (it is never required from players), the opt-in features above unlock. Portable-block commands (`/craft`, `/ec`, `/anvil`, `/trash`, ...), `/mobai`, `/mobdrops` and saving item data are open to everyone; WorldEdit and block data requests need operator rights. `/m0info` prints a copyable report for bug reports.
+
+Everything you create lives in `config/m0-dev-tools` (scripts, images, script data, automation logs) plus `m0-dev-tools-variables.json` and `m0-dev-tools-recordings`.
 
 ## Disclaimer
 
@@ -15,6 +26,20 @@ Things can change with any update, and I may not be able to provide support for 
 # Updates
 
 See version changelog for the full list.
+
+## What's new in 2.5.0-BETA
+
+- **Automation editor, rebuilt**: one page that reads like a sentence (WHEN, ONLY IF, AND, THEN), with the settings first, searchable dropdowns instead of cycling buttons, Tab suggestions for fields, blocks, items, macros, scripts, modules and placeholders, and a live **regex tester**.
+- **Condition groups**: nest ALL / ANY / NONE groups for any `(a AND b) OR c` logic, on event filters, conditions and on single actions ("only run if").
+- **New triggers and actions**: an **At time** event with a cron-style schedule, and a **Wait ticks** action. Tick and move rules now really run every tick.
+- **Dry run** explains how a rule treats an event without running it; Test fire, Copy and ready-made Templates are in the editor.
+- **User variables** (`{var.name}`, `/var`, a Set variable action, `m0.vars`) saved between sessions, plus **placeholder functions** (`{round(player.x,1)}`, `{calc(...)}`, `{if(...)}`) and your own **custom placeholders**.
+- **Scripting API**: event hooks and timers (`m0.on`, `m0.every`, `m0.after`), module control, inventory and world helpers, small file storage, HTTP for async scripts, clipboard, and an error history with line numbers (`/runscript errors`).
+- **Script editor** gets a Placeholders tab with live values, full API docs, many more snippets and nine new starter scripts.
+- **More automation**: triggers for items gained or lost, entities nearby, key presses and variable changes; actions to play a sound, show a title, run another rule, post to a **Discord webhook** and log to a file; a per-rule **run history** and drag-to-reorder.
+- **Update checker** tells you in chat when Modrinth has a newer release.
+- **Canvas images** load from `config/m0-dev-tools/images` as PNG, JPG or animated GIF.
+- A slimmer workbench sidebar, script editor typing and rename fixes, and `runDebugMap` for one or both loaders.
 
 ## What's new in 2.4.0-BETA
 
@@ -117,6 +142,11 @@ Unbound by default (bind them if you use them): Redstone / Light / Slime Chunk /
 - **Freelook** - hold Left Alt to orbit the camera around your player while it keeps looking and walking the same way (hold or toggle)
 - **Chest finder** - remembers what's in every container you open (per world and dimension, shulker box contents included). `/finditem <item>` tells you where it is and highlights the containers through walls with an arrow to the nearest; `/finditem gui` or a keybind opens a searchable grid of everything you've stored
 - **Tick controls** - keys for vanilla `/tick freeze`, `/tick step` and slower tick rates, with a HUD badge while frozen (needs `/tick` permission)
+- **Autopilot** tab - bundled **Baritone** (walk to coordinates or a waypoint, mine, follow, farm, explore, with Break/Place/Sprint/Parkour switches) and an **action recorder** that records movement, looking, inventory and chest clicks, then replays once or in a loop, walks back to the start first and corrects drift
+- **Cave Finder** - outlines caves around you through walls (server opt-in, like X-Ray)
+- **Fast Join** / **Fast Quit** - skip the "Loading terrain" screen (you are held until the ground is ready), and leave a world at once while it saves in the background
+- **Chunk pregeneration** (singleplayer / LAN host) - `/pregen start <radius> [x z]`, `pause|resume|cancel|status`
+- **World downloader** - `/worlddl start [name]` saves every chunk a multiplayer server sends into a new local world; `stop`, `save`, `status`
 - **Freecam** - move the camera away from your body
   - Your player stays visible ("Show Player Model")
   - "Control player" moves your player while the camera stays put
@@ -140,6 +170,8 @@ Unbound by default (bind them if you use them): Redstone / Light / Slime Chunk /
 - **Chat highlights** - `/highlight add <color> <word>` or `/highlight addregex <color> <regex>` colours matching text, `/highlight sound <n>` adds a ping; `{me}` matches your name
 - **Command history** - browse and rerun earlier commands; in chat press **Ctrl+R** to fuzzy-search them (Ctrl+R again for older, Ctrl+Shift+R for newer)
 - **Message history** and longer chat history
+- **Portable-block commands** - `/craft`, `/ec`, `/anvil`, `/trash` and similar (need the mod on the server)
+- **Update checker** - tells you in chat when Modrinth has a newer release for your loader and version
 - **[Better Command Block UI](https://github.com/Tectato/BetterCommandBlockUI)** - improved command block editor
 - **UI utilities** - send/delay packets, save/restore GUI state, de-sync screens, close windows without packets, copy GUI title JSON, in-GUI command input
 - **Packet inspector** - `/packets` browses sent and received packets with filters, sizes and in/out bandwidth graphs; `/packets top` for counts, `/packets stats` for bandwidth, `/packets pin <name>` graphs one type per second, `/packets export` saves a log
@@ -162,18 +194,24 @@ Unbound by default (bind them if you use them): Redstone / Light / Slime Chunk /
 
 - **Macro manager / workbench** (`M`) - macros with key bindings, a keyboard layout view, a Scripts tab and automation rules
 - **HUD canvas** (`K`) - build your own HUD from buttons, text, macro lists, icons, bars, values, lists, inventory views, shapes, state badges, the redstone timeline and status widgets (armor/held durability, effect timers, low-durability alert), plus vanilla HUD elements you can move and scale. Each element has a settings panel with live preview. Supports layers, anchors, presets
+- **Canvas images** - PNG, JPG or animated GIF from `config/m0-dev-tools/images`
 - **Placeholders** - dynamic values (`{player.x}`, compass arrows, target info, ...) with provider extension points
+- **Variables and placeholder functions** - named values saved between sessions (`{var.name}`, `/var set|add|toggle|remove|list|clear`, `m0.vars`), functions like `{round(player.x,1)}`, `{calc(hp/max_hp*100)}`, `{if(hp<10,LOW,ok)}`, item component placeholders (`{hand.enchants}`, `{armor.helmet.rarity}`), and your own with `/var define <name> <template>`
 - **Scripts** in Groovy (`.groovy`), JavaScript (`.js`) and, with the Kotlin add-on, Kotlin (`.kts`)
   - Run with `/runscript <file>`, a keybind, a HUD button or an automation rule
   - Scripts run on the game thread with a 5 s limit; `// @async on` runs one in the background (2 min limit). `/runscript stop` and `/runscript running`
-  - Every script gets an `m0` helper: `print`, `message`, `actionbar`, `chat`, `command`, `placeholders`, `macro`, `sleep`, `sync`, `checkCancelled`
+  - Every script gets an `m0` helper: `print`, `message`, `actionbar`, `chat`, `command`, `placeholders`, `macro`, `sleep`, `sync`, `checkCancelled`, plus event hooks and timers (`m0.on`, `m0.every`, `m0.after`), `m0.modules`, `m0.inventory`, `m0.blockAt`, `m0.nearbyEntities`, `m0.vars`, `m0.fs` (small files), `m0.http` (async scripts) and clipboard access
+  - `/runscript errors` shows recent failures with line numbers; `/runscript hooks` lists running hooks
 - **Script editor** (`,`) - a small IDE
   - Tabs, find/replace, go to line or symbol, comment, duplicate and move lines
   - Auto-closing brackets, syntax highlighting with problem markers
   - Snippets (Ctrl+J), formatting (Ctrl+Shift+F), a console tab, F5 run / Shift+F5 stop
   - Ctrl+E recent files; completions for `m0` and game objects with parameter names
 - **Automation engine** (`/automation`)
-  - Event triggers (chat, death, health, weather, level, world join/leave, ...), conditions, and actions (commands, scripts, macros, module toggles, show-message)
+  - Event triggers (chat, death, health, weather, level, world join/leave, a cron-style **At time** schedule, ...), nested AND / OR / NOT condition groups, and actions (commands, scripts, macros, module toggles, show-message, wait ticks), each with an optional "only run if"
+  - A visual editor with dropdowns, Tab suggestions, a regex tester, a dry run and a run history
+  - Triggers for items, entities, keys and variable changes; actions for variables, sounds, titles, other rules, webhooks and log files
+  - Webhook action posts to Discord or any https JSON endpoint; per-rule cooldown, debounce and rate limit
   - Regex with capture groups (`{event.group1}`)
   - `/automation test` explains whether a rule would fire; `/automation template` lists ready-made rules
   - Folders, and export/import via the clipboard

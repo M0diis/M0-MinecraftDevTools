@@ -58,12 +58,58 @@ public final class AutomationEngine implements EventBus.Listener {
     private final Deque<LogEntry> diagnostics = new ArrayDeque<>();
     private final Set<String> executingRuleIds = new HashSet<>();
 
+    private static final int HISTORY_LIMIT = 50;
+    private int runRuleDepth;
+
+    /** The last runs of a rule, newest first (at most 50), for the history view. */
+    public synchronized @NotNull List<ExecutionRecord> history(@NotNull String ruleId) {
+        RuleState state = stateByRule.get(ruleId);
+        return state == null ? List.of() : List.copyOf(state.history);
+    }
+
+    /**
+     * Runs another rule's actions now, skipping its event, filters and limits. Returns null when it ran, otherwise
+     * why it did not. Chains of rules calling each other stop after three levels.
+     */
+    public @Nullable String runRuleNow(@NotNull String ruleId, @NotNull AutomationEvent event) {
+        AutomationRule rule = lookupRule(ruleId.trim());
+        if (rule == null) {
+            return "Rule '" + ruleId + "' was not found.";
+        }
+        synchronized (this) {
+            if (runRuleDepth >= 3 || executingRuleIds.contains(rule.id)) {
+                return "Rule '" + ruleId + "' is already running (rules calling each other are limited).";
+            }
+            runRuleDepth++;
+        }
+        try {
+            ActionExecutor.ActionResult result = actionExecutor.execute(rule, event);
+            return result.success() ? null : result.message();
+        } finally {
+            synchronized (this) {
+                runRuleDepth--;
+            }
+        }
+    }
+
     public AutomationEngine(@NotNull EventBus eventBus,
                             @NotNull ActionExecutor actionExecutor,
                             @NotNull ContextSnapshotProvider contextSnapshotProvider) {
         this.eventBus = Objects.requireNonNull(eventBus);
         this.actionExecutor = Objects.requireNonNull(actionExecutor);
         this.contextSnapshotProvider = Objects.requireNonNull(contextSnapshotProvider);
+        this.actionExecutor.setGuardEvaluator(this::evaluateGuard);
+    }
+
+    /** Whether {@code conditions} hold right now; used by actions that carry an "only if" guard. */
+    public boolean evaluateGuard(@NotNull List<AutomationRule.Condition> conditions,
+                                 @Nullable AutomationRule.GroupMode mode,
+                                 @NotNull AutomationEvent event) {
+        try {
+            return evalGroup(mode, conditions, event, new MatchContext("guard"), null, 0);
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     public void start() {
@@ -226,41 +272,17 @@ public final class AutomationEngine implements EventBus.Listener {
 
         MatchContext match = new MatchContext(rule.id);
         boolean passed = true;
-        if (rule.eventFilters != null) {
-            for (AutomationRule.EventFilter filter : rule.eventFilters) {
-                if (filter == null || filter.field == null || filter.field.isBlank()) {
-                    continue;
-                }
-                boolean ok;
-                try {
-                    ok = matchesFilter(filter, event, match);
-                } catch (RuntimeException e) {
-                    ok = false;
-                }
-                passed &= ok;
-                lines.add((ok ? "✔ " : "✘ ") + "filter " + filter.field + " " + filter.operator + " '" + filter.value
-                        + "' (actual: " + shorten(event.attribute(filter.field.trim())) + ")");
-            }
+        if (rule.eventType == AutomationEventType.AT_TIME && !scheduleMatches(rule, event)) {
+            lines.add("✘ schedule '" + rule.schedule + "' does not fire at this moment");
+            passed = false;
         }
-        if (rule.conditions != null) {
-            for (AutomationRule.Condition condition : rule.conditions) {
-                if (condition == null) {
-                    continue;
-                }
-                AutomationRule.ConditionSource source = condition.source == null ? AutomationRule.ConditionSource.EVENT : condition.source;
-                Object actual;
-                boolean ok;
-                try {
-                    actual = contextSnapshotProvider.resolve(source, safeField(condition.field), event);
-                    ok = compareValues(actual, condition.operator, condition.value, condition.ignoreCase, match);
-                } catch (RuntimeException e) {
-                    actual = "error: " + e.getMessage();
-                    ok = false;
-                }
-                passed &= ok;
-                lines.add((ok ? "✔ " : "✘ ") + "condition " + source + "." + condition.field + " " + condition.operator
-                        + " '" + condition.value + "' (actual: " + shorten(actual) + ")");
-            }
+        if (rule.eventFilters != null && !rule.eventFilters.isEmpty()) {
+            boolean ok = evalFilterGroup(rule.filterMode, rule.eventFilters, event, match, lines, 0);
+            passed &= ok;
+        }
+        if (rule.conditions != null && !rule.conditions.isEmpty()) {
+            boolean ok = evalGroup(rule.conditionMode, rule.conditions, event, match, lines, 0);
+            passed &= ok;
         }
         if (!match.captures.isEmpty()) {
             lines.add("Regex groups: " + match.captures);
@@ -320,6 +342,34 @@ public final class AutomationEngine implements EventBus.Listener {
         return ids;
     }
 
+    /** True when some enabled rule listens for {@code type}; lets hot paths skip building events nobody wants. */
+    private static final java.util.Map<AutomationEventType, java.util.concurrent.atomic.AtomicInteger> WATCHED = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Makes the engine produce {@code type} events even without a rule, for script hooks that listen to them. */
+    public static void watch(AutomationEventType type) {
+        WATCHED.computeIfAbsent(type, t -> new java.util.concurrent.atomic.AtomicInteger()).incrementAndGet();
+    }
+
+    public static void unwatch(AutomationEventType type) {
+        java.util.concurrent.atomic.AtomicInteger count = WATCHED.get(type);
+        if (count != null) {
+            count.updateAndGet(v -> Math.max(0, v - 1));
+        }
+    }
+
+    public synchronized boolean hasEnabledRules(AutomationEventType type) {
+        java.util.concurrent.atomic.AtomicInteger watched = WATCHED.get(type);
+        if (watched != null && watched.get() > 0) {
+            return true;
+        }
+        for (AutomationRule rule : rules) {
+            if (rule.enabled && rule.eventType == type) {
+                return true;
+            }
+        }
+        return !pendingDebounce.isEmpty();
+    }
+
     private List<AutomationRule> matchingRulesFor(AutomationEventType type) {
         List<AutomationRule> matches = new ArrayList<>();
         for (AutomationRule rule : rules) {
@@ -377,17 +427,83 @@ public final class AutomationEngine implements EventBus.Listener {
         }
     }
 
+    private boolean scheduleMatches(AutomationRule rule, AutomationEvent event) {
+        if (Boolean.TRUE.equals(event.attribute("synthetic"))) {
+            return true;
+        }
+        try {
+            return AutomationCron.parse(rule.schedule).matches(event.timestampMs(), java.time.ZoneId.systemDefault());
+        } catch (IllegalArgumentException e) {
+            logOnce(rule.id, "Invalid schedule '" + rule.schedule + "': " + e.getMessage());
+            return false;
+        }
+    }
+
     private boolean matchesEventFilters(AutomationRule rule, AutomationEvent event, MatchContext match) {
+        if (rule.eventType == AutomationEventType.AT_TIME && !scheduleMatches(rule, event)) {
+            return false;
+        }
         if (rule.eventFilters == null || rule.eventFilters.isEmpty()) {
             return true;
         }
+        return evalFilterGroup(rule.filterMode, rule.eventFilters, event, match, null, 0);
+    }
 
-        for (AutomationRule.EventFilter filter : rule.eventFilters) {
-            if (!matchesFilter(filter, event, match)) {
-                return false;
+    /** Same combining rules as {@link #evalGroup}, for event filters. */
+    private boolean evalFilterGroup(@Nullable AutomationRule.GroupMode mode,
+                                    List<AutomationRule.EventFilter> members,
+                                    AutomationEvent event,
+                                    MatchContext match,
+                                    @Nullable List<String> lines,
+                                    int depth) {
+        AutomationRule.GroupMode m = mode == null ? AutomationRule.GroupMode.ALL : mode;
+        int considered = 0;
+        int trueCount = 0;
+        boolean decided = false;
+        for (AutomationRule.EventFilter member : members) {
+            if (member == null || (!member.isGroup() && (member.field == null || member.field.isBlank()))) {
+                continue;
+            }
+            if (decided && lines == null) {
+                break;
+            }
+            considered++;
+            boolean ok;
+            if (member.isGroup()) {
+                ok = evalFilterGroup(member.mode, member.children, event, match, lines, depth + 1);
+            } else {
+                try {
+                    ok = matchesFilter(member, event, match);
+                } catch (RuntimeException e) {
+                    if (lines == null) {
+                        throw e;
+                    }
+                    ok = false;
+                }
+                if (lines != null) {
+                    lines.add("  ".repeat(depth) + (ok ? "✔ " : "✘ ") + "filter " + member.field + " " + member.operator + " '"
+                            + member.value + "' (actual: " + shorten(event.attribute(member.field.trim())) + ")");
+                }
+            }
+            if (ok) {
+                trueCount++;
+            }
+            if (m == AutomationRule.GroupMode.ALL && !ok || m != AutomationRule.GroupMode.ALL && ok) {
+                decided = true;
             }
         }
-        return true;
+        if (considered == 0) {
+            return true;
+        }
+        boolean result = switch (m) {
+            case ALL -> trueCount == considered;
+            case ANY -> trueCount > 0;
+            case NONE -> trueCount == 0;
+        };
+        if (lines != null && depth > 0) {
+            lines.add("  ".repeat(depth) + (result ? "✔ " : "✘ ") + "group " + m + " (" + trueCount + "/" + considered + " true)");
+        }
+        return result;
     }
 
     private boolean matchesFilter(AutomationRule.EventFilter filter, AutomationEvent event, MatchContext match) {
@@ -413,18 +529,80 @@ public final class AutomationEngine implements EventBus.Listener {
         if (rule.conditions == null || rule.conditions.isEmpty()) {
             return true;
         }
+        return evalGroup(rule.conditionMode, rule.conditions, event, match, null, 0);
+    }
 
-        for (AutomationRule.Condition condition : rule.conditions) {
-            if (condition == null) {
+    /**
+     * Combines {@code members} with {@code mode}. When {@code lines} is non-null (dry run) every member is evaluated
+     * and explained; otherwise evaluation stops as soon as the result is known.
+     */
+    private boolean evalGroup(@Nullable AutomationRule.GroupMode mode,
+                              List<AutomationRule.Condition> members,
+                              AutomationEvent event,
+                              MatchContext match,
+                              @Nullable List<String> lines,
+                              int depth) {
+        AutomationRule.GroupMode m = mode == null ? AutomationRule.GroupMode.ALL : mode;
+        String indent = "  ".repeat(depth);
+        int considered = 0;
+        int trueCount = 0;
+        boolean decided = false;
+        for (AutomationRule.Condition member : members) {
+            if (member == null) {
                 continue;
             }
-            AutomationRule.ConditionSource source = condition.source == null ? AutomationRule.ConditionSource.EVENT : condition.source;
-            Object actual = contextSnapshotProvider.resolve(source, safeField(condition.field), event);
-            if (!compareValues(actual, condition.operator, condition.value, condition.ignoreCase, match)) {
-                return false;
+            if (decided && lines == null) {
+                break;
+            }
+            considered++;
+            boolean ok = evalCondition(member, event, match, lines, depth);
+            if (ok) {
+                trueCount++;
+            }
+            if (m == AutomationRule.GroupMode.ALL && !ok || m != AutomationRule.GroupMode.ALL && ok) {
+                decided = true;
             }
         }
-        return true;
+        if (considered == 0) {
+            return true;
+        }
+        boolean result = switch (m) {
+            case ALL -> trueCount == considered;
+            case ANY -> trueCount > 0;
+            case NONE -> trueCount == 0;
+        };
+        if (lines != null && depth > 0) {
+            lines.add(indent + (result ? "✔ " : "✘ ") + "group " + m + " (" + trueCount + "/" + considered + " true)");
+        }
+        return result;
+    }
+
+    private boolean evalCondition(AutomationRule.Condition condition,
+                                  AutomationEvent event,
+                                  MatchContext match,
+                                  @Nullable List<String> lines,
+                                  int depth) {
+        if (condition.isGroup()) {
+            return evalGroup(condition.mode, condition.children, event, match, lines, depth + 1);
+        }
+        AutomationRule.ConditionSource source = condition.source == null ? AutomationRule.ConditionSource.EVENT : condition.source;
+        Object actual;
+        boolean ok;
+        try {
+            actual = contextSnapshotProvider.resolve(source, safeField(condition.field), event);
+            ok = compareValues(actual, condition.operator, condition.value, condition.ignoreCase, match);
+        } catch (RuntimeException e) {
+            if (lines == null) {
+                throw e;
+            }
+            actual = "error: " + e.getMessage();
+            ok = false;
+        }
+        if (lines != null) {
+            lines.add("  ".repeat(depth) + (ok ? "✔ " : "✘ ") + "condition " + source + "." + condition.field + " "
+                    + condition.operator + " '" + condition.value + "' (actual: " + shorten(actual) + ")");
+        }
+        return ok;
     }
 
     private boolean compareValues(@Nullable Object actual,
@@ -522,11 +700,14 @@ public final class AutomationEngine implements EventBus.Listener {
             log(rule.id, "WARN", "Skipped due to active execution guard.");
             return;
         }
-        if (!passesLoopGuard(rule, state, nowMs)) {
+        // A tick rule runs every tick by design: the loop guard (meant for rules that trigger themselves) and the
+        // global rate limit would otherwise silently drop most of a 1-tick rule's runs.
+        boolean tick = event.type() == AutomationEventType.TICK_INTERVAL;
+        if (!tick && !passesLoopGuard(rule, state, nowMs)) {
             log(rule.id, "WARN", "Skipped by loop prevention.");
             return;
         }
-        if (!passesCooldown(rule, state, nowMs)) {
+        if (!passesCooldown(rule, state, event)) {
             log(rule.id, "DEBUG", "Skipped by cooldown.");
             return;
         }
@@ -534,7 +715,7 @@ public final class AutomationEngine implements EventBus.Listener {
             log(rule.id, "DEBUG", "Skipped by rule rate limit.");
             return;
         }
-        if (!passesGlobalRateLimit(nowMs)) {
+        if (!tick && !passesGlobalRateLimit(nowMs)) {
             log(rule.id, "WARN", "Skipped by global rate limit.");
             return;
         }
@@ -550,13 +731,24 @@ public final class AutomationEngine implements EventBus.Listener {
             executingRuleIds.remove(rule.id);
         }
 
-        markExecution(rule, state, nowMs);
+        markExecution(rule, state, event);
         long durationMs = Math.max(0L, System.currentTimeMillis() - startedAt);
         state.lastExecution = new ExecutionRecord(result.success(), result.message(), nowMs, event.summary(), durationMs);
+        state.history.addFirst(state.lastExecution);
+        while (state.history.size() > HISTORY_LIMIT) {
+            state.history.removeLast();
+        }
         log(rule.id, result.success() ? "INFO" : "ERROR", result.message());
     }
 
-    private boolean passesCooldown(AutomationRule rule, RuleState state, long nowMs) {
+    private boolean passesCooldown(AutomationRule rule, RuleState state, AutomationEvent event) {
+        long nowMs = event.timestampMs();
+        if (event.type() == AutomationEventType.TICK_INTERVAL && rule.cooldownMs > 0L
+                && state.lastExecutionTick != Long.MIN_VALUE) {
+            // Tick rules count whole ticks; wall-clock jitter must not skip every other tick.
+            long needed = Math.max(1L, Math.round(rule.cooldownMs / 50.0));
+            return event.clientTick() - state.lastExecutionTick >= needed;
+        }
         return rule.cooldownMs <= 0L
                 || state.lastExecutionAtMs == Long.MIN_VALUE
                 || nowMs - state.lastExecutionAtMs >= rule.cooldownMs;
@@ -568,6 +760,11 @@ public final class AutomationEngine implements EventBus.Listener {
         }
         trimWindow(state.executionTimes, nowMs, rule.rateLimitWindowMs);
         return state.executionTimes.size() < rule.rateLimitCount;
+    }
+
+    /** Events the game produces by itself every tick; actions cannot loop back into them, so the loop guards skip them. */
+    private static boolean isContinuous(AutomationEventType type) {
+        return type == AutomationEventType.TICK_INTERVAL || type == AutomationEventType.PLAYER_MOVE;
     }
 
     private boolean passesGlobalRateLimit(long nowMs) {
@@ -589,19 +786,25 @@ public final class AutomationEngine implements EventBus.Listener {
         return state == null ? 0L : state.fireCount;
     }
 
-    private void markExecution(AutomationRule rule, RuleState state, long nowMs) {
+    private void markExecution(AutomationRule rule, RuleState state, AutomationEvent event) {
+        long nowMs = event.timestampMs();
         state.lastExecutionAtMs = nowMs;
+        state.lastExecutionTick = event.clientTick();
         state.fireCount++;
         if (rule.rateLimitCount > 0 && rule.rateLimitWindowMs > 0L) {
             trimWindow(state.executionTimes, nowMs, rule.rateLimitWindowMs);
             state.executionTimes.addLast(nowMs);
         }
-        trimWindow(state.loopWindowExecutions, nowMs, Math.max(250L, config.loopPreventionWindowMs));
-        state.loopWindowExecutions.addLast(nowMs);
+        if (!isContinuous(event.type())) {
+            trimWindow(state.loopWindowExecutions, nowMs, Math.max(250L, config.loopPreventionWindowMs));
+            state.loopWindowExecutions.addLast(nowMs);
+        }
 
         DataHandler.GlobalRateLimit limit = config.globalRateLimit == null ? new DataHandler.GlobalRateLimit() : config.globalRateLimit;
-        trimWindow(globalExecutionTimes, nowMs, limit.windowMs);
-        globalExecutionTimes.addLast(nowMs);
+        if (!isContinuous(event.type())) {
+            trimWindow(globalExecutionTimes, nowMs, limit.windowMs);
+            globalExecutionTimes.addLast(nowMs);
+        }
     }
 
     private void trimWindow(Deque<Long> times, long nowMs, long windowMs) {
@@ -674,8 +877,10 @@ public final class AutomationEngine implements EventBus.Listener {
 
     private static final class RuleState {
         private long lastExecutionAtMs = Long.MIN_VALUE;
+        private long lastExecutionTick = Long.MIN_VALUE;
         private final Deque<Long> executionTimes = new ArrayDeque<>();
         private final Deque<Long> loopWindowExecutions = new ArrayDeque<>();
+        private final Deque<ExecutionRecord> history = new ArrayDeque<>();
         private ExecutionRecord lastExecution;
         private long fireCount;
     }

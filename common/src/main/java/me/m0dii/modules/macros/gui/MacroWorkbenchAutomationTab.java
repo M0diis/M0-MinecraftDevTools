@@ -65,6 +65,7 @@ final class MacroWorkbenchAutomationTab {
     private final UiSelectionList conditionList = new UiSelectionList(0, 0, 1, 1);
     private final UiSelectionList actionList = new UiSelectionList(0, 0, 1, 1);
     private final UiSelectionList filterPickerList = new UiSelectionList(0, 0, 1, 1);
+    private final UiSelectionList templatePickerList = new UiSelectionList(0, 0, 1, 1);
     private final UiSelectionList conditionPickerList = new UiSelectionList(0, 0, 1, 1);
     private final UiSelectionList fieldPickerList = new UiSelectionList(0, 0, 1, 1);
     private final EditBox fieldPickerSearchField;
@@ -80,6 +81,7 @@ final class MacroWorkbenchAutomationTab {
     private boolean syncing = false;
     private boolean dirty = false;
     private boolean filterPickerOpen = false;
+    private boolean templatePickerOpen = false;
     private boolean conditionPickerOpen = false;
     private boolean fieldPickerOpen = false;
     private FieldPickerMode fieldPickerMode = FieldPickerMode.NONE;
@@ -166,6 +168,8 @@ final class MacroWorkbenchAutomationTab {
         this.conditionList.setEmptyText("No conditions");
         this.actionList.setRowHeight(18);
         this.actionList.setEmptyText("No actions");
+        this.templatePickerList.setRowHeight(18);
+        this.templatePickerList.setEmptyText("No templates");
         this.filterPickerList.setRowHeight(18);
         this.filterPickerList.setEmptyText("No filters");
         this.conditionPickerList.setRowHeight(18);
@@ -184,7 +188,7 @@ final class MacroWorkbenchAutomationTab {
             slots[i][0] = layout.leftX() + col * (listButtonW + Theme.GAP_S);
             slots[i][1] = buttonY + row * (BUTTON_H + Theme.GAP_S);
         }
-        this.newRuleButton = register(ThemedWidgets.primary(Button.builder(Component.literal("+ New"), b -> createRule())
+        this.newRuleButton = register(ThemedWidgets.primary(Button.builder(Component.literal("+ New"), b -> openTemplatePicker())
                 .bounds(slots[0][0], slots[0][1], listButtonW, BUTTON_H)
                 .build()));
         this.duplicateRuleButton = register(Button.builder(Component.literal("Copy"), b -> duplicateRule())
@@ -193,7 +197,7 @@ final class MacroWorkbenchAutomationTab {
         this.deleteRuleButton = register(ThemedWidgets.danger(Button.builder(Component.literal("Delete"), b -> deleteRule())
                 .bounds(slots[2][0], slots[2][1], listButtonW, BUTTON_H)
                 .build()));
-        this.reloadButton = register(Button.builder(Component.literal("Reload"), b -> reloadFromDisk())
+        this.reloadButton = register(Button.builder(Component.literal("Editor"), b -> net.minecraft.client.Minecraft.getInstance().gui.setScreen(new AutomationEditorScreen(this.owner)))
                 .bounds(slots[3][0], slots[3][1], listButtonW, BUTTON_H)
                 .build());
 
@@ -365,6 +369,7 @@ final class MacroWorkbenchAutomationTab {
         if (showList) {
             int listBottom = layout.bottom() - 12;
             this.ruleList.setBounds(layout.leftX(), layout.listY(), layout.leftW(), Math.max(20, listBottom - layout.listY()));
+            refreshRuleStatusRows();
             this.ruleList.extractRenderState(context, font, renderMouseX, renderMouseY);
             context.text(font, trimToWidth(this.statusMessage, layout.leftW()), layout.leftX(), layout.bottom() - 9, this.statusColor, false);
         } else {
@@ -386,7 +391,9 @@ final class MacroWorkbenchAutomationTab {
 
         context.text(this.owner.workbenchTextRenderer(), "Id", layout.rightX() + 12, layout.headerY() + PANEL_TITLE_Y, 0xFFB8B8B8);
         context.text(this.owner.workbenchTextRenderer(), "Name", layout.rightX2() + 12, layout.headerY() + PANEL_TITLE_Y, 0xFFB8B8B8);
-        String[] numberLabels = {"Priority", "Cooldown", "Debounce", "Rate", "Window"};
+        AutomationRule labelRule = selectedRule();
+        boolean tickRule = labelRule != null && labelRule.eventType == AutomationEventType.TICK_INTERVAL;
+        String[] numberLabels = {"Priority", tickRule ? "Every N ticks" : "Cooldown ms", "Debounce ms", "Rate", "Window ms"};
         for (int i = 0; i < numberLabels.length; i++) {
             context.text(font, trimToWidth(numberLabels[i], layout.numericW()),
                     layout.rightX() + 12 + (layout.numericW() + PANEL_GAP) * i, layout.numberRowY() - 11, 0xFFB8B8B8);
@@ -562,7 +569,7 @@ final class MacroWorkbenchAutomationTab {
     }
 
     boolean hasOverlayOpen() {
-        return this.fieldPickerOpen || this.filterPickerOpen || this.conditionPickerOpen;
+        return this.fieldPickerOpen || this.filterPickerOpen || this.conditionPickerOpen || this.templatePickerOpen;
     }
 
     boolean handleCharTyped(CharacterEvent input) {
@@ -596,7 +603,9 @@ final class MacroWorkbenchAutomationTab {
     }
 
     void renderOverlay(GuiGraphicsExtractor context, int mouseX, int mouseY) {
-        if (this.fieldPickerOpen) {
+        if (this.templatePickerOpen) {
+            renderTemplatePicker(context, mouseX, mouseY);
+        } else if (this.fieldPickerOpen) {
             renderFieldPicker(context, mouseX, mouseY);
         } else if (this.filterPickerOpen) {
             renderFilterPicker(context, mouseX, mouseY);
@@ -606,6 +615,9 @@ final class MacroWorkbenchAutomationTab {
     }
 
     boolean handleMouseClick(double mouseX, double mouseY, int button) {
+        if (this.templatePickerOpen) {
+            return handleTemplatePickerClick(mouseX, mouseY, button);
+        }
         if (this.fieldPickerOpen) {
             return handleFieldPickerClick(mouseX, mouseY, button);
         }
@@ -656,6 +668,9 @@ final class MacroWorkbenchAutomationTab {
     }
 
     boolean handleMouseScroll(double mouseX, double mouseY, double verticalAmount) {
+        if (this.templatePickerOpen) {
+            return this.templatePickerList.handleMouseScroll(mouseX, mouseY, verticalAmount);
+        }
         if (this.fieldPickerOpen) {
             return this.fieldPickerList.handleMouseScroll(mouseX, mouseY, verticalAmount);
         }
@@ -813,6 +828,122 @@ final class MacroWorkbenchAutomationTab {
         refreshRuleRows();
         syncAllFields();
         status("Created rule '" + rule.id + "'.", 0xFF70D070);
+    }
+
+    /** "+ New" asks first: a blank rule, or one of the ready-made templates. */
+    private void openTemplatePicker() {
+        closeActiveOverlay();
+        List<String> rows = new ArrayList<>();
+        rows.add("Blank rule");
+        for (AutomationTemplates.Template template : AutomationTemplates.ALL) {
+            rows.add(template.title());
+        }
+        this.templatePickerList.setRows(rows);
+        this.templatePickerList.setSelectedIndex(0);
+        this.templatePickerOpen = true;
+    }
+
+    private void renderTemplatePicker(GuiGraphicsExtractor context, int mouseX, int mouseY) {
+        FilterPickerLayout layout = filterPickerLayout();
+        context.fill(0, 0, this.owner.width, this.owner.height, MODAL_SCRIM_COLOR);
+        UiForms.drawPanel(context, layout.x(), layout.y(), layout.width(), layout.height());
+        context.text(this.owner.workbenchTextRenderer(), "New Rule", layout.x() + 10, layout.y() + 8, 0xFFFFFFFF);
+        context.text(this.owner.workbenchTextRenderer(), "Start blank, or from a ready-made template.", layout.x() + 10, layout.y() + 22, 0xFFB8B8B8);
+        context.text(this.owner.workbenchTextRenderer(), "Close", layout.closeX(), layout.y() + 8, 0xFFFFFFFF);
+        this.templatePickerList.setBounds(layout.listX(), layout.listY(), layout.listW(), layout.listH());
+        this.templatePickerList.extractRenderState(context, this.owner.workbenchTextRenderer(), mouseX, mouseY);
+    }
+
+    private boolean handleTemplatePickerClick(double mouseX, double mouseY, int button) {
+        if (button != InputConstants.MOUSE_BUTTON_LEFT) {
+            return true;
+        }
+        FilterPickerLayout layout = filterPickerLayout();
+        if (contains(mouseX, mouseY, layout.closeX(), layout.y() + 6, 38, 12)) {
+            this.templatePickerOpen = false;
+            return true;
+        }
+        if (this.templatePickerList.handleMouseClick(mouseX, mouseY)) {
+            int index = this.templatePickerList.selectedIndex();
+            this.templatePickerOpen = false;
+            if (index == 0) {
+                createRule();
+            } else if (index > 0 && index <= AutomationTemplates.ALL.size()) {
+                createRuleFromTemplate(AutomationTemplates.ALL.get(index - 1));
+            }
+            return true;
+        }
+        if (!contains(mouseX, mouseY, layout.x(), layout.y(), layout.width(), layout.height())) {
+            this.templatePickerOpen = false;
+        }
+        return true;
+    }
+
+    private void createRuleFromTemplate(AutomationTemplates.Template template) {
+        this.narrowShowDetail = true;
+        net.minecraft.client.player.LocalPlayer player = net.minecraft.client.Minecraft.getInstance().player;
+        String name = player == null ? null : player.getGameProfile().name();
+        AutomationRule rule = AutomationTemplates.create(template, new AutomationTemplates.Context(name), this.rules);
+        this.rules.add(rule);
+        this.rules.sort((left, right) -> Integer.compare(right.priority, left.priority));
+        this.selectedRuleId = rule.id;
+        this.selectedFilterIndex = 0;
+        this.selectedConditionIndex = -1;
+        this.selectedActionIndex = 0;
+        markDirty();
+        refreshRuleRows();
+        syncAllFields();
+        status("Added '" + template.title() + "'. Click Save Rules to keep it.", 0xFF70D070);
+    }
+
+    /** TICK_INTERVAL -> "Tick interval": enum names read badly on buttons. */
+    private static String pretty(Enum<?> value) {
+        String text = value.name().toLowerCase(java.util.Locale.ROOT).replace('_', ' ');
+        return Character.toUpperCase(text.charAt(0)) + text.substring(1);
+    }
+
+    private static final long TICK_MS = 50L;
+
+    /** Tick rules edit their cooldown as a number of ticks (stored as ms: 1 tick = 50 ms). */
+    private static long cooldownShown(AutomationRule rule) {
+        long ms = Math.max(0L, rule.cooldownMs);
+        return rule.eventType == AutomationEventType.TICK_INTERVAL ? Math.round(ms / (double) TICK_MS) : ms;
+    }
+
+    private List<String> lastRuleRows = List.of();
+    private int ruleRowRefreshCountdown = 0;
+
+    /** One line per rule: on/off, name, event, and what the last run did. */
+    private String ruleRow(AutomationRule rule) {
+        StringBuilder row = new StringBuilder("[" + (rule.enabled ? "x" : " ") + "] " + displayRuleName(rule)
+                + " -> " + pretty(rule.eventType));
+        try {
+            long fired = AutomationModule.INSTANCE.engine().fireCount(rule.id);
+            AutomationEngine.ExecutionRecord last = AutomationModule.INSTANCE.engine().getRuntimeSnapshot(rule.id).lastExecution();
+            if (fired > 0 && last != null) {
+                row.append("  ").append(last.success() ? "ok" : "ERR").append(" x").append(fired);
+            }
+        } catch (RuntimeException ignored) {
+            // engine not ready; show the plain row
+        }
+        return row.toString();
+    }
+
+    /** Keeps the status in the rule list live without rebuilding the list every frame. */
+    private void refreshRuleStatusRows() {
+        if (--this.ruleRowRefreshCountdown > 0) {
+            return;
+        }
+        this.ruleRowRefreshCountdown = 20;
+        List<String> rows = new ArrayList<>();
+        for (AutomationRule rule : this.rules) {
+            rows.add(ruleRow(rule));
+        }
+        if (!rows.equals(this.lastRuleRows)) {
+            this.lastRuleRows = rows;
+            this.ruleList.setRows(rows);
+            this.ruleList.setSelectedIndex(selectedRuleIndex());
+        }
     }
 
     private void duplicateRule() {
@@ -1164,11 +1295,11 @@ final class MacroWorkbenchAutomationTab {
             this.ruleIdField.setValue(safe(rule.id));
             this.ruleNameField.setValue(safe(rule.name));
             this.priorityField.setValue(Integer.toString(rule.priority));
-            this.cooldownField.setValue(Long.toString(Math.max(0L, rule.cooldownMs)));
+            this.cooldownField.setValue(Long.toString(cooldownShown(rule)));
             this.debounceField.setValue(Long.toString(Math.max(0L, rule.debounceMs)));
             this.rateCountField.setValue(Integer.toString(Math.max(0, rule.rateLimitCount)));
             this.rateWindowField.setValue(Long.toString(Math.max(0L, rule.rateLimitWindowMs)));
-            this.eventTypeButton.setMessage(Component.literal("Event: " + rule.eventType.name()));
+            this.eventTypeButton.setMessage(Component.literal("Event: " + pretty(rule.eventType)));
             this.enabledButton.setMessage(Component.literal(rule.enabled ? "Enabled" : "Disabled"));
         } else {
             this.ruleIdField.setValue("");
@@ -1187,8 +1318,9 @@ final class MacroWorkbenchAutomationTab {
     private void refreshRuleRows() {
         List<String> rows = new ArrayList<>();
         for (AutomationRule rule : this.rules) {
-            rows.add("[" + (rule.enabled ? "x" : " ") + "] " + displayRuleName(rule) + " -> " + rule.eventType.name());
+            rows.add(ruleRow(rule));
         }
+        this.lastRuleRows = rows;
         this.ruleList.setRows(rows);
         this.ruleList.setSelectedIndex(selectedRuleIndex());
     }
@@ -1225,7 +1357,7 @@ final class MacroWorkbenchAutomationTab {
         if (active) {
             this.filterFieldButton.setMessage(Component.literal(filterFieldButtonLabel(filter)));
             this.filterValueField.setValue(safe(filter.value));
-            this.filterOperatorButton.setMessage(Component.literal("Op: " + filter.operator.name()));
+            this.filterOperatorButton.setMessage(Component.literal("Op: " + pretty(filter.operator)));
             this.filterIgnoreCaseButton.setMessage(Component.literal(filter.ignoreCase ? "Ignore Case" : "Case Sensitive"));
         } else {
             this.filterFieldButton.setMessage(Component.literal("Field"));
@@ -1278,8 +1410,8 @@ final class MacroWorkbenchAutomationTab {
             this.conditionFieldModeButton.setMessage(Component.literal(this.placeholderConditionManualEntry ? "Manual" : "Pick"));
             this.conditionFieldManualField.setValue(normalizePlaceholderField(condition.field));
             this.conditionValueField.setValue(safe(condition.value));
-            this.conditionSourceButton.setMessage(Component.literal("Source: " + condition.source.name()));
-            this.conditionOperatorButton.setMessage(Component.literal("Op: " + condition.operator.name()));
+            this.conditionSourceButton.setMessage(Component.literal("Source: " + pretty(condition.source)));
+            this.conditionOperatorButton.setMessage(Component.literal("Op: " + pretty(condition.operator)));
             this.conditionIgnoreCaseButton.setMessage(Component.literal(condition.ignoreCase ? "Ignore Case" : "Case Sensitive"));
         } else {
             this.conditionFieldButton.setMessage(Component.literal("Field"));
@@ -1324,7 +1456,7 @@ final class MacroWorkbenchAutomationTab {
         setVisible(this.actionArgumentField, active);
         setVisible(this.actionEnabledButton, active);
         if (active) {
-            this.actionTypeButton.setMessage(Component.literal("Type: " + action.type.name()));
+            this.actionTypeButton.setMessage(Component.literal("Type: " + pretty(action.type)));
             this.actionTargetField.setValue(safe(action.target));
             this.actionArgumentField.setValue(safe(action.argument));
             this.actionEnabledButton.setMessage(Component.literal(action.enabled ? "Enabled" : "Disabled"));
@@ -1396,7 +1528,7 @@ final class MacroWorkbenchAutomationTab {
                                        AutomationRule rule,
                                        AutomationEngine.RuleRuntimeSnapshot runtime) {
         int rowY = y;
-        rowY = drawInfoLine(context, x, rowY, width, rule == null ? "Select a rule to edit automation details." : "Event: " + rule.eventType.name(), 0xFFFFFFFF);
+        rowY = drawInfoLine(context, x, rowY, width, rule == null ? "Select a rule to edit automation details." : "Event: " + pretty(rule.eventType), 0xFFFFFFFF);
         if (rule != null) {
             rowY = drawInfoLine(context, x, rowY, width, "Filters: " + sizeOf(rule.eventFilters) + "  Conditions: " + sizeOf(rule.conditions) + "  Actions: " + sizeOf(rule.actions), 0xFFB8B8B8);
             rowY = drawInfoLine(context, x, rowY, width, "Priority " + rule.priority + "  Cooldown " + rule.cooldownMs + "ms  Debounce " + rule.debounceMs + "ms", 0xFFB8B8B8);
@@ -1574,7 +1706,8 @@ final class MacroWorkbenchAutomationTab {
         try {
             long value = Long.parseLong(raw.trim());
             switch (field) {
-                case COOLDOWN -> rule.cooldownMs = Math.max(0L, value);
+                case COOLDOWN -> rule.cooldownMs = rule.eventType == AutomationEventType.TICK_INTERVAL
+                        ? Math.max(0L, value) * TICK_MS : Math.max(0L, value);
                 case DEBOUNCE -> rule.debounceMs = Math.max(0L, value);
                 case RATE_WINDOW -> rule.rateLimitWindowMs = Math.max(0L, value);
             }
@@ -1877,6 +2010,7 @@ final class MacroWorkbenchAutomationTab {
     }
 
     private void closeActiveOverlay() {
+        this.templatePickerOpen = false;
         closeFieldPicker();
         this.filterPickerOpen = false;
         this.conditionPickerOpen = false;
@@ -2214,6 +2348,7 @@ final class MacroWorkbenchAutomationTab {
             case RUN_MACRO -> "Modifier / Notes (optional)";
             case SEND_CLIENT_COMMAND -> "Unused / Notes (optional)";
             case SHOW_MESSAGE -> "Options: actionbar, ping (optional)";
+            default -> "Unused";
         };
     }
 
@@ -2228,6 +2363,7 @@ final class MacroWorkbenchAutomationTab {
             case SEND_CLIENT_COMMAND -> "Target is a client command or chat message. Placeholders expand before sending.";
             case TOGGLE_MODULE -> "Target is a module id; argument can force on/off. Both can use placeholders.";
             case SHOW_MESSAGE -> "Target is text only you see, e.g. 'Mentioned: {event.message}'. Placeholders expand.";
+            default -> "Use the rule editor for this action.";
         };
     }
 

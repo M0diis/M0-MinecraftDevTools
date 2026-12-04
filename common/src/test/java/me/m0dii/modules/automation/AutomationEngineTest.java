@@ -12,6 +12,55 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class AutomationEngineTest {
     @Test
+    void conditionGroupsCombineWithAndOrNot() {
+        RecordingExecutor executor = new RecordingExecutor();
+        AutomationEngine engine = new AutomationEngine(EventBus.getInstance(), executor,
+                (source, event) -> new java.util.HashMap<>(event.attributes()));
+        engine.configureInMemory(10, 10_000L, 10, 10_000L);
+
+        // (a == 1 AND b == 2) OR c == 3
+        AutomationRule.Condition both = AutomationRule.Condition.group(AutomationRule.GroupMode.ALL);
+        both.children.add(leaf("a", "1"));
+        both.children.add(leaf("b", "2"));
+        AutomationRule or = new AutomationRule();
+        or.id = "or_rule";
+        or.eventType = AutomationEventType.PLAYER_DEATH;
+        or.actions = List.of(AutomationRule.Action.command("/say hi"));
+        or.conditionMode = AutomationRule.GroupMode.ANY;
+        or.conditions = List.of(both, leaf("c", "3"));
+
+        // NOT (a == 1)
+        AutomationRule not = new AutomationRule();
+        not.id = "not_rule";
+        not.eventType = AutomationEventType.PLAYER_DEATH;
+        not.actions = List.of(AutomationRule.Action.command("/say no"));
+        not.conditionMode = AutomationRule.GroupMode.NONE;
+        not.conditions = List.of(leaf("a", "1"));
+        engine.setRulesInMemory(List.of(or, not));
+
+        fire(engine, 1_000L, Map.of("a", "1", "b", "2", "c", "0")); // or: yes, not: no
+        fire(engine, 2_000L, Map.of("a", "1", "b", "0", "c", "0")); // or: no,  not: no
+        fire(engine, 3_000L, Map.of("a", "0", "b", "0", "c", "3")); // or: yes, not: yes
+        fire(engine, 4_000L, Map.of("a", "5", "b", "9", "c", "9")); // or: no,  not: yes
+
+        assertEquals(List.of("not_rule@PLAYER_DEATH", "not_rule@PLAYER_DEATH", "or_rule@PLAYER_DEATH", "or_rule@PLAYER_DEATH"),
+                executor.executions.stream().sorted().toList());
+    }
+
+    private static AutomationRule.Condition leaf(String field, String value) {
+        AutomationRule.Condition c = new AutomationRule.Condition();
+        c.source = AutomationRule.ConditionSource.EVENT;
+        c.field = field;
+        c.operator = AutomationRule.Operator.EQUALS;
+        c.value = value;
+        return c;
+    }
+
+    private static void fire(AutomationEngine engine, long at, Map<String, Object> attributes) {
+        engine.onAutomationEvent(new AutomationEvent(AutomationEventType.PLAYER_DEATH, at, at / 50, attributes));
+    }
+
+    @Test
     void ruleMatchingDispatchesRegexEvent() {
         RecordingExecutor executor = new RecordingExecutor();
         AutomationEngine engine = new AutomationEngine(EventBus.getInstance(), executor, (source, event) -> Map.of());

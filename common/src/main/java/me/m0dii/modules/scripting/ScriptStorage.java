@@ -206,20 +206,73 @@ public final class ScriptStorage {
                     m0.message("Health watch finished.");
                     """));
 
-    /** Writes the starter scripts into the scripts folder the first time, and never again. */
+    /** Starter scripts read from the mod's resources (the same files as the repository's example_scripts folder). */
+    private static final java.util.Map<String, String> RESOURCE_EXAMPLES = new java.util.LinkedHashMap<>();
+
+    static {
+        RESOURCE_EXAMPLES.put("example-7-chat-reactor.groovy", "example_scripts/utility/chat-reactor.groovy");
+        RESOURCE_EXAMPLES.put("example-8-timers.js", "example_scripts/utility/timers.js");
+        RESOURCE_EXAMPLES.put("example-9-hotbar-helper.groovy", "example_scripts/inventory/hotbar-helper.groovy");
+        RESOURCE_EXAMPLES.put("example-10-look-and-scan.js", "example_scripts/world/look-and-scan.js");
+        RESOURCE_EXAMPLES.put("example-11-data-and-web.groovy", "example_scripts/utility/data-and-web.groovy");
+        RESOURCE_EXAMPLES.put("example-12-placeholder-tricks.js", "example_scripts/utility/placeholder-tricks.js");
+        RESOURCE_EXAMPLES.put("example-13-module-switcher.groovy", "example_scripts/utility/module-switcher.groovy");
+        RESOURCE_EXAMPLES.put("example-14-debugging-tour.groovy", "example_scripts/utility/debugging-tour.groovy");
+        RESOURCE_EXAMPLES.put("example-15-diamond-counter.js", "example_scripts/utility/diamond-counter.js");
+    }
+
+    private static @Nullable String readResource(String path) {
+        try (var in = ScriptStorage.class.getClassLoader().getResourceAsStream(path)) {
+            return in == null ? null : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    /**
+     * Writes each starter script into the scripts folder once. The marker file lists what was written, so a script
+     * you deleted stays deleted, and starters added in a later version still appear.
+     */
     public static void ensureExamples() throws IOException {
         ensureDir();
         Path marker = SCRIPTS_DIR.resolve(EXAMPLES_MARKER);
+        java.util.Set<String> installed = new java.util.LinkedHashSet<>();
         if (Files.exists(marker)) {
-            return;
-        }
-        for (Example example : EXAMPLES) {
-            Path file = SCRIPTS_DIR.resolve(example.name());
-            if (!Files.exists(file)) {
-                Files.writeString(file, example.source());
+            for (String line : Files.readAllLines(marker)) {
+                if (line.startsWith("installed: ")) {
+                    installed.add(line.substring("installed: ".length()).trim());
+                }
+            }
+            if (installed.isEmpty()) {
+                // A marker from before the list existed: the first six starters were written back then.
+                EXAMPLES.forEach(e -> installed.add(e.name()));
             }
         }
-        Files.writeString(marker, "Starter scripts were written here once. Delete this file to get them again.\n");
+        boolean changed = !Files.exists(marker);
+        for (Example example : EXAMPLES) {
+            if (installed.add(example.name())) {
+                changed = true;
+                Path file = SCRIPTS_DIR.resolve(example.name());
+                if (!Files.exists(file)) {
+                    Files.writeString(file, example.source());
+                }
+            }
+        }
+        for (java.util.Map.Entry<String, String> entry : RESOURCE_EXAMPLES.entrySet()) {
+            if (installed.add(entry.getKey())) {
+                changed = true;
+                Path file = SCRIPTS_DIR.resolve(entry.getKey());
+                String source = readResource(entry.getValue());
+                if (source != null && !Files.exists(file)) {
+                    Files.writeString(file, source);
+                }
+            }
+        }
+        if (changed) {
+            StringBuilder out = new StringBuilder("Starter scripts were written here once. Delete a line to get that script again.\n");
+            installed.forEach(name -> out.append("installed: ").append(name).append('\n'));
+            Files.writeString(marker, out.toString());
+        }
     }
 
     public static void ensureAutomationExamples() throws IOException {

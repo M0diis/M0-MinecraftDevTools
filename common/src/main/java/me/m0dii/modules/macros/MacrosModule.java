@@ -39,6 +39,8 @@ public class MacrosModule extends Module {
         ParsePlaceholderClientCommand.register();
         TargetContextPlaceholderProvider.register();
         ModulePlaceholderProvider.register();
+        ItemComponentPlaceholderProvider.register();
+        me.m0dii.modules.variables.UserPlaceholderProvider.register();
         MacroHudDataHandler.load();
 
         registerPressedKeybind(

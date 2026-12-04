@@ -137,19 +137,34 @@ public final class DataHandler {
         cleaned.rateLimitWindowMs = raw.rateLimitCount <= 0 ? 0L : Math.max(0L, raw.rateLimitWindowMs);
         cleaned.priority = Math.clamp(raw.priority, -10_000, 10_000);
         cleaned.group = sanitizeText(raw.group, "");
-        cleaned.eventFilters = sanitizeFilters(raw.eventFilters);
-        cleaned.conditions = sanitizeConditions(raw.conditions);
+        cleaned.eventFilters = sanitizeFilters(raw.eventFilters, 0);
+        cleaned.filterMode = raw.filterMode == null ? AutomationRule.GroupMode.ALL : raw.filterMode;
+        cleaned.schedule = raw.schedule == null ? "" : raw.schedule.trim();
+        cleaned.conditions = sanitizeConditions(raw.conditions, 0);
+        cleaned.conditionMode = raw.conditionMode == null ? AutomationRule.GroupMode.ALL : raw.conditionMode;
         cleaned.actions = sanitizeActions(raw.actions);
         return cleaned;
     }
 
-    private static List<AutomationRule.EventFilter> sanitizeFilters(List<AutomationRule.EventFilter> rawFilters) {
+    private static List<AutomationRule.EventFilter> sanitizeFilters(List<AutomationRule.EventFilter> rawFilters, int depth) {
         List<AutomationRule.EventFilter> filters = new ArrayList<>();
         if (rawFilters == null) {
             return filters;
         }
         for (AutomationRule.EventFilter raw : rawFilters) {
             if (raw == null) {
+                continue;
+            }
+            if (raw.children != null) {
+                if (depth >= 8) {
+                    continue;
+                }
+                List<AutomationRule.EventFilter> kids = sanitizeFilters(raw.children, depth + 1);
+                if (!kids.isEmpty()) {
+                    AutomationRule.EventFilter group = AutomationRule.EventFilter.group(raw.mode == null ? AutomationRule.GroupMode.ALL : raw.mode);
+                    group.children = kids;
+                    filters.add(group);
+                }
                 continue;
             }
             String field = sanitizeText(raw.field, "");
@@ -166,13 +181,26 @@ public final class DataHandler {
         return filters;
     }
 
-    private static List<AutomationRule.Condition> sanitizeConditions(List<AutomationRule.Condition> rawConditions) {
+    private static List<AutomationRule.Condition> sanitizeConditions(List<AutomationRule.Condition> rawConditions, int depth) {
         List<AutomationRule.Condition> conditions = new ArrayList<>();
         if (rawConditions == null) {
             return conditions;
         }
         for (AutomationRule.Condition raw : rawConditions) {
             if (raw == null) {
+                continue;
+            }
+            if (raw.children != null) {
+                if (depth >= 8) {
+                    continue;
+                }
+                List<AutomationRule.Condition> kids = sanitizeConditions(raw.children, depth + 1);
+                if (kids.isEmpty()) {
+                    continue;
+                }
+                AutomationRule.Condition group = AutomationRule.Condition.group(raw.mode == null ? AutomationRule.GroupMode.ALL : raw.mode);
+                group.children = kids;
+                conditions.add(group);
                 continue;
             }
             String field = sanitizeText(raw.field, "");
@@ -208,6 +236,11 @@ public final class DataHandler {
             action.target = target;
             action.argument = raw.argument == null ? "" : raw.argument.trim();
             action.enabled = raw.enabled;
+            action.onlyIfMode = raw.onlyIfMode == null ? AutomationRule.GroupMode.ALL : raw.onlyIfMode;
+            if (raw.onlyIf != null) {
+                List<AutomationRule.Condition> guard = sanitizeConditions(raw.onlyIf, 0);
+                action.onlyIf = guard.isEmpty() ? null : guard;
+            }
             action.parameters = sanitizeParameters(raw.parameters);
             actions.add(action);
         }

@@ -53,7 +53,40 @@ class ActionExecutorTest {
         assertSame(event, bridge.lastScriptContext.get("event"));
     }
 
-    private static final class RecordingBridge implements ActionExecutor.Bridge {
+    @Test
+    void waitDelaysLaterActionsAndGuardsSkipActions() {
+        List<Runnable> scheduled = new ArrayList<>();
+        List<Integer> waits = new ArrayList<>();
+        RecordingBridge bridge = new RecordingBridge() {
+            @Override
+            public boolean runLater(int ticks, @NonNull Runnable task) {
+                waits.add(ticks);
+                scheduled.add(task);
+                return true;
+            }
+        };
+        ActionExecutor executor = new ActionExecutor(bridge);
+        executor.setGuardEvaluator((conditions, mode, event) -> false);
+
+        AutomationRule rule = new AutomationRule();
+        AutomationRule.Action wait = new AutomationRule.Action();
+        wait.type = AutomationActionType.WAIT_TICKS;
+        wait.target = "40";
+        AutomationRule.Action guarded = AutomationRule.Action.command("/say never");
+        guarded.onlyIf = List.of(new AutomationRule.Condition());
+        rule.actions = List.of(AutomationRule.Action.command("/say first"), wait, AutomationRule.Action.command("/say later"), guarded);
+
+        AutomationEvent event = new AutomationEvent(AutomationEventType.TICK_INTERVAL, 1_000L, 20L, Map.of());
+        ActionExecutor.ActionResult result = executor.execute(rule, event);
+
+        assertTrue(result.success());
+        assertEquals(List.of("command:/say first"), bridge.calls);
+        assertEquals(List.of(40), waits);
+        scheduled.getFirst().run();
+        assertEquals(List.of("command:/say first", "command:/say later"), bridge.calls);
+    }
+
+    private static class RecordingBridge implements ActionExecutor.Bridge {
         private final List<String> calls = new ArrayList<>();
         private Map<String, Object> lastScriptContext = Map.of();
 

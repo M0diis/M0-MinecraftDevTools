@@ -129,13 +129,21 @@ public final class ScriptRunner {
             }
             return new Outcome(job, true, result, null);
         } catch (ScriptExecutionException e) {
-            return new Outcome(job, false, null, cancelledOr(job, e.getMessage()));
+            String text = cancelledOr(job, e.getMessage());
+            if (!job.isCancelled()) {
+                ScriptErrors.record(job.name(), e, text);
+            }
+            return new Outcome(job, false, null, text);
         } catch (OutOfMemoryError e) {
             throw e;
         } catch (Throwable e) {
             // Includes StackOverflowError from runaway recursion and LinkageError from missing engine classes.
             M0DevTools.LOGGER.error("Script '{}' failed", job.name(), e);
-            return new Outcome(job, false, null, cancelledOr(job, ScriptExecutionException.wrap("Script", e).getMessage()));
+            String text = cancelledOr(job, ScriptExecutionException.wrap("Script", e).getMessage());
+            if (!job.isCancelled()) {
+                ScriptErrors.record(job.name(), e, text);
+            }
+            return new Outcome(job, false, null, text);
         } finally {
             timeout.cancel(false);
             job.end(previous);

@@ -122,7 +122,7 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
     private static final Identifier BOSS_BAR_PINK_PROGRESS_TEXTURE = Identifier.withDefaultNamespace("boss_bar/pink_progress");
     private static boolean GRID_ENABLED_PREF = false;
     /** Whether the left sidebar is folded down to its icon rail; kept while the game runs. */
-    private static boolean SIDEBAR_COLLAPSED_PREF = false;
+    static boolean SIDEBAR_COLLAPSED_PREF = false;
     private static int GRID_ROWS_PREF = 12;
     private static int GRID_COLS_PREF = 16;
     private static boolean CENTER_LINES_ENABLED_PREF = false;
@@ -732,8 +732,37 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
 
     /** Width of the left navigation sidebar (hidden on the full-screen canvas). */
     int sidebarWidth() {
+        return sidebarWidthFor(this.width);
+    }
+
+    /** Sidebar width for a screen of {@code screenWidth}: just wide enough for the longest label plus padding. */
+    static int sidebarWidthFor(int screenWidth) {
         // On narrow screens (automatic GUI scale on a small window) the labels give way to icons.
-        return railOnly() ? RAIL_W : Math.clamp(Math.round(this.width * 0.2f), 116, 140);
+        if (SIDEBAR_COLLAPSED_PREF || screenWidth < RAIL_BELOW_WIDTH) {
+            return RAIL_W;
+        }
+        if (labelWidth < 0) {
+            net.minecraft.client.gui.Font font = net.minecraft.client.Minecraft.getInstance().font;
+            int longest = 0;
+            for (Tab t : Tab.values()) {
+                longest = Math.max(longest, font.width(t.navLabel));
+            }
+            labelWidth = longest;
+        }
+        // button inset + icon + gap + longest label + right padding, inside a gutter on each side
+        return Theme.GAP_M * 2 + 8 + me.m0dii.gui.theme.NavIcons.SIZE + 5 + labelWidth + Theme.GAP_M;
+    }
+
+    private static int labelWidth = -1;
+
+    /** Brings the workbench back on {@code next}; used by the sidebar of screens that sit beside it. */
+    void openTab(Tab next) {
+        this.tab = next;
+        net.minecraft.client.Minecraft.getInstance().gui.setScreen(this);
+    }
+
+    Screen parentScreen() {
+        return this.parent;
     }
 
     /** Whether the sidebar shows icons only, which leaves the pages room to breathe. */
@@ -753,7 +782,7 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
     }
 
     private static final int NAV_BAR_W = 3;
-    private static int navScroll;
+    static int navScroll;
     private final List<SidebarNavButton> navItems = new ArrayList<>();
 
     private int navPitch() {
@@ -900,6 +929,11 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
     }
 
     private void setTab(Tab next) {
+        if (next == Tab.AUTOMATION) {
+            // The rule editor is its own screen now; Esc / Save bring the user back here.
+            net.minecraft.client.Minecraft.getInstance().gui.setScreen(new AutomationEditorScreen(this));
+            return;
+        }
         if (this.tab == Tab.CANVAS && next != Tab.CANVAS) {
             persistVanillaCanvasElements();
         }
@@ -1621,7 +1655,41 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
             }
             boolean hovered = listRowHovered(mouseX, mouseY, row);
             drawListRow(context, list, row, hovered, line, Theme.TEXT, hovered ? "Copy" : null);
+            String live = hovered ? null : placeholderLiveValue(line);
+            if (live != null) {
+                String shown = ThemeDraw.fit(this.font, live.isEmpty() ? "(empty)" : live, Math.max(40, list.width() / 3));
+                context.text(this.font, shown, list.x() + list.width() - 10 - this.font.width(shown),
+                        y + (LIST_ROW_H - 8) / 2 + 1, live.isEmpty() ? Theme.TEXT_DIM : Theme.SUCCESS, false);
+            }
         }
+    }
+
+    private final Map<String, String> placeholderLive = new HashMap<>();
+    private long placeholderLiveAt;
+
+    /** The value a row's first {token} has right now, refreshed twice a second; null when the row is not a plain token. */
+    private String placeholderLiveValue(String line) {
+        long now = System.currentTimeMillis();
+        if (now - this.placeholderLiveAt > 500L) {
+            this.placeholderLive.clear();
+            this.placeholderLiveAt = now;
+        }
+        if (this.minecraft == null || this.minecraft.player == null) {
+            return null;
+        }
+        return this.placeholderLive.computeIfAbsent(line, l -> {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("^\\{([^{}<>]+)}(\\s.*)?$").matcher(l.trim());
+            if (!m.matches()) {
+                return null;
+            }
+            String token = "{" + m.group(1) + "}";
+            try {
+                String value = MacroPlaceholders.expand(this.minecraft, token);
+                return value == null || value.equals(token) ? null : value.replace('\n', ' ');
+            } catch (RuntimeException e) {
+                return null;
+            }
+        });
     }
 
     private EditBox listSearchBox(String hint, String value, int width, Consumer<String> onChange, List<AbstractWidget> owner) {
@@ -1678,7 +1746,8 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
     }
 
     private void initPlaceholderWidgets() {
-        this.placeholderSearchField = new EditBox(this.font, contentLeft(), contentTop(), contentWidth(), Theme.CONTROL_H, Component.literal("Search placeholders"));
+        int customW = 100;
+        this.placeholderSearchField = new EditBox(this.font, contentLeft(), contentTop(), contentWidth() - customW - Theme.GAP_M, Theme.CONTROL_H, Component.literal("Search placeholders"));
         this.placeholderSearchField.setHint(Component.literal("Search placeholders\u2026"));
         this.placeholderSearchField.setMaxLength(96);
         this.placeholderSearchField.setValue(this.placeholderSearchQuery);
@@ -1688,6 +1757,12 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         });
         this.placeholderWidgets.add(this.placeholderSearchField);
         addRenderableWidget(this.placeholderSearchField);
+        Button customButton = Button.builder(Component.literal("Custom..."), b -> net.minecraft.client.Minecraft.getInstance().gui.setScreen(new CustomPlaceholdersScreen(this)))
+                .bounds(contentRight() - customW, contentTop(), customW, Theme.CONTROL_H).build();
+        customButton.setTooltip(net.minecraft.client.gui.components.Tooltip.create(
+                Component.literal("See, edit and delete your own placeholders and saved variables")));
+        this.placeholderWidgets.add(customButton);
+        addRenderableWidget(customButton);
     }
 
     private void applyPlaceholderSearch() {
@@ -1972,9 +2047,14 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         return true;
     }
 
-    private void renderKeyboardTab(GuiGraphicsExtractor context, int mouseX, int mouseY) {
+    private void renderKeyboardTab(GuiGraphicsExtractor context, int rawMouseX, int rawMouseY) {
         gameBindHits.clear();
         KbLayout kb = keyboardLayout();
+        // The floating key editor sits above the keys: they must not react to the mouse through it.
+        boolean underPanel = kb.wide() && this.kbPanelOpen
+                && containsBox(rawMouseX, rawMouseY, kb.cardX(), kb.cardY(), kb.cardW(), kb.cardH());
+        int mouseX = underPanel ? Integer.MIN_VALUE / 2 : rawMouseX;
+        int mouseY = underPanel ? Integer.MIN_VALUE / 2 : rawMouseY;
 
         // Legend chips filter the keyboard; the search box on the right finds keys by action name.
         legendHits.clear();
@@ -2135,7 +2215,7 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
                 String id = ids.get(i);
                 String name = i < names.size() ? names.get(i) : id;
                 boolean isSelected = id.equals(selectedMacroId);
-                boolean hovered = containsBox(mouseX, mouseY, textX, y, rowW, KB_ROW_H - 1);
+                boolean hovered = containsBox(rawMouseX, rawMouseY, textX, y, rowW, KB_ROW_H - 1);
                 if (isSelected) {
                     ThemeDraw.box(context, textX, y, rowW, KB_ROW_H - 1, Theme.ACCENT_SOFT);
                     context.fill(textX, y + 2, textX + 2, y + KB_ROW_H - 3, Theme.ACCENT);
@@ -2165,12 +2245,12 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
                     context.text(this.font, ThemeDraw.fit(this.font, binds.get(i), labelW), textX, gameY, KEY_GAME_TEXT, false);
                     if (removable) {
                         int hx = textX + rowW - 9;
-                        boolean over = containsBox(mouseX, mouseY, hx - 2, gameY - 1, 11, 10);
+                        boolean over = containsBox(rawMouseX, rawMouseY, hx - 2, gameY - 1, 11, 10);
                         context.text(this.font, "x", hx, gameY, over ? 0xFFFF8080 : KEY_CONFLICT, false);
                         gameBindHits.add(new GameBindHit(hx - 2, gameY - 1, 11, 10, bindList.get(i)));
                         if (over) {
                             context.setTooltipForNextFrame(this.font, Component.literal(bindList.get(i).extra()
-                                    ? "Remove this extra key" : "Unbind this action (frees the key)"), mouseX, mouseY);
+                                    ? "Remove this extra key" : "Unbind this action (frees the key)"), rawMouseX, rawMouseY);
                         }
                     }
                     gameY += 10;
