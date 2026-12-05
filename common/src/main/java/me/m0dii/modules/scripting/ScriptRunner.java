@@ -93,6 +93,18 @@ public final class ScriptRunner {
         return count;
     }
 
+    /** Stops the running and queued runs of one script. Returns how many were cancelled. */
+    public static int cancel(String name) {
+        int count = 0;
+        for (ScriptJob job : List.copyOf(ACTIVE)) {
+            if (name != null && name.equals(job.name()) && !job.isCancelled()) {
+                job.cancel("was stopped");
+                count++;
+            }
+        }
+        return count;
+    }
+
     /** Snapshot of scripts that are queued or running. */
     public static List<ScriptJob> activeJobs() {
         List<ScriptJob> jobs = new ArrayList<>(ACTIVE);

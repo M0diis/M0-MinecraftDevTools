@@ -525,6 +525,9 @@ public final class SchematicToolsScreen extends Screen implements ThemedScreen {
         if (!list.handleMouseClick(click.x(), click.y())) {
             return false;
         }
+        if (list.lastClickWasScrollbar()) {
+            return true;
+        }
         int index = list.selectedIndex();
         if (tab == Tab.VERIFY && !showBlocks && index >= 0 && index < errorRows.size()) {
             SchematicVerifier.Error error = errorRows.get(index);

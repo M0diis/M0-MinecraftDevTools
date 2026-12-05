@@ -52,6 +52,29 @@ public class GroovyScriptManager implements ScriptManager {
         }
     }
 
+    /**
+     * Runs a script as a module and returns the script object, so its methods and the variables it set (without
+     * {@code def}) can be used: {@code def utils = m0.load("lib/utils"); utils.greet("you")}.
+     */
+    public Object loadModule(String script, Map<String, Object> context, ScriptJob job) {
+        Binding binding = new Binding();
+        if (context != null) {
+            for (Map.Entry<String, Object> entry : context.entrySet()) {
+                binding.setVariable(entry.getKey(), entry.getValue());
+            }
+        }
+        try {
+            Class<? extends Script> scriptClass = (job.isAsync() ? asyncCompiler : syncCompiler).compile(script == null ? "" : script);
+            Script instance = InvokerHelper.createScript(scriptClass, binding);
+            instance.run();
+            return instance;
+        } catch (CompilationFailedException e) {
+            throw new ScriptExecutionException("Groovy compile error: " + compileMessage(e), e);
+        } catch (Exception | LinkageError | AssertionError e) {
+            throw ScriptExecutionException.wrap(languageName(), e);
+        }
+    }
+
     public Object runScript(String script) {
         Map<String, Object> context = new HashMap<>();
         Minecraft client = Minecraft.getInstance();

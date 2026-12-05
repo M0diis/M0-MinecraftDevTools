@@ -62,6 +62,7 @@ final class MacroWorkbenchXrayTab {
     private int paneW;
     private int paneH;
     private int swatchTop;
+    private boolean compact;
     private String status = "";
     private String armedRemove;
     private String hexFor;
@@ -146,12 +147,17 @@ final class MacroWorkbenchXrayTab {
         this.enabledButton.setPosition(ix, this.paneY + Theme.GAP_M + 22);
         this.removeButton = ThemedWidgets.danger(button("Remove", this::removeBlock, Math.min(80, inner / 2 - GAP)));
         this.removeButton.setPosition(ix + inner - this.removeButton.getWidth(), this.paneY + Theme.GAP_M + 22);
-        this.hexField = register(new EditBox(font, ix, this.paneY + Theme.GAP_M + 64, Math.max(50, inner - 52 - GAP),
+        // A short pane drops the "Colour" caption so the hex row and the swatches still fit.
+        this.compact = this.paneH < 150;
+        int hexY = this.compact ? this.paneY + Theme.GAP_M + 22 + Theme.CONTROL_H + GAP
+                : this.paneY + Theme.GAP_M + 64;
+        int setW = font.width("Set") + 16;
+        this.hexField = register(new EditBox(font, ix, hexY, Math.max(50, inner - setW - GAP),
                 Theme.CONTROL_H, Component.literal("#RRGGBB")));
         this.hexField.setMaxLength(7);
-        this.setHexButton = button("Set", this::applyHex, 52);
-        this.setHexButton.setPosition(ix + inner - 52, this.paneY + Theme.GAP_M + 64);
-        this.swatchTop = this.paneY + Theme.GAP_M + 64 + Theme.CONTROL_H + Theme.GAP_M + 10;
+        this.setHexButton = button("Set", this::applyHex, setW);
+        this.setHexButton.setPosition(ix + inner - setW, hexY);
+        this.swatchTop = hexY + Theme.CONTROL_H + (this.compact ? GAP : Theme.GAP_M + 10);
 
         this.armedRemove = null;
         this.hexFor = null;
@@ -338,14 +344,16 @@ final class MacroWorkbenchXrayTab {
             this.hexFor = selectedId;
             this.hexField.setValue(String.format("#%06X", cfg.color & 0xFFFFFF));
         }
-        ThemeDraw.sectionLabel(context, font, "Colour", tx, this.paneY + Theme.GAP_M + 52, inner - 20);
-        int previewX = this.paneX + this.paneW - Theme.GAP_M - 14;
-        context.fill(previewX - 1, this.paneY + Theme.GAP_M + 49, previewX + 15, this.paneY + Theme.GAP_M + 63, Theme.BORDER_STRONG);
-        context.fill(previewX, this.paneY + Theme.GAP_M + 50, previewX + 14, this.paneY + Theme.GAP_M + 62, 0xFF000000 | cfg.color);
+        if (!this.compact) {
+            ThemeDraw.sectionLabel(context, font, "Colour", tx, this.paneY + Theme.GAP_M + 52, inner - 20);
+            int previewX = this.paneX + this.paneW - Theme.GAP_M - 14;
+            context.fill(previewX - 1, this.paneY + Theme.GAP_M + 49, previewX + 15, this.paneY + Theme.GAP_M + 63, Theme.BORDER_STRONG);
+            context.fill(previewX, this.paneY + Theme.GAP_M + 50, previewX + 14, this.paneY + Theme.GAP_M + 62, 0xFF000000 | cfg.color);
+        }
 
         int size = swatchSize(inner);
         int columns = Math.max(1, (inner + SWATCH_GAP) / (size + SWATCH_GAP));
-        for (int i = 0; i < PALETTE.length; i++) {
+        for (int i = 0; i < PALETTE.length && size > 0; i++) {
             int sx = tx + (i % columns) * (size + SWATCH_GAP);
             int sy = this.swatchTop + (i / columns) * (size + SWATCH_GAP);
             boolean current = PALETTE[i] == (cfg.color & 0xFFFFFF);
@@ -357,11 +365,16 @@ final class MacroWorkbenchXrayTab {
         drawStatus(context, font, tx, inner);
     }
 
-    /** Smaller swatches when the pane is too short for the full size. */
+    /** Full size when it fits, else smaller, else 0: the hex field still sets any colour. */
     private int swatchSize(int inner) {
-        int columns = Math.max(1, (inner + SWATCH_GAP) / (SWATCH + SWATCH_GAP));
-        int rows = (PALETTE.length + columns - 1) / columns;
-        return this.swatchTop + rows * (SWATCH + SWATCH_GAP) > this.paneY + this.paneH - 18 ? SWATCH_SMALL : SWATCH;
+        for (int size : new int[]{SWATCH, SWATCH_SMALL}) {
+            int columns = Math.max(1, (inner + SWATCH_GAP) / (size + SWATCH_GAP));
+            int rows = (PALETTE.length + columns - 1) / columns;
+            if (this.swatchTop + rows * (size + SWATCH_GAP) - SWATCH_GAP <= this.paneY + this.paneH - 16) {
+                return size;
+            }
+        }
+        return 0;
     }
 
     private void drawStatus(GuiGraphicsExtractor context, Font font, int tx, int inner) {
@@ -378,6 +391,9 @@ final class MacroWorkbenchXrayTab {
             return false;
         }
         if (this.list.handleMouseClick(mouseX, mouseY)) {
+            if (this.list.lastClickWasScrollbar()) {
+                return true;
+            }
             int index = this.list.selectedIndex();
             if (index >= 0 && index < this.ids.size()) {
                 selectedId = this.ids.get(index);
@@ -395,7 +411,7 @@ final class MacroWorkbenchXrayTab {
         int tx = this.paneX + Theme.GAP_M;
         int size = swatchSize(inner);
         int columns = Math.max(1, (inner + SWATCH_GAP) / (size + SWATCH_GAP));
-        for (int i = 0; i < PALETTE.length; i++) {
+        for (int i = 0; i < PALETTE.length && size > 0; i++) {
             int sx = tx + (i % columns) * (size + SWATCH_GAP);
             int sy = this.swatchTop + (i / columns) * (size + SWATCH_GAP);
             if (mouseX >= sx && mouseX < sx + size && mouseY >= sy && mouseY < sy + size) {

@@ -2,7 +2,7 @@
 
 M0-Dev Tools is a client-side toolbox for Minecraft modders, builders, and technical players, on Fabric and NeoForge. It bundles overlays, HUDs, movement helpers, macros, scripting, automation, and debugging tools into one mod.
 
-**Version 2.5.0-BETA for Minecraft 26.3 (Java 25). Needs either Fabric Loader and Fabric API, or NeoForge.**
+**Version 2.6.0-RC (release candidate) for Minecraft 26.3 (Java 25). Needs either Fabric Loader and Fabric API, or NeoForge.**
 
 **Some modules (X-Ray, Freecam, Reach, Instant Break, Entity Radar, schematic Easy Place and Printer, creative no-clip) only work when the server also has the mod installed and opts in.**
 
@@ -26,6 +26,13 @@ Things can change with any update, and I may not be able to provide support for 
 # Updates
 
 See version changelog for the full list.
+
+## What's new in 2.6.0-RC
+
+- **Packet inspector** moved into the Canvas sidebar as a Packets tab, with field lists, field filters, login/configuration packets, resend and edit, drop and break rules, and saved captures.
+- **Registries tab** in the workbench for browsing every registry and tag, with copyable commands.
+- **Script folders and modules**: folders and pinning in the Scripts tab, `m0.load` / `m0.run` with arguments, `import`/`export` in JavaScript, and a Chat tab. Renaming a script keeps keybinds and rules pointing at it.
+- **Schematic printer settings**: round delay, retry time, reach cap, placement order and up to 8 blocks per tick.
 
 ## What's new in 2.5.0-BETA
 
@@ -173,8 +180,9 @@ Unbound by default (bind them if you use them): Redstone / Light / Slime Chunk /
 - **Portable-block commands** - `/craft`, `/ec`, `/anvil`, `/trash` and similar (need the mod on the server)
 - **Update checker** - tells you in chat when Modrinth has a newer release for your loader and version
 - **[Better Command Block UI](https://github.com/Tectato/BetterCommandBlockUI)** - improved command block editor
+- **Registries tab** - browse every registry and tag the client knows, including datapack and mod entries, with the tags each entry is in and copyable `/give`, `/setblock` and `/summon` commands
 - **UI utilities** - send/delay packets, save/restore GUI state, de-sync screens, close windows without packets, copy GUI title JSON, in-GUI command input
-- **Packet inspector** - `/packets` browses sent and received packets with filters, sizes and in/out bandwidth graphs; `/packets top` for counts, `/packets stats` for bandwidth, `/packets pin <name>` graphs one type per second, `/packets export` saves a log
+- **Packet inspector** - `/packets` browses sent and received packets with filters, sizes and in/out bandwidth graphs; `/packets top` for counts, `/packets stats` for bandwidth, `/packets pin <name>` graphs one type per second, `/packets export` saves a log. Packets show as field lists you can filter (`slot:4`, `phase:config`), resend and edit; `/packets rule` drops packets or stops recording at one; `/packets save` and `/packets load` keep a capture for later
 
 ### Redstone Timeline
 

@@ -18,7 +18,20 @@ public final class PacketLog {
         }
     }
 
-    public record Entry(long id, long timeMs, Direction direction, String name, String details) {
+    /** One line of a packet's structure: nesting depth, field name and a readable value. */
+    public record Field(int depth, String name, String value) {
+    }
+
+    /** A logged packet. {@code phase} is the connection phase (play, configuration, login ...). */
+    public record Entry(long id, long timeMs, Direction direction, String phase, String name, String details,
+                        List<Field> fields) {
+        public Entry(long id, long timeMs, Direction direction, String name, String details) {
+            this(id, timeMs, direction, "play", name, details, List.of());
+        }
+    }
+
+    /** An entry with its size, as stored in capture files. */
+    public record Captured(Entry entry, int bytes) {
     }
 
     /** Packets that arrive many times a second and drown everything else. Hidden while "hide noisy" is on. */
@@ -34,6 +47,11 @@ public final class PacketLog {
             "ClientboundChunkBatchStartPacket", "ClientboundChunkBatchFinishedPacket", "ServerboundChunkBatchReceivedPacket",
             "ServerboundPlayerInputPacket", "ClientboundSoundPacket", "ClientboundLevelParticlesPacket");
 
+    /** True for packet types that arrive many times a second. */
+    public static boolean isNoisy(String name) {
+        return NOISY.contains(name);
+    }
+
     private final int capacity;
     private final Deque<Entry> entries = new ArrayDeque<>();
     private final Map<String, Long> counts = new LinkedHashMap<>();
@@ -46,6 +64,8 @@ public final class PacketLog {
     private final PacketTraffic packetsOut = new PacketTraffic();
     private final PacketTraffic pinnedRate = new PacketTraffic();
     private volatile String pinned;
+    /** Entry id of the last packet that hit a breakpoint rule, or -1. */
+    private volatile long breakId = -1;
     private long nextId = 1;
     private volatile boolean recording;
 
@@ -67,11 +87,17 @@ public final class PacketLog {
 
     /** Records a packet; {@code bytes} is its size or -1 when not known (yet). Returns the entry id, or -1. */
     public synchronized long add(Direction direction, String name, String details, long timeMs, int bytes) {
+        return add(direction, "play", name, details, List.of(), timeMs, bytes);
+    }
+
+    /** Records a packet with its connection phase and structure. */
+    public synchronized long add(Direction direction, String phase, String name, String details, List<Field> fields,
+                                 long timeMs, int bytes) {
         if (!recording) {
             return -1;
         }
         long id = nextId++;
-        entries.addLast(new Entry(id, timeMs, direction, name, details));
+        entries.addLast(new Entry(id, timeMs, direction, phase, name, details, fields));
         while (entries.size() > capacity) {
             sizes.remove(entries.removeFirst().id());
         }
@@ -124,6 +150,61 @@ public final class PacketLog {
         packetsIn.clear();
         packetsOut.clear();
         pinnedRate.clear();
+        breakId = -1;
+    }
+
+    /** Remembers the packet that hit a breakpoint; the screen jumps to it. */
+    public void setBreak(long id) {
+        breakId = id;
+    }
+
+    public long breakId() {
+        return breakId;
+    }
+
+    /** All entries, oldest first, with their sizes: what a capture file stores. */
+    public synchronized List<Captured> capture() {
+        List<Captured> all = new ArrayList<>(entries.size());
+        for (Entry entry : entries) {
+            all.add(new Captured(entry, sizes.getOrDefault(entry.id(), -1)));
+        }
+        return all;
+    }
+
+    /** Milliseconds since the previous entry, or -1 for the first one. */
+    public synchronized long gapBefore(long id) {
+        Entry previous = null;
+        for (Entry entry : entries) {
+            if (entry.id() == id) {
+                return previous == null ? -1 : entry.timeMs() - previous.timeMs();
+            }
+            previous = entry;
+        }
+        return -1;
+    }
+
+    /** Milliseconds since the previous packet of the same type and direction, or -1 when there is none. */
+    public synchronized long gapBeforeSameType(long id) {
+        Entry target = null;
+        for (Entry entry : entries) {
+            if (entry.id() == id) {
+                target = entry;
+                break;
+            }
+        }
+        if (target == null) {
+            return -1;
+        }
+        Entry previous = null;
+        for (Entry entry : entries) {
+            if (entry.id() == id) {
+                break;
+            }
+            if (entry.direction() == target.direction() && entry.name().equals(target.name())) {
+                previous = entry;
+            }
+        }
+        return previous == null ? -1 : target.timeMs() - previous.timeMs();
     }
 
     // ---- traffic ------------------------------------------------------------------------------------------
@@ -229,15 +310,42 @@ public final class PacketLog {
     static boolean matches(Entry entry, String[] words) {
         String haystack = (entry.name() + " " + entry.details()).toLowerCase(Locale.ROOT);
         for (String word : words) {
-            if (word.startsWith("-") && word.length() > 1) {
-                if (haystack.contains(word.substring(1))) {
-                    return false;
-                }
-            } else if (!haystack.contains(word)) {
+            boolean exclude = word.startsWith("-") && word.length() > 1;
+            boolean hit = termMatches(entry, haystack, exclude ? word.substring(1) : word);
+            if (exclude == hit) {
                 return false;
             }
         }
         return true;
+    }
+
+    /**
+     * A plain word appears in the name or text. A {@code key:value} word also matches a field whose name contains
+     * the key and whose value contains the value; {@code phase:} and {@code dir:} match the entry itself.
+     */
+    private static boolean termMatches(Entry entry, String haystack, String word) {
+        if (haystack.contains(word)) {
+            return true;
+        }
+        int colon = word.indexOf(':');
+        if (colon <= 0 || colon == word.length() - 1) {
+            return false;
+        }
+        String key = word.substring(0, colon);
+        String value = word.substring(colon + 1);
+        if (key.equals("phase")) {
+            return entry.phase().toLowerCase(Locale.ROOT).contains(value);
+        }
+        if (key.equals("dir")) {
+            return entry.direction().name().toLowerCase(Locale.ROOT).equals(value);
+        }
+        for (Field field : entry.fields()) {
+            if (field.name().toLowerCase(Locale.ROOT).contains(key)
+                    && field.value().toLowerCase(Locale.ROOT).contains(value)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Readable packet name: nested classes keep their outer name, e.g. "ServerboundMovePlayerPacket.Pos". */

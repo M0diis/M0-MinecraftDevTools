@@ -1,6 +1,8 @@
 package me.m0dii.modules.getdata;
 
 import me.m0dii.gui.local.UiTheme;
+import me.m0dii.gui.theme.Theme;
+import me.m0dii.gui.theme.ThemeDraw;
 import me.m0dii.gui.theme.ThemedScreen;
 import me.m0dii.utils.NbtEditorUtils;
 import net.minecraft.client.Minecraft;
@@ -31,6 +33,16 @@ import java.util.Map;
  */
 public class QuickEditScreen extends Screen implements GetDataTargetView, ThemedScreen {
     private static final int ROW_H = 22;
+    private static final int PAD = 22;
+    private static final int CONTROLS_TOP = 58;
+    private int controlsBottom = CONTROLS_TOP + 40;
+
+    /** Column count and width for a grid of buttons at least {@code minW} wide across the controls card. */
+    private int[] grid(int minW) {
+        int avail = this.width - PAD * 2;
+        int cols = Math.max(1, (avail + 6) / (minW + 6));
+        return new int[]{cols, (avail - 6 * (cols - 1)) / cols};
+    }
 
     private final Screen parent;
     private final String targetName;
@@ -121,8 +133,8 @@ public class QuickEditScreen extends Screen implements GetDataTargetView, Themed
             this.entityBefore = new QuickEditCommands.EntityValues(name, health, this.flags);
         }
 
-        int y = 44;
-        this.nameBox = new EditBox(this.font, 90, y, 220, 18, Component.literal("Name"));
+        int y = CONTROLS_TOP + 14;
+        this.nameBox = new EditBox(this.font, PAD + 84, y, Math.clamp(this.width - PAD * 2 - 84, 100, 300), 18, Component.literal("Name"));
         this.nameBox.setMaxLength(200);
         this.nameBox.setValue(this.entityBefore.name());
         this.nameBox.setHint(Component.literal("No custom name"));
@@ -131,28 +143,29 @@ public class QuickEditScreen extends Screen implements GetDataTargetView, Themed
         y += ROW_H;
         this.healthBox = null;
         if (this.entityBefore.health() != null) {
-            this.healthBox = new EditBox(this.font, 90, y, 70, 18, Component.literal("Health"));
+            this.healthBox = new EditBox(this.font, PAD + 84, y, 70, 18, Component.literal("Health"));
             this.healthBox.setValue(this.entityBefore.health());
             this.healthBox.setResponder(v -> recompute());
             this.addRenderableWidget(this.healthBox);
             y += ROW_H;
         }
         y += 4;
-        int x = 12;
+        int[] g = grid(140);
+        int col = 0;
         for (String flag : QuickEditCommands.ENTITY_FLAGS) {
             Button button = Button.builder(Component.literal(""), b -> {
                         this.flags.put(flag, !Boolean.TRUE.equals(this.flags.get(flag)));
                         recompute();
                     })
-                    .bounds(x, y, 140, 20).build();
+                    .bounds(PAD + col * (g[1] + 6), y, g[1], 20).build();
             this.addRenderableWidget(button);
             this.propertyButtons.add(button);
-            x += 146;
-            if (x + 140 > this.width - 12) {
-                x = 12;
+            if (++col >= g[0]) {
+                col = 0;
                 y += ROW_H;
             }
         }
+        this.controlsBottom = y + (col > 0 ? ROW_H : 0) + 4;
     }
 
     private @Nullable Entity findEntity() {
@@ -189,9 +202,9 @@ public class QuickEditScreen extends Screen implements GetDataTargetView, Themed
             this.blockNameBefore = tagText(this.payload.get("CustomName"));
         }
 
-        int y = 44;
+        int y = CONTROLS_TOP + 14;
         if (this.hasBlockEntity) {
-            this.nameBox = new EditBox(this.font, 90, y, 220, 18, Component.literal("Name"));
+            this.nameBox = new EditBox(this.font, PAD + 104, y, Math.clamp(this.width - PAD * 2 - 104, 100, 300), 18, Component.literal("Name"));
             this.nameBox.setMaxLength(200);
             this.nameBox.setValue(this.blockNameBefore);
             this.nameBox.setHint(Component.literal("Default name"));
@@ -199,21 +212,22 @@ public class QuickEditScreen extends Screen implements GetDataTargetView, Themed
             this.addRenderableWidget(this.nameBox);
             y += ROW_H + 4;
         }
-        int x = 12;
+        int[] g = grid(180);
+        int col = 0;
         for (String key : this.propertyValues.keySet()) {
             Button button = Button.builder(Component.literal(""), b -> {
                         this.properties.put(key, QuickEditCommands.cycle(this.propertyValues.get(key), this.properties.get(key), 1));
                         recompute();
                     })
-                    .bounds(x, y, 180, 20).build();
+                    .bounds(PAD + col * (g[1] + 6), y, g[1], 20).build();
             this.addRenderableWidget(button);
             this.propertyButtons.add(button);
-            x += 186;
-            if (x + 180 > this.width - 12) {
-                x = 12;
+            if (++col >= g[0]) {
+                col = 0;
                 y += ROW_H;
             }
         }
+        this.controlsBottom = y + (col > 0 ? ROW_H : 0) + 4;
     }
 
     private static <T extends Comparable<T>> List<String> valueNames(Property<T> property) {
@@ -368,7 +382,7 @@ public class QuickEditScreen extends Screen implements GetDataTargetView, Themed
 
     private void openBrowser() {
         if (this.minecraft != null) {
-            this.minecraft.gui.setScreen(GetDataBrowserScreen.create(this.parent, this.targetName, this.targetToken, this.payload.toString()));
+            this.minecraft.gui.setScreen(GetDataBrowserScreen.create(this, this.targetName, this.targetToken, this.payload.toString()));
         }
     }
 
@@ -377,28 +391,35 @@ public class QuickEditScreen extends Screen implements GetDataTargetView, Themed
     @Override
     public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
         context.fill(0, 0, this.width, this.height, UiTheme.BG);
-        context.text(this.font, "Quick Edit · " + this.targetName + (this.serverSynced ? "  (server data)" : ""), 12, 12, UiTheme.TEXT);
-        context.text(this.font, isBlock()
-                        ? "Click a property to cycle its value. Needs permission for /setblock and /data."
-                        : "Values are what your client knows; server-only ones (Invulnerable, PersistenceRequired) may show off.",
-                12, 26, UiTheme.TEXT_MUTED);
+        int w = this.width - 24;
+        int inner = this.width - PAD * 2;
+        ThemeDraw.card(context, 12, 10, w, 40);
+        context.text(this.font, ThemeDraw.fit(this.font, "Quick Edit · " + this.targetName + (this.serverSynced ? "  (server data)" : ""), inner), PAD, 16, Theme.TEXT, false);
+        context.text(this.font, ThemeDraw.fit(this.font, isBlock()
+                        ? "Click a property to cycle its value (right-click goes back). Needs permission for /setblock and /data."
+                        : "Values are what your client knows; server-only ones (Invulnerable, PersistenceRequired) may show off.", inner),
+                PAD, 31, Theme.TEXT_MUTED, false);
+
+        int previewH = 14 + Math.max(1, this.pendingCommands.size()) * 10 + 4;
+        int previewTop = this.height - 38 - previewH;
+        ThemeDraw.card(context, 12, CONTROLS_TOP, w, Math.max(40, Math.min(this.controlsBottom, previewTop - 8) - CONTROLS_TOP));
         if (this.nameBox != null) {
-            context.text(this.font, isBlock() ? "Container name" : "Name", 12, this.nameBox.getY() + 5, UiTheme.TEXT);
+            context.text(this.font, isBlock() ? "Container name" : "Name", PAD, this.nameBox.getY() + 5, Theme.TEXT, false);
         }
         if (this.healthBox != null) {
-            context.text(this.font, "Health", 12, this.healthBox.getY() + 5, UiTheme.TEXT);
+            context.text(this.font, "Health", PAD, this.healthBox.getY() + 5, Theme.TEXT, false);
         }
 
-        int previewTop = this.height - 44 - Math.max(1, this.pendingCommands.size()) * 10 - 12;
+        ThemeDraw.card(context, 12, previewTop, w, previewH);
         if (this.error != null) {
-            context.text(this.font, this.error, 12, previewTop, 0xFFFF7070);
+            context.text(this.font, this.error, PAD, previewTop + 6, 0xFFFF7070, false);
         } else if (this.pendingCommands.isEmpty()) {
-            context.text(this.font, "No changes yet.", 12, previewTop, UiTheme.TEXT_MUTED);
+            context.text(this.font, "No changes yet.", PAD, previewTop + 6, Theme.TEXT_MUTED, false);
         } else {
-            context.text(this.font, "Will send:", 12, previewTop, UiTheme.TEXT_MUTED);
+            context.text(this.font, "Will send:", PAD, previewTop + 5, Theme.TEXT_MUTED, false);
             for (int i = 0; i < this.pendingCommands.size(); i++) {
-                String line = this.font.plainSubstrByWidth("/" + this.pendingCommands.get(i), this.width - 30);
-                context.text(this.font, line, 18, previewTop + 12 + i * 10, 0xFFFFE08A);
+                String line = ThemeDraw.fit(this.font, "/" + this.pendingCommands.get(i), inner - 6);
+                context.text(this.font, line, PAD + 6, previewTop + 17 + i * 10, 0xFFFFE08A, false);
             }
         }
         if (!this.status.isEmpty()) {

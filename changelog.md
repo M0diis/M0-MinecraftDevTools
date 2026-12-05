@@ -2,6 +2,53 @@
 
 Version names follow `j<java>-mc<minecraft>-<version>`. Dates are when the version was set in the project.
 
+## 2.6.0-RC - `j25-mc26.3-2.6.0-RC` (2026-12-05)
+
+First release candidate: the features are in place, and this version is about stability and fixes.
+
+### New
+- **Packet inspector moved to the Canvas sidebar** as a "Packets" tab. `/packets`, its keybind and the ClickGUI
+  all open it there; saved captures open in the same tab.
+- **Packet inspector, expanded.**
+  - **Fields instead of one line**: select a packet to see its structure as an indented list, built by reflection so
+    modded packets work too. Filter on it with `field:value` (`slot:4`), `phase:config` and `dir:out`; plain words
+    and `minecraft:stone` style text still work.
+  - **Login and configuration packets** are recorded too (shown as `[configuration]`), custom payloads show their
+    `channel`, and each row shows the gap to the previous packet. The detail header shows the gap since the last
+    packet of the same type.
+  - **Resend and edit**: recent outgoing packets can be sent again. Click a blue field to change a simple value
+    (numbers, text, true/false, enums, block positions) and Send the edited copy; Revert goes back.
+  - **Rules**: `Drop type` blocks a packet type in play (sent or received), `Break on type` stops recording at the
+    packet so what led up to it is kept, and the inspector jumps to it. Also `/packets rule add|list|remove|clear`.
+    Rules are saved in `packet-rules.json`.
+  - **Captures**: `Save` (or `/packets save`) writes a capture with the fields; `Open` (or `/packets load`) browses it
+    offline, for example from a bug report.
+- **Registries tab** in the workbench: browse every registry the client has, including datapack and mod entries once
+  you are in a world. Entries show the tags they are in, tags list their members, and both link to each other.
+  Search takes `#tag` and `@namespace`, `Untagged` lists entries in no tag, and `Copy command` gives `/give`,
+  `/setblock`, `/summon` and similar.
+- **Schematic printer settings**: delay between rounds, retry time, reach cap and placement order (bottom up, top
+  down, nearest), plus up to 8 blocks per tick.
+
+- **Script folders and modules**: the workbench Scripts tab shows scripts in folders (create, rename, delete, move) and
+  can pin scripts to the top. Moving or renaming a script updates keybinds and automation rules that point at it.
+- **Script modules**: `m0.load("lib/utils")` returns another script's exports and `m0.run("name", args)` runs one with
+  arguments (`args`). JavaScript scripts can use `import` and `export` lines; error line numbers stay correct.
+- **Chat tab** in the Scripts tab: recent chat lines and what you sent from it.
+
+### Changed
+- The workbench Schematics tab groups its buttons into Place, Move, Paste and Printer pages.
+
+### Fixed
+- The X-Ray pane no longer overflows short windows; the colour caption and swatches that do not fit are dropped.
+- The schematic printer no longer re-solves positions it cannot place every tick.
+- Hand-drawn scrollbars (lists, material and stat tables) can be dragged, and a click on the bar no longer selects a row.
+- Section labels in lists no longer highlight on hover or get selected.
+- Item data: an invalid component value (such as a bad enchantment) was silently turned into an empty one; it is now
+  rejected with the reason. Enchantments in the older `{levels:{...}}` shape load again.
+- The Get Data browser opened from Quick Edit returns to it instead of stacking another screen.
+- Placeholder lines that listed several `{tokens}` showed one value for all of them; each token now has its own live value.
+
 ## 2.5.0-BETA - `j25-mc26.3-2.5.0-BETA` (2026-12-04)
 
 ### New

@@ -33,6 +33,12 @@ public final class UiSelectionList {
     public void setRowPainter(RowPainter painter) {
         this.painter = painter;
     }
+    private java.util.Set<Integer> headerRows = java.util.Set.of();
+
+    /** Rows drawn as section labels: no hover or selection highlight, and clicks on them select nothing. */
+    public void setHeaderRows(java.util.Set<Integer> headerRows) {
+        this.headerRows = headerRows;
+    }
     private boolean allowNoSelection;
     /** The list whose scrollbar is being dragged; the mouse is polled each frame, so no screen has to forward drags. */
     private static UiSelectionList draggedBar;
@@ -129,7 +135,7 @@ public final class UiSelectionList {
 
     public void extractRenderState(GuiGraphicsExtractor context, Font textRenderer, int mouseX, int mouseY) {
         if (draggedBar == this) {
-            if (net.minecraft.client.Minecraft.getInstance().mouseHandler.isLeftPressed()) {
+            if (ScrollbarDrag.leftDown()) {
                 dragTo(mouseY);
             } else {
                 draggedBar = null;
@@ -152,6 +158,16 @@ public final class UiSelectionList {
                     && mouseY <= drawY + this.rowHeight - 2;
             int rowTop = drawY - 1;
             int rowH = this.rowHeight - 1;
+            if (this.headerRows.contains(row)) {
+                String label = ThemeDraw.fit(textRenderer, this.rows.get(row).toUpperCase(java.util.Locale.ROOT), this.width - 16);
+                int labelY = rowTop + (rowH - 8) / 2 + 1;
+                context.text(textRenderer, label, this.x + 8, labelY, Theme.ACCENT, false);
+                int lineX = this.x + 8 + textRenderer.width(label) + 6;
+                if (lineX < this.x + this.width - 8) {
+                    context.fill(lineX, rowTop + rowH / 2, this.x + this.width - 8, rowTop + rowH / 2 + 1, Theme.DIVIDER);
+                }
+                continue;
+            }
             if (selected) {
                 ThemeDraw.box(context, this.x + 2, rowTop, this.width - 4, rowH, Theme.ACCENT_SOFT);
                 context.fill(this.x + 2, rowTop + 2, this.x + 4, rowTop + rowH - 2, Theme.ACCENT);
@@ -182,15 +198,24 @@ public final class UiSelectionList {
             boolean grab = draggedBar == this || overBar(mouseX, mouseY);
             context.fill(trackX, trackY, trackX + 3, trackY + trackH, Theme.DIVIDER);
             int thumbY = thumbTop();
-            context.fill(trackX, thumbY, trackX + 3, thumbY + thumbHeight(), grab ? Theme.TEXT_DIM : Theme.BORDER_STRONG);
+            context.fill(trackX, thumbY, trackX + 3, thumbY + thumbHeight(), ScrollbarDrag.thumbColor(draggedBar == this, trackX, thumbY, 3, thumbHeight()));
         }
     }
 
+    /** True when the last handled click landed on the scrollbar, so it selected nothing. */
+    public boolean lastClickWasScrollbar() {
+        return this.clickedBar;
+    }
+
+    private boolean clickedBar;
+
     public boolean handleMouseClick(double mouseX, double mouseY) {
+        this.clickedBar = false;
         if (!contains(mouseX, mouseY)) {
             return false;
         }
         if (overBar(mouseX, mouseY)) {
+            this.clickedBar = true;
             int top = thumbTop();
             // Grabbing the thumb keeps the offset; clicking the track centres the thumb on the pointer.
             this.dragGrab = mouseY >= top && mouseY <= top + thumbHeight() ? (int) mouseY - top : thumbHeight() / 2;
@@ -199,7 +224,7 @@ public final class UiSelectionList {
             return true;
         }
         int row = rowAt(mouseX, mouseY);
-        if (this.selectable && row >= 0 && row < this.rows.size()) {
+        if (this.selectable && row >= 0 && row < this.rows.size() && !this.headerRows.contains(row)) {
             this.selectedIndex = row;
             ensureSelectionVisible();
         }
@@ -234,6 +259,32 @@ public final class UiSelectionList {
         }
         int rowOffset = localY / this.rowHeight;
         return this.scroll + rowOffset;
+    }
+
+    /** The row under the point, or -1 when it is outside the list or below the last row. */
+    public int rowIndexAt(double mouseX, double mouseY) {
+        int row = rowAt(mouseX, mouseY);
+        return row >= 0 && row < this.rows.size() ? row : -1;
+    }
+
+    /** Top Y of a row that is currently on screen, or -1. */
+    public int rowTopY(int row) {
+        if (row < this.scroll || row >= this.scroll + visibleRows() || row >= this.rows.size()) {
+            return -1;
+        }
+        return this.y + 4 + (row - this.scroll) * this.rowHeight - 1;
+    }
+
+    public int rowHeight() {
+        return this.rowHeight;
+    }
+
+    public int rightEdge() {
+        return this.x + this.width;
+    }
+
+    public boolean containsPoint(double mouseX, double mouseY) {
+        return contains(mouseX, mouseY);
     }
 
     private int visibleRows() {

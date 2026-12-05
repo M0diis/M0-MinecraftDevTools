@@ -275,6 +275,9 @@ final class MacroWorkbenchMacrosTab {
         if (!this.macroList.handleMouseClick(mouseX, mouseY)) {
             return false;
         }
+        if (this.macroList.lastClickWasScrollbar()) {
+            return true;
+        }
         this.selectedIndex = this.macroList.selectedIndex();
         syncFieldsFromSelection();
         return true;

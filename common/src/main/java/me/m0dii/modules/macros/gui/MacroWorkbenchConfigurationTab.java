@@ -2,6 +2,7 @@ package me.m0dii.modules.macros.gui;
 
 
 import com.mojang.blaze3d.platform.InputConstants;
+import me.m0dii.gui.local.ScrollbarDrag;
 import me.m0dii.gui.theme.SidebarNavButton;
 import me.m0dii.gui.theme.Theme;
 import me.m0dii.gui.theme.ThemeDraw;
@@ -116,6 +117,7 @@ final class MacroWorkbenchConfigurationTab {
 
     private int selectedRegexIndex = -1;
     private int regexScroll = 0;
+    private final ScrollbarDrag scrollbarDrag = new ScrollbarDrag();
 
     MacroWorkbenchConfigurationTab(MacroWorkbenchScreen owner,
                                    List<AbstractWidget> configWidgets,
@@ -198,6 +200,64 @@ final class MacroWorkbenchConfigurationTab {
         if (this.category == Category.SECONDARY_CHAT) {
             renderSecondaryRegexList(context);
         }
+        renderScrollbar(context);
+    }
+
+    private int scrollbarX() {
+        return this.owner.contentRight() - CARD_PADDING + 2;
+    }
+
+    private int thumbHeight(int max) {
+        int track = sectionViewportHeight();
+        return Math.clamp(track * track / (track + max), 10, track);
+    }
+
+    private int thumbTop(ControlSection section, int max) {
+        int room = sectionViewportHeight() - thumbHeight(max);
+        return sectionViewportTop() + room * section.scrollPixels / Math.max(1, max);
+    }
+
+    private void renderScrollbar(GuiGraphicsExtractor context) {
+        ControlSection section = activeSection();
+        if (section == null) {
+            return;
+        }
+        int max = section.maxScrollPixels();
+        if (max <= 0) {
+            return;
+        }
+        int trackTop = sectionViewportTop();
+        int trackH = sectionViewportHeight();
+        int thumbH = thumbHeight(max);
+        if (this.scrollbarDrag.active()) {
+            int next = this.scrollbarDrag.drag(trackTop, trackH, thumbH, max, section.scrollPixels);
+            if (next != section.scrollPixels) {
+                section.scrollPixels = next;
+                syncCategoryVisibility();
+            }
+        }
+        int x = scrollbarX();
+        int thumbY = thumbTop(section, max);
+        context.fill(x, trackTop, x + 3, trackTop + trackH, Theme.DIVIDER);
+        context.fill(x, thumbY, x + 3, thumbY + thumbH, ScrollbarDrag.thumbColor(this.scrollbarDrag.active(), x, thumbY, 3, thumbH));
+    }
+
+    private boolean handleScrollbarClick(double mouseX, double mouseY, int button) {
+        ControlSection section = activeSection();
+        if (section == null || button != InputConstants.MOUSE_BUTTON_LEFT) {
+            return false;
+        }
+        int max = section.maxScrollPixels();
+        int x = scrollbarX();
+        if (max <= 0 || mouseX < x - 3 || mouseX > x + 6
+                || mouseY < sectionViewportTop() || mouseY > sectionViewportBottom()) {
+            return false;
+        }
+        int thumbH = thumbHeight(max);
+        section.scrollPixels = this.scrollbarDrag.pressAndScroll(mouseY, sectionViewportTop(), sectionViewportHeight(),
+                thumbH, thumbTop(section, max), max);
+        syncCategoryVisibility();
+        return true;
     }
 
     boolean handleMouseClick(double mouseX, double mouseY, int button) {
@@ -213,6 +273,9 @@ final class MacroWorkbenchConfigurationTab {
     }
 
     boolean handleMouseClickBeforeWidgets(double mouseX, double mouseY, int button) {
+        if (handleScrollbarClick(mouseX, mouseY, button)) {
+            return true;
+        }
         if (this.category != Category.HUD_TWEAKS) {
             return false;
         }
@@ -1423,9 +1486,13 @@ final class MacroWorkbenchConfigurationTab {
             addButton(() -> Component.literal("Printer: " + (PrinterModule.INSTANCE.isEnabled() ? "ON" : "OFF")),
                     () -> PrinterModule.INSTANCE.toggleEnabled(), rightX, settingW, 6);
             addSetting("printerBlocksPerTick", rightX, settingW, 7);
+            addSetting("printerDelayTicks", rightX, settingW, 8);
+            addSetting("printerRetryTicks", rightX, settingW, 9);
+            addSetting("printerReach", rightX, settingW, 10);
+            addSetting("printerOrder", rightX, settingW, 11);
             addButton(() -> Component.literal(SchematicSession.placement() == null
                             ? "Adjust Placement (load a schematic first)" : "Adjust Placement In World"),
-                    () -> SchematicModule.INSTANCE.openAdjustScreen(), rightX, settingW, 8);
+                    () -> SchematicModule.INSTANCE.openAdjustScreen(), rightX, settingW, 12);
         }
     }
 

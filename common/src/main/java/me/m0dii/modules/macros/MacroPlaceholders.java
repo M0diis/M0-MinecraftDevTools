@@ -962,7 +962,26 @@ public final class MacroPlaceholders {
                 // Ignore provider doc errors to keep docs screen stable.
             }
         }
-        return docs;
+        return splitTokenLines(docs);
+    }
+
+    private static final java.util.regex.Pattern TOKEN_ONLY_LINE = java.util.regex.Pattern.compile("^\\s*(\\{[^{}]*}\\s*)+$");
+    private static final java.util.regex.Pattern TOKEN = java.util.regex.Pattern.compile("\\{[^{}]*}");
+
+    /** Lines that only list several {tokens} become one line per token, so each can show its own live value. */
+    private static List<String> splitTokenLines(List<String> docs) {
+        List<String> out = new ArrayList<>(docs.size());
+        for (String line : docs) {
+            if (line != null && TOKEN_ONLY_LINE.matcher(line).matches()) {
+                java.util.regex.Matcher m = TOKEN.matcher(line);
+                while (m.find()) {
+                    out.add(m.group());
+                }
+            } else {
+                out.add(line);
+            }
+        }
+        return out;
     }
 
     public static List<String> getKnownPlaceholderTokens() {

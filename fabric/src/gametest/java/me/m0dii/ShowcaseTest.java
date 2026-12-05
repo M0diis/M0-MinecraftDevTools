@@ -14,11 +14,9 @@ import me.m0dii.modules.macros.hud.MacroHudDataHandler;
 import me.m0dii.modules.macros.hud.MacroHudDataHandler.Anchor;
 import me.m0dii.modules.macros.hud.MacroHudDataHandler.ElementType;
 import me.m0dii.modules.macros.hud.MacroHudDataHandler.HudElement;
-import me.m0dii.modules.packets.PacketInspectorScreen;
 import me.m0dii.modules.redstonetimeline.RedstoneTimelineModule;
 import me.m0dii.modules.redstonetimeline.RedstoneTimelineScreen;
 import me.m0dii.modules.scripting.ScriptStorage;
-import me.m0dii.modules.scripting.gui.ScriptEditorScreen;
 import me.m0dii.modules.waypoints.WaypointHandler;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -1499,7 +1497,7 @@ public final class ShowcaseTest implements FabricClientGameTest {
         ScriptStorage.writeScript("particle-ring.kts", "// Particle ring\n");
         ScriptStorage.writeScript("report-position.js", "m0.message(\"hi\");\n");
         view(village.getX(), ground(village.getX(), village.getZ()) + 20, village.getZ() - 30, 0, 25);
-        context.setScreen(() -> new ScriptEditorScreen(null, "builder-kit.groovy"));
+        context.setScreen(() -> MacroWorkbenchScreen.scriptEditorScreen(null, "builder-kit.groovy"));
         context.waitTicks(10);
         context.getInput().pressKey(InputConstants.KEY_F5);
         context.waitTicks(40);
@@ -1522,7 +1520,7 @@ public final class ShowcaseTest implements FabricClientGameTest {
             tp(x + (i % 2), ground(x, z) + 10, z, i * 9, 20);
             context.waitTicks(10);
         }
-        context.setScreen(() -> new PacketInspectorScreen(null));
+        context.setScreen(() -> new MacroWorkbenchScreen(null, MacroWorkbenchScreen.Tab.PACKETS));
         context.waitTicks(40);
         button("Noisy: hidden");
         context.waitTicks(20);

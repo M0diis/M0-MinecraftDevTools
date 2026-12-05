@@ -1,5 +1,7 @@
 package me.m0dii.gui.local;
 
+import me.m0dii.gui.theme.Theme;
+import me.m0dii.gui.theme.ThemeDraw;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
@@ -30,13 +32,27 @@ public final class ListPanel {
 
         int drawY = y + 4;
         int endY = y + height - 6;
+        int visible = Math.max(1, (height - 8) / rowHeight);
+        boolean bar = rows.size() > visible;
+        int textW = width - 14 - (bar ? 6 : 0);
         for (int i = startIndex; i < rows.size() && drawY <= endY; i++) {
             boolean selected = i == selectedIndex;
             if (selected) {
-                context.fill(x + 2, drawY - 1, x + width - 2, drawY + rowHeight - 2, 0x402B5C85);
+                ThemeDraw.box(context, x + 2, drawY - 1, width - 4 - (bar ? 6 : 0), rowHeight - 1, Theme.ACCENT_SOFT);
+                context.fill(x + 2, drawY, x + 4, drawY + rowHeight - 3, Theme.ACCENT);
             }
-            context.text(textRenderer, rows.get(i), x + 6, drawY, selected ? 0xFFDDF1FF : UiTheme.TEXT_MUTED);
+            context.text(textRenderer, ThemeDraw.fit(textRenderer, rows.get(i), textW), x + 8, drawY, selected ? Theme.TEXT : Theme.TEXT_MUTED, false);
             drawY += rowHeight;
+        }
+        if (bar) {
+            int trackX = x + width - 5;
+            int trackY = y + 3;
+            int trackH = height - 6;
+            int thumbH = Math.max(10, trackH * visible / rows.size());
+            int max = rows.size() - visible;
+            int thumbY = trackY + (trackH - thumbH) * Math.clamp(startIndex, 0, max) / Math.max(1, max);
+            context.fill(trackX, trackY, trackX + 3, trackY + trackH, Theme.DIVIDER);
+            context.fill(trackX, thumbY, trackX + 3, thumbY + thumbH, ScrollbarDrag.thumbColor(false, trackX, thumbY, 3, thumbH));
         }
     }
 }

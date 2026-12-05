@@ -7,6 +7,7 @@ import me.m0dii.gui.local.FormPanel;
 import me.m0dii.gui.local.ListPanel;
 import me.m0dii.gui.local.UiRect;
 import me.m0dii.gui.local.UiTheme;
+import me.m0dii.gui.theme.ThemeDraw;
 import me.m0dii.gui.theme.ThemedScreen;
 import me.m0dii.modules.getdata.GetDataScreen;
 import me.m0dii.utils.NbtEditorUtils;
@@ -29,7 +30,7 @@ import static me.m0dii.utils.StringUtils.appendWrapped;
 public final class ItemDataScreen extends Screen implements ThemedScreen {
     private static final int LIST_ROW_HEIGHT = 12;
     private static final int DETAIL_ROW_HEIGHT = 10;
-    private static final int DETAIL_WRAP = 60;
+    private int detailWrap = 40;
 
     private final Screen parent;
     private final ItemDataReference reference;
@@ -132,12 +133,16 @@ public final class ItemDataScreen extends Screen implements ThemedScreen {
         int totalWidth = this.width - 24;
 
         this.summaryRect = new UiRect(12, 12, totalWidth, 78);
-        this.currentPanelRect = new UiRect(12, mainTop, 196, mainHeight);
-        this.availablePanelRect = new UiRect(216, mainTop, 236, mainHeight);
-        this.detailPanelRect = new UiRect(460, mainTop, Math.max(220, this.width - 472), mainHeight);
+        int currentW = Math.clamp(totalWidth / 5, 140, 220);
+        int availableW = Math.clamp(totalWidth / 4, 170, 280);
+        int detailW = Math.max(120, totalWidth - currentW - availableW - 16);
+        this.currentPanelRect = new UiRect(12, mainTop, currentW, mainHeight);
+        this.availablePanelRect = new UiRect(12 + currentW + 8, mainTop, availableW, mainHeight);
+        this.detailPanelRect = new UiRect(12 + currentW + availableW + 16, mainTop, detailW, mainHeight);
         this.currentListRect = this.currentPanelRect.inset(8, 20, 8, 8);
         this.availableListRect = this.availablePanelRect.inset(8, 44, 8, 8);
         this.detailListRect = this.detailPanelRect.inset(8, 78, 8, 8);
+        this.detailWrap = Math.max(16, (this.detailListRect.width() - 20) / 5);
 
         this.availableFilterField = new EditBox(
                 this.font,
@@ -155,9 +160,13 @@ public final class ItemDataScreen extends Screen implements ThemedScreen {
         });
         this.addRenderableWidget(this.availableFilterField);
 
+        int countX = this.summaryRect.x() + Math.clamp(totalWidth * 3 / 10, 150, 340);
+        int applyNameW = 88;
+        int nameX = countX + 56 + 8 + 84 + 16;
+        int nameW = Math.max(60, this.summaryRect.right() - 12 - applyNameW - 4 - nameX);
         this.countField = new EditBox(
                 this.font,
-                this.summaryRect.x() + 300,
+                countX,
                 this.summaryRect.y() + 32,
                 56,
                 18,
@@ -168,9 +177,9 @@ public final class ItemDataScreen extends Screen implements ThemedScreen {
 
         this.nameField = new EditBox(
                 this.font,
-                this.summaryRect.x() + 460,
+                nameX,
                 this.summaryRect.y() + 32,
-                Math.max(110, this.summaryRect.width() - 620),
+                nameW,
                 18,
                 Component.literal("Display Name")
         );
@@ -178,10 +187,10 @@ public final class ItemDataScreen extends Screen implements ThemedScreen {
         this.addRenderableWidget(this.nameField);
 
         this.applyCountButton = this.addRenderableWidget(Button.builder(Component.literal("Apply Count"), b -> applyCount())
-                .bounds(this.summaryRect.x() + 364, this.summaryRect.y() + 32, 84, 18)
+                .bounds(countX + 56 + 8, this.summaryRect.y() + 32, 84, 18)
                 .build());
         this.applyNameButton = this.addRenderableWidget(Button.builder(Component.literal("Apply Name"), b -> applyPlainName())
-                .bounds(this.summaryRect.right() - 100, this.summaryRect.y() + 32, 88, 18)
+                .bounds(nameX + nameW + 4, this.summaryRect.y() + 32, applyNameW, 18)
                 .build());
 
         this.addButton = this.addRenderableWidget(Button.builder(Component.literal("Add"), b -> addSelectedComponent())
@@ -235,7 +244,7 @@ public final class ItemDataScreen extends Screen implements ThemedScreen {
         renderCurrentPanel(context);
         renderAvailablePanel(context);
         renderDetailPanel(context);
-        context.text(this.font, this.statusMessage, 12, this.height - 44, this.statusColor);
+        context.text(this.font, ThemeDraw.fit(this.font, this.statusMessage, this.width - 24), 12, this.height - 44, this.statusColor);
 
         super.extractRenderState(context, mouseX, mouseY, delta);
     }
@@ -302,11 +311,13 @@ public final class ItemDataScreen extends Screen implements ThemedScreen {
 
         String itemTitle = currentItemTitle();
         String itemId = this.itemData.getString("id").orElse("minecraft:air");
-        context.text(this.font, itemTitle, this.summaryRect.x() + 40, this.summaryRect.y() + 10, UiTheme.TEXT);
-        context.text(this.font, this.reference.slotLabel() + " | " + itemId, this.summaryRect.x() + 40, this.summaryRect.y() + 22, UiTheme.TEXT_MUTED);
-        context.text(this.font, "Mode: Easy", this.summaryRect.right() - 76, this.summaryRect.y() + 10, UiTheme.TEXT_ACCENT);
+        context.text(this.font, ThemeDraw.fit(this.font, itemTitle, Math.max(40, this.countField.getX() - this.summaryRect.x() - 56)), this.summaryRect.x() + 40, this.summaryRect.y() + 10, UiTheme.TEXT);
+        context.text(this.font, ThemeDraw.fit(this.font, this.reference.slotLabel() + " | " + itemId, Math.max(40, this.countField.getX() - this.summaryRect.x() - 56)), this.summaryRect.x() + 40, this.summaryRect.y() + 22, UiTheme.TEXT_MUTED);
+        String mode = "Mode: Easy";
+        context.text(this.font, mode, this.summaryRect.right() - 12 - this.font.width(mode), this.summaryRect.y() + 10, UiTheme.TEXT_ACCENT);
         context.text(this.font, "Count", this.countField.getX(), this.countField.getY() - 10, UiTheme.TEXT_MUTED);
-        context.text(this.font, "Rename (minecraft:custom_name, supports & codes and <#hex>)", this.nameField.getX(), this.nameField.getY() - 10, UiTheme.TEXT_MUTED);
+        int renameW = this.applyNameButton.getX() + this.applyNameButton.getWidth() - this.nameField.getX();
+        context.text(this.font, ThemeDraw.fit(this.font, "Rename (custom_name, & codes and <#hex>)", renameW), this.nameField.getX(), this.nameField.getY() - 10, UiTheme.TEXT_MUTED);
         context.text(this.font,
                 "Current components: " + presentComponentIds().size(),
                 this.summaryRect.x() + 40,
@@ -356,12 +367,12 @@ public final class ItemDataScreen extends Screen implements ThemedScreen {
         } else {
             boolean present = isComponentPresent(this.selectedComponentId);
             context.text(this.font,
-                    ItemComponentMetadata.label(this.selectedComponentId),
+                    ThemeDraw.fit(this.font, ItemComponentMetadata.label(this.selectedComponentId), Math.max(20, this.detailPanelRect.width() - 16)),
                     this.detailPanelRect.x() + 8,
                     this.detailPanelRect.y() + 24,
                     UiTheme.TEXT_ACCENT);
             context.text(this.font,
-                    this.selectedComponentId,
+                    ThemeDraw.fit(this.font, this.selectedComponentId, Math.max(20, this.detailPanelRect.width() - 16)),
                     this.detailPanelRect.x() + 8,
                     this.detailPanelRect.y() + 36,
                     UiTheme.TEXT_MUTED);
@@ -766,7 +777,7 @@ public final class ItemDataScreen extends Screen implements ThemedScreen {
         HolderLookup.Provider registryLookup = registryLookup();
         boolean present = isComponentPresent(this.selectedComponentId);
         List<String> lines = new ArrayList<>();
-        appendWrapped(lines, "Desc: ", ItemComponentMetadata.description(this.selectedComponentId), DETAIL_WRAP);
+        appendWrapped(lines, "Desc: ", ItemComponentMetadata.description(this.selectedComponentId), detailWrap);
         lines.add(" ");
 
         if (present) {
@@ -783,7 +794,7 @@ public final class ItemDataScreen extends Screen implements ThemedScreen {
         lines.add(" ");
             appendWrapped(lines, "Hint: ", present
                 ? "Edit opens a focused SNBT editor for this component. Copy puts the raw value on your clipboard."
-                : "Add opens the same editor with the starter template prefilled, then validates it against the real component codec.", DETAIL_WRAP);
+                : "Add opens the same editor with the starter template prefilled, then validates it against the real component codec.", detailWrap);
         return lines;
     }
 

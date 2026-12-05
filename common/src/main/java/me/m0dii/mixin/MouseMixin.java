@@ -23,6 +23,7 @@ public abstract class MouseMixin {
 
     @Inject(method = "onButton", at = @At("HEAD"), cancellable = true)
     private void onMouseButton(long window, MouseButtonInfo input, int action, CallbackInfo ci) {
+        me.m0dii.gui.local.ScrollbarDrag.onMouseButton(input.input(), action);
         if (action == InputConstants.PRESS) {
             CpsTracker.registerClick(input.input());
 

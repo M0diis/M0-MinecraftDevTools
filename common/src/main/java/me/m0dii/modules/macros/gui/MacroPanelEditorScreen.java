@@ -249,6 +249,9 @@ public final class MacroPanelEditorScreen extends Screen implements ThemedScreen
             return true;
         }
         if (click.button() == InputConstants.MOUSE_BUTTON_LEFT && this.buttonList.handleMouseClick(click.x(), click.y())) {
+            if (this.buttonList.lastClickWasScrollbar()) {
+                return true;
+            }
             int index = this.buttonList.selectedIndex();
             this.selectedButtonId = index >= 0 && index < this.working.buttons.size() ? this.working.buttons.get(index).id : null;
             syncFields();

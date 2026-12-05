@@ -156,14 +156,15 @@ public class SecondaryChatConfigScreen extends Screen implements ThemedScreen, m
         this.windowBackgroundField = addField(fieldX, colorY, (fieldW - colGap) / 2, "Background", 10);
         this.windowTextColorField = addField(fieldX + (fieldW + colGap) / 2, colorY, (fieldW - colGap) / 2, "Text", 10);
 
-        int windowButtonW = (fieldW - colGap * 2) / 3;
-        this.applyWindowButton = addButton(fieldX, windowButtonsBaseY, windowButtonW, "Apply", b -> applyWindowFields());
-        this.visibleWindowButton = addButton(fieldX + (windowButtonW + colGap), windowButtonsBaseY, windowButtonW, "Visible", b -> toggleWindowVisible());
-        this.drawBackgroundButton = addButton(fieldX + (windowButtonW + colGap) * 2, windowButtonsBaseY, windowButtonW, "Background", b -> toggleDrawBackground());
-        this.drawBorderButton = addButton(fieldX, windowButtonsBaseY + 24, windowButtonW, "Border", b -> toggleDrawBorder());
-        this.showTabsButton = addButton(fieldX + (windowButtonW + colGap), windowButtonsBaseY + 24, windowButtonW, "Tabs", b -> toggleShowTabs());
-        this.timestampsButton = addButton(fieldX + (windowButtonW + colGap) * 2, windowButtonsBaseY + 24, windowButtonW, "Timestamps", b -> toggleTimestamps());
-        this.compactButton = addButton(fieldX, windowButtonsBaseY + 48, windowButtonW, "Compact", b -> toggleCompact());
+        int bw = col4;
+        int bs = col4 + colGap;
+        this.applyWindowButton = addButton(fieldX, windowButtonsBaseY, bw, "Apply", b -> applyWindowFields());
+        this.visibleWindowButton = addButton(fieldX + bs, windowButtonsBaseY, bw, "Visible", b -> toggleWindowVisible());
+        this.drawBackgroundButton = addButton(fieldX + bs * 2, windowButtonsBaseY, bw, "Background", b -> toggleDrawBackground());
+        this.drawBorderButton = addButton(fieldX + bs * 3, windowButtonsBaseY, bw, "Border", b -> toggleDrawBorder());
+        this.showTabsButton = addButton(fieldX, windowButtonsBaseY + 24, bw, "Tabs", b -> toggleShowTabs());
+        this.timestampsButton = addButton(fieldX + bs, windowButtonsBaseY + 24, bw, "Timestamps", b -> toggleTimestamps());
+        this.compactButton = addButton(fieldX + bs * 2, windowButtonsBaseY + 24, bw, "Compact", b -> toggleCompact());
 
         int tabFieldX = editorX + 10;
         int tabFieldW = editorW - 20;
@@ -227,6 +228,9 @@ public class SecondaryChatConfigScreen extends Screen implements ThemedScreen, m
         }
         if (click.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             if (this.windowList.handleMouseClick(click.x(), click.y())) {
+                if (this.windowList.lastClickWasScrollbar()) {
+                    return true;
+                }
                 this.selectedWindowIndex = this.windowList.selectedIndex();
                 this.selectedTabIndex = 0;
                 this.selectedRegexIndex = -1;
@@ -235,6 +239,9 @@ public class SecondaryChatConfigScreen extends Screen implements ThemedScreen, m
                 return true;
             }
             if (this.tabList.handleMouseClick(click.x(), click.y())) {
+                if (this.tabList.lastClickWasScrollbar()) {
+                    return true;
+                }
                 this.selectedTabIndex = this.tabList.selectedIndex();
                 this.selectedRegexIndex = -1;
                 refreshLists();
@@ -242,6 +249,9 @@ public class SecondaryChatConfigScreen extends Screen implements ThemedScreen, m
                 return true;
             }
             if (this.regexList.handleMouseClick(click.x(), click.y())) {
+                if (this.regexList.lastClickWasScrollbar()) {
+                    return true;
+                }
                 this.selectedRegexIndex = this.regexList.selectedIndex();
                 SecondaryChatSettings.TabConfig tab = selectedTab();
                 if (tab != null && this.selectedRegexIndex >= 0 && this.selectedRegexIndex < tab.regexList.size()) {

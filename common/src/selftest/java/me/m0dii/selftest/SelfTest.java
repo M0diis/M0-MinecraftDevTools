@@ -50,7 +50,6 @@ import me.m0dii.modules.scripting.ScriptExecutionException;
 import me.m0dii.modules.scripting.ScriptRunner;
 import me.m0dii.modules.scripting.ScriptSnippets;
 import me.m0dii.modules.scripting.ScriptTypes;
-import me.m0dii.modules.scripting.gui.ScriptEditorScreen;
 import me.m0dii.modules.scripting.ide.ScriptNames;
 import me.m0dii.modules.worldedit.WorldEditModule;
 import me.m0dii.modules.worldedit.WorldEditSyncPayloads;
@@ -1242,13 +1241,13 @@ public final class SelfTest {
         }
         screens.put("message-history", () -> me.m0dii.modules.macros.gui.MacroWorkbenchScreen.create(null, me.m0dii.modules.macros.gui.MacroWorkbenchScreen.Tab.MESSAGE_HISTORY));
         screens.put("autopilot", () -> me.m0dii.modules.macros.gui.MacroWorkbenchScreen.create(null, me.m0dii.modules.macros.gui.MacroWorkbenchScreen.Tab.AUTOPILOT));
-        screens.put("script-editor", ScriptEditorScreen::new);
+        screens.put("script-editor", () -> me.m0dii.modules.macros.gui.MacroWorkbenchScreen.scriptEditorScreen(null, null));
         screens.put("waypoints", () -> me.m0dii.modules.macros.gui.MacroWorkbenchScreen.create(null, me.m0dii.modules.macros.gui.MacroWorkbenchScreen.Tab.WAYPOINTS));
 
         screens.put("module-browser", () -> new ModuleBrowserScreen(null));
         screens.put("chest-finder", () -> new me.m0dii.modules.chestfinder.ChestFinderScreen(null, ""));
         screens.put("redstone-timeline", () -> new me.m0dii.modules.redstonetimeline.RedstoneTimelineScreen(null));
-        screens.put("packet-inspector", () -> new me.m0dii.modules.packets.PacketInspectorScreen(null));
+        screens.put("packet-inspector", () -> new me.m0dii.modules.macros.gui.MacroWorkbenchScreen(null, me.m0dii.modules.macros.gui.MacroWorkbenchScreen.Tab.PACKETS));
         screens.put("debug-draw-selection", () -> DebugDrawScreen.selection(null));
         screens.put("schematic-adjust", () -> new me.m0dii.modules.schematics.SchematicPlacementScreen());
         screens.put("schematic-tools", () -> new me.m0dii.modules.schematics.SchematicToolsScreen(null));

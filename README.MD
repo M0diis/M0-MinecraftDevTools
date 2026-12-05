@@ -81,8 +81,8 @@ per loader (`fabric/run`, `neoforge/run`).
 1. Set `mod_version` in `gradle.properties` and add a `changelog.md` section whose heading names it in backticks.
 2. Commit, then push a tag with exactly that name:
    ```bash
-   git tag j25-mc26.3-2.5.0-BETA
-   git push origin j25-mc26.3-2.5.0-BETA
+   git tag j25-mc26.3-2.6.0-RC
+   git push origin j25-mc26.3-2.6.0-RC
    ```
 
 The `release` workflow builds and tests, then publishes a GitHub release with the Fabric and NeoForge jars and both
@@ -124,7 +124,10 @@ the mod does not require it from players. When it is installed on a server:
 - Ruler: bind "Ruler: mark point" (or `/ruler mark`) and mark two blocks to see size, block count, area and distance.
 - Portal Linker (Overlays): remembers portals you visit and shows where the one you stand at leads, and warns when the
   way back ends at a different portal. `/portal` prints it, `/portal forget` clears this world.
-- Packet Inspector: `/packets` (or its keybind) to browse sent/received packets with filters; `/packets top` for counts.
+- Packet Inspector: `/packets` (or its keybind) opens the Packets tab in the Canvas sidebar to browse sent/received
+  packets as field lists with filters (`slot:4`, `phase:config`, `dir:out`); `/packets top` for counts.
+  Outgoing packets can be resent or edited, `/packets rule add|list|remove|clear` drops a packet type or stops
+  recording at one, and `/packets save` / `/packets load` keep a capture to browse offline.
   `/packets pin <name>` (or the Pin button) graphs one packet type per second; `/packets export` (or Export) saves
   the log to `config/m0-dev-tools/packet-logs/` as a tab-separated file.
 - Profiler (Utilities): `/m0profiler` opens a live view of which entity types, block entity types, chunks and single
@@ -174,6 +177,11 @@ the mod does not require it from players. When it is installed on a server:
 - Waypoints: beams, `/waypoint track <id|nearest|off>` for a HUD arrow, overworld waypoints shown in the nether
   (÷8) and back, and TP uses the server's `/tp` when you have permission.
 ### Scripting
+- Registries tab (workbench): browse every registry and tag the client knows, with `#tag` / `@namespace` search and
+  `Copy command` for `/give`, `/setblock` and `/summon`.
+- Scripts can live in folders. `m0.load("lib/utils")` returns another script's exports, `m0.run("name", args)` runs one
+  with an `args` value, and JavaScript scripts may use `import` / `export`. The Scripts tab can pin scripts, and
+  moving or renaming one updates keybinds and automation rules that use it.
 - Scripts in `config/m0-dev-tools/scripts` run with `/runscript <file>`, a keybind, a HUD button or an automation rule.
 - Scripts run on the game thread with a 5 s limit. Put `// @async on` as the first line to run a script in the
   background instead (2 min limit, one at a time). `/runscript stop` stops running scripts, `/runscript running` lists them.

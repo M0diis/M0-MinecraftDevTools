@@ -115,9 +115,19 @@ public final class ItemDataCodec {
             throw invalid("Unknown component id: " + componentId);
         }
         Codec<Object> codec = (Codec<Object>) componentType.codecOrThrow();
-        Object decoded = codec.parse(registryLookup.createSerializationContext(NbtOps.INSTANCE), rawValue)
-                .resultOrPartial(message -> ModInfo.LOGGER.warn("[ItemData] Failed to parse component {}: {}", componentId, message))
-                .orElseThrow(() -> invalid("Invalid value for component " + componentId));
+        // Enchantments used to be wrapped as {levels:{...}}; accept that older shape too.
+        if (rawValue instanceof CompoundTag compound && compound.get("levels") instanceof CompoundTag levels
+                && (componentId.endsWith("enchantments"))) {
+            rawValue = levels;
+        }
+        // Strict: a partial parse would silently drop the bad parts (an invalid enchantment became an empty one).
+        com.mojang.serialization.DataResult<Object> parsed = codec.parse(registryLookup.createSerializationContext(NbtOps.INSTANCE), rawValue);
+        if (parsed.error().isPresent()) {
+            String message = parsed.error().get().message();
+            ModInfo.LOGGER.warn("[ItemData] Failed to parse component {}: {}", componentId, message);
+            throw invalid("Invalid value for " + componentId + ": " + message);
+        }
+        Object decoded = parsed.result().orElseThrow(() -> invalid("Invalid value for component " + componentId));
         return codec.encodeStart(registryLookup.createSerializationContext(NbtOps.INSTANCE), decoded)
                 .resultOrPartial(message -> ModInfo.LOGGER.warn("[ItemData] Failed to encode component {}: {}", componentId, message))
                 .orElseThrow(() -> invalid("Invalid value for component " + componentId));

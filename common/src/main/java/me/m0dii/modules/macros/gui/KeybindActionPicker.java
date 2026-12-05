@@ -29,6 +29,7 @@ final class KeybindActionPicker {
     private EditBox search;
     private boolean open;
     private int scroll;
+    private final me.m0dii.gui.local.ScrollbarDrag barDrag = new me.m0dii.gui.local.ScrollbarDrag();
     private int cellCode;
     private String message = "";
     private List<KeyMapping> rows = List.of();
@@ -177,9 +178,11 @@ final class KeybindActionPicker {
             int trackX = x + w - 5;
             int trackH = listBottom() - top;
             int thumbH = Math.max(10, trackH * visible / this.rows.size());
+            this.scroll = this.barDrag.drag(top, trackH, thumbH, this.rows.size() - visible, this.scroll);
             int thumbY = top + (trackH - thumbH) * this.scroll / Math.max(1, this.rows.size() - visible);
             context.fill(trackX, top, trackX + 2, top + trackH, Theme.DIVIDER);
-            context.fill(trackX, thumbY, trackX + 2, thumbY + thumbH, Theme.BORDER_STRONG);
+            context.fill(trackX, thumbY, trackX + 2, thumbY + thumbH,
+                    me.m0dii.gui.local.ScrollbarDrag.thumbColor(this.barDrag.active(), trackX, thumbY, 2, thumbH));
         }
         String footer = this.message.isEmpty() ? "Click an action. It keeps its own key and also works on " + keyName + "." : this.message;
         context.text(font, ThemeDraw.fit(font, footer, w - 16), x + 8, y + h - 14, Theme.TEXT_MUTED, false);
@@ -202,6 +205,15 @@ final class KeybindActionPicker {
             return true;
         }
         int top = listTop();
+        int visibleCount = visibleRows();
+        if (this.rows.size() > visibleCount && mouseX >= x + w - 10 && mouseX <= x + w - 2
+                && mouseY >= top && mouseY < listBottom()) {
+            int trackH = listBottom() - top;
+            int thumbH = Math.max(10, trackH * visibleCount / this.rows.size());
+            int thumbY = top + (trackH - thumbH) * this.scroll / Math.max(1, this.rows.size() - visibleCount);
+            this.scroll = this.barDrag.pressAndScroll(mouseY, top, trackH, thumbH, thumbY, this.rows.size() - visibleCount);
+            return true;
+        }
         if (mouseY >= top && mouseY < top + visibleRows() * ROW_H && mouseX >= x + 6 && mouseX <= x + w - 6) {
             int index = this.scroll + (int) ((mouseY - top) / ROW_H);
             if (index >= 0 && index < this.rows.size()) {

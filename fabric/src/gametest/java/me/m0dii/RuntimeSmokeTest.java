@@ -7,7 +7,6 @@ import me.m0dii.modules.chat.SecondaryChatConfigScreen;
 import me.m0dii.modules.debugdraw.DebugDrawScreen;
 import me.m0dii.modules.macros.gui.*;
 import me.m0dii.modules.scripting.ScriptTypes;
-import me.m0dii.modules.scripting.gui.ScriptEditorScreen;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -84,7 +83,7 @@ public final class RuntimeSmokeTest implements FabricClientGameTest {
             screens.put("macro-workbench-" + tab.name().toLowerCase(), () -> new MacroWorkbenchScreen(null, tab));
         }
         screens.put("message-history", () -> me.m0dii.modules.macros.gui.MacroWorkbenchScreen.create(null, me.m0dii.modules.macros.gui.MacroWorkbenchScreen.Tab.MESSAGE_HISTORY));
-        screens.put("script-editor", ScriptEditorScreen::new);
+        screens.put("script-editor", () -> MacroWorkbenchScreen.scriptEditorScreen(null, null));
         screens.put("waypoints", () -> me.m0dii.modules.macros.gui.MacroWorkbenchScreen.create(null, me.m0dii.modules.macros.gui.MacroWorkbenchScreen.Tab.WAYPOINTS));
         screens.put("xray-config", () -> me.m0dii.modules.macros.gui.MacroWorkbenchScreen.create(null, me.m0dii.modules.macros.gui.MacroWorkbenchScreen.Tab.XRAY));
 

@@ -51,6 +51,7 @@ public class ChatHudMixin {
         handleMessage(message, ci);
 
         MessageHistoryManager.addMessage(message);
+        me.m0dii.modules.scripting.ChatTerminalLog.add(message);
         CoreProtectTracker.onChatMessage(message);
         AutomationModule.INSTANCE.onChatMessage(message);
     }

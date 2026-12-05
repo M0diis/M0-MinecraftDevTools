@@ -178,7 +178,7 @@ final class ComfortSelfTest {
                 me.m0dii.modules.macros.gui.MacroWorkbenchScreen.Tab.CONFIGURATION)));
         pause(15);
         run("~settings shot", () -> SelfTest.shot("settings-tab"));
-        run("~script editor", () -> mc().gui.setScreen(new me.m0dii.modules.scripting.gui.ScriptEditorScreen()));
+        run("~script editor", () -> me.m0dii.modules.macros.gui.MacroWorkbenchScreen.openScriptEditor(null));
         pause(15);
         run("~script editor shot", () -> SelfTest.shot("script-editor-layout"));
         run("~ui polish: close", () -> mc().gui.setScreen(null));

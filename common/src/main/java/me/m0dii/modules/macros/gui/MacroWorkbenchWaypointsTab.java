@@ -656,6 +656,9 @@ final class MacroWorkbenchWaypointsTab {
             return true;
         }
         if (this.categoryList.handleMouseClick(mouseX, mouseY)) {
+            if (this.categoryList.lastClickWasScrollbar()) {
+                return true;
+            }
             int index = this.categoryList.selectedIndex();
             if (index >= 0 && index < this.categoryNames.size()) {
                 selectedCategory = this.categoryNames.get(index);
@@ -665,6 +668,9 @@ final class MacroWorkbenchWaypointsTab {
             return true;
         }
         if (this.waypointList.handleMouseClick(mouseX, mouseY)) {
+            if (this.waypointList.lastClickWasScrollbar()) {
+                return true;
+            }
             int index = this.waypointList.selectedIndex();
             if (index >= 0 && index < this.shown.size()) {
                 selectedWaypointId = this.shown.get(index).id;

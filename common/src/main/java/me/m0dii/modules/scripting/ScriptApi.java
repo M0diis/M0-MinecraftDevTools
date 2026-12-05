@@ -34,10 +34,101 @@ import java.util.function.Supplier;
 public final class ScriptApi {
     private static final long MAIN_THREAD_WAIT_SLICE_MS = 50L;
 
+    private static final int MAX_DEPTH = 16;
+
     private final ScriptJob job;
+    /** The script this helper belongs to; differs from the job's name inside a script started with {@link #run}. */
+    private final String name;
+    /** Modules already loaded in this run, shared with the helpers of scripts it starts. */
+    private final java.util.Map<String, Object> loadedModules;
+    private final java.util.ArrayDeque<String> stack;
 
     ScriptApi(ScriptJob job) {
+        this(job, job.name(), new java.util.HashMap<>(), new java.util.ArrayDeque<>(java.util.List.of(job.name())));
+    }
+
+    private ScriptApi(ScriptJob job, String name, java.util.Map<String, Object> loadedModules, java.util.ArrayDeque<String> stack) {
         this.job = job;
+        this.name = name;
+        this.loadedModules = loadedModules;
+        this.stack = stack;
+    }
+
+    // ---- other scripts ----------------------------------------------------------------------------------------
+
+    /** Runs another script (any language) and returns its result: {@code m0.run("lib/greet.js")}. */
+    public Object run(String script) {
+        return run(script, null);
+    }
+
+    /** Like {@link #run(String)}; the script sees {@code args} as a variable called {@code args}. */
+    public Object run(String script, Object args) {
+        String target = resolve(script, null);
+        enter(target);
+        try {
+            java.util.Map<String, Object> context = ScriptEnvironment.defaultContext();
+            context.put("m0", new ScriptApi(job, target, loadedModules, stack));
+            context.put("args", args);
+            return ScriptTypes.managerFor(target).runScript(read(target), context, job);
+        } finally {
+            stack.removeLast();
+        }
+    }
+
+    /**
+     * Groovy: runs a script once per run and returns it as an object, so its methods can be called:
+     * {@code def utils = m0.load("lib/utils"); utils.greet("you")}. In JavaScript use {@code import}/{@code require}.
+     */
+    public Object load(String script) {
+        String target = resolve(script, ScriptTypes.GROOVY_EXT);
+        if (!ScriptTypes.isGroovy(target)) {
+            throw new ScriptExecutionException("m0.load works for Groovy scripts; use import/require in JavaScript: " + script, null);
+        }
+        if (loadedModules.containsKey(target)) {
+            return loadedModules.get(target);
+        }
+        enter(target);
+        try {
+            java.util.Map<String, Object> context = ScriptEnvironment.defaultContext();
+            context.put("m0", new ScriptApi(job, target, loadedModules, stack));
+            Object module = ((GroovyScriptManager) ScriptTypes.groovy()).loadModule(read(target), context, job);
+            loadedModules.put(target, module);
+            return module;
+        } finally {
+            stack.removeLast();
+        }
+    }
+
+    private String resolve(String script, String defaultExt) {
+        try {
+            String ext = defaultExt;
+            if (ext == null && !ScriptTypes.isScriptFile(script)) {
+                // No extension: the caller's own language.
+                ext = ScriptTypes.isJavaScript(name) ? ScriptTypes.JAVASCRIPT_EXT
+                        : ScriptTypes.isKotlin(name) ? ScriptTypes.KOTLIN_EXT : ScriptTypes.GROOVY_EXT;
+            }
+            return ScriptStorage.resolveModule(name, script, ext);
+        } catch (java.io.IOException e) {
+            throw new ScriptExecutionException(e.getMessage(), e);
+        }
+    }
+
+    private String read(String target) {
+        try {
+            return ScriptStorage.readScript(target);
+        } catch (java.io.IOException e) {
+            throw new ScriptExecutionException("Cannot find script '" + target + "'", e);
+        }
+    }
+
+    private void enter(String target) {
+        if (stack.contains(target)) {
+            throw new ScriptExecutionException("Scripts call each other in a loop: " + String.join(" -> ", stack) + " -> " + target, null);
+        }
+        if (stack.size() >= MAX_DEPTH) {
+            throw new ScriptExecutionException("Scripts call each other too deeply (" + MAX_DEPTH + " levels)", null);
+        }
+        stack.addLast(target);
     }
 
     // ---- info -------------------------------------------------------------------------------------------------
@@ -47,7 +138,7 @@ public final class ScriptApi {
     }
 
     public String scriptName() {
-        return job.name();
+        return name;
     }
 
     public Minecraft client() {

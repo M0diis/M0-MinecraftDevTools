@@ -81,6 +81,8 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         XRAY("eye", "X-Ray", "X-Ray", "Blocks and caves that show through walls, their colours and range"),
         AUTOPILOT("route", "Autopilot", "Autopilot", "Baritone pathing and the action recorder"),
         PROFILER("gauge", "Profiler", "Profiler", "Start, stop and read the tick profiler"),
+        REGISTRIES("book", "Registries", "Registries", "Browse registries and tags, and the tags each entry is in"),
+        PACKETS("packets", "Packets", "Packet Inspector", "Record, filter, edit, drop and resend network packets"),
         COMMAND_HISTORY("slash", "Commands", "Command History", "Recently sent commands; click to reuse"),
         MESSAGE_HISTORY("chat", "Messages", "Message History", "Recently received chat messages"),
         CONFIGURATION("sliders", "Settings", "Settings", "Modules, overlays and tweaks");
@@ -207,6 +209,10 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
     private MacroWorkbenchAutopilotTab autopilotTabController;
     private MacroWorkbenchProfilerTab profilerTabController;
     private final List<AbstractWidget> profilerWidgets = new ArrayList<>();
+    private MacroWorkbenchRegistryTab registryTabController;
+    private final List<AbstractWidget> registryWidgets = new ArrayList<>();
+    private MacroWorkbenchPacketsTab packetsTabController;
+    private final List<AbstractWidget> packetsWidgets = new ArrayList<>();
     private final List<AbstractWidget> autopilotWidgets = new ArrayList<>();
     private MacroWorkbenchMacrosTab macrosTabController;
     private MacroWorkbenchAutomationTab automationTabController;
@@ -349,6 +355,11 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
 
     public static Screen create(Screen parent, Tab tab) {
         return new MacroWorkbenchScreen(parent, tab);
+    }
+
+    /** Like {@link #create}, but reopening from a workbench keeps that workbench's own parent. */
+    public static Screen createFrom(Screen current, Tab tab) {
+        return new MacroWorkbenchScreen(current instanceof MacroWorkbenchScreen w ? w.parent : current, tab);
     }
 
     @Override
@@ -835,9 +846,17 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         int visible = navVisibleCount();
         int trackH = visible * navPitch();
         int thumbH = Math.max(10, trackH * visible / total);
+        if (this.navDrag.active()) {
+            int next = this.navDrag.drag(SIDEBAR_NAV_TOP, trackH, thumbH, total - visible, navScroll);
+            if (next != navScroll) {
+                navScroll = next;
+                layoutNav(true);
+            }
+        }
         int thumbY = SIDEBAR_NAV_TOP + (trackH - thumbH) * navScroll / Math.max(1, total - visible);
         context.fill(navBarX(), SIDEBAR_NAV_TOP, navBarX() + NAV_BAR_W, SIDEBAR_NAV_TOP + trackH, Theme.DIVIDER);
-        context.fill(navBarX(), thumbY, navBarX() + NAV_BAR_W, thumbY + thumbH, Theme.BORDER_STRONG);
+        context.fill(navBarX(), thumbY, navBarX() + NAV_BAR_W, thumbY + thumbH,
+                me.m0dii.gui.local.ScrollbarDrag.thumbColor(this.navDrag.active(), navBarX(), thumbY, NAV_BAR_W, thumbH));
     }
 
     /** Wheel over the sidebar, or a click on its bar, moves the list; true when it was handled. */
@@ -857,11 +876,15 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         }
         int total = Tab.values().length;
         int visible = navVisibleCount();
-        double fraction = (mouseY - SIDEBAR_NAV_TOP) / (visible * navPitch());
-        navScroll = (int) Math.round(fraction * (total - visible));
+        int trackH = visible * navPitch();
+        int thumbH = Math.max(10, trackH * visible / total);
+        int thumbY = SIDEBAR_NAV_TOP + (trackH - thumbH) * navScroll / Math.max(1, total - visible);
+        navScroll = this.navDrag.pressAndScroll(mouseY, SIDEBAR_NAV_TOP, trackH, thumbH, thumbY, total - visible);
         layoutNav(true);
         return true;
     }
+
+    private final me.m0dii.gui.local.ScrollbarDrag navDrag = new me.m0dii.gui.local.ScrollbarDrag();
 
     private int navItemHeight() {
         int available = this.height - SIDEBAR_NAV_TOP - Theme.CONTROL_H - Theme.GAP_S * 2;
@@ -1050,6 +1073,19 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
             if (this.profilerTabController != null) {
                 this.profilerTabController.refresh();
             }
+        } else if (next == Tab.REGISTRIES) {
+            applyQuickEdit();
+            closeInspector();
+            closeKeyboardCommandsModal();
+            dragging = false;
+            if (this.registryTabController != null) {
+                this.registryTabController.refresh();
+            }
+        } else if (next == Tab.PACKETS) {
+            applyQuickEdit();
+            closeInspector();
+            closeKeyboardCommandsModal();
+            dragging = false;
         } else if (next == Tab.WAYPOINTS) {
             applyQuickEdit();
             closeInspector();
@@ -1103,6 +1139,8 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         setWidgetState(xrayWidgets, this.tab == Tab.XRAY);
         setWidgetState(autopilotWidgets, this.tab == Tab.AUTOPILOT);
         setWidgetState(profilerWidgets, this.tab == Tab.PROFILER);
+        setWidgetState(registryWidgets, this.tab == Tab.REGISTRIES);
+        setWidgetState(packetsWidgets, this.tab == Tab.PACKETS);
     }
 
     private static void setWidgetState(List<AbstractWidget> widgets, boolean visible) {
@@ -1153,6 +1191,14 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         } else if (this.tab == Tab.PROFILER) {
             if (this.profilerTabController != null) {
                 this.profilerTabController.extractRenderState(context, mouseX, mouseY);
+            }
+        } else if (this.tab == Tab.REGISTRIES) {
+            if (this.registryTabController != null) {
+                this.registryTabController.extractRenderState(context, mouseX, mouseY);
+            }
+        } else if (this.tab == Tab.PACKETS) {
+            if (this.packetsTabController != null) {
+                this.packetsTabController.extractRenderState(context, mouseX, mouseY);
             }
         } else if (this.tab == Tab.WAYPOINTS) {
             if (this.waypointsTabController != null) {
@@ -1655,10 +1701,12 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
                 continue;
             }
             boolean hovered = listRowHovered(mouseX, mouseY, row);
-            drawListRow(context, list, row, hovered, line, Theme.TEXT, hovered ? "Copy" : null);
             String live = hovered ? null : placeholderLiveValue(line);
-            if (live != null) {
-                String shown = ThemeDraw.fit(this.font, live.isEmpty() ? "(empty)" : live, Math.max(40, list.width() / 3));
+            String shown = live == null ? null
+                    : ThemeDraw.fit(this.font, live.isEmpty() ? "(empty)" : live, Math.max(40, list.width() / 3));
+            drawListRow(context, list, row, hovered, line, Theme.TEXT, hovered ? "Copy" : null,
+                    shown == null ? 0 : this.font.width(shown) + Theme.GAP_M);
+            if (shown != null) {
                 context.text(this.font, shown, list.x() + list.width() - 10 - this.font.width(shown),
                         y + (LIST_ROW_H - 8) / 2 + 1, live.isEmpty() ? Theme.TEXT_DIM : Theme.SUCCESS, false);
             }
@@ -1815,6 +1863,12 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         this.profilerWidgets.clear();
         this.profilerTabController = new MacroWorkbenchProfilerTab(this, this.profilerWidgets);
         this.profilerTabController.initWidgets();
+        this.registryWidgets.clear();
+        this.registryTabController = new MacroWorkbenchRegistryTab(this, this.registryWidgets);
+        this.registryTabController.initWidgets();
+        this.packetsWidgets.clear();
+        this.packetsTabController = new MacroWorkbenchPacketsTab(this, this.packetsWidgets);
+        this.packetsTabController.initWidgets();
         this.waypointsWidgets.clear();
         this.waypointsTabController = new MacroWorkbenchWaypointsTab(this, this.waypointsWidgets);
         this.waypointsTabController.initWidgets();
@@ -1892,18 +1946,59 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         return listRowAt(mouseX, mouseY) == row;
     }
 
+    private final me.m0dii.gui.local.ScrollbarDrag listDrag = new me.m0dii.gui.local.ScrollbarDrag();
+    private UiRect cardRect;
+    private int cardTotal;
+
+    private void setListScroll(int value) {
+        switch (this.tab) {
+            case PLACEHOLDERS -> placeholderScroll = value;
+            case COMMAND_HISTORY -> cmdHistoryScroll = value;
+            case MESSAGE_HISTORY -> msgHistoryScroll = value;
+            case ENTITY_RADAR -> entityRadarScroll = value;
+            default -> {
+            }
+        }
+    }
+
     private void drawListCard(GuiGraphicsExtractor context, UiRect list, int total, int scroll) {
         ThemeDraw.card(context, list.x(), list.y(), list.width(), list.height());
+        this.cardRect = list;
+        this.cardTotal = total;
         int visible = listVisibleRows();
         if (total > visible) {
             int trackX = list.right() - 4;
             int trackY = list.y() + 4;
             int trackH = list.height() - 8;
             int thumbH = Math.max(10, trackH * visible / total);
+            if (this.listDrag.active()) {
+                int next = this.listDrag.drag(trackY, trackH, thumbH, total - visible, scroll);
+                if (next != scroll) {
+                    scroll = next;
+                    setListScroll(next);
+                }
+            }
             int thumbY = trackY + (trackH - thumbH) * scroll / Math.max(1, total - visible);
             context.fill(trackX, trackY, trackX + 2, trackY + trackH, Theme.DIVIDER);
-            context.fill(trackX, thumbY, trackX + 2, thumbY + thumbH, Theme.BORDER_STRONG);
+            context.fill(trackX, thumbY, trackX + 2, thumbY + thumbH,
+                    me.m0dii.gui.local.ScrollbarDrag.thumbColor(this.listDrag.active(), trackX, thumbY, 2, thumbH));
         }
+    }
+
+    /** A click on the card's scrollbar starts a drag instead of picking a row; true when it was on the bar. */
+    private boolean pressListBar(double mouseX, double mouseY, int scroll) {
+        UiRect list = this.cardRect;
+        int visible = listVisibleRows();
+        if (list == null || this.cardTotal <= visible || mouseX < list.right() - 10 || mouseX >= list.right()
+                || mouseY < list.y() || mouseY >= list.y() + list.height()) {
+            return false;
+        }
+        int trackY = list.y() + 4;
+        int trackH = list.height() - 8;
+        int thumbH = Math.max(10, trackH * visible / this.cardTotal);
+        int thumbY = trackY + (trackH - thumbH) * scroll / Math.max(1, this.cardTotal - visible);
+        setListScroll(this.listDrag.pressAndScroll(mouseY, trackY, trackH, thumbH, thumbY, this.cardTotal - visible));
+        return true;
     }
 
     private void drawListEmpty(GuiGraphicsExtractor context, UiRect list, String message) {
@@ -1911,6 +2006,12 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
     }
 
     private void drawListRow(GuiGraphicsExtractor context, UiRect list, int row, boolean hovered, String text, int color, String hint) {
+        drawListRow(context, list, row, hovered, text, color, hint, 0);
+    }
+
+    /** {@code reserveRight} keeps the text clear of something else drawn at the right edge, such as a live value. */
+    private void drawListRow(GuiGraphicsExtractor context, UiRect list, int row, boolean hovered, String text, int color,
+                             String hint, int reserveRight) {
         int y = listRowY(row);
         int rowX = list.x() + 4;
         int rowW = list.width() - 12;
@@ -1918,7 +2019,7 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
             ThemeDraw.box(context, rowX, y, rowW, LIST_ROW_H - 1, Theme.SURFACE_HOVER);
         }
         int hintW = hint == null ? 0 : this.font.width(hint) + Theme.GAP_M;
-        context.text(this.font, ThemeDraw.fit(this.font, text, rowW - 8 - hintW), rowX + 4, y + (LIST_ROW_H - 8) / 2, hovered ? Theme.TEXT : color, false);
+        context.text(this.font, ThemeDraw.fit(this.font, text, rowW - 8 - hintW - reserveRight), rowX + 4, y + (LIST_ROW_H - 8) / 2, hovered ? Theme.TEXT : color, false);
         if (hint != null) {
             context.text(this.font, hint, rowX + rowW - 4 - this.font.width(hint), y + (LIST_ROW_H - 8) / 2, Theme.ACCENT_TEXT, false);
         }
@@ -2005,6 +2106,9 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
     }
 
     private boolean onRadarClick(double mouseX, double mouseY) {
+        if (pressListBar(mouseX, mouseY, entityRadarScroll)) {
+            return true;
+        }
         int row = listRowAt(mouseX, mouseY);
         if (row < 0 || entityRadarScroll + row >= entityRadarItems.size()) {
             return false;
@@ -2021,14 +2125,23 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
     private static final int RADAR_NEUTRAL = 0xFF98A1B3;
 
     private boolean onCommandHistoryClick(double mouseX, double mouseY) {
+        if (pressListBar(mouseX, mouseY, cmdHistoryScroll)) {
+            return true;
+        }
         return copyListRow(mouseX, mouseY, cmdHistoryItems, cmdHistoryScroll);
     }
 
     private boolean onMessageHistoryClick(double mouseX, double mouseY) {
+        if (pressListBar(mouseX, mouseY, msgHistoryScroll)) {
+            return true;
+        }
         return copyListRow(mouseX, mouseY, msgHistoryItems, msgHistoryScroll);
     }
 
     private boolean onPlaceholderClick(double mouseX, double mouseY) {
+        if (pressListBar(mouseX, mouseY, placeholderScroll)) {
+            return true;
+        }
         List<String> docs = placeholderDocs();
         int row = listRowAt(mouseX, mouseY);
         if (row < 0 || placeholderScroll + row >= docs.size() || docs.get(placeholderScroll + row).startsWith("[")) {
@@ -2337,6 +2450,11 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
+        if (this.tab == Tab.SCRIPTS && this.scriptsTabController != null && event.button() == InputConstants.MOUSE_BUTTON_LEFT
+                && this.scriptsTabController.handleMouseReleased(event.x(), event.y())) {
+            this.leftMouseDown = false;
+            return true;
+        }
         if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             this.leftMouseDown = false;
         }
@@ -2356,7 +2474,43 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         return handleMouseClicked(click, doubled);
     }
 
+    /** The script editor while it fills the Scripts tab, else null. */
+    private me.m0dii.modules.scripting.gui.ScriptEditorScreen activeScriptEditor() {
+        return this.tab == Tab.SCRIPTS && this.scriptsTabController != null ? this.scriptsTabController.activeEditor() : null;
+    }
+
+    /** Opens the Workbench on the Scripts tab with the editor showing {@code scriptName} (null for the open files). */
+    public static void openScriptEditor(String scriptName) {
+        net.minecraft.client.Minecraft client = net.minecraft.client.Minecraft.getInstance();
+        client.gui.setScreen(scriptEditorScreen(client.gui.screen(), scriptName));
+    }
+
+    /** A Workbench on the Scripts tab with the editor showing {@code scriptName}. */
+    public static Screen scriptEditorScreen(Screen parent, String scriptName) {
+        MacroWorkbenchScriptsTab.pendingEditor = true;
+        MacroWorkbenchScriptsTab.pendingOpen = scriptName;
+        return createFrom(parent, Tab.SCRIPTS);
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent click, double deltaX, double deltaY) {
+        var ed = activeScriptEditor();
+        if (ed != null && ed.mouseDragged(click, deltaX, deltaY)) {
+            return true;
+        }
+        if (this.tab == Tab.SCRIPTS && this.scriptsTabController != null && ed == null
+                && this.scriptsTabController.handleMouseDragged(click.x(), click.y())) {
+            return true;
+        }
+        return super.mouseDragged(click, deltaX, deltaY);
+    }
+
     private boolean handleMouseClicked(MouseButtonEvent click, boolean doubled) {
+        var scriptEditor = activeScriptEditor();
+        if (scriptEditor != null && click.x() >= contentLeft() && click.y() >= contentTop()
+                && scriptEditor.mouseClicked(click, doubled)) {
+            return true;
+        }
         if (click.button() == InputConstants.MOUSE_BUTTON_LEFT && this.commandBuilder == null
                 && clickNavBar(click.x(), click.y())) {
             return true;
@@ -2432,6 +2586,12 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         if (this.tab == Tab.PROFILER && this.profilerTabController != null) {
             return this.profilerTabController.handleMouseClick(click.x(), click.y(), click.button());
         }
+        if (this.tab == Tab.REGISTRIES && this.registryTabController != null) {
+            return this.registryTabController.handleMouseClick(click.x(), click.y(), click.button());
+        }
+        if (this.tab == Tab.PACKETS && this.packetsTabController != null) {
+            return this.packetsTabController.handleMouseClick(click.x(), click.y(), click.button());
+        }
         if (this.tab == Tab.AUTOPILOT && this.autopilotTabController != null) {
             return this.autopilotTabController.handleMouseClick(click.x(), click.y(), click.button());
         }
@@ -2494,6 +2654,11 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
     }
 
     private boolean handleMouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+        var scriptEditor = activeScriptEditor();
+        if (scriptEditor != null && mouseX >= contentLeft()
+                && scriptEditor.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount)) {
+            return true;
+        }
         if (this.commandBuilder == null && scrollNav(mouseX, verticalAmount)) {
             return true;
         }
@@ -2532,6 +2697,14 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         }
         if (this.tab == Tab.XRAY && this.xrayTabController != null
                 && this.xrayTabController.handleMouseScroll(mouseX, mouseY, verticalAmount)) {
+            return true;
+        }
+        if (this.tab == Tab.REGISTRIES && this.registryTabController != null
+                && this.registryTabController.handleMouseScroll(mouseX, mouseY, verticalAmount)) {
+            return true;
+        }
+        if (this.tab == Tab.PACKETS && this.packetsTabController != null
+                && this.packetsTabController.handleMouseScroll(mouseX, mouseY, verticalAmount)) {
             return true;
         }
         if (this.tab == Tab.AUTOPILOT && this.autopilotTabController != null
@@ -2603,6 +2776,10 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
     }
 
     private boolean handleCharTyped(CharacterEvent input) {
+        var scriptEditor = activeScriptEditor();
+        if (scriptEditor != null && scriptEditor.charTyped(input)) {
+            return true;
+        }
         if (this.commandBuilder != null) {
             return this.commandBuilder.charTyped(input);
         }
@@ -2632,6 +2809,10 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
     }
 
     private boolean handleKeyPressed(KeyEvent input) {
+        var scriptEditor = activeScriptEditor();
+        if (scriptEditor != null && scriptEditor.keyPressed(input)) {
+            return true;
+        }
         if (this.commandBuilder != null) {
             return this.commandBuilder.keyPressed(input);
         }

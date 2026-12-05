@@ -5,7 +5,6 @@ import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.InputConstants;
 import me.m0dii.ModInfo;
 import me.m0dii.M0DevToolsClient;
-import me.m0dii.modules.scripting.gui.ScriptEditorScreen;
 import me.m0dii.utils.ConfigFileSafety;
 import me.m0dii.utils.KeybindCatalog;
 import me.m0dii.platform.event.ClientTickEvents;
@@ -43,7 +42,7 @@ public class InGameScriptingKeybinds {
         loadKeybinds();
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (OPEN_SCRIPT_EDITOR.consumeClick()) {
-                client.execute(() -> Minecraft.getInstance().gui.setScreen(new ScriptEditorScreen()));
+                client.execute(() -> me.m0dii.modules.macros.gui.MacroWorkbenchScreen.openScriptEditor(null));
             }
             pollScriptKeybinds(client);
         });
@@ -150,6 +149,15 @@ public class InGameScriptingKeybinds {
     public static void clearKeybind(String scriptName) {
         scriptKeybinds.remove(scriptName);
         saveKeybinds();
+    }
+
+    /** A script was renamed or moved: its key stays bound to it. */
+    public static void renameKeybind(String oldName, String newName) {
+        Integer key = scriptKeybinds.remove(oldName);
+        if (key != null) {
+            scriptKeybinds.put(newName, key);
+            saveKeybinds();
+        }
     }
 
     public static Integer getKeybindKey(String scriptName) {

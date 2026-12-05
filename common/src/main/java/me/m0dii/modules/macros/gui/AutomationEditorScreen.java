@@ -105,6 +105,7 @@ public final class AutomationEditorScreen extends Screen implements ThemedScreen
 
     private String selectedId;
     private int scroll;
+    private final me.m0dii.gui.local.ScrollbarDrag paneDrag = new me.m0dii.gui.local.ScrollbarDrag();
     private int listScroll;
     private int contentH;
     private boolean dirty;
@@ -213,9 +214,17 @@ public final class AutomationEditorScreen extends Screen implements ThemedScreen
         int visible = navVisibleCount();
         int trackH = visible * navPitch();
         int thumbH = Math.max(10, trackH * visible / total);
+        if (this.navDrag.active()) {
+            int next = this.navDrag.drag(NAV_TOP, trackH, thumbH, total - visible, MacroWorkbenchScreen.navScroll);
+            if (next != MacroWorkbenchScreen.navScroll) {
+                MacroWorkbenchScreen.navScroll = next;
+                layoutNav();
+            }
+        }
         int thumbY = NAV_TOP + (trackH - thumbH) * MacroWorkbenchScreen.navScroll / Math.max(1, total - visible);
         context.fill(navBarX(), NAV_TOP, navBarX() + NAV_BAR_W, NAV_TOP + trackH, Theme.DIVIDER);
-        context.fill(navBarX(), thumbY, navBarX() + NAV_BAR_W, thumbY + thumbH, Theme.BORDER_STRONG);
+        context.fill(navBarX(), thumbY, navBarX() + NAV_BAR_W, thumbY + thumbH,
+                me.m0dii.gui.local.ScrollbarDrag.thumbColor(this.navDrag.active(), navBarX(), thumbY, NAV_BAR_W, thumbH));
     }
 
     private boolean clickNavBar(double mx, double my) {
@@ -224,11 +233,15 @@ public final class AutomationEditorScreen extends Screen implements ThemedScreen
         }
         int total = MacroWorkbenchScreen.Tab.values().length;
         int visible = navVisibleCount();
-        double fraction = (my - NAV_TOP) / (visible * navPitch());
-        MacroWorkbenchScreen.navScroll = (int) Math.round(fraction * (total - visible));
+        int trackH = visible * navPitch();
+        int thumbH = Math.max(10, trackH * visible / total);
+        int thumbY = NAV_TOP + (trackH - thumbH) * MacroWorkbenchScreen.navScroll / Math.max(1, total - visible);
+        MacroWorkbenchScreen.navScroll = this.navDrag.pressAndScroll(my, NAV_TOP, trackH, thumbH, thumbY, total - visible);
         layoutNav();
         return true;
     }
+
+    private final me.m0dii.gui.local.ScrollbarDrag navDrag = new me.m0dii.gui.local.ScrollbarDrag();
 
     private int listTop() {
         return TOP + (Theme.CONTROL_H + 4) * 2 + 2;
@@ -2004,6 +2017,19 @@ public final class AutomationEditorScreen extends Screen implements ThemedScreen
         return text;
     }
 
+    private boolean pressPaneBar(double mx, double my) {
+        int view = this.paneBottom - this.paneTop;
+        int trackX = this.rightX + this.rightW - 5;
+        if (this.contentH <= view || mx < trackX - 3 || mx >= trackX + 6 || my < this.paneTop || my >= this.paneBottom) {
+            return false;
+        }
+        int barH = Math.max(16, view * view / this.contentH);
+        int max = this.contentH - view;
+        int barY = this.paneTop + (view - barH) * this.scroll / max;
+        this.scroll = this.paneDrag.pressAndScroll(my, this.paneTop, view, barH, barY, max);
+        return true;
+    }
+
     private void drawScrollbar(GuiGraphicsExtractor context) {
         int view = this.paneBottom - this.paneTop;
         if (this.contentH <= view) {
@@ -2012,9 +2038,11 @@ public final class AutomationEditorScreen extends Screen implements ThemedScreen
         int trackX = this.rightX + this.rightW - 5;
         int barH = Math.max(16, view * view / this.contentH);
         int max = this.contentH - view;
+        this.scroll = this.paneDrag.drag(this.paneTop, view, barH, max, this.scroll);
         int barY = this.paneTop + (view - barH) * this.scroll / max;
         context.fill(trackX, this.paneTop, trackX + 3, this.paneBottom, Theme.DIVIDER);
-        context.fill(trackX, barY, trackX + 3, barY + barH, Theme.BORDER_STRONG);
+        context.fill(trackX, barY, trackX + 3, barY + barH,
+                me.m0dii.gui.local.ScrollbarDrag.thumbColor(this.paneDrag.active(), trackX, barY, 3, barH));
     }
 
     // ---- Input ------------------------------------------------------------------------------------------------
@@ -2023,6 +2051,9 @@ public final class AutomationEditorScreen extends Screen implements ThemedScreen
     public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
         double mx = click.x();
         double my = click.y();
+        if (click.button() == InputConstants.MOUSE_BUTTON_LEFT && this.report == null && !this.ddOpen && pressPaneBar(mx, my)) {
+            return true;
+        }
         if (this.report != null) {
             this.report = null;
             return true;

@@ -7,9 +7,11 @@ import me.m0dii.gui.local.UiSelectionList;
 import me.m0dii.gui.theme.Theme;
 import me.m0dii.gui.theme.ThemeDraw;
 import me.m0dii.gui.theme.ThemedWidgets;
+import me.m0dii.modules.schematics.PrinterModule;
 import me.m0dii.modules.schematics.SchematicFiles;
 import me.m0dii.modules.schematics.SchematicModule;
 import me.m0dii.modules.schematics.SchematicSession;
+import me.m0dii.utils.ModConfig;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -33,6 +35,15 @@ final class MacroWorkbenchSchematicsTab {
     /** Remembered across workbench re-inits. */
     private static String selectedName;
     private static String saveName = "";
+    private static final String[] PAGES = {"Place", "Move", "Paste", "Printer"};
+    private static int page;
+
+    private final List<Button> pageButtons = new ArrayList<>();
+    private final List<PageWidget> pageWidgets = new ArrayList<>();
+    private final List<Stepper> steppers = new ArrayList<>();
+    private Button printerToggle;
+    private Button printerOrder;
+    private int[] pageBottoms = new int[PAGES.length];
 
     private final MacroWorkbenchScreen owner;
     private final List<AbstractWidget> widgets;
@@ -96,19 +107,77 @@ final class MacroWorkbenchSchematicsTab {
                 .bounds(x, y, SAVE_W, Theme.CONTROL_H).build());
         flow.place(this.saveButton, narrow ? width : SAVE_W);
 
-        List<Action> actions = new ArrayList<>(List.of(
-                action("Adjust", SchematicModule.INSTANCE::openAdjustScreen),
-                action("Tools", () -> {
-                    net.minecraft.client.Minecraft.getInstance().gui.setScreen(
-                            new me.m0dii.modules.schematics.SchematicToolsScreen(this.owner));
-                    return "";
-                }),
-                action("Undo", SchematicSession::undo),
-                action("Redo", SchematicSession::redo),
-                action("Here", SchematicSession::moveToPlayer),
-                action("Rotate", SchematicSession::rotate),
-                action("Mirror", SchematicSession::mirror),
-                action("Unload", SchematicSession::unload)));
+        Font font = this.owner.workbenchTextRenderer();
+        // The controls are split into pages so a short window still has room for the info and the materials.
+        this.pageButtons.clear();
+        this.pageWidgets.clear();
+        ToolbarFlow pageStrip = new ToolbarFlow(x, x + width, flow.bottom() + GAP, Theme.CONTROL_H, GAP);
+        for (int i = 0; i < PAGES.length; i++) {
+            int index = i;
+            Button tab = register(Button.builder(Component.literal(PAGES[i]), b -> page = index)
+                    .bounds(x, y, 40, Theme.CONTROL_H).build());
+            this.pageButtons.add(tab);
+            pageStrip.place(tab, Math.max(36, font.width(PAGES[i]) + 14));
+        }
+        int pageTop = pageStrip.bottom() + GAP;
+        int[] bottoms = new int[PAGES.length];
+
+        List<List<Action>> pages = List.of(
+                List.of(action("Adjust", SchematicModule.INSTANCE::openAdjustScreen),
+                        action("Tools", () -> {
+                            net.minecraft.client.Minecraft.getInstance().gui.setScreen(
+                                    new me.m0dii.modules.schematics.SchematicToolsScreen(this.owner));
+                            return "";
+                        }),
+                        action("Undo", SchematicSession::undo),
+                        action("Redo", SchematicSession::redo),
+                        action("Here", SchematicSession::moveToPlayer),
+                        action("Rotate", SchematicSession::rotate),
+                        action("Mirror", SchematicSession::mirror),
+                        action("Unload", SchematicSession::unload)),
+                moveActions(),
+                List.of(action("Paste", () -> SchematicSession.paste(false)),
+                        action("Paste + air", () -> SchematicSession.paste(true))));
+        for (int p = 0; p < pages.size(); p++) {
+            ToolbarFlow pageFlow = new ToolbarFlow(x, x + width, pageTop, Theme.CONTROL_H, GAP);
+            for (Action action : pages.get(p)) {
+                Button button = register(Button.builder(Component.literal(action.label()), b -> run(action.run()))
+                        .bounds(x, y, 40, Theme.CONTROL_H).build());
+                this.placementButtons.add(button);
+                this.pageWidgets.add(new PageWidget(p, button));
+                // Wide enough for the label, and never so narrow that a click is hard to land.
+                pageFlow.place(button, Math.max(26, font.width(action.label()) + 14));
+            }
+            bottoms[p] = pageFlow.bottom();
+        }
+        ToolbarFlow printerFlow = new ToolbarFlow(x, x + width, pageTop, Theme.CONTROL_H, GAP);
+        this.printerToggle = register(Button.builder(Component.literal("Printer"),
+                b -> PrinterModule.INSTANCE.toggleEnabled()).bounds(x, y, 90, Theme.CONTROL_H).build());
+        this.pageWidgets.add(new PageWidget(3, this.printerToggle));
+        printerFlow.place(this.printerToggle, 90);
+        Button order = register(Button.builder(Component.literal("Order"), b -> ModConfig.updateAndSave(
+                () -> ModConfig.printerOrder = ModConfig.PrinterOrder.values()[
+                        (ModConfig.printerOrder.ordinal() + 1) % ModConfig.PrinterOrder.values().length]))
+                .bounds(x, y, 90, Theme.CONTROL_H).build());
+        this.pageWidgets.add(new PageWidget(3, order));
+        this.printerOrder = order;
+        printerFlow.place(order, 110);
+        this.steppers.clear();
+        stepper(printerFlow, font, "Per tick", 1, 8, 1, () -> ModConfig.printerBlocksPerTick,
+                v -> ModConfig.printerBlocksPerTick = v, 1, "t");
+        stepper(printerFlow, font, "Delay", 0, 40, 1, () -> ModConfig.printerDelayTicks,
+                v -> ModConfig.printerDelayTicks = v, 0, "t");
+        stepper(printerFlow, font, "Retry", 5, 100, 5, () -> ModConfig.printerRetryTicks,
+                v -> ModConfig.printerRetryTicks = v, 20, "t");
+        stepper(printerFlow, font, "Reach", 2, 12, 1, () -> (int) (ModConfig.printerReach * 2),
+                v -> ModConfig.printerReach = v / 2.0, 12, " blocks/2");
+        bottoms[3] = printerFlow.bottom();
+        this.pageBottoms = bottoms;
+        reload();
+    }
+
+    private List<Action> moveActions() {
+        List<Action> actions = new ArrayList<>();
         String[] labels = {"X-", "X+", "Y-", "Y+", "Z-", "Z+"};
         Direction[] directions = {Direction.WEST, Direction.EAST, Direction.DOWN, Direction.UP, Direction.NORTH, Direction.SOUTH};
         for (int i = 0; i < labels.length; i++) {
@@ -117,19 +186,57 @@ final class MacroWorkbenchSchematicsTab {
         }
         actions.add(action("Layer -", () -> SchematicSession.stepLayer(-1)));
         actions.add(action("Layer +", () -> SchematicSession.stepLayer(1)));
-        actions.add(action("Paste", () -> SchematicSession.paste(false)));
-        actions.add(action("Paste + air", () -> SchematicSession.paste(true)));
-        Font font = this.owner.workbenchTextRenderer();
-        for (Action action : actions) {
-            Button button = register(Button.builder(Component.literal(action.label()), b -> run(action.run()))
-                    .bounds(x, y, 40, Theme.CONTROL_H).build());
-            this.placementButtons.add(button);
-            // Wide enough for the label, and never so narrow that a click is hard to land.
-            flow.place(button, Math.max(26, font.width(action.label()) + 14));
+        return actions;
+    }
+
+    /** A "-", value, "+" trio; the value button resets to the default. Values are in the unit of the getter. */
+    private void stepper(ToolbarFlow flow, Font font, String label, int min, int max, int step,
+                         java.util.function.IntSupplier getter, java.util.function.IntConsumer setter, int reset,
+                         String unit) {
+        Stepper stepper = new Stepper(label, unit, getter);
+        Button minus = register(Button.builder(Component.literal("-"),
+                b -> ModConfig.updateAndSave(() -> setter.accept(Math.max(min, getter.getAsInt() - step))))
+                .bounds(0, 0, 20, Theme.CONTROL_H).build());
+        Button value = register(Button.builder(Component.literal(label),
+                b -> ModConfig.updateAndSave(() -> setter.accept(reset)))
+                .bounds(0, 0, 100, Theme.CONTROL_H).build());
+        Button plus = register(Button.builder(Component.literal("+"),
+                b -> ModConfig.updateAndSave(() -> setter.accept(Math.min(max, getter.getAsInt() + step))))
+                .bounds(0, 0, 20, Theme.CONTROL_H).build());
+        value.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("Click to reset")));
+        stepper.value = value;
+        this.steppers.add(stepper);
+        for (Button button : List.of(minus, value, plus)) {
+            this.pageWidgets.add(new PageWidget(3, button));
         }
-        y = flow.bottom();
-        this.controlsBottom = y;
-        reload();
+        flow.place(minus, 20);
+        flow.place(value, 100);
+        flow.place(plus, 20);
+    }
+
+    private static final class Stepper {
+        private final String label;
+        private final String unit;
+        private final java.util.function.IntSupplier getter;
+        private Button value;
+
+        private Stepper(String label, String unit, java.util.function.IntSupplier getter) {
+            this.label = label;
+            this.unit = unit;
+            this.getter = getter;
+        }
+
+        String text() {
+            int raw = this.getter.getAsInt();
+            // Reach is stored in half blocks by its getter.
+            if (this.unit.equals(" blocks/2")) {
+                return this.label + ": " + (raw / 2.0);
+            }
+            return this.label + ": " + raw + this.unit;
+        }
+    }
+
+    private record PageWidget(int page, AbstractWidget widget) {
     }
 
     private record Action(String label, Supplier<String> run) {
@@ -203,6 +310,24 @@ final class MacroWorkbenchSchematicsTab {
         SchematicSession.Placement placement = SchematicSession.placement();
         this.loadButton.active = selectedName != null;
         this.placementButtons.forEach(button -> button.active = placement != null);
+        for (PageWidget pageWidget : this.pageWidgets) {
+            boolean shown = pageWidget.page() == page;
+            pageWidget.widget().visible = shown;
+            if (!shown) {
+                pageWidget.widget().active = false;
+            } else if (pageWidget.page() == 3) {
+                pageWidget.widget().active = true;
+            }
+        }
+        for (int i = 0; i < this.pageButtons.size(); i++) {
+            ThemedWidgets.selected(this.pageButtons.get(i), i == page);
+        }
+        this.controlsBottom = this.pageBottoms[page];
+        this.printerToggle.setMessage(Component.literal("Printer: " + (PrinterModule.INSTANCE.isEnabled() ? "ON" : "OFF")));
+        ThemedWidgets.selected(this.printerToggle, PrinterModule.INSTANCE.isEnabled());
+        this.printerOrder.setMessage(Component.literal("Order: " + ModConfig.printerOrder.name().toLowerCase(
+                java.util.Locale.ROOT).replace('_', ' ')));
+        this.steppers.forEach(stepper -> stepper.value.setMessage(Component.literal(stepper.text())));
 
         int x = left + listW + Theme.GAP_L;
         int width = this.owner.contentRight() - x;
@@ -246,6 +371,9 @@ final class MacroWorkbenchSchematicsTab {
         }
         if (button != InputConstants.MOUSE_BUTTON_LEFT || !this.files.handleMouseClick(mouseX, mouseY)) {
             return false;
+        }
+        if (this.files.lastClickWasScrollbar()) {
+            return true;
         }
         int index = this.files.selectedIndex();
         selectedName = index >= 0 && index < this.names.size() ? this.names.get(index) : null;

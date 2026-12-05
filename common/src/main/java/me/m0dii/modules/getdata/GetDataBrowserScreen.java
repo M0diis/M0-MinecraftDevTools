@@ -7,6 +7,7 @@ import me.m0dii.gui.local.FormPanel;
 import me.m0dii.gui.local.ListPanel;
 import me.m0dii.gui.local.UiRect;
 import me.m0dii.gui.local.UiTheme;
+import me.m0dii.gui.theme.ThemeDraw;
 import me.m0dii.gui.theme.ThemedScreen;
 import me.m0dii.utils.NbtEditorUtils;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -26,7 +27,7 @@ import static me.m0dii.utils.StringUtils.appendWrapped;
 public final class GetDataBrowserScreen extends Screen implements GetDataTargetView, ThemedScreen {
     private static final int LIST_ROW_HEIGHT = 12;
     private static final int DETAIL_ROW_HEIGHT = 10;
-    private static final int DETAIL_WRAP = 62;
+    private int detailWrap = 40;
 
     private final Screen parent;
     private final String targetName;
@@ -73,10 +74,11 @@ public final class GetDataBrowserScreen extends Screen implements GetDataTargetV
         int totalWidth = this.width - 24;
 
         this.summaryRect = new UiRect(12, 12, totalWidth, 78);
-        this.fieldPanelRect = new UiRect(12, mainTop, Math.max(240, this.width / 3), mainHeight);
-        this.detailPanelRect = new UiRect(this.fieldPanelRect.right() + 8, mainTop, Math.max(260, this.width - this.fieldPanelRect.right() - 20), mainHeight);
+        this.fieldPanelRect = new UiRect(12, mainTop, Math.clamp(totalWidth * 2 / 5, 150, 420), mainHeight);
+        this.detailPanelRect = new UiRect(this.fieldPanelRect.right() + 8, mainTop, Math.max(120, this.width - this.fieldPanelRect.right() - 20), mainHeight);
         this.fieldListRect = this.fieldPanelRect.inset(8, 20, 8, 8);
         this.detailListRect = this.detailPanelRect.inset(8, 44, 8, 8);
+        this.detailWrap = Math.max(16, (this.detailListRect.width() - 20) / 5);
 
         this.upButton = this.addRenderableWidget(Button.builder(Component.literal("Up"), b -> goUp())
                 .bounds(12, bottomButtonsY, 48, 20)
@@ -107,11 +109,14 @@ public final class GetDataBrowserScreen extends Screen implements GetDataTargetV
                 .build());
 
         this.addRenderableWidget(Button.builder(Component.literal("Quick Edit"), b -> {
-                    if (this.minecraft != null) {
+                    if (this.minecraft != null && this.parent instanceof QuickEditScreen) {
+                        // Opened from Quick Edit: go back to it rather than stacking another one.
+                        this.minecraft.gui.setScreen(this.parent);
+                    } else if (this.minecraft != null) {
                         this.minecraft.gui.setScreen(QuickEditScreen.create(this.parent, this.targetName, this.targetToken, this.rootData.toString()));
                     }
                 })
-                .bounds(this.width - 100, 16, 84, 18)
+                .bounds(this.width - 100, this.summaryRect.y() + 28, 84, 18)
                 .build());
 
         refreshSelection();
@@ -136,7 +141,7 @@ public final class GetDataBrowserScreen extends Screen implements GetDataTargetV
         renderSummaryPanel(context);
         renderFieldPanel(context);
         renderDetailPanel(context);
-        context.text(this.font, this.statusMessage, 12, this.height - 44, this.statusColor);
+        context.text(this.font, ThemeDraw.fit(this.font, this.statusMessage, this.width - 24), 12, this.height - 44, this.statusColor);
         super.extractRenderState(context, mouseX, mouseY, delta);
     }
 
@@ -206,12 +211,14 @@ public final class GetDataBrowserScreen extends Screen implements GetDataTargetV
     private void renderSummaryPanel(GuiGraphicsExtractor context) {
         FormPanel panel = new FormPanel(this.summaryRect);
         panel.extractRenderState(context);
-        context.text(this.font, this.targetName, this.summaryRect.x() + 10, this.summaryRect.y() + 10, UiTheme.TEXT);
-        context.text(this.font, "Path: " + NbtEditorUtils.formatPath(this.pathSegments), this.summaryRect.x() + 10, this.summaryRect.y() + 24, UiTheme.TEXT_ACCENT);
-        context.text(this.font, "Node: " + NbtEditorUtils.summary(currentNode()), this.summaryRect.x() + 10, this.summaryRect.y() + 38, UiTheme.TEXT_MUTED);
-        context.text(this.font, "Mode: Structured", this.summaryRect.right() - 98, this.summaryRect.y() + 10, UiTheme.TEXT_ACCENT);
+        int textW = Math.max(40, this.summaryRect.width() - 130);
+        context.text(this.font, ThemeDraw.fit(this.font, this.targetName, textW), this.summaryRect.x() + 10, this.summaryRect.y() + 10, UiTheme.TEXT);
+        context.text(this.font, ThemeDraw.fit(this.font, "Path: " + NbtEditorUtils.formatPath(this.pathSegments), textW), this.summaryRect.x() + 10, this.summaryRect.y() + 24, UiTheme.TEXT_ACCENT);
+        context.text(this.font, ThemeDraw.fit(this.font, "Node: " + NbtEditorUtils.summary(currentNode()), textW), this.summaryRect.x() + 10, this.summaryRect.y() + 38, UiTheme.TEXT_MUTED);
+        String mode = "Mode: Structured";
+        context.text(this.font, mode, this.summaryRect.right() - 12 - this.font.width(mode), this.summaryRect.y() + 10, UiTheme.TEXT_ACCENT);
         context.text(this.font,
-                "Double-click compounds and lists to descend. Raw Mode keeps full-payload copy/paste editing available.",
+                ThemeDraw.fit(this.font, "Double-click compounds and lists to descend. Raw Mode keeps full-payload copy/paste editing available.", this.summaryRect.width() - 20),
                 this.summaryRect.x() + 10,
                 this.summaryRect.y() + 56,
                 UiTheme.TEXT_MUTED);
@@ -397,13 +404,13 @@ public final class GetDataBrowserScreen extends Screen implements GetDataTargetV
         lines.add("Summary: " + NbtEditorUtils.summary(entry.value()));
         lines.add(" ");
         if (NbtEditorUtils.isContainer(entry.value())) {
-            appendWrapped(lines, "Hint: ", "Open descends into this " + NbtEditorUtils.typeName(entry.value()) + ". Edit opens the raw value editor for this subtree only.", DETAIL_WRAP);
+            appendWrapped(lines, "Hint: ", "Open descends into this " + NbtEditorUtils.typeName(entry.value()) + ". Edit opens the raw value editor for this subtree only.", detailWrap);
             lines.add(" ");
         }
         lines.add("Current Value:");
         appendPretty(lines, entry.value() == null ? "{}" : entry.value().toString());
         lines.add(" ");
-        appendWrapped(lines, "Copy: ", "Copies only the selected field value. Copy Full copies the entire root payload.", DETAIL_WRAP);
+        appendWrapped(lines, "Copy: ", "Copies only the selected field value. Copy Full copies the entire root payload.", detailWrap);
         return lines;
     }
 

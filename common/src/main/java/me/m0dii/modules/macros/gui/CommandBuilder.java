@@ -58,6 +58,7 @@ final class CommandBuilder {
     private final Runnable onClose;
     private final List<Row> rows = new ArrayList<>();
     private int scroll;
+    private final me.m0dii.gui.local.ScrollbarDrag barDrag = new me.m0dii.gui.local.ScrollbarDrag();
     private int x;
     private int y;
     private int w;
@@ -277,8 +278,10 @@ final class CommandBuilder {
         if (rows.size() > visible) {
             int trackH = listBottom - listTop;
             int thumbH = Math.max(12, trackH * visible / rows.size());
+            scroll = barDrag.drag(listTop, trackH, thumbH, rows.size() - visible, scroll);
             int thumbY = listTop + (trackH - thumbH) * scroll / Math.max(1, rows.size() - visible);
-            context.fill(x + w - 6, thumbY, x + w - 4, thumbY + thumbH, Theme.BORDER);
+            context.fill(x + w - 6, thumbY, x + w - 4, thumbY + thumbH,
+                    me.m0dii.gui.local.ScrollbarDrag.thumbColor(barDrag.active(), x + w - 6, thumbY, 2, thumbH));
         }
 
         PlaceholderAssist assist = focusedAssist();
@@ -363,6 +366,13 @@ final class CommandBuilder {
             return true;
         }
         int visible = visibleRows();
+        if (rows.size() > visible && mx >= x + w - 10 && mx < x + w - 1 && my >= listTop && my < listBottom) {
+            int trackH = listBottom - listTop;
+            int thumbH = Math.max(12, trackH * visible / rows.size());
+            int thumbY = listTop + (trackH - thumbH) * scroll / Math.max(1, rows.size() - visible);
+            scroll = barDrag.pressAndScroll(my, listTop, trackH, thumbH, thumbY, rows.size() - visible);
+            return true;
+        }
         int bx = buttonsX();
         for (int i = 0; i < visible && scroll + i < rows.size(); i++) {
             int index = scroll + i;

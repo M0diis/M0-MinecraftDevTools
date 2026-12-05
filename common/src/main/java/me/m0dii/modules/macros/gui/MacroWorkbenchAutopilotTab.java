@@ -352,6 +352,9 @@ final class MacroWorkbenchAutopilotTab {
             return false;
         }
         if (this.list.handleMouseClick(mouseX, mouseY)) {
+            if (this.list.lastClickWasScrollbar()) {
+                return true;
+            }
             int index = this.list.selectedIndex();
             if (index >= 0 && index < this.rows.size()) {
                 selectedName = this.rows.get(index).name;

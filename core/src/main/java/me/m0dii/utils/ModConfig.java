@@ -366,8 +366,29 @@ public final class ModConfig {
     @Setting(name = "Render Distance", min = 8, max = 64, step = 4)
     public static int schematicRenderDistance = 32;
 
-    @Setting(name = "Printer Blocks per Tick", min = 1, max = 4)
+    @Setting(name = "Printer Blocks per Tick", min = 1, max = 8)
     public static int printerBlocksPerTick = 1;
+
+    /** Extra ticks the printer waits after each round of placements; 0 places every tick. */
+    @Setting(name = "Printer Delay (ticks)", min = 0, max = 40)
+    public static int printerDelayTicks = 0;
+
+    /** How long a position is left alone after an attempt, so the server has time to answer. */
+    @Setting(name = "Printer Retry (ticks)", min = 5, max = 100, step = 5)
+    public static int printerRetryTicks = 20;
+
+    /** Caps how far the printer reaches; never beyond the player's own interaction range. */
+    @Setting(name = "Printer Reach", min = 1, max = 6, step = 0.5)
+    public static double printerReach = 6;
+
+    @Setting(name = "Printer Order")
+    public static PrinterOrder printerOrder = PrinterOrder.BOTTOM_UP;
+
+    public enum PrinterOrder {
+        BOTTOM_UP,
+        TOP_DOWN,
+        NEAREST
+    }
 
     @Setting(name = "Disable Fire Overlay")
     public static boolean tweaksDisableFireOverlay = false;

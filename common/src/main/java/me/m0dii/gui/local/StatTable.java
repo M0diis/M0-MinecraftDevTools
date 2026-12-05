@@ -87,7 +87,7 @@ public final class StatTable {
 
     public void extractRenderState(GuiGraphicsExtractor g, Font font, int mouseX, int mouseY) {
         if (this.dragging) {
-            if (Minecraft.getInstance().mouseHandler.isLeftPressed()) {
+            if (ScrollbarDrag.leftDown()) {
                 dragTo(mouseY);
             } else {
                 this.dragging = false;
@@ -149,7 +149,7 @@ public final class StatTable {
             int track = this.y + this.height - 4 - top;
             boolean grab = this.dragging || overBar(mouseX, mouseY);
             g.fill(trackX, top, trackX + 3, top + track, Theme.DIVIDER);
-            g.fill(trackX, thumbTop(), trackX + 3, thumbTop() + thumbHeight(), grab ? Theme.TEXT_DIM : Theme.BORDER_STRONG);
+            g.fill(trackX, thumbTop(), trackX + 3, thumbTop() + thumbHeight(), ScrollbarDrag.thumbColor(this.dragging, trackX, thumbTop(), 3, thumbHeight()));
         }
     }
 

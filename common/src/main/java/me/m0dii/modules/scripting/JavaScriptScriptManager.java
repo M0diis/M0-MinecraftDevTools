@@ -46,14 +46,9 @@ public class JavaScriptScriptManager implements ScriptManager {
         context.putThreadLocal(JOB, job);
         job.useWholeNumberText();
         try {
-            ScriptableObject scope = context.initStandardObjects();
-            defineJava(context, scope);
-            if (bindings != null) {
-                for (Map.Entry<String, Object> entry : bindings.entrySet()) {
-                    ScriptableObject.putProperty(scope, entry.getKey(), Context.javaToJS(entry.getValue(), scope, context));
-                }
-            }
-            String source = script == null ? "" : RhinoConst.toLet(script);
+            ModuleLoader loader = new ModuleLoader(context, bindings);
+            ScriptableObject scope = loader.newScope(job.name());
+            String source = script == null ? "" : RhinoConst.toLet(JsModuleSyntax.transform(script));
             return toJava(context.evaluateString(scope, source, SOURCE_NAME, 1, null));
         } catch (Interrupted e) {
             throw new ScriptExecutionException(
@@ -95,11 +90,90 @@ public class JavaScriptScriptManager implements ScriptManager {
         CompilerEnvirons environment = new CompilerEnvirons();
         environment.setLanguageVersion(Context.VERSION_ES6);
         try {
-            new Parser(environment).parse(source == null ? "" : RhinoConst.toLet(source), SOURCE_NAME, 1);
+            new Parser(environment).parse(source == null ? "" : RhinoConst.toLet(JsModuleSyntax.transform(source)), SOURCE_NAME, 1);
             return Optional.empty();
         } catch (EvaluatorException e) {
             return Optional.of(new SyntaxProblem(Math.max(1, e.lineNumber()), Math.max(1, e.columnNumber()),
                     e.details()));
+        }
+    }
+
+    /**
+     * {@code require("lib/utils")}: runs another script file once per run and returns its {@code exports}. Every
+     * module gets its own scope (plus the same {@code m0}, {@code player} and so on), so variables do not leak.
+     */
+    private static final class ModuleLoader {
+        private final Context context;
+        private final Map<String, Object> bindings;
+        private final Map<String, Object> cache = new java.util.HashMap<>();
+        private final java.util.ArrayDeque<String> loading = new java.util.ArrayDeque<>();
+
+        private ModuleLoader(Context context, Map<String, Object> bindings) {
+            this.context = context;
+            this.bindings = bindings;
+        }
+
+        /** A fresh scope for the script called {@code name}, with {@code require}, {@code module} and {@code exports}. */
+        private ScriptableObject newScope(String name) {
+            ScriptableObject scope = context.initStandardObjects();
+            defineJava(context, scope);
+            if (bindings != null) {
+                for (Map.Entry<String, Object> entry : bindings.entrySet()) {
+                    ScriptableObject.putProperty(scope, entry.getKey(), Context.javaToJS(entry.getValue(), scope, context));
+                }
+            }
+            Scriptable module = context.newObject(scope);
+            Scriptable exports = context.newObject(scope);
+            ScriptableObject.putProperty(module, "exports", exports);
+            ScriptableObject.putProperty(scope, "module", module);
+            ScriptableObject.putProperty(scope, "exports", exports);
+            ScriptableObject.putProperty(scope, "require", new BaseFunction(scope, ScriptableObject.getFunctionPrototype(scope)) {
+                @Override
+                public Object call(Context cx, Scriptable callScope, Scriptable thisObject, Object[] args) {
+                    if (args.length != 1) {
+                        throw ScriptRuntime.typeError("require expects one module name");
+                    }
+                    return require(name, Context.toString(args[0]));
+                }
+            });
+            return scope;
+        }
+
+        private Object require(String from, String request) {
+            String name;
+            try {
+                name = ScriptStorage.resolveModule(from, request, ScriptTypes.JAVASCRIPT_EXT);
+            } catch (java.io.IOException e) {
+                throw ScriptRuntime.typeError(e.getMessage());
+            }
+            if (!ScriptTypes.isJavaScript(name)) {
+                throw ScriptRuntime.typeError("Only JavaScript files can be imported from JavaScript: " + request
+                        + " (use m0.run(\"" + request + "\") to run a script in another language)");
+            }
+            if (cache.containsKey(name)) {
+                return cache.get(name);
+            }
+            if (loading.contains(name)) {
+                throw ScriptRuntime.typeError("Import cycle: " + String.join(" -> ", loading) + " -> " + name);
+            }
+            String source;
+            try {
+                source = ScriptStorage.readScript(name);
+            } catch (java.io.IOException e) {
+                throw ScriptRuntime.typeError("Cannot find module '" + request + "' (looked for " + name + ")");
+            }
+            loading.addLast(name);
+            try {
+                ScriptableObject scope = newScope(name);
+                context.evaluateString(scope, RhinoConst.toLet(JsModuleSyntax.transform(source)), name, 1, null);
+                Object module = ScriptableObject.getProperty(scope, "module");
+                Object exports = module instanceof Scriptable m ? ScriptableObject.getProperty(m, "exports")
+                        : ScriptableObject.getProperty(scope, "exports");
+                cache.put(name, exports);
+                return exports;
+            } finally {
+                loading.removeLast();
+            }
         }
     }
 

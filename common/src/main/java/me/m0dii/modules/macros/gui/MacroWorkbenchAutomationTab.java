@@ -414,9 +414,11 @@ final class MacroWorkbenchAutomationTab {
             int trackX = layout.rightX() + layout.rightW() + 3;
             int trackH = layout.bottom() - layout.detailTop();
             int thumbH = Math.max(12, trackH * trackH / (trackH + maxScroll));
+            this.detailScroll = this.detailDrag.drag(layout.detailTop(), trackH, thumbH, maxScroll, this.detailScroll);
             int thumbY = layout.detailTop() + (trackH - thumbH) * this.detailScroll / maxScroll;
             context.fill(trackX, layout.detailTop(), trackX + 2, layout.bottom(), Theme.DIVIDER);
-            context.fill(trackX, thumbY, trackX + 2, thumbY + thumbH, Theme.BORDER_STRONG);
+            context.fill(trackX, thumbY, trackX + 2, thumbY + thumbH,
+                    me.m0dii.gui.local.ScrollbarDrag.thumbColor(this.detailDrag.active(), trackX, thumbY, 2, thumbH));
         }
 
     }
@@ -614,6 +616,23 @@ final class MacroWorkbenchAutomationTab {
         }
     }
 
+    private final me.m0dii.gui.local.ScrollbarDrag detailDrag = new me.m0dii.gui.local.ScrollbarDrag();
+
+    private boolean pressDetailBar(double mouseX, double mouseY) {
+        Layout layout = layout();
+        int maxScroll = maxDetailScroll(layout);
+        int trackX = layout.rightX() + layout.rightW() + 3;
+        if (maxScroll <= 0 || mouseX < trackX - 3 || mouseX >= trackX + 5
+                || mouseY < layout.detailTop() || mouseY >= layout.bottom()) {
+            return false;
+        }
+        int trackH = layout.bottom() - layout.detailTop();
+        int thumbH = Math.max(12, trackH * trackH / (trackH + maxScroll));
+        int thumbY = layout.detailTop() + (trackH - thumbH) * this.detailScroll / maxScroll;
+        this.detailScroll = this.detailDrag.pressAndScroll(mouseY, layout.detailTop(), trackH, thumbH, thumbY, maxScroll);
+        return true;
+    }
+
     boolean handleMouseClick(double mouseX, double mouseY, int button) {
         if (this.templatePickerOpen) {
             return handleTemplatePickerClick(mouseX, mouseY, button);
@@ -630,7 +649,13 @@ final class MacroWorkbenchAutomationTab {
         if (button != InputConstants.MOUSE_BUTTON_LEFT) {
             return false;
         }
+        if (pressDetailBar(mouseX, mouseY)) {
+            return true;
+        }
         if (this.ruleList.handleMouseClick(mouseX, mouseY)) {
+            if (this.ruleList.lastClickWasScrollbar()) {
+                return true;
+            }
             int index = this.ruleList.selectedIndex();
             if (index >= 0 && index < this.rules.size()) {
                 this.selectedRuleId = this.rules.get(index).id;
@@ -650,16 +675,25 @@ final class MacroWorkbenchAutomationTab {
             return false;
         }
         if (this.activeSection == EditorSection.FILTERS && this.filterList.handleMouseClick(mouseX, mouseY)) {
+            if (this.filterList.lastClickWasScrollbar()) {
+                return true;
+            }
             this.selectedFilterIndex = this.filterList.selectedIndex();
             syncFilterFields();
             return true;
         }
         if (this.activeSection == EditorSection.CONDITIONS && this.conditionList.handleMouseClick(mouseX, mouseY)) {
+            if (this.conditionList.lastClickWasScrollbar()) {
+                return true;
+            }
             this.selectedConditionIndex = this.conditionList.selectedIndex();
             syncConditionFields();
             return true;
         }
         if (this.activeSection == EditorSection.ACTIONS && this.actionList.handleMouseClick(mouseX, mouseY)) {
+            if (this.actionList.lastClickWasScrollbar()) {
+                return true;
+            }
             this.selectedActionIndex = this.actionList.selectedIndex();
             syncActionFields();
             return true;
@@ -864,6 +898,9 @@ final class MacroWorkbenchAutomationTab {
             return true;
         }
         if (this.templatePickerList.handleMouseClick(mouseX, mouseY)) {
+            if (this.templatePickerList.lastClickWasScrollbar()) {
+                return true;
+            }
             int index = this.templatePickerList.selectedIndex();
             this.templatePickerOpen = false;
             if (index == 0) {
@@ -1997,6 +2034,9 @@ final class MacroWorkbenchAutomationTab {
             return true;
         }
         if (this.filterPickerList.handleMouseClick(mouseX, mouseY)) {
+            if (this.filterPickerList.lastClickWasScrollbar()) {
+                return true;
+            }
             this.selectedFilterIndex = this.filterPickerList.selectedIndex();
             syncFilterFields();
             this.filterPickerOpen = false;
@@ -2048,6 +2088,9 @@ final class MacroWorkbenchAutomationTab {
             return true;
         }
         if (this.conditionPickerList.handleMouseClick(mouseX, mouseY)) {
+            if (this.conditionPickerList.lastClickWasScrollbar()) {
+                return true;
+            }
             this.selectedConditionIndex = this.conditionPickerList.selectedIndex();
             syncConditionFields();
             this.conditionPickerOpen = false;
@@ -2114,6 +2157,9 @@ final class MacroWorkbenchAutomationTab {
             }
         }
         if (this.fieldPickerList.handleMouseClick(mouseX, mouseY)) {
+            if (this.fieldPickerList.lastClickWasScrollbar()) {
+                return true;
+            }
             applyFieldPickerSelection(this.fieldPickerList.selectedIndex());
             closeFieldPicker();
             return true;

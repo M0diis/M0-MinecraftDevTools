@@ -24,29 +24,116 @@ public final class ScriptStorage {
         Files.createDirectories(SCRIPTS_DIR);
     }
 
+    /** Every script under the scripts folder as a '/'-separated path ("builders/walls.groovy"), sorted. */
     public static List<String> listScripts() {
         if (!Files.exists(SCRIPTS_DIR)) {
             return Collections.emptyList();
         }
-        try (var stream = Files.list(SCRIPTS_DIR)) {
-            return stream.filter(p -> ScriptTypes.isScriptFile(p.getFileName().toString()))
-                    .map(p -> p.getFileName().toString())
-                    .sorted()
+        try (var stream = Files.walk(SCRIPTS_DIR)) {
+            return stream.filter(Files::isRegularFile)
+                    .filter(p -> ScriptTypes.isScriptFile(p.getFileName().toString()))
+                    .map(ScriptStorage::relative)
+                    .sorted(String.CASE_INSENSITIVE_ORDER)
                     .toList();
         } catch (IOException e) {
             return Collections.emptyList();
         }
     }
 
+    /** Every folder under the scripts folder ("builders", "builders/walls"), sorted, including empty ones. */
+    public static List<String> listFolders() {
+        if (!Files.exists(SCRIPTS_DIR)) {
+            return Collections.emptyList();
+        }
+        try (var stream = Files.walk(SCRIPTS_DIR)) {
+            return stream.filter(Files::isDirectory)
+                    .filter(p -> !p.equals(SCRIPTS_DIR))
+                    .map(ScriptStorage::relative)
+                    .sorted(String.CASE_INSENSITIVE_ORDER)
+                    .toList();
+        } catch (IOException e) {
+            return Collections.emptyList();
+        }
+    }
+
+    private static String relative(Path path) {
+        return SCRIPTS_DIR.relativize(path).toString().replace('\\', '/');
+    }
+
+    /** True for a plain relative path: no "..", no drive or leading slash, no empty parts. */
+    public static boolean isValidPath(@Nullable String name) {
+        if (name == null || name.isBlank() || name.indexOf(':') >= 0 || name.startsWith("/") || name.startsWith("\\")) {
+            return false;
+        }
+        for (String part : name.replace('\\', '/').split("/", -1)) {
+            if (part.isBlank() || part.equals(".") || part.equals("..") || part.endsWith(".") || part.endsWith(" ")) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** The file for {@code name}, which must stay inside the scripts folder. */
+    private static Path resolve(@NotNull String name) throws IOException {
+        if (!isValidPath(name)) {
+            throw new IOException("Invalid script path: " + name);
+        }
+        Path file = SCRIPTS_DIR.resolve(name).normalize();
+        if (!file.startsWith(SCRIPTS_DIR.normalize())) {
+            throw new IOException("Invalid script path: " + name);
+        }
+        return file;
+    }
+
+    /**
+     * The script a {@code require}/{@code load}/{@code run} request means: "./x" and "../x" are relative to the
+     * folder of {@code from}, anything else is relative to the scripts folder. A request without a script extension
+     * gets {@code defaultExt}.
+     */
+    public static @NotNull String resolveModule(@Nullable String from, @NotNull String request, @Nullable String defaultExt)
+            throws IOException {
+        String text = request.strip().replace('\\', '/');
+        String path;
+        if (text.startsWith("./") || text.startsWith("../")) {
+            java.util.ArrayDeque<String> parts = new java.util.ArrayDeque<>();
+            String base = from == null ? "" : from.replace('\\', '/');
+            int slash = base.lastIndexOf('/');
+            if (slash >= 0) {
+                for (String part : base.substring(0, slash).split("/")) {
+                    parts.addLast(part);
+                }
+            }
+            for (String part : text.split("/")) {
+                if (part.equals("..")) {
+                    if (parts.isEmpty()) {
+                        throw new IOException("Module path leaves the scripts folder: " + request);
+                    }
+                    parts.removeLast();
+                } else if (!part.equals(".") && !part.isEmpty()) {
+                    parts.addLast(part);
+                }
+            }
+            path = String.join("/", parts);
+        } else {
+            path = text;
+        }
+        if (defaultExt != null && !ScriptTypes.isScriptFile(path)) {
+            path += defaultExt;
+        }
+        if (!isValidPath(path)) {
+            throw new IOException("Invalid module path: " + request);
+        }
+        return path;
+    }
+
     public static String readScript(@NotNull String name) throws IOException {
-        Path file = SCRIPTS_DIR.resolve(name);
-        return Files.readString(file);
+        return Files.readString(resolve(name));
     }
 
     /** Last modification time in ms, or 0 when the file is missing. */
     public static long lastModified(@NotNull String name) {
         try {
-            Path file = SCRIPTS_DIR.resolve(name);
+            Path file = resolve(name);
             return Files.exists(file) ? Files.getLastModifiedTime(file).toMillis() : 0L;
         } catch (IOException e) {
             return 0L;
@@ -54,32 +141,75 @@ public final class ScriptStorage {
     }
 
     public static boolean exists(@NotNull String name) {
-        return Files.exists(SCRIPTS_DIR.resolve(name));
+        try {
+            return Files.exists(resolve(name));
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     public static void writeScript(@NotNull String name, @Nullable String content) throws IOException {
         ensureDir();
-        Path file = SCRIPTS_DIR.resolve(name);
+        Path file = resolve(name);
+        Files.createDirectories(file.getParent());
         ConfigFileSafety.writeAtomically(file, content);
     }
 
     public static boolean deleteScript(@NotNull String name) throws IOException {
-        Path file = SCRIPTS_DIR.resolve(name);
-        return Files.deleteIfExists(file);
+        return Files.deleteIfExists(resolve(name));
     }
 
+    /** Renames or moves a script (the new name may be in another folder); keybinds and automation follow it. */
     public static boolean renameScript(@NotNull String oldName, @NotNull String newName) throws IOException {
         ensureDir();
-
-        Path oldFile = SCRIPTS_DIR.resolve(oldName);
-        Path newFile = SCRIPTS_DIR.resolve(newName);
-
-        if (Files.exists(newFile)) {
+        Path oldFile = resolve(oldName);
+        Path newFile = resolve(newName);
+        if (Files.exists(newFile) || !Files.exists(oldFile)) {
             return false;
         }
-
+        Files.createDirectories(newFile.getParent());
         Files.move(oldFile, newFile);
+        ScriptReferences.renamed(oldName, newName);
         return true;
+    }
+
+    public static boolean createFolder(@NotNull String folder) throws IOException {
+        Path dir = resolve(folder);
+        if (Files.exists(dir)) {
+            return false;
+        }
+        Files.createDirectories(dir);
+        return true;
+    }
+
+    /** Renames or moves a folder with everything in it; references to the scripts inside follow. */
+    public static boolean renameFolder(@NotNull String oldFolder, @NotNull String newFolder) throws IOException {
+        Path from = resolve(oldFolder);
+        Path to = resolve(newFolder);
+        if (!Files.isDirectory(from) || Files.exists(to) || (newFolder + "/").startsWith(oldFolder + "/")) {
+            return false;
+        }
+        List<String> inside = listScripts().stream().filter(n -> n.startsWith(oldFolder + "/")).toList();
+        Files.createDirectories(to.getParent());
+        Files.move(from, to);
+        for (String name : inside) {
+            ScriptReferences.renamed(name, newFolder + name.substring(oldFolder.length()));
+        }
+        return true;
+    }
+
+    /** Deletes a folder only when it is empty (no scripts, no subfolders). */
+    public static boolean deleteFolder(@NotNull String folder) throws IOException {
+        Path dir = resolve(folder);
+        if (!Files.isDirectory(dir)) {
+            return false;
+        }
+        try (var entries = Files.list(dir)) {
+            if (entries.findAny().isPresent()) {
+                return false;
+            }
+        }
+        return Files.deleteIfExists(dir);
     }
 
     private static final String EXAMPLES_MARKER = ".examples-installed";
@@ -89,6 +219,84 @@ public final class ScriptStorage {
     }
 
     private static final List<Example> EXAMPLES = List.of(
+            new Example("modules/lib/math-utils.js", """
+                    // A module (JavaScript). Everything marked `export` can be imported by other JavaScript scripts.
+                    // Modules live anywhere under the scripts folder; this one is imported as "examples/modules/lib/math-utils".
+
+                    export function clamp(value, min, max) {
+                        return Math.max(min, Math.min(max, value))
+                    }
+
+                    export function average(list) {
+                        let sum = 0
+                        for (let i = 0; i < list.length; i++) {
+                            sum += list[i]
+                        }
+                        return list.length === 0 ? 0 : sum / list.length
+                    }
+
+                    export const GOLDEN = 1.618
+                    """),
+            new Example("modules/lib/format.js", """
+                    // A module that imports another module. "./" means: next to this file.
+                    import { average } from "./math-utils"
+
+                    export function describeNumbers(list) {
+                        return list.length + " numbers, average " + average(list).toFixed(1)
+                    }
+
+                    // One default export per module: `import shout from "./lib/format"` gets this.
+                    export default function shout(text) {
+                        return text.toUpperCase() + "!"
+                    }
+                    """),
+            new Example("modules/import-demo.js", """
+                    // Run this one (JavaScript). It imports the modules in modules/lib.
+                    // Same-language imports only: JavaScript imports JavaScript. To run a script in another
+                    // language use m0.run (see run-chain.js).
+                    import shout from "./lib/format"
+                    import { describeNumbers } from "./lib/format"
+                    import { clamp, GOLDEN } from "examples/modules/lib/math-utils"   // no "./": starts at the scripts folder
+                    import * as math from "./lib/math-utils"                 // everything the module exports
+
+                    m0.message(shout("imports work"))
+                    m0.message(describeNumbers([1, 2, 3, 4]))
+                    m0.message("clamp(15, 0, 10) = " + clamp(15, 0, 10) + ", golden = " + GOLDEN)
+                    m0.message("average via namespace: " + math.average([10, 20]))
+                    """),
+            new Example("modules/lib/blocks.groovy", """
+                    // A module (Groovy). Every method here can be called by the script that loads it with m0.load.
+                    // A variable set WITHOUT `def` is visible too (see `greeting`).
+
+                    greeting = "Hello"
+
+                    def describePos(pos) {
+                        "${pos.x}, ${pos.y}, ${pos.z}"
+                    }
+
+                    def line(String label, value) {
+                        "${label}: ${value}"
+                    }
+                    """),
+            new Example("modules/load-demo.groovy", """
+                    // Run this one (Groovy). m0.load runs a Groovy script once and gives you its methods.
+                    // "./" is relative to this file; without it the path starts at the scripts folder.
+                    def blocks = m0.load("./lib/blocks")
+
+                    m0.message(blocks.line("You are at", blocks.describePos(player.blockPosition())))
+                    m0.message(blocks.greeting + ", " + player.getName().getString())
+                    """),
+            new Example("modules/lib/report.groovy", """
+                    // A script meant to be started with m0.run(..., args). `args` is whatever the caller passed;
+                    // the last expression is the result the caller gets back.
+                    "${args.title}: ${args.count} thing(s), reported by ${m0.scriptName()}"
+                    """),
+            new Example("modules/run-chain.js", """
+                    // m0.run starts another script (any language) and returns its result.
+                    // Scripts that call each other in a loop stop with an error instead of hanging.
+                    var answer = m0.run("examples/modules/lib/report.groovy", { title: "Nearby", count: 3 })
+                    m0.message("The Groovy script answered: " + answer)
+                    """),
             new Example("example-1-hello.groovy", """
                     // Your first script (Groovy). Run it from the Scripts tab or bind it to a key.
                     // Every script gets: client, player, world, options, and the `m0` helper.
@@ -233,8 +441,43 @@ public final class ScriptStorage {
      * Writes each starter script into the scripts folder once. The marker file lists what was written, so a script
      * you deleted stays deleted, and starters added in a later version still appear.
      */
+    private static final String EXAMPLES_DIR = "examples";
+
+    /** Where a starter script lives: everything starter-made sits under examples/. */
+    private static Path exampleFile(String name) {
+        return SCRIPTS_DIR.resolve(EXAMPLES_DIR).resolve(name);
+    }
+
+    /** Earlier versions wrote the starters straight into the scripts folder: move them (edits and all) under examples/. */
+    private static void moveStartersIntoExamples() throws IOException {
+        java.util.List<String> names = new java.util.ArrayList<>();
+        EXAMPLES.forEach(e -> names.add(e.name()));
+        names.addAll(RESOURCE_EXAMPLES.keySet());
+        for (String name : names) {
+            Path old = SCRIPTS_DIR.resolve(name);
+            Path target = exampleFile(name);
+            if (Files.isRegularFile(old) && !Files.exists(target)) {
+                Files.createDirectories(target.getParent());
+                Files.move(old, target);
+                ScriptReferences.renamed(name, EXAMPLES_DIR + "/" + name);
+            }
+        }
+        // The folders the old layout left behind (modules/lib, modules) go when empty.
+        for (String dir : new String[]{"modules/lib", "modules"}) {
+            Path path = SCRIPTS_DIR.resolve(dir);
+            if (Files.isDirectory(path)) {
+                try (var entries = Files.list(path)) {
+                    if (entries.findAny().isEmpty()) {
+                        Files.delete(path);
+                    }
+                }
+            }
+        }
+    }
+
     public static void ensureExamples() throws IOException {
         ensureDir();
+        moveStartersIntoExamples();
         Path marker = SCRIPTS_DIR.resolve(EXAMPLES_MARKER);
         java.util.Set<String> installed = new java.util.LinkedHashSet<>();
         if (Files.exists(marker)) {
@@ -252,8 +495,9 @@ public final class ScriptStorage {
         for (Example example : EXAMPLES) {
             if (installed.add(example.name())) {
                 changed = true;
-                Path file = SCRIPTS_DIR.resolve(example.name());
+                Path file = exampleFile(example.name());
                 if (!Files.exists(file)) {
+                    Files.createDirectories(file.getParent());
                     Files.writeString(file, example.source());
                 }
             }
@@ -261,7 +505,7 @@ public final class ScriptStorage {
         for (java.util.Map.Entry<String, String> entry : RESOURCE_EXAMPLES.entrySet()) {
             if (installed.add(entry.getKey())) {
                 changed = true;
-                Path file = SCRIPTS_DIR.resolve(entry.getKey());
+                Path file = exampleFile(entry.getKey());
                 String source = readResource(entry.getValue());
                 if (source != null && !Files.exists(file)) {
                     Files.writeString(file, source);

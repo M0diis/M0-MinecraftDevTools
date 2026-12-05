@@ -176,13 +176,13 @@ public final class ItemComponentMetadata {
         replace(entries, "minecraft:enchantments", "Enchantments",
                 "Stores the live enchantments applied to the item stack.",
                 3,
-                constant("{levels:{\"minecraft:sharpness\":1}}"),
-                constant("{levels:{\"minecraft:sharpness\":5,\"minecraft:unbreaking\":3},show_in_tooltip:true}"));
+                constant("{\"minecraft:sharpness\":1}"),
+                constant("{\"minecraft:sharpness\":5,\"minecraft:unbreaking\":3}"));
         replace(entries, "minecraft:stored_enchantments", "Stored Enchantments",
                 "Stores enchantments inside enchanted books and other carrier items.",
                 4,
-                constant("{levels:{\"minecraft:mending\":1}}"),
-                constant("{levels:{\"minecraft:mending\":1,\"minecraft:unbreaking\":3}}"));
+                constant("{\"minecraft:mending\":1}"),
+                constant("{\"minecraft:mending\":1,\"minecraft:unbreaking\":3}"));
         replace(entries, "minecraft:damage", "Damage",
                 "Sets how much durability has already been consumed. `0` means brand new.",
                 5,
@@ -487,7 +487,7 @@ public final class ItemComponentMetadata {
             case "DyeColor" -> constant("\"white\"");
             case "NbtComponent" -> constant("{}");
             case "LoreComponent" -> lookup -> "[" + ItemDataCodec.encodeTextLiteral("Line 1", lookup) + "]";
-            case "ItemEnchantmentsComponent" -> constant("{levels:{\"minecraft:sharpness\":1}}");
+            case "ItemEnchantmentsComponent" -> constant("{\"minecraft:sharpness\":1}");
             case "BlockPredicatesComponent" -> constant("{predicates:[]}");
             case "AttributeModifiersComponent" -> constant("{modifiers:[]}");
             case "CustomModelDataComponent" -> constant("{floats:[1.0f]}");

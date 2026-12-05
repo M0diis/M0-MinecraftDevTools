@@ -5,7 +5,6 @@ import groovy.lang.GroovyShell;
 import me.m0dii.gui.GuiSystem;
 import me.m0dii.gui.theme.Theme;
 import me.m0dii.gui.theme.ThemedScreen;
-import me.m0dii.modules.macros.MacroPlaceholders;
 import me.m0dii.modules.scripting.*;
 import me.m0dii.modules.scripting.ide.*;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -29,7 +28,7 @@ import static me.m0dii.modules.scripting.ide.ScriptValidation.*;
 import me.m0dii.modules.scripting.KotlinAddonPrompt;
 import me.m0dii.modules.scripting.ScriptEnvironment;
 
-public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii.gui.theme.MinGuiSize {
+public class ScriptEditorScreen extends Screen implements ThemedScreen {
     /** Editor-only colours derived from the theme accent (selection and the current line). */
     private static final int SELECTION = 0x664C8BF5;
     private static final int CURRENT_LINE = 0x144C8BF5;
@@ -41,21 +40,10 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii
     private static final int TAB_H = 22;
     private static final int TAB_W = 96;
     private static final int CODE_LINE_H = 10;
-    private static final int SCRIPT_ROW_H = 14;
-    private static final int SCRIPT_HEADER_H = 18;
-    private static final int SCRIPT_SEARCH_TOP = 16;
-    private static final int SCRIPT_FIELD_H = 16;
-    private static final int SCRIPT_RENAME_TOP = 36;
-    private static final int SCRIPT_HELP_TOP = 56;
-    private static final int SCRIPT_BODY_TOP = 72;
     private static final int DIAG_ROW_H = 11;
     private static final int HISTORY_LIMIT = 180;
     private static final int SUGGESTION_ROW_H = 11;
-    private enum UiTab {MAIN, DOCS, PLACEHOLDERS, SCRIPTS}
-
-    private enum SortMode {NAME_ASC, NAME_DESC, LANGUAGE}
-
-    private enum FilterMode {ALL, GROOVY, KOTLIN, JAVASCRIPT}
+    private enum UiTab {MAIN, DOCS}
 
     private record Rect(int x, int y, int w, int h) {
         private boolean contains(double mx, double my) {
@@ -112,8 +100,15 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii
     private static boolean sessionCaseSensitive;
     private static boolean sessionWholeWord;
 
-    private final Screen parent;
-    private final String initialScript;
+
+    // Hosted inside the Workbench Scripts tab: the editor draws in this region and the host forwards input.
+    private Screen inputOwner = this;
+    private Runnable onExit = () -> {
+    };
+    private int ox = PAD;
+    private int oy = PAD;
+    private int rw;
+    private int rh;
     private Buffer active;
     private Buffer pendingClose;
     private long closeWarnedAtEdit = Long.MIN_VALUE;
@@ -141,34 +136,59 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii
     private long cachedStatesVersion = -1;
     private Object cachedStatesBuffer;
 
-    private UiTab tab = UiTab.SCRIPTS;
+    private UiTab tab = UiTab.MAIN;
     private String currentScriptName = ScriptNames.DEFAULT_SCRIPT_NAME;
     private EditorState editor = new EditorState();
 
     private final List<String> docsLines = new ArrayList<>();
-    private final List<String> allScripts = new ArrayList<>();
-    private final List<String> visibleScripts = new ArrayList<>();
-    private int selectedScriptIndex = -1;
-    private int scriptsScroll = 0;
-    private String scriptSearch = "";
-    private boolean scriptsSearchFocused = false;
-    private String renameDraft = "";
-    private boolean renameFieldFocused = false;
-    private SortMode sortMode = SortMode.NAME_ASC;
-    private FilterMode filterMode = FilterMode.ALL;
-
     private final List<Diagnostic> diagnostics = new ArrayList<>();
     private int diagnosticsScroll = 0;
     /** Bottom panel shows the Console tab instead of Problems. */
     private boolean consoleTab = false;
+    /** The bottom panel shows the Chat tab (a terminal for chat and commands); {@link #consoleTab} is true too. */
+    private boolean chatTab = false;
+    /** The bottom panel shows find-usages results; {@link #consoleTab} is true too. */
+    private boolean usagesTab = false;
+    private record UsageHit(String file, int line, int column, String text) {
+    }
+    private List<UsageHit> usageHits = List.of();
+    private String usageWord = "";
+    private long usagesVersion;
+    private Buffer draggedTab;
+    private static final int CHAT_INPUT_H = 14;
+    private static final List<String> SENT_HISTORY = new ArrayList<>();
+    private String chatInput = "";
+    private boolean chatFocused;
+    private int chatHistoryIndex = -1;
+    // Tab completion for /commands, from the same command tree the vanilla chat box uses.
+    private java.util.concurrent.CompletableFuture<com.mojang.brigadier.suggestion.Suggestions> chatSuggestFuture;
+    private String chatSuggestFor = "";
+    private List<String> chatSuggestions = List.of();
+    private int chatSuggestStart;
+    private int chatSuggestEnd;
+    private int chatSuggestIndex = -1;
+    /** What the input was before the last Tab, so repeated Tab cycles through the same list. */
+    private String chatSuggestBase = "";
+    private record TermLine(long timeMs, String text, int color) {
+    }
+    private List<TermLine> termLines = List.of();
     private int consoleScroll = 0;
+    /** Height of the Problems/Console panel; dragged with the handle above it, kept for the session. */
+    private static int panelH = 106;
+    private static final int PANEL_MIN_H = 48;
+    private static final int SPLIT_H = 6;
+    private boolean resizingPanel;
+    private int resizeGrab;
+    private final me.m0dii.gui.local.ScrollbarDrag consoleBar = new me.m0dii.gui.local.ScrollbarDrag();
+    private final me.m0dii.gui.local.ScrollbarDrag problemsBar = new me.m0dii.gui.local.ScrollbarDrag();
+    private record ConsoleRow(int line, String text, int color, boolean first) {
+    }
+    private List<ConsoleRow> consoleRows = List.of();
+    private long consoleRowsVersion = -1;
+    private int consoleRowsKind = -1;
+    private int consoleRowsWidth = -1;
     private long consoleSeenVersion = -1;
     private int docsScroll = 0;
-    private int placeholderScroll = 0;
-    private String placeholderQuery = "";
-    private final java.util.Map<String, String> placeholderLive = new java.util.HashMap<>();
-    private long placeholderLiveAt;
-    private List<String> shownPlaceholders = List.of();
     private String outputText = "";
     private long lastEditAt = 0L;
     private long lastValidationAt = 0L;
@@ -190,25 +210,58 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii
     private Deque<Snapshot> redo = new ArrayDeque<>();
 
     public ScriptEditorScreen() {
-        this(null, null);
-    }
-
-    /** Opens the editor on {@code scriptName} (may be null) and returns to {@code parent} when closed. */
-    public ScriptEditorScreen(Screen parent, String scriptName) {
         super(Component.literal("Scripting"));
-        this.parent = parent;
-        this.initialScript = scriptName;
     }
 
-    /** Laid out for this much room; the GUI scale drops on a small window to give it. */
-    @Override
-    public int minGuiWidth() {
-        return 640;
+    /**
+     * Hosts the editor in a region of {@code host}: call again after a resize. {@code onExit} runs when the editor
+     * is closed (Esc, or the back button) and nothing is left unsaved without a warning.
+     */
+    public void embed(Screen host, int x, int y, int w, int h, Runnable exit) {
+        this.inputOwner = host;
+        this.onExit = exit;
+        this.ox = x;
+        this.oy = y;
+        this.rw = w;
+        this.rh = h;
+        if (active != null) {
+            currentScriptName = active.name; // it may have been moved while the editor was hidden
+        }
+        if (tab != UiTab.DOCS) {
+            tab = UiTab.MAIN;
+        }
+        this.width = host.width;
+        this.height = host.height;
+        init();
     }
 
-    @Override
-    public int minGuiHeight() {
-        return 360;
+    /** Recently opened or run scripts that still exist, newest first. */
+    public static List<String> recentScripts() {
+        return RECENT.list(ScriptStorage::exists);
+    }
+
+    public static void touchRecent(String name) {
+        RECENT.touch(name);
+    }
+
+    /** A script (or, with trailing slashes, a folder) was moved: open files follow it. */
+    public static void onScriptMoved(String from, String to) {
+        for (Buffer buffer : SESSION) {
+            if (buffer.name.equals(from)) {
+                buffer.name = to;
+            } else if (from.endsWith("/") && buffer.name.startsWith(from)) {
+                buffer.name = to + buffer.name.substring(from.length());
+            }
+        }
+    }
+
+    /** Opens {@code name} in the editor (embedded use) and focuses the text. */
+    public void openScript(String name) {
+        if (name != null && ScriptStorage.exists(name)) {
+            openScriptByName(name);
+            tab = UiTab.MAIN;
+            editor.focused = true;
+        }
     }
 
     @Override
@@ -216,22 +269,14 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii
         // This screen draws its own text fields, so SDL text input has to be switched on by hand;
         // without it no character events arrive and nothing can be typed.
         if (minecraft != null) {
-            minecraft.textInputManager().startTextInput(this);
+            minecraft.textInputManager().startTextInput(inputOwner);
         }
         rebuildDocs();
-        refreshScripts();
         if (active != null) {
             // Window resized: keep the open file as it is.
             return;
         }
         restoreSession();
-        if (initialScript != null && ScriptStorage.exists(initialScript)) {
-            openScriptByName(initialScript);
-            tab = UiTab.MAIN;
-            editor.focused = true;
-        } else if (active == null && !visibleScripts.isEmpty()) {
-            openScriptByVisibleIndex(Math.max(0, selectedScriptIndex), true);
-        }
         if (active == null) {
             activate(new Buffer(DEFAULT_SCRIPT_NAME, "", null));
         }
@@ -262,14 +307,9 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii
         undo = buffer.undo;
         redo = buffer.redo;
         currentScriptName = buffer.name;
-        renameDraft = buffer.name;
         diagnostics.clear();
         hideSuggestions();
         outlineVisible = false;
-        int idx = visibleScripts.indexOf(buffer.name);
-        if (idx >= 0) {
-            selectedScriptIndex = idx;
-        }
         clampEditor();
     }
 
@@ -370,6 +410,7 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii
         }
 
         editor.dragging = false;
+        chatFocused = false;
 
         if (!readingTab()) {
             if (outlineVisible && handleOutlineClick(click.x(), click.y())) {
@@ -386,6 +427,7 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii
                 if (fileTab.rect().contains(click.x(), click.y())) {
                     activate(fileTab.buffer());
                     editor.focused = true;
+                    draggedTab = fileTab.buffer();
                     return true;
                 }
             }
@@ -393,90 +435,37 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii
             String clear = "Clear";
             int clearX = diag.x + diag.w - font.width(clear) - 6;
             if (consoleTab && click.y() >= diag.y && click.y() < diag.y + 14 && click.x() >= clearX && click.x() < diag.x + diag.w) {
-                ScriptConsole.clear();
-                outputText = "Console cleared.";
+                if (usagesTab) {
+                    usageHits = List.of();
+                    usagesVersion++;
+                } else if (chatTab) {
+                    ChatTerminalLog.clear();
+                } else {
+                    ScriptConsole.clear();
+                }
+                outputText = usagesTab ? "Usages cleared." : chatTab ? "Chat cleared." : "Console cleared.";
                 return true;
             }
             findFocused = false;
         }
 
+        if (backButton().contains(click.x(), click.y())) {
+            onClose();
+            return true;
+        }
         if (tabsArea().contains(click.x(), click.y())) {
-            int idx = Math.clamp((int) ((click.x() - tabsArea().x) / TAB_W), 0, UiTab.values().length - 1);
-            tab = UiTab.values()[idx];
-            scriptsSearchFocused = false;
-            renameFieldFocused = false;
+            int idx = Math.clamp((int) ((click.x() - tabsArea().x) / tabW()), 0, visibleTabs().length - 1);
+            tab = visibleTabs()[idx];
             hideSuggestions();
             return true;
         }
 
-        if (tab == UiTab.PLACEHOLDERS) {
-            editor.focused = false;
-            scriptsSearchFocused = false;
-            renameFieldFocused = false;
-            return clickPlaceholderRow(click.x(), click.y(), (click.modifiers() & 1) != 0);
-        }
         if (tab == UiTab.DOCS) {
             editor.focused = false;
-            scriptsSearchFocused = false;
-            renameFieldFocused = false;
             return false;
         }
 
-        if (tab == UiTab.SCRIPTS) {
-            if (scriptsSearchRect().contains(click.x(), click.y())) {
-                scriptsSearchFocused = true;
-                renameFieldFocused = false;
-                editor.focused = false;
-                hideSuggestions();
-                return true;
-            }
-            if (scriptsRenameRect().contains(click.x(), click.y())) {
-                renameFieldFocused = true;
-                scriptsSearchFocused = false;
-                editor.focused = false;
-                hideSuggestions();
-                return true;
-            }
-            scriptsSearchFocused = false;
-            renameFieldFocused = false;
-            if (scriptsBodyRect().contains(click.x(), click.y())) {
-                int idx = visibleScriptIndexAt(click.y());
-                if (idx >= 0 && idx < visibleScripts.size()) {
-                    editor.focused = false;
-                    openScriptByVisibleIndex(idx, false);
-                    return true;
-                }
-            }
-            if (scriptsBtnCreate().contains(click.x(), click.y())) {
-                return createScript();
-            }
-            if (scriptsBtnRename().contains(click.x(), click.y())) {
-                return renameScript();
-            }
-            if (scriptsBtnDuplicate().contains(click.x(), click.y())) {
-                return duplicateScript();
-            }
-            if (scriptsBtnDelete().contains(click.x(), click.y())) {
-                return deleteScript();
-            }
-            if (scriptsBtnSort().contains(click.x(), click.y())) {
-                return cycleSort();
-            }
-            if (scriptsBtnFilter().contains(click.x(), click.y())) {
-                return cycleFilter();
-            }
-            if (scriptsBtnSave().contains(click.x(), click.y())) {
-                return saveScript();
-            }
-            if (scriptsBtnRun().contains(click.x(), click.y())) {
-                return runScript();
-            }
-            if (scriptsBtnAsync().contains(click.x(), click.y())) {
-                return toggleScriptAsync();
-            }
-        } else {
-            scriptsSearchFocused = false;
-            renameFieldFocused = false;
+        {
             if (mainBtnSave().contains(click.x(), click.y())) {
                 return saveScript();
             }
@@ -491,16 +480,44 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii
             }
         }
 
+        if (splitRect().contains(click.x(), click.y())) {
+            resizingPanel = true;
+            resizeGrab = (int) (diagnosticsRect().y - click.y());
+            return true;
+        }
+        if (pressPanelBar(click.y(), click.x())) {
+            return true;
+        }
+        chatFocused = false;
         if (diagnosticsRect().contains(click.x(), click.y()) && click.y() < diagnosticsRect().y + 14) {
-            // Header: "Problems (n)" and "Console (n)" act as tabs.
-            consoleTab = click.x() >= diagnosticsRect().x + 6 + font.width(problemsLabel()) + 6;
+            // Header: Problems, Console, Chat and Usages act as tabs.
+            Rect panel = diagnosticsRect();
+            String[] labels = panelLabels();
+            int picked = 0;
+            for (int i = 0; i < labels.length; i++) {
+                if (click.x() >= panelTabX(panel, i) - 4) {
+                    picked = i;
+                }
+            }
+            selectPanelTab(picked);
+            return true;
+        }
+        if (chatTab && chatInputRect(diagnosticsRect()).contains(click.x(), click.y())) {
+            chatFocused = true;
+            editor.focused = false;
+            hideSuggestions();
             return true;
         }
         if (consoleTab && diagnosticsRect().contains(click.x(), click.y())) {
-            List<ScriptConsole.Line> lines = ScriptConsole.lines();
-            int idx = consoleScroll + (int) ((click.y() - (diagnosticsRect().y + 16)) / DIAG_ROW_H);
-            if (idx >= 0 && idx < lines.size() && minecraft != null) {
-                minecraft.keyboardHandler.setClipboard(lines.get(idx).text());
+            int vrow = consoleScroll + (int) ((click.y() - (diagnosticsRect().y + 16)) / DIAG_ROW_H);
+            int idx = vrow >= 0 && vrow < consoleRows.size() ? consoleRows.get(vrow).line() : -1;
+            if (usagesTab) {
+                if (idx >= 0 && idx < usageHits.size()) {
+                    UsageHit hit = usageHits.get(idx);
+                    openLocation(hit.file(), hit.line(), hit.column());
+                }
+            } else if (idx >= 0 && idx < termLines.size() && minecraft != null) {
+                minecraft.keyboardHandler.setClipboard(termLines.get(idx).text());
                 outputText = "Copied console line.";
             }
             return true;
@@ -533,14 +550,19 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii
         Rect gutter = gutterRect(editorRect());
         if (gutter.contains(click.x(), click.y())) {
             editor.focused = true;
-            scriptsSearchFocused = false;
             hideSuggestions();
             return true;
         }
         if (code.contains(click.x(), click.y())) {
             editor.focused = true;
-            scriptsSearchFocused = false;
             int idx = indexFromMouse((int) click.x(), (int) click.y(), code);
+            if (isCtrlDown()) {
+                editor.cursor = idx;
+                editor.selectionAnchor = -1;
+                clampEditor();
+                goToDefinition();
+                return true;
+            }
             updateClickCount(idx);
             if (editor.clickCount >= 3) {
                 selectLineAt(idx);
@@ -560,13 +582,24 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii
         }
 
         editor.focused = false;
-        scriptsSearchFocused = false;
         hideSuggestions();
         return false;
     }
 
     @Override
     public boolean mouseDragged(MouseButtonEvent click, double deltaX, double deltaY) {
+        if (draggedTab != null && click.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+            // Dragging a file tab: it takes the place of the tab under the pointer.
+            for (FileTab other : fileTabs()) {
+                if (other.buffer() != draggedTab && click.x() >= other.rect().x && click.x() < other.rect().x + other.rect().w
+                        && click.y() >= other.rect().y - 6 && click.y() < other.rect().y + other.rect().h + 6) {
+                    SESSION.remove(draggedTab);
+                    SESSION.add(Math.max(0, SESSION.indexOf(other.buffer()) + (click.x() > other.rect().x + other.rect().w / 2 ? 1 : 0)), draggedTab);
+                    break;
+                }
+            }
+            return true;
+        }
         if (click.button() != InputConstants.MOUSE_BUTTON_LEFT || !editor.focused || !editor.dragging) {
             return super.mouseDragged(click, deltaX, deltaY);
         }
@@ -585,14 +618,6 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
         if (tab == UiTab.DOCS) {
             docsScroll = Math.max(0, docsScroll + (verticalAmount > 0 ? -2 : 2));
-            return true;
-        }
-        if (tab == UiTab.PLACEHOLDERS) {
-            placeholderScroll = Math.max(0, placeholderScroll + (verticalAmount > 0 ? -3 : 3));
-            return true;
-        }
-        if (tab == UiTab.SCRIPTS && scriptsBodyRect().contains(mouseX, mouseY)) {
-            scriptsScroll = Math.max(0, scriptsScroll + (verticalAmount > 0 ? -1 : 1));
             return true;
         }
         if (codeTextRect().contains(mouseX, mouseY) || gutterRect(editorRect()).contains(mouseX, mouseY)) {
@@ -618,6 +643,13 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii
     @Override
     public boolean charTyped(CharacterEvent input) {
         int codepoint = input.codepoint();
+        if (chatFocused && chatTab) {
+            if (codepoint >= 32 && codepoint != 127 && chatInput.length() < 256) {
+                chatInput += new String(Character.toChars(codepoint));
+                chatHistoryIndex = -1;
+            }
+            return true;
+        }
         if (codepoint >= 32 && codepoint != 127) {
             String typed = new String(Character.toChars(codepoint));
             if (outlineVisible) {
@@ -640,21 +672,6 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii
                 return true;
             }
         }
-        if (tab == UiTab.PLACEHOLDERS && codepoint >= 32 && codepoint != 127) {
-            placeholderQuery = placeholderQuery + new String(Character.toChars(codepoint));
-            placeholderScroll = 0;
-            return true;
-        }
-        if (tab == UiTab.SCRIPTS && scriptsSearchFocused && (codepoint >= 32 && codepoint != 127)) {
-            scriptSearch = scriptSearch + new String(Character.toChars(codepoint));
-            refreshScripts();
-            return true;
-        }
-        if (tab == UiTab.SCRIPTS && renameFieldFocused && (codepoint >= 32 && codepoint != 127)) {
-            renameDraft = renameDraft + new String(Character.toChars(codepoint));
-            return true;
-        }
-
         if (!editor.focused || readingTab()) {
             return false;
         }
@@ -1023,24 +1040,24 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii
         boolean shift = isShiftDown();
         boolean alt = isAltDown();
 
+        if (chatFocused && chatTab && handleChatKey(key, ctrl)) {
+            return true;
+        }
         if (outlineVisible && handleOutlineKey(key)) {
             return true;
         }
         if (findMode != FindMode.NONE && findFocused && handleFindKey(key, ctrl, shift, alt)) {
             return true;
         }
-        if (tab == UiTab.PLACEHOLDERS) {
-            if (key == InputConstants.KEY_BACKSPACE && !placeholderQuery.isEmpty()) {
-                placeholderQuery = placeholderQuery.substring(0, placeholderQuery.length() - 1);
-                placeholderScroll = 0;
-                return true;
-            }
-            if (key == InputConstants.KEY_ESCAPE && !placeholderQuery.isEmpty()) {
-                placeholderQuery = "";
-                return true;
-            }
-        }
         if (!readingTab()) {
+            if (key == InputConstants.KEY_F12) {
+                if (shift) {
+                    findUsages();
+                } else {
+                    goToDefinition();
+                }
+                return true;
+            }
             if (key == InputConstants.KEY_F5) {
                 if (shift) {
                     int stopped = ScriptRunner.cancelAll();
@@ -1079,24 +1096,6 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii
             }
             if (ctrl && shift && key == InputConstants.KEY_S) {
                 return saveAll();
-            }
-            if (ctrl && key == InputConstants.KEY_N) {
-                return createScript();
-            }
-        }
-
-        if (tab == UiTab.SCRIPTS && scriptsSearchFocused && key == InputConstants.KEY_BACKSPACE && !scriptSearch.isEmpty()) {
-            scriptSearch = scriptSearch.substring(0, scriptSearch.length() - 1);
-            refreshScripts();
-            return true;
-        }
-        if (tab == UiTab.SCRIPTS && renameFieldFocused) {
-            if (key == InputConstants.KEY_BACKSPACE && !renameDraft.isEmpty()) {
-                renameDraft = renameDraft.substring(0, renameDraft.length() - 1);
-                return true;
-            }
-            if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
-                return renameScript();
             }
         }
 
@@ -1321,25 +1320,23 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii
         // Something (a click changing focus, another tab) can switch SDL text input off again; the start call is
         // cheap and does nothing when it is already on, so it is repeated until typing works again.
         if (minecraft != null) {
-            minecraft.textInputManager().startTextInput(this);
+            minecraft.textInputManager().startTextInput(inputOwner);
         }
-        context.fill(0, 0, width, height, Theme.SCRIM);
+        if (draggedTab != null && !me.m0dii.gui.local.ScrollbarDrag.leftDown()) {
+            draggedTab = null;
+        }
         drawTabs(context, mouseX, mouseY);
 
         if (tab == UiTab.DOCS) {
             renderDocs(context);
-        } else if (tab == UiTab.PLACEHOLDERS) {
-            renderPlaceholders(context, mouseX, mouseY);
         } else {
-            if (tab == UiTab.SCRIPTS) {
-                renderScriptsPane(context, mouseX, mouseY);
-            } else {
-                renderMainHeader(context, mouseX, mouseY);
-            }
+            renderMainHeader(context, mouseX, mouseY);
             renderFileTabs(context, mouseX, mouseY);
             renderEditor(context, mouseX, mouseY);
             renderStatusBar(context);
+            pollResize();
             renderDiagnostics(context, mouseX, mouseY);
+            renderSplit(context, mouseX, mouseY);
             if (findMode != FindMode.NONE) {
                 renderFindBar(context, mouseX, mouseY);
             }
@@ -1567,111 +1564,60 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii
         Rect tabs = tabsArea();
         context.fill(tabs.x, tabs.y, tabs.x + tabs.w, tabs.y + tabs.h, Theme.SIDEBAR);
         context.fill(tabs.x, tabs.y + tabs.h - 1, tabs.x + tabs.w, tabs.y + tabs.h, Theme.DIVIDER);
-        UiTab[] values = UiTab.values();
+        UiTab[] values = visibleTabs();
+        renderBackButton(context, mouseX, mouseY);
         for (int i = 0; i < values.length; i++) {
-            int x = tabs.x + i * TAB_W;
+            int x = tabs.x + i * tabW();
             boolean active = values[i] == tab;
-            boolean hover = mouseX >= x && mouseX < x + TAB_W && mouseY >= tabs.y && mouseY < tabs.y + tabs.h;
+            boolean hover = mouseX >= x && mouseX < x + tabW() && mouseY >= tabs.y && mouseY < tabs.y + tabs.h;
             int bg = active ? Theme.SURFACE_PRESSED : (hover ? Theme.SURFACE_HOVER : Theme.SIDEBAR);
-            context.fill(x + 1, tabs.y + 1, x + TAB_W - 1, tabs.y + tabs.h - 1, bg);
+            context.fill(x + 1, tabs.y + 1, x + tabW() - 1, tabs.y + tabs.h - 1, bg);
             if (active) {
-                context.fill(x + 1, tabs.y + tabs.h - 2, x + TAB_W - 1, tabs.y + tabs.h, Theme.ACCENT);
+                context.fill(x + 1, tabs.y + tabs.h - 2, x + tabW() - 1, tabs.y + tabs.h, Theme.ACCENT);
             }
             context.centeredText(font, Component.literal(switch (values[i]) {
-                        case MAIN -> "Main";
+                        case MAIN -> "Editor";
                         case DOCS -> "Docs";
-                        case PLACEHOLDERS -> "Placeholders";
-                        case SCRIPTS -> "Scripts";
                     }),
-                    x + TAB_W / 2, tabs.y + 7, active ? Theme.TEXT : (hover ? Theme.TEXT : Theme.TEXT_MUTED));
+                    x + tabW() / 2, tabs.y + 7, active ? Theme.TEXT : (hover ? Theme.TEXT : Theme.TEXT_MUTED));
         }
+    }
+
+    private void renderBackButton(GuiGraphicsExtractor context, int mouseX, int mouseY) {
+        Rect back = backButton();
+        boolean hover = back.contains(mouseX, mouseY);
+        context.fill(back.x, back.y + 1, back.x + back.w, back.y + back.h - 1, hover ? Theme.SURFACE_HOVER : Theme.SIDEBAR);
+        context.centeredText(font, Component.literal("◀ Script list"), back.x + back.w / 2, back.y + 7,
+                hover ? Theme.TEXT : Theme.TEXT_MUTED);
     }
 
     private void renderMainHeader(GuiGraphicsExtractor context, int mouseX, int mouseY) {
         Rect header = mainHeaderRect();
         context.fill(header.x, header.y, header.x + header.w, header.y + header.h, Theme.SURFACE);
-        context.text(font,
-                "File: " + currentScriptName + (active != null && active.dirty() ? " ●" : "") + " [" + inferLanguage(currentScriptName).name().toLowerCase(Locale.ROOT) + "]  Undo: " + undo.size() + "  Redo: " + redo.size(),
-                header.x + 8, header.y + 7, Theme.TEXT);
-        drawButton(context, mainBtnSave(), "Save", mouseX, mouseY);
-        drawPrimaryButton(context, mainBtnRun(), "▶ Run", mouseX, mouseY);
-        drawButton(context, mainBtnValidate(), "Validate", mouseX, mouseY);
-        drawButton(context, mainBtnAsync(), "Async:" + (scriptRunsAsync(editor.text) ? "ON" : "OFF"), mouseX, mouseY);
-    }
-
-    private void renderScriptsPane(GuiGraphicsExtractor context, int mouseX, int mouseY) {
-        Rect pane = scriptsPaneRect();
-        context.fill(pane.x, pane.y, pane.x + pane.w, pane.y + pane.h, Theme.SURFACE);
-        context.text(font, "Scripts", pane.x + 6, pane.y + 4, Theme.TEXT);
-
-        Rect search = scriptsSearchRect();
-        context.fill(search.x, search.y, search.x + search.w, search.y + search.h, scriptsSearchFocused ? Theme.SURFACE_PRESSED : Theme.INPUT);
-        String searchLine = "Search: " + scriptSearch;
-        context.text(font, searchLine, search.x + 4, search.y + 5, Theme.TEXT, false);
-        if (scriptsSearchFocused && blinkOn()) {
-            int cursorX = search.x + 4 + font.width(searchLine);
-            if (cursorX < search.x + search.w - 2) {
-                context.fill(cursorX, search.y + 4, cursorX + 1, search.y + 13, Theme.TEXT);
+        Rect[] buttons = headerButtons();
+        int labelRight = header.x + header.w - 4;
+        for (Rect r : buttons) {
+            if (r.w > 0) {
+                labelRight = Math.min(labelRight, r.x - 8);
             }
         }
-
-        Rect rename = scriptsRenameRect();
-        context.fill(rename.x, rename.y, rename.x + rename.w, rename.y + rename.h, renameFieldFocused ? Theme.SURFACE_PRESSED : Theme.INPUT);
-        String renameValue = renameDraft.isEmpty() ? "<new script name>" : renameDraft;
-        String renameLine = "Name: " + renameValue;
-        int renameColor = renameDraft.isEmpty() ? Theme.TEXT_DIM : Theme.TEXT;
-        context.text(font, renameLine, rename.x + 4, rename.y + 5, renameColor, false);
-        if (renameFieldFocused && blinkOn()) {
-            int cursorX = rename.x + 4 + font.width("Name: " + renameDraft);
-            if (cursorX < rename.x + rename.w - 2) {
-                context.fill(cursorX, rename.y + 4, cursorX + 1, rename.y + 13, Theme.TEXT);
-            }
+        String dirty = active != null && active.dirty() ? " ●" : "";
+        String full = currentScriptName + dirty + " [" + inferLanguage(currentScriptName).name().toLowerCase(Locale.ROOT) + "]  Undo: "
+                + undo.size() + "  Redo: " + redo.size();
+        String label = font.width(full) <= labelRight - header.x - 8 ? full : currentScriptName + dirty;
+        context.text(font, trimToWidth(label, Math.max(20, labelRight - header.x - 8)), header.x + 8, header.y + 7, Theme.TEXT);
+        if (buttons[0].w > 0) {
+            drawButton(context, buttons[0], "Save", mouseX, mouseY);
         }
-        context.text(font, trimToWidth("Rename the selected script: Enter or Rename.", pane.w - 12), pane.x + 6, rename.y + rename.h + 4, Theme.TEXT_MUTED, false);
-
-        Rect body = scriptsBodyRect();
-        context.fill(body.x, body.y, body.x + body.w, body.y + body.h, Theme.INPUT);
-        int visible = Math.max(1, body.h / SCRIPT_ROW_H);
-        int maxScroll = Math.max(0, visibleScripts.size() - visible);
-        scriptsScroll = Math.clamp(scriptsScroll, 0, maxScroll);
-
-        for (int i = 0; i < visible; i++) {
-            int idx = scriptsScroll + i;
-            if (idx >= visibleScripts.size()) {
-                break;
-            }
-            int y = body.y + i * SCRIPT_ROW_H;
-            String name = visibleScripts.get(idx);
-            boolean selected = idx == selectedScriptIndex;
-            boolean hover = body.contains(mouseX, mouseY) && mouseY >= y && mouseY < y + SCRIPT_ROW_H;
-            if (selected) {
-                context.fill(body.x + 1, y, body.x + body.w - 1, y + SCRIPT_ROW_H, Theme.SURFACE_PRESSED);
-            } else if (hover) {
-                context.fill(body.x + 1, y, body.x + body.w - 1, y + SCRIPT_ROW_H, Theme.SURFACE_HOVER);
-            }
-            Buffer open = findBuffer(name);
-            String marker = open == null ? "" : open.dirty() ? " ●" : " ○";
-            context.text(font, name + marker, body.x + 6, y + 3, selected ? Theme.TEXT : open != null ? Theme.ACCENT_TEXT : Theme.TEXT, false);
+        if (buttons[1].w > 0) {
+            drawPrimaryButton(context, buttons[1], "▶ Run", mouseX, mouseY);
         }
-
-        drawButton(context, scriptsBtnCreate(), "Create", mouseX, mouseY);
-        drawButton(context, scriptsBtnRename(), "Rename", mouseX, mouseY);
-        drawButton(context, scriptsBtnDuplicate(), "Duplicate", mouseX, mouseY);
-        drawButton(context, scriptsBtnDelete(), "Delete", mouseX, mouseY);
-        drawButton(context, scriptsBtnSort(), "Sort: " + switch (sortMode) {
-            case NAME_ASC -> "A-Z";
-            case NAME_DESC -> "Z-A";
-            case LANGUAGE -> "Type";
-        }, mouseX, mouseY);
-        drawButton(context, scriptsBtnFilter(), switch (filterMode) {
-            case ALL -> "All files";
-            case GROOVY -> "Groovy";
-            case KOTLIN -> "Kotlin";
-            case JAVASCRIPT -> "JS";
-        }, mouseX, mouseY);
-        drawButton(context, scriptsBtnSave(), "Save", mouseX, mouseY);
-        drawButton(context, scriptsBtnRun(), "Run", mouseX, mouseY);
-        drawButton(context, scriptsBtnAsync(), "Async: " + (scriptRunsAsync(editor.text) ? "On" : "Off"), mouseX, mouseY);
+        if (buttons[2].w > 0) {
+            drawButton(context, buttons[2], "Validate", mouseX, mouseY);
+        }
+        if (buttons[3].w > 0) {
+            drawButton(context, buttons[3], "Async:" + (scriptRunsAsync(editor.text) ? "ON" : "OFF"), mouseX, mouseY);
+        }
     }
 
     private void renderEditor(GuiGraphicsExtractor context, int mouseX, int mouseY) {
@@ -1729,7 +1675,7 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii
             context.fill(p[0], p[1], p[0] + 1, p[1] + 9, Theme.TEXT);
         }
         if (hoverMessage != null) {
-            int w = Math.min(font.width(hoverMessage) + 8, width - mouseX - 12);
+            int w = Math.min(font.width(hoverMessage) + 8, ox + rw - mouseX - 12);
             context.fill(mouseX + 7, mouseY + 3, mouseX + 9 + w, mouseY + 19, Theme.DANGER);
             context.fill(mouseX + 8, mouseY + 4, mouseX + 8 + w, mouseY + 18, Theme.SURFACE_RAISED);
             context.text(font, trimToWidth(hoverMessage, w - 6), mouseX + 11, mouseY + 7, 0xFFFFB0B0, false);
@@ -1848,49 +1794,533 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii
         return "Problems (" + diagnostics.size() + ")";
     }
 
+    private String[] panelLabels() {
+        return new String[]{problemsLabel(), consoleLabel(), "Chat", "Usages (" + usageHits.size() + ")"};
+    }
+
+    private int panelTabX(Rect panel, int index) {
+        String[] labels = panelLabels();
+        int x = panel.x + 6;
+        for (int i = 0; i < index; i++) {
+            x += font.width(labels[i]) + 12;
+        }
+        return x;
+    }
+
+    private int panelTabIndex() {
+        return !consoleTab ? 0 : usagesTab ? 3 : chatTab ? 2 : 1;
+    }
+
+    private void selectPanelTab(int index) {
+        consoleTab = index > 0;
+        chatTab = index == 2;
+        usagesTab = index == 3;
+    }
+
     private String consoleLabel() {
         return "Console (" + ScriptConsole.size() + ")";
     }
 
+    /** Wraps every console line to {@code width}: the time stamp starts a line, the rest is indented under it. */
+    private void rebuildConsoleRows(List<TermLine> lines, int width) {
+        java.text.SimpleDateFormat time = new java.text.SimpleDateFormat("HH:mm:ss");
+        List<ConsoleRow> rows = new ArrayList<>();
+        for (int i = 0; i < lines.size(); i++) {
+            TermLine line = lines.get(i);
+            int color = line.color();
+            String prefix = line.timeMs() < 0 ? "" : time.format(new java.util.Date(line.timeMs())) + "  ";
+            int indent = line.timeMs() < 0 ? font.width("    ") : font.width(prefix);
+            boolean first = true;
+            for (String paragraph : line.text().split("\\R", -1)) {
+                String rest = paragraph;
+                do {
+                    String part = font.plainSubstrByWidth(rest, Math.max(20, width - indent));
+                    if (part.isEmpty() && !rest.isEmpty()) {
+                        part = rest.substring(0, 1);
+                    }
+                    rows.add(new ConsoleRow(i, first ? prefix + part : part, color, first));
+                    first = false;
+                    rest = rest.substring(part.length());
+                } while (!rest.isEmpty());
+            }
+        }
+        consoleRows = rows;
+    }
+
     private void renderConsole(GuiGraphicsExtractor context, Rect panel) {
-        List<ScriptConsole.Line> lines = ScriptConsole.lines();
-        int rows = Math.max(1, (panel.h - 18) / DIAG_ROW_H);
-        int maxScroll = Math.max(0, lines.size() - rows);
-        long version = ScriptConsole.version();
+        int rows = Math.max(1, (listH(panel)) / DIAG_ROW_H);
+        int textW = panel.w - 12 - 8;
+        int kind = usagesTab ? 2 : chatTab ? 1 : 0;
+        long version = usagesTab ? usagesVersion : chatTab ? ChatTerminalLog.version() : ScriptConsole.version();
+        if (version != consoleRowsVersion || textW != consoleRowsWidth || kind != consoleRowsKind) {
+            termLines = usagesTab ? usageTermLines() : chatTab ? chatTermLines() : consoleTermLines();
+            rebuildConsoleRows(termLines, textW);
+            consoleRowsVersion = version;
+            consoleRowsWidth = textW;
+            consoleRowsKind = kind;
+            consoleSeenVersion = -1; // follow the newest line after switching tab or resizing
+        }
+        List<TermLine> lines = termLines;
+        int maxScroll = Math.max(0, consoleRows.size() - rows);
         if (version != consoleSeenVersion) {
             consoleSeenVersion = version;
             consoleScroll = maxScroll; // follow new output
         }
         consoleScroll = Math.clamp(consoleScroll, 0, maxScroll);
+        int indent = usagesTab ? font.width("    ") : font.width("00:00:00  ");
+        consoleScroll = consoleBar.drag(panel.y + 16, listH(panel), barThumbH(rows, consoleRows.size(), listH(panel)), maxScroll, consoleScroll);
         if (lines.isEmpty()) {
-            context.text(font, "m0.print(...) output, run results and script errors appear here. Ctrl+Shift+R runs the selection.",
-                    panel.x + 6, panel.y + 18, Theme.TEXT_DIM, false);
+            String hint = usagesTab ? "Shift+F12 on a name lists where it is used. F12 or Ctrl+click jumps to its definition."
+                    : chatTab ? "Chat and commands show here. Type below and press Enter; start with / for a command."
+                    : "m0.print(...) output, run results and script errors appear here. Ctrl+Shift+R runs the selection.";
+            context.text(font, trimToWidth(hint, panel.w - 12), panel.x + 6, panel.y + 18, Theme.TEXT_DIM, false);
+            if (chatTab) {
+                renderChatInput(context, panel);
+            }
             return;
         }
-        java.text.SimpleDateFormat time = new java.text.SimpleDateFormat("HH:mm:ss");
-        for (int i = 0; i < rows && consoleScroll + i < lines.size(); i++) {
-            ScriptConsole.Line line = lines.get(consoleScroll + i);
+        for (int i = 0; i < rows && consoleScroll + i < consoleRows.size(); i++) {
+            ConsoleRow row = consoleRows.get(consoleScroll + i);
+            int x = panel.x + 6 + (row.first() ? 0 : indent);
+            context.text(font, row.text(), x, panel.y + 16 + i * DIAG_ROW_H + 1, row.color(), false);
+        }
+        drawPanelBar(context, panel, rows, consoleRows.size(), consoleScroll, consoleBar);
+        if (chatTab) {
+            renderChatInput(context, panel);
+        }
+    }
+
+    private List<TermLine> consoleTermLines() {
+        List<TermLine> out = new ArrayList<>();
+        for (ScriptConsole.Line line : ScriptConsole.lines()) {
             int color = switch (line.level()) {
                 case ERROR -> 0xFFFF9D9D;
                 case RESULT -> Theme.SUCCESS;
                 case INFO -> Theme.TEXT;
             };
-            String text = time.format(new java.util.Date(line.timeMs())) + "  " + line.text();
-            context.text(font, trimToWidth(text, Math.max(40, panel.w - 12)), panel.x + 6, panel.y + 16 + i * DIAG_ROW_H + 1, color, false);
+            out.add(new TermLine(line.timeMs(), line.text(), color));
         }
+        return out;
+    }
+
+    private List<TermLine> usageTermLines() {
+        List<TermLine> out = new ArrayList<>();
+        for (UsageHit hit : usageHits) {
+            out.add(new TermLine(-1, hit.file() + ":" + hit.line() + "  " + hit.text().strip(), Theme.TEXT));
+        }
+        return out;
+    }
+
+    // ---- go to definition and usages ---------------------------------------------------------------------------
+
+    private static boolean isWordChar(char c) {
+        return Character.isLetterOrDigit(c) || c == '_' || c == '$';
+    }
+
+    /** The identifier around {@code index}, or "" when the cursor is not on one. */
+    private static String wordAt(String text, int index) {
+        int start = Math.clamp(index, 0, text.length());
+        int end = start;
+        while (start > 0 && isWordChar(text.charAt(start - 1))) {
+            start--;
+        }
+        while (end < text.length() && isWordChar(text.charAt(end))) {
+            end++;
+        }
+        return text.substring(start, end);
+    }
+
+    /** The module path in a string on the cursor's line: from "x", require("x"), m0.run("x"), m0.load("x"). */
+    private String modulePathOnLine(String line, int column) {
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("(?:from\\s+|require\\(\\s*|m0\\s*\\.\\s*(?:run|load)\\(\\s*|import\\s+)[\"']([^\"']+)[\"']").matcher(line);
+        while (m.find()) {
+            if (column >= m.start(1) - 1 && column <= m.end(1) + 1) {
+                return m.group(1);
+            }
+        }
+        return null;
+    }
+
+    private int cursorLine() {
+        int line = 0;
+        for (int i = 0; i < Math.min(editor.cursor, editor.text.length()); i++) {
+            if (editor.text.charAt(i) == '\n') {
+                line++;
+            }
+        }
+        return line;
+    }
+
+    /** Opens {@code file} (a script path) and puts the cursor at the 1-based line and column. */
+    private void openLocation(String file, int line, int column) {
+        if (!file.equals(currentScriptName)) {
+            openScriptByName(file);
+        }
+        jumpToDiagnostic(new Diagnostic("INFO", file, line, column, ""));
+        editor.scrollLine = Math.max(0, line - 4);
+        clampEditor();
+    }
+
+    /** F12 / Ctrl+click: opens an imported script, or jumps to where the name under the cursor is defined. */
+    private void goToDefinition() {
+        List<String> lines = splitLines(editor.text);
+        int lineIndex = Math.min(cursorLine(), Math.max(0, lines.size() - 1));
+        String line = lines.isEmpty() ? "" : lines.get(lineIndex);
+        int lineStart = 0;
+        for (int i = 0; i < lineIndex; i++) {
+            lineStart += lines.get(i).length() + 1;
+        }
+        int column = editor.cursor - lineStart;
+        String path = modulePathOnLine(line, column);
+        if (path != null) {
+            try {
+                String ext = ScriptTypes.isJavaScript(currentScriptName) ? ScriptTypes.JAVASCRIPT_EXT
+                        : ScriptTypes.isKotlin(currentScriptName) ? ScriptTypes.KOTLIN_EXT : ScriptTypes.GROOVY_EXT;
+                String resolved = ScriptStorage.resolveModule(currentScriptName, path, ext);
+                if (ScriptStorage.exists(resolved)) {
+                    openScriptByName(resolved);
+                    editor.cursor = 0;
+                    editor.selectionAnchor = -1;
+                    editor.focused = true;
+                    return;
+                }
+                outputText = "No script at " + resolved;
+                return;
+            } catch (IOException e) {
+                outputText = e.getMessage();
+                return;
+            }
+        }
+        String word = wordAt(editor.text, editor.cursor);
+        if (word.isEmpty()) {
+            outputText = "Put the cursor on a name (or an import path) first.";
+            return;
+        }
+        // 1. defined in this file
+        for (ScriptOutline.Symbol symbol : ScriptOutline.symbols(editor.text, inferLanguage(currentScriptName).name())) {
+            if (symbol.name().equals(word) && symbol.line() != lineIndex) {
+                openLocation(currentScriptName, symbol.line() + 1, symbol.column() + 1);
+                outputText = "Definition of " + word + " in this file.";
+                return;
+            }
+        }
+        // 2. defined in another script: ones this file mentions come first
+        String best = null;
+        int bestLine = 0;
+        int bestColumn = 0;
+        int matches = 0;
+        boolean bestImported = false;
+        for (String name : ScriptStorage.listScripts()) {
+            if (name.equals(currentScriptName)) {
+                continue;
+            }
+            String text = textOf(name);
+            if (text == null) {
+                continue;
+            }
+            for (ScriptOutline.Symbol symbol : ScriptOutline.symbols(text, inferLanguage(name).name())) {
+                if (symbol.name().equals(word)) {
+                    matches++;
+                    String baseName = name.substring(name.lastIndexOf('/') + 1);
+                    baseName = baseName.contains(".") ? baseName.substring(0, baseName.lastIndexOf('.')) : baseName;
+                    boolean imported = editor.text.contains(baseName);
+                    if (best == null || (imported && !bestImported)) {
+                        best = name;
+                        bestLine = symbol.line() + 1;
+                        bestColumn = symbol.column() + 1;
+                        bestImported = imported;
+                    }
+                }
+            }
+        }
+        if (best == null) {
+            outputText = "No definition found for " + word + ".";
+            return;
+        }
+        openLocation(best, bestLine, bestColumn);
+        outputText = "Definition of " + word + " in " + best + (matches > 1 ? " (" + matches + " matches, Shift+F12 lists uses)" : "");
+    }
+
+    /** The text of a script: an open file's unsaved text, else what is on disk; null when unreadable. */
+    private String textOf(String name) {
+        Buffer open = findBuffer(name);
+        if (open != null) {
+            return open == active ? editor.text : open.state.text;
+        }
+        try {
+            return normalize(ScriptStorage.readScript(name));
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    /** Shift+F12: every whole-word use of the name under the cursor in all scripts, listed in the Usages tab. */
+    private void findUsages() {
+        String word = wordAt(editor.text, editor.cursor);
+        if (word.isEmpty()) {
+            outputText = "Put the cursor on a name first.";
+            return;
+        }
+        List<UsageHit> hits = new ArrayList<>();
+        java.util.LinkedHashSet<String> names = new java.util.LinkedHashSet<>(ScriptStorage.listScripts());
+        for (Buffer open : SESSION) {
+            names.add(open.name);
+        }
+        for (String name : names) {
+            String text = textOf(name);
+            if (text == null) {
+                continue;
+            }
+            List<String> lines = splitLines(text);
+            int offset = 0;
+            for (int i = 0; i < lines.size(); i++) {
+                String line = lines.get(i);
+                for (TextSearch.Match m : TextSearch.findAll(line, word, true, true)) {
+                    hits.add(new UsageHit(name, i + 1, m.start() + 1, line));
+                    if (hits.size() >= 500) {
+                        break;
+                    }
+                }
+                offset += line.length() + 1;
+                if (hits.size() >= 500) {
+                    break;
+                }
+            }
+            if (hits.size() >= 500) {
+                break;
+            }
+        }
+        usageHits = hits;
+        usageWord = word;
+        usagesVersion++;
+        selectPanelTab(3);
+        outputText = hits.isEmpty() ? "No uses of " + word + "." : hits.size() + " use(s) of " + word + (hits.size() >= 500 ? " (first 500)" : "");
+    }
+
+    private List<TermLine> chatTermLines() {
+        List<TermLine> out = new ArrayList<>();
+        for (ChatTerminalLog.Line line : ChatTerminalLog.lines()) {
+            out.add(new TermLine(line.timeMs(), line.text(),
+                    line.kind() == ChatTerminalLog.Kind.SENT ? Theme.ACCENT_TEXT : Theme.TEXT));
+        }
+        return out;
+    }
+
+    private Rect chatInputRect(Rect panel) {
+        return new Rect(panel.x + 4, panel.y + panel.h - CHAT_INPUT_H - 1, panel.w - 8, CHAT_INPUT_H);
+    }
+
+    /** Starts (or collects) the completion request for the input line while it is a command. */
+    private void updateChatSuggestions() {
+        if (!chatFocused || !chatInput.startsWith("/") || minecraft == null || minecraft.player == null) {
+            chatSuggestions = List.of();
+            chatSuggestFuture = null;
+            chatSuggestFor = "";
+            return;
+        }
+        if (!chatInput.equals(chatSuggestFor) && !(chatSuggestIndex >= 0 && !chatSuggestBase.isEmpty() && chatSuggestionApplied())) {
+            try {
+                var connection = minecraft.player.connection;
+                var dispatcher = connection.getCommands();
+                com.mojang.brigadier.StringReader reader = new com.mojang.brigadier.StringReader(chatInput);
+                reader.skip(); // the leading '/'
+                var parse = dispatcher.parse(reader, connection.getSuggestionsProvider());
+                chatSuggestFuture = dispatcher.getCompletionSuggestions(parse, chatInput.length());
+            } catch (RuntimeException e) {
+                chatSuggestFuture = null;
+            }
+            chatSuggestFor = chatInput;
+            chatSuggestions = List.of();
+            chatSuggestIndex = -1;
+            chatSuggestBase = chatInput;
+        }
+        if (chatSuggestFuture != null && chatSuggestFuture.isDone() && chatSuggestions.isEmpty()) {
+            try {
+                var result = chatSuggestFuture.getNow(null);
+                if (result != null && !result.isEmpty()) {
+                    List<String> texts = new ArrayList<>();
+                    for (var suggestion : result.getList()) {
+                        texts.add(suggestion.getText());
+                        if (texts.size() >= 40) {
+                            break;
+                        }
+                    }
+                    chatSuggestions = texts;
+                    chatSuggestStart = result.getRange().getStart();
+                    chatSuggestEnd = result.getRange().getEnd();
+                }
+            } catch (RuntimeException ignored) {
+                chatSuggestions = List.of();
+            }
+            chatSuggestFuture = null;
+        }
+    }
+
+    /** True while the input still holds the text a Tab put there (so cycling goes on instead of starting over). */
+    private boolean chatSuggestionApplied() {
+        return chatSuggestIndex >= 0 && chatSuggestIndex < chatSuggestions.size()
+                && chatInput.equals(chatSuggestBase.substring(0, chatSuggestStart) + chatSuggestions.get(chatSuggestIndex)
+                + chatSuggestBase.substring(Math.min(chatSuggestEnd, chatSuggestBase.length())));
+    }
+
+    private void cycleChatSuggestion(boolean backwards) {
+        if (chatSuggestions.isEmpty()) {
+            return;
+        }
+        int size = chatSuggestions.size();
+        chatSuggestIndex = chatSuggestIndex < 0 ? (backwards ? size - 1 : 0) : Math.floorMod(chatSuggestIndex + (backwards ? -1 : 1), size);
+        String base = chatSuggestBase;
+        chatInput = base.substring(0, Math.min(chatSuggestStart, base.length())) + chatSuggestions.get(chatSuggestIndex)
+                + base.substring(Math.min(chatSuggestEnd, base.length()));
+    }
+
+    private void renderChatInput(GuiGraphicsExtractor context, Rect panel) {
+        updateChatSuggestions();
+        Rect r = chatInputRect(panel);
+        if (!chatSuggestions.isEmpty() && chatFocused) {
+            // A strip of the candidates just above the input line; the Tab-selected one is bright.
+            int y = r.y - 12;
+            context.fill(r.x, y, r.x + r.w, y + 11, 0xF0181E2A);
+            int x = r.x + 4;
+            for (int i = 0; i < chatSuggestions.size(); i++) {
+                String text = chatSuggestions.get(i);
+                int w = font.width(text);
+                if (x + w > r.x + r.w - 8) {
+                    context.text(font, "…", x, y + 2, Theme.TEXT_DIM, false);
+                    break;
+                }
+                context.text(font, text, x, y + 2, i == chatSuggestIndex ? Theme.ACCENT_TEXT : Theme.TEXT_MUTED, false);
+                x += w + 8;
+            }
+        }
+        context.fill(r.x, r.y, r.x + r.w, r.y + r.h, chatFocused ? Theme.SURFACE_PRESSED : Theme.INPUT);
+        String shown = chatInput.isEmpty() && !chatFocused ? "Click to chat or run a /command" : chatInput;
+        String prompt = "> ";
+        String fitted = font.plainSubstrByWidth(shown, Math.max(20, r.w - 12 - font.width(prompt)), true);
+        context.text(font, prompt + fitted, r.x + 4, r.y + 3, chatInput.isEmpty() ? Theme.TEXT_DIM : Theme.TEXT, false);
+        if (chatFocused && blinkOn()) {
+            int cx = r.x + 4 + font.width(prompt + fitted);
+            context.fill(cx, r.y + 2, cx + 1, r.y + r.h - 2, Theme.TEXT);
+        }
+    }
+
+    private void sendChatInput() {
+        String text = chatInput.strip();
+        if (text.isEmpty()) {
+            return;
+        }
+        ChatTerminalLog.send(minecraft, text);
+        if (SENT_HISTORY.isEmpty() || !SENT_HISTORY.getLast().equals(text)) {
+            SENT_HISTORY.add(text);
+            if (SENT_HISTORY.size() > 100) {
+                SENT_HISTORY.removeFirst();
+            }
+        }
+        chatInput = "";
+        chatHistoryIndex = -1;
+        chatSuggestions = List.of();
+        chatSuggestFor = "";
+        chatSuggestIndex = -1;
+    }
+
+    /** Typing into the Chat tab's input line; true when the key was used. */
+    private boolean handleChatKey(int key, boolean ctrl) {
+        if (key == InputConstants.KEY_ESCAPE) {
+            chatFocused = false;
+            return true;
+        }
+        if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
+            sendChatInput();
+            return true;
+        }
+        if (key == InputConstants.KEY_TAB) {
+            cycleChatSuggestion(isShiftDown());
+            return true;
+        }
+        if (key == InputConstants.KEY_BACKSPACE) {
+            if (!chatInput.isEmpty()) {
+                chatInput = chatInput.substring(0, chatInput.length() - 1);
+            }
+            return true;
+        }
+        if (key == InputConstants.KEY_UP || key == InputConstants.KEY_DOWN) {
+            if (!SENT_HISTORY.isEmpty()) {
+                int next = chatHistoryIndex < 0 ? SENT_HISTORY.size() : chatHistoryIndex;
+                next = Math.clamp(next + (key == InputConstants.KEY_UP ? -1 : 1), 0, SENT_HISTORY.size());
+                chatHistoryIndex = next == SENT_HISTORY.size() ? -1 : next;
+                chatInput = chatHistoryIndex < 0 ? "" : SENT_HISTORY.get(chatHistoryIndex);
+            }
+            return true;
+        }
+        if (ctrl && key == InputConstants.KEY_V && minecraft != null) {
+            chatInput += minecraft.keyboardHandler.getClipboard().replace('\n', ' ');
+            return true;
+        }
+        // Everything else is swallowed so the editor does not act on keys meant for the input line.
+        return !ctrl;
+    }
+
+    /** Height of the panel's list: the Chat tab keeps a row at the bottom for the input line. */
+    private int listH(Rect panel) {
+        return panel.h - 18 - (chatTab ? CHAT_INPUT_H : 0);
+    }
+
+    private static int barThumbH(int visible, int total, int trackH) {
+        return Math.max(10, trackH * visible / Math.max(1, total));
+    }
+
+    /** The scrollbar of the Problems/Console list, drawn inside the panel's right edge. */
+    private void drawPanelBar(GuiGraphicsExtractor context, Rect panel, int visible, int total, int scroll, me.m0dii.gui.local.ScrollbarDrag drag) {
+        if (total <= visible) {
+            return;
+        }
+        int trackY = panel.y + 16;
+        int trackH = listH(panel);
+        int thumbH = barThumbH(visible, total, trackH);
+        int thumbY = trackY + (trackH - thumbH) * scroll / Math.max(1, total - visible);
+        int x = panel.x + panel.w - 6;
+        context.fill(x, trackY, x + 3, trackY + trackH, Theme.DIVIDER);
+        context.fill(x, thumbY, x + 3, thumbY + thumbH, me.m0dii.gui.local.ScrollbarDrag.thumbColor(drag.active(), x, thumbY, 3, thumbH));
+    }
+
+    /** A press on the panel's scrollbar: grab the thumb, or jump when the track was clicked. */
+    private boolean pressPanelBar(double mouseY, double mouseX) {
+        Rect panel = diagnosticsRect();
+        int rows = Math.max(1, (listH(panel)) / DIAG_ROW_H);
+        int total = consoleTab ? consoleRows.size() : diagnostics.size();
+        if (total <= rows || mouseX < panel.x + panel.w - 10 || mouseX >= panel.x + panel.w
+                || mouseY < panel.y + 16 || mouseY >= panel.y + panel.h) {
+            return false;
+        }
+        int trackY = panel.y + 16;
+        int trackH = listH(panel);
+        int thumbH = barThumbH(rows, total, trackH);
+        int scroll = consoleTab ? consoleScroll : diagnosticsScroll;
+        int thumbY = trackY + (trackH - thumbH) * scroll / Math.max(1, total - rows);
+        me.m0dii.gui.local.ScrollbarDrag drag = consoleTab ? consoleBar : problemsBar;
+        int next = drag.pressAndScroll(mouseY, trackY, trackH, thumbH, thumbY, total - rows);
+        if (consoleTab) {
+            consoleScroll = next;
+        } else {
+            diagnosticsScroll = next;
+        }
+        return true;
     }
 
     private void renderDiagnostics(GuiGraphicsExtractor context, int mouseX, int mouseY) {
         Rect panel = diagnosticsRect();
         context.fill(panel.x, panel.y, panel.x + panel.w, panel.y + panel.h, Theme.SURFACE);
-        String problems = problemsLabel();
-        String console = consoleLabel();
-        int consoleX = panel.x + 6 + font.width(problems) + 12;
-        context.text(font, problems, panel.x + 6, panel.y + 4, consoleTab ? Theme.TEXT_DIM : Theme.TEXT);
-        context.text(font, console, consoleX, panel.y + 4, consoleTab ? Theme.TEXT : Theme.TEXT_DIM);
-        context.fill(consoleTab ? consoleX : panel.x + 6, panel.y + 13,
-                (consoleTab ? consoleX + font.width(console) : panel.x + 6 + font.width(problems)), panel.y + 14, Theme.ACCENT);
-        int outputX = consoleX + font.width(console) + 14;
+        String[] labels = panelLabels();
+        int active = panelTabIndex();
+        for (int i = 0; i < labels.length; i++) {
+            int x = panelTabX(panel, i);
+            context.text(font, labels[i], x, panel.y + 4, i == active ? Theme.TEXT : Theme.TEXT_DIM);
+            if (i == active) {
+                context.fill(x, panel.y + 13, x + font.width(labels[i]), panel.y + 14, Theme.ACCENT);
+            }
+        }
+        int outputX = panelTabX(panel, labels.length) + 2;
         if (!outputText.isBlank()) {
             context.text(font, trimToWidth(outputText, Math.max(40, panel.x + panel.w - outputX - 6)), outputX, panel.y + 4, Theme.TEXT_MUTED, false);
         }
@@ -1903,9 +2333,11 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii
             return;
         }
 
-        int rows = Math.max(1, (panel.h - 18) / DIAG_ROW_H);
+        int rows = Math.max(1, (listH(panel)) / DIAG_ROW_H);
         int maxScroll = Math.max(0, diagnostics.size() - rows);
         diagnosticsScroll = Math.clamp(diagnosticsScroll, 0, maxScroll);
+        diagnosticsScroll = problemsBar.drag(panel.y + 16, listH(panel), barThumbH(rows, diagnostics.size(), listH(panel)), maxScroll, diagnosticsScroll);
+        drawPanelBar(context, panel, rows, diagnostics.size(), diagnosticsScroll, problemsBar);
         for (int i = 0; i < rows; i++) {
             int idx = diagnosticsScroll + i;
             if (idx >= diagnostics.size()) {
@@ -1918,7 +2350,7 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii
                 context.fill(panel.x + 1, y, panel.x + panel.w - 1, y + DIAG_ROW_H, Theme.ACCENT_SOFT);
             }
             int color = "ERROR".equals(diagnostic.severity()) ? 0xFFFF9D9D : 0xFFE8D49E;
-            context.text(font, trimToWidth(diagnostic.rowText(), Math.max(40, panel.w - 12)), panel.x + 6, y + 1, color, false);
+            context.text(font, trimToWidth(diagnostic.rowText(), Math.max(40, panel.w - 20)), panel.x + 6, y + 1, color, false);
         }
     }
 
@@ -1943,116 +2375,7 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii
 
     /** Tabs that show a read-only list instead of the editor. */
     private boolean readingTab() {
-        return tab == UiTab.DOCS || tab == UiTab.PLACEHOLDERS;
-    }
-
-    private List<String> placeholderRows() {
-        String query = placeholderQuery.trim().toLowerCase(Locale.ROOT);
-        List<String> all = MacroPlaceholders.getPlaceholderDocs();
-        if (query.isEmpty()) {
-            return all;
-        }
-        List<String> out = new ArrayList<>();
-        for (String line : all) {
-            if (line != null && line.toLowerCase(Locale.ROOT).contains(query)) {
-                out.add(line);
-            }
-        }
-        return out;
-    }
-
-    private Rect placeholderListRect() {
-        Rect body = docsRect();
-        return new Rect(body.x, body.y + 16, body.w, body.h - 16);
-    }
-
-    private void renderPlaceholders(GuiGraphicsExtractor context, int mouseX, int mouseY) {
-        Rect body = docsRect();
-        context.fill(body.x, body.y, body.x + body.w, body.y + body.h, Theme.SURFACE);
-        String filter = placeholderQuery.isEmpty() ? "type to filter" : placeholderQuery + "_";
-        context.text(font, "Filter: " + filter + "     click a line to copy its {token}, Shift+click to insert it into the script",
-                body.x + 8, body.y + 4, placeholderQuery.isEmpty() ? Theme.TEXT_DIM : Theme.ACCENT_TEXT, false);
-        Rect list = placeholderListRect();
-        shownPlaceholders = placeholderRows();
-        int rows = Math.max(1, (list.h - 6) / CODE_LINE_H);
-        placeholderScroll = Math.clamp(placeholderScroll, 0, Math.max(0, shownPlaceholders.size() - rows));
-        if (shownPlaceholders.isEmpty()) {
-            context.text(font, "No placeholder matches \"" + placeholderQuery + "\"", list.x + 8, list.y + 6, Theme.TEXT_MUTED, false);
-            return;
-        }
-        long now = System.currentTimeMillis();
-        if (now - placeholderLiveAt > 500L) {
-            placeholderLive.clear();
-            placeholderLiveAt = now;
-        }
-        int y = list.y + 4;
-        for (int i = placeholderScroll; i < shownPlaceholders.size() && y <= list.y + list.h - CODE_LINE_H; i++) {
-            String line = shownPlaceholders.get(i);
-            boolean header = line.startsWith("[");
-            boolean hover = !header && mouseX >= list.x && mouseX < list.x + list.w && mouseY >= y - 1 && mouseY < y + CODE_LINE_H - 1;
-            if (hover) {
-                context.fill(list.x + 2, y - 1, list.x + list.w - 2, y + CODE_LINE_H - 1, Theme.SURFACE_HOVER);
-            }
-            if (header) {
-                context.text(font, line.replace("[", "").replace("]", "").toUpperCase(Locale.ROOT), list.x + 8, y, Theme.ACCENT_TEXT, false);
-            } else {
-                String live = liveValue(line);
-                int liveW = live == null ? 0 : Math.min(font.width(live.isEmpty() ? "(empty)" : live), list.w / 3) + 12;
-                context.text(font, font.plainSubstrByWidth(line, list.w - 16 - liveW), list.x + 8, y, Theme.TEXT, false);
-                if (live != null) {
-                    String shown = font.plainSubstrByWidth(live.isEmpty() ? "(empty)" : live, list.w / 3);
-                    context.text(font, shown, list.x + list.w - 8 - font.width(shown), y, live.isEmpty() ? Theme.TEXT_DIM : Theme.SUCCESS, false);
-                }
-            }
-            y += CODE_LINE_H;
-        }
-    }
-
-    /** The value of the row's first {token} right now (refreshed twice a second), or null for rows without one. */
-    private String liveValue(String line) {
-        if (minecraft == null || minecraft.player == null) {
-            return null;
-        }
-        return placeholderLive.computeIfAbsent(line, l -> {
-            java.util.regex.Matcher m = java.util.regex.Pattern.compile("^\\{([^{}<>]+)}(\\s.*)?$").matcher(l.trim());
-            if (!m.matches()) {
-                return null;
-            }
-            String token = "{" + m.group(1) + "}";
-            try {
-                String value = MacroPlaceholders.expand(minecraft, token);
-                return value == null || value.equals(token) ? null : value.replace('\n', ' ');
-            } catch (RuntimeException e) {
-                return null;
-            }
-        });
-    }
-
-    private boolean clickPlaceholderRow(double mx, double my, boolean insert) {
-        Rect list = placeholderListRect();
-        if (!list.contains(mx, my)) {
-            return false;
-        }
-        int index = placeholderScroll + (int) ((my - list.y - 4 + 1) / CODE_LINE_H);
-        if (index < 0 || index >= shownPlaceholders.size()) {
-            return true;
-        }
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\{[^{}]+}").matcher(shownPlaceholders.get(index));
-        if (!m.find()) {
-            return true;
-        }
-        String token = m.group();
-        if (insert) {
-            replaceSelectionOrInsert(token, true);
-            tab = UiTab.MAIN;
-            editor.focused = true;
-            outputText = "Inserted " + token;
-        } else if (minecraft != null) {
-            minecraft.keyboardHandler.setClipboard(token);
-            outputText = "Copied " + token;
-            ScriptConsole.add(ScriptConsole.Level.INFO, "Copied " + token);
-        }
-        return true;
+        return tab == UiTab.DOCS;
     }
 
     private void renderSuggestions(GuiGraphicsExtractor context, int mouseX, int mouseY) {
@@ -2092,140 +2415,6 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii
         }
     }
 
-    private boolean createScript() {
-        String base = "new_script";
-        String extension = ScriptNames.defaultExtension();
-        String name = base + extension;
-        int i = 1;
-        while (allScripts.contains(name) || findBuffer(name) != null) {
-            name = base + "_" + i + extension;
-            i++;
-        }
-        activate(new Buffer(name, newScriptTemplate(name), null));
-        editor.cursor = editor.text.length();
-        editor.focused = true;
-        outputText = "Created " + name + " (not saved yet; rename it, then Ctrl+S)";
-        return true;
-    }
-
-    private boolean renameScript() {
-        // Rename the file in the active tab; a never-saved tab is not in the sidebar list.
-        String current = active != null ? active.name : selectedScriptName();
-        if (current == null) {
-            outputText = "Select a script first.";
-            return true;
-        }
-        String requestedName = renameDraft == null ? "" : renameDraft.trim();
-        String renamed = requestedName.isBlank()
-                ? nextName(current, "_renamed", allScripts)
-                : normalizeScriptNameForRename(requestedName, current);
-        if (renamed.indexOf('/') >= 0 || renamed.indexOf('\\') >= 0 || renamed.indexOf(':') >= 0) {
-            outputText = "Invalid script name.";
-            return true;
-        }
-        if (renamed.equals(current)) {
-            outputText = "Rename target is unchanged.";
-            return true;
-        }
-        boolean unsaved = active != null && active.savedText == null;
-        if (unsaved) {
-            if (allScripts.stream().anyMatch(n -> n.equalsIgnoreCase(renamed)) || (findBuffer(renamed) != null && findBuffer(renamed) != active)) {
-                outputText = "Rename failed: target already exists.";
-                return true;
-            }
-            active.name = renamed;
-            currentScriptName = renamed;
-            renameDraft = renamed;
-            renameFieldFocused = false;
-            outputText = "Renamed to " + renamed + " (not saved yet; Ctrl+S)";
-            return true;
-        }
-        try {
-            if (!ScriptStorage.renameScript(current, renamed)) {
-                outputText = "Rename failed: target already exists.";
-                return true;
-            }
-            RECENT.rename(current, renamed);
-            Buffer open = findBuffer(current);
-            if (open != null) {
-                open.name = renamed;
-            }
-            currentScriptName = renamed;
-            renameDraft = renamed;
-            renameFieldFocused = false;
-            refreshScripts();
-            selectByName(renamed, true);
-            outputText = "Renamed to " + renamed;
-        } catch (IOException e) {
-            outputText = "Rename error: " + e.getMessage();
-        }
-        return true;
-    }
-
-    private boolean duplicateScript() {
-        String current = selectedScriptName();
-        if (current == null) {
-            outputText = "Select a script first.";
-            return true;
-        }
-        String duplicate = nextName(current, "_copy", allScripts);
-        try {
-            ScriptStorage.writeScript(duplicate, editor.text);
-            refreshScripts();
-            selectByName(duplicate, false);
-            outputText = "Duplicated to " + duplicate;
-        } catch (IOException e) {
-            outputText = "Duplicate error: " + e.getMessage();
-        }
-        return true;
-    }
-
-    private boolean deleteScript() {
-        String current = selectedScriptName();
-        if (current == null) {
-            outputText = "Select a script first.";
-            return true;
-        }
-        try {
-            ScriptStorage.deleteScript(current);
-            RECENT.remove(current);
-            Buffer open = findBuffer(current);
-            if (open != null) {
-                pendingClose = open; // deleting is the confirmation
-                closeBuffer(open);
-            }
-            outputText = "Deleted " + current;
-            refreshScripts();
-            if (!visibleScripts.isEmpty() && (active == null || active.savedText == null && active.state.text.isEmpty())) {
-                openScriptByVisibleIndex(Math.clamp(selectedScriptIndex, 0, visibleScripts.size() - 1), true);
-            }
-        } catch (IOException e) {
-            outputText = "Delete error: " + e.getMessage();
-        }
-        return true;
-    }
-
-    private boolean cycleSort() {
-        sortMode = switch (sortMode) {
-            case NAME_ASC -> SortMode.NAME_DESC;
-            case NAME_DESC -> SortMode.LANGUAGE;
-            case LANGUAGE -> SortMode.NAME_ASC;
-        };
-        refreshScripts();
-        return true;
-    }
-
-    private boolean cycleFilter() {
-        filterMode = switch (filterMode) {
-            case ALL -> FilterMode.GROOVY;
-            case GROOVY -> FilterMode.KOTLIN;
-            case KOTLIN -> FilterMode.JAVASCRIPT;
-            case JAVASCRIPT -> FilterMode.ALL;
-        };
-        refreshScripts();
-        return true;
-    }
-
     private boolean saveScript() {
         currentScriptName = normalizeScriptName(currentScriptName);
         diagnostics.clear();
@@ -2240,11 +2429,6 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii
             }
             pendingClose = null;
             outputText = "Saved " + currentScriptName + (diagnostics.isEmpty() ? "" : " (" + diagnostics.size() + " problem(s))");
-            refreshScripts();
-            int idx = visibleScripts.indexOf(currentScriptName);
-            if (idx >= 0) {
-                selectedScriptIndex = idx;
-            }
         } catch (IOException e) {
             outputText = "Save error: " + e.getMessage();
         }
@@ -2272,7 +2456,6 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii
         if (active != null) {
             currentScriptName = active.name;
         }
-        refreshScripts();
         outputText = saved == 0 ? "Nothing to save." : "Saved " + saved + " file(s).";
         return true;
     }
@@ -2295,7 +2478,7 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii
     }
 
     private boolean startRun(String name, ScriptManager manager, String source, Map<String, Object> context, boolean async) {
-        consoleTab = true;
+        selectPanelTab(1);
         outputText = async ? "Running in the background... (/runscript stop to cancel)" : "Running...";
         ScriptConsole.add(ScriptConsole.Level.INFO, "▶ " + name + (async ? " (async)" : ""));
         ScriptRunner.run(name, manager, source, context, async, outcome -> {
@@ -2483,65 +2666,6 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii
         outputText = diagnostic.rowText();
     }
 
-    private void refreshScripts() {
-        String keepName = selectedScriptName();
-        allScripts.clear();
-        allScripts.addAll(ScriptStorage.listScripts());
-        visibleScripts.clear();
-        for (String script : allScripts) {
-            if (!matchesFilter(script)) {
-                continue;
-            }
-            if (!scriptSearch.isBlank() && !script.toLowerCase(Locale.ROOT).contains(scriptSearch.toLowerCase(Locale.ROOT))) {
-                continue;
-            }
-            visibleScripts.add(script);
-        }
-        applySort();
-        if (keepName != null) {
-            selectedScriptIndex = visibleScripts.indexOf(keepName);
-        }
-        if (selectedScriptIndex < 0 && !visibleScripts.isEmpty()) {
-            selectedScriptIndex = 0;
-        }
-        if (keepName == null && selectedScriptIndex >= 0 && selectedScriptIndex < visibleScripts.size()) {
-            renameDraft = visibleScripts.get(selectedScriptIndex);
-        }
-    }
-
-    private boolean matchesFilter(String script) {
-        if (filterMode == FilterMode.ALL) {
-            return true;
-        }
-        if (filterMode == FilterMode.GROOVY) {
-            return script.toLowerCase(Locale.ROOT).endsWith(GROOVY_EXT);
-        }
-        if (filterMode == FilterMode.KOTLIN) {
-            return script.toLowerCase(Locale.ROOT).endsWith(KOTLIN_EXT);
-        }
-        return script.toLowerCase(Locale.ROOT).endsWith(JAVASCRIPT_EXT);
-    }
-
-    private void applySort() {
-        Comparator<String> comp = switch (sortMode) {
-            case NAME_ASC -> Comparator.naturalOrder();
-            case NAME_DESC -> Comparator.<String>naturalOrder().reversed();
-            case LANGUAGE ->
-                    Comparator.comparing((String s) -> inferLanguage(s).name()).thenComparing(Comparator.naturalOrder());
-        };
-        visibleScripts.sort(comp);
-    }
-
-    private int visibleScriptIndexAt(double mouseY) {
-        Rect body = scriptsBodyRect();
-        if (mouseY < body.y || mouseY >= body.y + body.h) {
-            return -1;
-        }
-        int row = (int) ((mouseY - body.y) / SCRIPT_ROW_H);
-        int idx = scriptsScroll + row;
-        return idx < visibleScripts.size() ? idx : -1;
-    }
-
     private int diagnosticIndexAt(double mouseY) {
         Rect panel = diagnosticsRect();
         int row = (int) ((mouseY - (panel.y + 16)) / DIAG_ROW_H);
@@ -2554,32 +2678,6 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii
         int row = (int) ((mouseY - (drop.y + 11)) / SUGGESTION_ROW_H);
         int idx = suggestionScroll + row;
         return idx >= 0 && idx < visibleSuggestions.size() ? idx : -1;
-    }
-
-    private void openScriptByVisibleIndex(int idx, boolean keepOutput) {
-        if (idx < 0 || idx >= visibleScripts.size()) {
-            return;
-        }
-        selectedScriptIndex = idx;
-        String previousOutput = outputText;
-        openScriptByName(visibleScripts.get(idx));
-        if (keepOutput) {
-            outputText = previousOutput;
-        }
-    }
-
-    private void selectByName(String name, boolean keepOutput) {
-        int idx = visibleScripts.indexOf(name);
-        if (idx >= 0) {
-            openScriptByVisibleIndex(idx, keepOutput);
-        }
-    }
-
-    private String selectedScriptName() {
-        if (selectedScriptIndex < 0 || selectedScriptIndex >= visibleScripts.size()) {
-            return null;
-        }
-        return visibleScripts.get(selectedScriptIndex);
     }
 
     private void rebuildDocs() {
@@ -2662,8 +2760,17 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii
         docsLines.add("  the event's fields: event.message, event.toItemId, ...). Placeholders work in the target");
         docsLines.add("- Rules can set variables (Set variable action) that a script reads with m0.vars");
         docsLines.add("");
+        docsLines.add("[Folders and sharing code]");
+        docsLines.add("- Scripts can live in folders: modules/lib/utils.js. Paths always use / and start at the scripts folder");
+        docsLines.add("- m0.run(\"examples/modules/lib/report.groovy\", args) runs another script (any language), `args` is visible there");
+        docsLines.add("  and the last expression comes back as the result. Scripts that call each other in a loop stop with an error");
+        docsLines.add("- JavaScript: export function f() {}, export const x = 1, export default ...; in another script");
+        docsLines.add("  import { f } from \"./utils\"; import * as u from \"lib/utils\"; \"./\" is relative to the importing file");
+        docsLines.add("- Groovy: def utils = m0.load(\"./lib/utils\") runs it once and gives you its methods: utils.greet(\"you\")");
+        docsLines.add("- Imports are same-language only. See the examples/modules folder for working samples");
+        docsLines.add("");
         docsLines.add("[Placeholders]");
-        docsLines.add("- The Placeholders tab lists every {token}, with live values; click one to copy it");
+        docsLines.add("- The Placeholders tab in the sidebar lists every {token}, with live values; click one to copy it");
         docsLines.add("- Functions: {round(player.x,1)}, {calc(hp/max_hp*100)}, {if(hp<10,LOW,ok)}, {time(HH:mm)}");
         docsLines.add("- Your own: m0.definePlaceholder(\"name\", \"template\") or /var define <name> <template> makes {name}");
         docsLines.add("  m0.removePlaceholder(name) removes it; {var.name} reads a saved variable");
@@ -3317,41 +3424,37 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii
         return InputConstants.isKeyDown(InputConstants.KEY_LSHIFT) || InputConstants.isKeyDown(InputConstants.KEY_RSHIFT);
     }
 
+    /** Tabs shown in the strip: the hosted editor only has the editor and the docs. */
+    private UiTab[] visibleTabs() {
+        return UiTab.values();
+    }
+
     private Rect tabsArea() {
-        return new Rect(PAD, PAD, TAB_W * UiTab.values().length, TAB_H);
+        return new Rect(ox, oy, tabW() * visibleTabs().length, TAB_H);
+    }
+
+    /** The hosted editor's "back to the script list" button, at the right end of the tab strip. */
+    private Rect backButton() {
+        int w = Math.min(110, font.width("◀ Script list") + 16);
+        return new Rect(ox + rw - w, oy, w, TAB_H);
+    }
+
+    /** Tab width: the full size when there is room, narrower on a small window so the back button still fits. */
+    private int tabW() {
+        int room = rw - backButton().w - 4;
+        return Math.clamp(room / 2, 44, TAB_W);
     }
 
     private Rect mainHeaderRect() {
-        return new Rect(PAD, PAD + TAB_H + 4, width - PAD * 2, 22);
+        return new Rect(ox, oy + TAB_H + 4, rw, 22);
     }
 
     private Rect docsRect() {
-        return new Rect(PAD, PAD + TAB_H + 4, width - PAD * 2, height - (PAD * 2 + TAB_H + 4));
-    }
-
-    private Rect scriptsPaneRect() {
-        return new Rect(PAD, PAD + TAB_H + 4, Math.max(220, width / 3), height - (PAD + TAB_H + 4) - PAD);
-    }
-
-    private Rect scriptsSearchRect() {
-        Rect p = scriptsPaneRect();
-        return new Rect(p.x + 4, p.y + SCRIPT_SEARCH_TOP, p.w - 8, SCRIPT_FIELD_H);
-    }
-
-    private Rect scriptsRenameRect() {
-        Rect p = scriptsPaneRect();
-        return new Rect(p.x + 4, p.y + SCRIPT_RENAME_TOP, p.w - 8, SCRIPT_FIELD_H);
-    }
-
-    private Rect scriptsBodyRect() {
-        Rect p = scriptsPaneRect();
-        int top = p.y + SCRIPT_BODY_TOP;
-        int h = p.h - (SCRIPT_BODY_TOP + 74);
-        return new Rect(p.x + 4, top, p.w - 8, Math.max(40, h));
+        return new Rect(ox, oy + TAB_H + 4, rw, rh - (TAB_H + 4));
     }
 
     private Rect editorRect() {
-        int top = PAD + TAB_H + 4;
+        int top = oy + TAB_H + 4;
         int bottom = diagnosticsRect().y - 6;
         int left = editorColumnLeft();
         int right = editorColumnRight();
@@ -3363,18 +3466,51 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii
         return new Rect(left, top, Math.max(120, right - left), Math.max(90, bottom - top));
     }
 
+    /** The tallest the bottom panel may get while the editor keeps a usable height. */
+    private int maxPanelH() {
+        return Math.max(PANEL_MIN_H, rh - (TAB_H + 4) - 24 - FILE_TAB_H - STATUS_H - 90 - SPLIT_H);
+    }
+
     private Rect diagnosticsRect() {
         int left = editorColumnLeft();
         int right = editorColumnRight();
-        return new Rect(left, height - 116, Math.max(120, right - left), 106);
+        int h = Math.clamp(panelH, PANEL_MIN_H, maxPanelH());
+        return new Rect(left, oy + rh - h, Math.max(120, right - left), h);
+    }
+
+    /** The drag handle between the editor and the bottom panel. */
+    private Rect splitRect() {
+        Rect d = diagnosticsRect();
+        return new Rect(d.x, d.y - SPLIT_H, d.w, SPLIT_H);
+    }
+
+    private void renderSplit(GuiGraphicsExtractor context, int mouseX, int mouseY) {
+        Rect r = splitRect();
+        boolean hot = resizingPanel || r.contains(mouseX, mouseY);
+        context.fill(r.x, r.y + 2, r.x + r.w, r.y + 4, hot ? Theme.ACCENT : Theme.DIVIDER);
+        if (hot) {
+            int cx = r.x + r.w / 2;
+            context.fill(cx - 12, r.y + 1, cx + 12, r.y + 5, Theme.TEXT_DIM);
+        }
+    }
+
+    private void pollResize() {
+        if (!resizingPanel) {
+            return;
+        }
+        if (!me.m0dii.gui.local.ScrollbarDrag.leftDown()) {
+            resizingPanel = false;
+            return;
+        }
+        panelH = Math.clamp(oy + rh - (int) me.m0dii.gui.local.ScrollbarDrag.mouseY() - resizeGrab, PANEL_MIN_H, maxPanelH());
     }
 
     private int editorColumnLeft() {
-        return tab == UiTab.SCRIPTS ? scriptsPaneRect().x + scriptsPaneRect().w + 8 : PAD;
+        return ox;
     }
 
     private int editorColumnRight() {
-        return width - PAD;
+        return ox + rw;
     }
 
     private Rect gutterRect(Rect code) {
@@ -3395,75 +3531,54 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii
         return new Rect(left, panel.y, textW, panel.h);
     }
 
-    /** The pane's button grid: three equal columns spanning the whole pane, three rows above the bottom edge. */
-    private Rect scriptsGridButton(int col, int row) {
-        Rect p = scriptsPaneRect();
-        int gap = 4;
-        int colW = (p.w - 8 - gap * 2) / 3;
-        return new Rect(p.x + 4 + col * (colW + gap), p.y + p.h - 66 + row * 22, colW, 18);
-    }
 
-    private Rect scriptsBtnCreate() {
-        return scriptsGridButton(0, 0);
+    /**
+     * The header buttons, right to left: Async, Validate, Run, Save. Widths follow the labels, and buttons that do
+     * not fit next to a readable file name are left out (Validate first, then Async); a hidden one is a zero-size rect.
+     */
+    private Rect[] headerButtons() {
+        Rect h = mainHeaderRect();
+        String[] labels = {"Save", "▶ Run", "Validate", "Async:" + (scriptRunsAsync(editor.text) ? "ON" : "OFF")};
+        int[] order = {3, 2, 1, 0};
+        boolean[] droppable = {true, true, false, false};
+        Rect[] out = new Rect[4];
+        for (int i = 0; i < 4; i++) {
+            out[i] = new Rect(h.x, h.y, 0, 0);
+        }
+        int right = h.x + h.w - 4;
+        int minLabel = 70;
+        for (int k = 0; k < 4; k++) {
+            int i = order[k];
+            int w = font.width(labels[i]) + 12;
+            if (right - w < h.x + minLabel && droppable[k]) {
+                continue;
+            }
+            out[i] = new Rect(right - w, h.y + 2, w, 18);
+            right -= w + 4;
+        }
+        return out;
     }
-
-    private Rect scriptsBtnRename() {
-        return scriptsGridButton(1, 0);
-    }
-
-    private Rect scriptsBtnDuplicate() {
-        return scriptsGridButton(2, 0);
-    }
-
-    private Rect scriptsBtnDelete() {
-        return scriptsGridButton(0, 1);
-    }
-
-    private Rect scriptsBtnSort() {
-        return scriptsGridButton(1, 1);
-    }
-
-    private Rect scriptsBtnFilter() {
-        return scriptsGridButton(2, 1);
-    }
-
-    private Rect scriptsBtnSave() {
-        return scriptsGridButton(0, 2);
-    }
-
-    private Rect scriptsBtnRun() {
-        return scriptsGridButton(1, 2);
-    }
-
-    private Rect scriptsBtnAsync() {
-        return scriptsGridButton(2, 2);
-    }
-
 
     private Rect mainBtnSave() {
-        Rect h = mainHeaderRect();
-        return new Rect(h.x + h.w - 274, h.y + 2, 58, 18);
+        return headerButtons()[0];
     }
 
     private Rect mainBtnRun() {
-        Rect h = mainHeaderRect();
-        return new Rect(h.x + h.w - 212, h.y + 2, 58, 18);
+        return headerButtons()[1];
     }
 
     private Rect mainBtnValidate() {
-        Rect h = mainHeaderRect();
-        return new Rect(h.x + h.w - 148, h.y + 2, 58, 18);
+        return headerButtons()[2];
     }
 
     private Rect mainBtnAsync() {
-        Rect h = mainHeaderRect();
-        return new Rect(h.x + h.w - 86, h.y + 2, 82, 18);
+        return headerButtons()[3];
     }
 
     private Rect suggestionsRect() {
         int[] p = cursorPixel(codeTextRect(), editor.cursor);
-        int x = Math.clamp(p[0], PAD, width - 360);
-        int y = Math.min(height - 138, p[1] + 12);
+        int x = Math.clamp(p[0], ox, Math.max(ox, ox + rw - 360));
+        int y = Math.min(oy + rh - 138, p[1] + 12);
         return new Rect(x, y, 350, 110);
     }
 
@@ -3480,7 +3595,7 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii
     @Override
     public void removed() {
         if (minecraft != null) {
-            minecraft.textInputManager().stopTextInput(this);
+            minecraft.textInputManager().stopTextInput(inputOwner);
         }
         super.removed();
     }
@@ -3495,9 +3610,7 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen, me.m0dii
                     + " Ctrl+Shift+S saves all; Esc again closes.";
             return;
         }
-        if (minecraft != null) {
-            minecraft.gui.setScreen(parent);
-        }
+        onExit.run();
     }
 
     @Override
