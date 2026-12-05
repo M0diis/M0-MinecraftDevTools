@@ -67,7 +67,7 @@ jobs:
           addon=$(prop kotlin_addon_version)
           case "$TAG" in
             *ALPHA*) type=alpha ;;
-            *BETA* | *-rc*) type=beta ;;
+            *BETA* | *-RC* | *-rc*) type=beta ;;
             *) type=release ;;
           esac
           {
@@ -115,7 +115,6 @@ jobs:
           java: 25
 
           dependencies: |
-            midnightlib(required){modrinth:midnightlib}{curseforge:midnightlib}
             ${{ matrix.loader == 'fabric' && 'fabric-api(required){modrinth:fabric-api}{curseforge:fabric-api}' || '' }}
 
           fail-mode: fail
