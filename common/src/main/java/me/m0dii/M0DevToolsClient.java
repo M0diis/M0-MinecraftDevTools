@@ -83,6 +83,7 @@ public final class M0DevToolsClient {
         RedstonePowerOverlayModule.INSTANCE.register();
         RedstoneBlockUpdateViewModule.INSTANCE.register();
         SlimeChunkOverlayModule.INSTANCE.register();
+        me.m0dii.modules.seed.SeedExtractorModule.INSTANCE.register();
         BiomeBorderOverlayModule.INSTANCE.register();
         EntityRadarModule.INSTANCE.register();
         CommandHistoryModule.INSTANCE.register();

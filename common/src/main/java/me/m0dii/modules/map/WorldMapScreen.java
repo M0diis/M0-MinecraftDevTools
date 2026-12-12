@@ -55,6 +55,22 @@ public class WorldMapScreen extends Screen implements ThemedScreen {
     private final WorldMapOverlays overlays = new WorldMapOverlays();
     private final OverlayPanel overlayPanel = new OverlayPanel(overlays, this::closeOverlays);
     private boolean leftDown;
+    private @Nullable MapWorldView world3d;
+    private @Nullable SeedWorld world3dSeed;
+    private long lastFrameNanos;
+    private boolean rightDown;
+    private boolean rightMoved;
+    private double rightPressX;
+    private double rightPressY;
+    private StructureFinder.@Nullable Found hovered3d;
+    private static boolean view3d;
+    private static boolean timelineOpen = true;
+    private final GenerationPanel timeline = new GenerationPanel();
+    private int @Nullable [] inspected;
+    private int timelineBottom;
+    private boolean leftMoved;
+    private double leftPressX;
+    private double leftPressY;
     private StructureFinder.@Nullable Found hoveredStructure;
     private @Nullable Entity hoveredEntity;
     /** Height of the button bar, which wraps onto more rows in narrow windows. */
@@ -126,6 +142,27 @@ public class WorldMapScreen extends Screen implements ThemedScreen {
             overview.close();
             rebuildWidgets();
         });
+        addButton(view3d ? "3D: ON" : "3D: OFF", this::toggle3d);
+        if (view3d) {
+            addButton("View: " + WorldMapModule.INSTANCE.getView3dChunks(), () -> {
+                WorldMapModule module = WorldMapModule.INSTANCE;
+                module.setView3dChunks(nextRadius(module.getView3dChunks(), false));
+                module.setView3dRealChunks(Math.min(module.getView3dRealChunks(), module.getView3dChunks()));
+                radiiChanged();
+            });
+            boolean realPossible = world3d == null ? minecraft.getSingleplayerServer() != null : world3d.exactAvailable();
+            Button real = addButton("Real: " + (realPossible && WorldMapModule.INSTANCE.getView3dRealChunks() > 0
+                    ? WorldMapModule.INSTANCE.getView3dRealChunks() : "off"), () -> {
+                WorldMapModule module = WorldMapModule.INSTANCE;
+                module.setView3dRealChunks(Math.min(nextRadius(module.getView3dRealChunks(), true), module.getView3dChunks()));
+                radiiChanged();
+            });
+            real.active = realPossible;
+            addButton(timelineOpen ? "Timeline: ON" : "Timeline: OFF", () -> {
+                timelineOpen = !timelineOpen;
+                rebuildWidgets();
+            });
+        }
         addButton("Overlays", () -> {
             if (overlaysOpen) {
                 closeOverlays();
@@ -157,6 +194,51 @@ public class WorldMapScreen extends Screen implements ThemedScreen {
         nameField.setMaxLength(50);
         nameField.visible = false;
         addRenderableWidget(nameField);
+    }
+
+    private void toggle3d() {
+        view3d = !view3d;
+        if (!view3d) {
+            if (world3d != null) {
+                centerX = world3d.camera.x;
+                centerZ = world3d.camera.z;
+                follow = false;
+            }
+            stop3d();
+        }
+        dragging = false;
+        rebuildWidgets();
+    }
+
+    private static final int[] RADII = {4, 6, 8, 12, 16, 20, 24, 32};
+
+    /** The next radius in the list, wrapping around (to 0, which is off, when {@code allowOff}). */
+    private static int nextRadius(int current, boolean allowOff) {
+        for (int radius : RADII) {
+            if (radius > current) {
+                return radius;
+            }
+        }
+        return allowOff ? 0 : RADII[0];
+    }
+
+    private void radiiChanged() {
+        WorldMapModule module = WorldMapModule.INSTANCE;
+        me.m0dii.modules.state.ModuleStateStore.onSettingsChanged(module);
+        if (world3d != null) {
+            world3d.setRadii(module.getView3dChunks(), module.getView3dRealChunks());
+        }
+        rebuildWidgets();
+    }
+
+    private void stop3d() {
+        if (world3d != null) {
+            world3d.stop();
+        }
+        world3d = null;
+        world3dSeed = null;
+        inspected = null;
+        lastFrameNanos = 0;
     }
 
     private Button addButton(String label, Runnable action) {
@@ -272,9 +354,12 @@ public class WorldMapScreen extends Screen implements ThemedScreen {
             centerZ = position.z;
         }
         zoom = Math.clamp(zoom, minZoom(), MAX_ZOOM);
-        context.fill(0, 0, width, height, BACKGROUND);
         WorldMapModule settings = WorldMapModule.INSTANCE;
         overlays.update(dimension);
+        if (view3d && draw3d(context, delta, mouseX, mouseY)) {
+            return;
+        }
+        context.fill(0, 0, width, height, BACKGROUND);
         WorldMapOverlays.View view = new WorldMapOverlays.View(width, height, zoom, centerX, centerZ);
         boolean overPanel = overlaysOpen && overlayPanel.covers(font, mouseX, mouseY);
         int pointerX = overPanel ? -100 : mouseX;
@@ -314,6 +399,153 @@ public class WorldMapScreen extends Screen implements ThemedScreen {
             MapMarkers.arrow(context, screenX(position.x), screenY(position.z),
                     minecraft.player.getViewYRot(delta) - 180.0);
         }
+    }
+
+    /**
+     * The 3D view: the world behind this screen is drawn by the game from a camera that flies; this draws the markers
+     * on top. {@code false} when that is not possible here and the map should show.
+     */
+    private boolean draw3d(GuiGraphicsExtractor context, float delta, int mouseX, int mouseY) {
+        SeedWorld world = overlays.world();
+        String note = null;
+        if (!dimension.equals(playerDimension())) {
+            note = "The 3D view shows the dimension you are in";
+        } else if (world == null) {
+            note = "The 3D view needs the seed: it is known in singleplayer, or enter it in the overlays";
+        }
+        if (note != null) {
+            stop3d();
+            context.fill(0, 0, width, height, BACKGROUND);
+            label(context, note, width / 2, height / 2, 0xFFFFFF80);
+            return false;
+        }
+        if (world3d == null || world3dSeed != world) {
+            stop3d();
+            world3dSeed = world;
+            world3d = new MapWorldView(world, dimension, WorldMapModule.INSTANCE.getView3dChunks(),
+                    WorldMapModule.INSTANCE.getView3dRealChunks());
+            Vec3 player = minecraft.player.getPosition(1.0f);
+            double startX = follow ? player.x : centerX;
+            double startZ = follow ? player.z : centerZ;
+            float facing = minecraft.player.getViewYRot(1.0f);
+            world3d.start(startX, follow ? player.y + 40 : 150, startZ, facing, 28f);
+        }
+        long now = System.nanoTime();
+        float seconds = lastFrameNanos == 0 ? 0f : (now - lastFrameNanos) / 1.0e9f;
+        lastFrameNanos = now;
+        world3d.setCapturing(timelineOpen);
+        world3d.frame(seconds);
+
+        boolean here = minecraft.player != null;
+        if (WorldMapModule.INSTANCE.isStructures()) {
+            drawStructures3d(context, mouseX, mouseY);
+        }
+        if (settingsShowWaypoints()) {
+            for (WaypointHandler.Waypoint waypoint : WaypointHandler.getWaypoints()) {
+                Vec3 position = WaypointHandler.isCategoryShown(waypoint)
+                        ? WaypointHandler.positionIn(waypoint, dimension) : null;
+                int[] at = position == null ? null : world3d.project(position.x, position.y + 1, position.z, width, height);
+                if (at != null && at[1] > topBar && at[1] < height - BOTTOM_BAR) {
+                    MapMarkers.waypoint(context, waypoint, at[0], at[1], 4);
+                    label(context, waypoint.name, at[0], at[1] + 7, MapMarkers.colorOf(waypoint));
+                }
+            }
+        }
+        if (here) {
+            Vec3 position = minecraft.player.getPosition(delta);
+            int[] at = world3d.project(position.x, position.y + 2.2, position.z, width, height);
+            if (at != null && at[1] > topBar && at[1] < height - BOTTOM_BAR) {
+                context.fill(at[0] - 3, at[1] - 3, at[0] + 3, at[1] + 3, 0xFFFFFFFF);
+                label(context, "You", at[0], at[1] + 7, 0xFFFFFFFF);
+            }
+        }
+        String position = String.format("X %.0f  Y %.0f  Z %.0f   %s", world3d.camera.x, world3d.camera.y,
+                world3d.camera.z, world3d.stats());
+        if (timelineOpen) {
+            int barTop = timeline.renderStageBar(context, font, world3d, width, height - BOTTOM_BAR - 4, mouseX, mouseY);
+            List<String> chunkLines = inspected == null ? List.of() : world3d.describe(inspected[0], inspected[1]);
+            timelineBottom = timeline.render(context, font, world3d, 4, topBar + 4, Math.clamp(width * 2 / 5, 190, 270),
+                    barTop - 18, chunkLines);
+            label(context, position, width - 4 - font.width(position) / 2, topBar + 6, 0xFFFFFFFF);
+        } else {
+            label(context, position, width / 2, height - BOTTOM_BAR - 14, 0xFFFFFFFF);
+        }
+        if (menu == null && nameRequest == null && frameHint()) {
+            label(context, "WASD fly, Space/Shift up and down, Ctrl fast, drag to look, right drag to pan, right click for menu",
+                    width / 2, topBar + 6, 0xFFFFFF80);
+        }
+        return true;
+    }
+
+    /** What a right click on the 3D view means: a waypoint, a structure or the block under the pointer. */
+    private void open3dMenu(int x, int y) {
+        for (WaypointHandler.Waypoint waypoint : WaypointHandler.getWaypoints()) {
+            Vec3 position = WaypointHandler.isCategoryShown(waypoint) ? WaypointHandler.positionIn(waypoint, dimension) : null;
+            int[] at = position == null ? null : world3d.project(position.x, position.y + 1, position.z, width, height);
+            if (at != null && Math.abs(x - at[0]) <= 8 && Math.abs(y - at[1]) <= 8) {
+                openWaypointMenu(x, y, waypoint);
+                return;
+            }
+        }
+        if (hovered3d != null) {
+            openStructureMenu(x, y, hovered3d);
+            return;
+        }
+        BlockPos hit = world3d.pick(x, y, width, height);
+        if (hit == null) {
+            return;
+        }
+        Vec3 position = new Vec3(hit.getX() + 0.5, hit.getY() + 1, hit.getZ() + 0.5);
+        List<MenuEntry> entries = new ArrayList<>();
+        entries.add(new MenuEntry("New waypoint here", () -> askName(x, y, null, position)));
+        if (WaypointHandler.serverHasCommand(minecraft, "tp")) {
+            entries.add(new MenuEntry("Teleport here", () -> teleport(hit.getX(), hit.getY() + 1, hit.getZ())));
+        }
+        entries.add(new MenuEntry("Copy coordinates", () -> {
+            minecraft.keyboardHandler.setClipboard(hit.getX() + " " + (hit.getY() + 1) + " " + hit.getZ());
+            setStatus("Coordinates copied");
+        }));
+        openMenu(x, y, entries);
+    }
+
+    private boolean frameHint() {
+        return world3d != null && world3d.generated() < 60;
+    }
+
+    /** Structures as icons on a pole standing on the ground where they generate. */
+    private void drawStructures3d(GuiGraphicsExtractor context, int mouseX, int mouseY) {
+        StructureFinder.Found hovered = null;
+        int hoveredX = 0;
+        int hoveredY = 0;
+        for (StructureFinder.Found found : overlays.structuresAround(WorldMapModule.INSTANCE.getHiddenStructures(),
+                world3d.camera.x, world3d.camera.z, 18)) {
+            double ground = world3d.groundAt(found.x(), found.z());
+            if (Double.isNaN(ground)) {
+                continue;
+            }
+            int[] base = world3d.project(found.x(), ground, found.z(), width, height);
+            int[] top = world3d.project(found.x(), ground + 28, found.z(), width, height);
+            if (top == null || base == null || top[1] < topBar || top[1] > height - BOTTOM_BAR) {
+                continue;
+            }
+            context.verticalLine(top[0], top[1], Math.min(base[1], height - BOTTOM_BAR), 0xB0FFFFFF);
+            boolean under = Math.abs(mouseX - top[0]) <= 9 && Math.abs(mouseY - top[1]) <= 9;
+            if (under) {
+                hovered = found;
+                hoveredX = top[0];
+                hoveredY = top[1];
+            }
+            overlays.drawStructureIcon(context, found, top[0], top[1], under);
+        }
+        hovered3d = hovered;
+        if (hovered != null) {
+            String name = hovered.structure().substring(hovered.structure().indexOf(':') + 1).replace('_', ' ');
+            label(context, name + "  " + hovered.x() + ", " + hovered.z(), hoveredX, hoveredY + 12, 0xFFFFFFFF);
+        }
+    }
+
+    private boolean settingsShowWaypoints() {
+        return WorldMapModule.INSTANCE.isShowWaypoints();
     }
 
     private void drawTiles(GuiGraphicsExtractor context) {
@@ -782,6 +1014,21 @@ public class WorldMapScreen extends Screen implements ThemedScreen {
             }
             return true;
         }
+        if (view3d) {
+            if (timelineOpen && world3d != null && (timeline.click(world3d, x, y) || timeline.covers(x, y, timelineBottom))) {
+                dragging = false;
+                return true;
+            }
+            leftMoved = false;
+            leftPressX = x;
+            leftPressY = y;
+            dragging = click.input() == InputConstants.MOUSE_BUTTON_LEFT;
+            rightDown = right;
+            rightMoved = false;
+            rightPressX = x;
+            rightPressY = y;
+            return true;
+        }
         if (right) {
             WaypointHandler.Waypoint waypoint = waypointAt(x, y);
             if (waypoint != null) {
@@ -801,6 +1048,16 @@ public class WorldMapScreen extends Screen implements ThemedScreen {
 
     @Override
     public boolean mouseDragged(@NotNull MouseButtonEvent click, double dx, double dy) {
+        if (view3d && world3d != null && (dragging || rightDown)) {
+            if (rightDown) {
+                rightMoved |= Math.hypot(click.x() - rightPressX, click.y() - rightPressY) > 4;
+                world3d.camera.pan(dx, dy);
+            } else {
+                leftMoved |= Math.hypot(click.x() - leftPressX, click.y() - leftPressY) > 4;
+                world3d.camera.look(dx, dy);
+            }
+            return true;
+        }
         if (dragging) {
             follow = false;
             centerX -= dx / zoom;
@@ -812,7 +1069,16 @@ public class WorldMapScreen extends Screen implements ThemedScreen {
 
     @Override
     public boolean mouseReleased(@NotNull MouseButtonEvent click) {
+        if (dragging && !leftMoved && view3d && world3d != null && click.input() == InputConstants.MOUSE_BUTTON_LEFT) {
+            // A click without dragging looks at the chunk under the pointer: where it came from, what made it.
+            BlockPos hit = world3d.pick(click.x(), click.y(), width, height);
+            inspected = hit == null ? null : new int[]{hit.getX() >> 4, hit.getZ() >> 4};
+        }
         dragging = false;
+        if (rightDown && !rightMoved && view3d && world3d != null && click.input() == InputConstants.MOUSE_BUTTON_RIGHT) {
+            open3dMenu((int) click.x(), (int) click.y());
+        }
+        rightDown = false;
         if (click.input() == InputConstants.MOUSE_BUTTON_LEFT) {
             leftDown = false;
         }
@@ -827,6 +1093,12 @@ public class WorldMapScreen extends Screen implements ThemedScreen {
         }
         if (listOpen && mouseX >= width - SIDE_WIDTH) {
             listScroll -= (int) Math.signum(scrollY);
+            return true;
+        }
+        if (view3d) {
+            if (world3d != null) {
+                world3d.camera.dolly(scrollY);
+            }
             return true;
         }
         // Keep the block under the cursor where it is (unless the map follows the player).
@@ -870,6 +1142,10 @@ public class WorldMapScreen extends Screen implements ThemedScreen {
             menu = null;
             return true;
         }
+        if (view3d && world3d != null && !search.isFocused() && FlyCamera.isFlightKey(event.key())) {
+            world3d.camera.press(event.key());
+            return true;
+        }
         if (!search.isFocused()) {
             if (event.key() == InputConstants.KEY_SPACE) {
                 centerOnPlayer();
@@ -884,7 +1160,16 @@ public class WorldMapScreen extends Screen implements ThemedScreen {
     }
 
     @Override
+    public boolean keyReleased(@NotNull KeyEvent event) {
+        if (world3d != null) {
+            world3d.camera.release(event.key());
+        }
+        return super.keyReleased(event);
+    }
+
+    @Override
     public void removed() {
+        stop3d();
         textures.close();
         tiles.close();
         overview.close();

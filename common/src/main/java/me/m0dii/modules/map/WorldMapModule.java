@@ -43,6 +43,13 @@ public class WorldMapModule extends Module implements PersistentSettings {
     @Getter
     @Setter
     private boolean textured = false;
+    /** The 3D view: chunks shown around the camera, and how many of them the world's own generator makes. */
+    @Getter
+    @Setter
+    private int view3dChunks = 16;
+    @Getter
+    @Setter
+    private int view3dRealChunks = 10;
     // Overlays of the world map.
     @Getter
     @Setter
@@ -140,6 +147,11 @@ public class WorldMapModule extends Module implements PersistentSettings {
         }
     }
 
+    /** Gives the map the seed of a server's world (what the seed overlay's text box does). */
+    public void useSeed(String world, long seed) {
+        SeedWorlds.enter(world, new SeedWorlds.Entered(Long.toString(seed), SeedWorlds.entered(world).type()));
+    }
+
     @Override
     public JsonObject saveSettings() {
         JsonObject json = new JsonObject();
@@ -152,6 +164,8 @@ public class WorldMapModule extends Module implements PersistentSettings {
             WaypointHandler.HIDDEN_CATEGORIES.forEach(hiddenCategories::add);
         }
         json.add("hiddenCategories", hiddenCategories);
+        json.addProperty("view3dChunks", view3dChunks);
+        json.addProperty("view3dRealChunks", view3dRealChunks);
         json.addProperty("waypoints", showWaypoints);
         json.addProperty("grid", grid);
         json.addProperty("slimeChunks", slimeChunks);
@@ -180,6 +194,8 @@ public class WorldMapModule extends Module implements PersistentSettings {
             WaypointHandler.HIDDEN_CATEGORIES.clear();
             json.getAsJsonArray("hiddenCategories").forEach(entry -> WaypointHandler.HIDDEN_CATEGORIES.add(entry.getAsString()));
         }
+        view3dChunks = PersistentSettings.readInt(json, "view3dChunks", view3dChunks, 4, MapWorldView.MAX_VIEW_CHUNKS);
+        view3dRealChunks = PersistentSettings.readInt(json, "view3dRealChunks", view3dRealChunks, 0, MapWorldView.MAX_VIEW_CHUNKS);
         showWaypoints = PersistentSettings.readBoolean(json, "waypoints", showWaypoints);
         grid = PersistentSettings.readBoolean(json, "grid", grid);
         slimeChunks = PersistentSettings.readBoolean(json, "slimeChunks", slimeChunks);

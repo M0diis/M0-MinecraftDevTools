@@ -86,7 +86,7 @@ repositories {
 }
 
 dependencies {
-    libraryClosure(scriptingDependencies()).forEach { "jarJar"(it) }
+    libraryClosure(scriptingDependencies() + seedfindingDependencies()).forEach { "jarJar"(it) }
     "jarJar"("baritone:baritone-api-neoforge") {
         version {
             strictly("[1.20.0,2)")
