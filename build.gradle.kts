@@ -58,6 +58,7 @@ configure(listOf(project(":core"), project(":platform"), project(":common"), pro
         "annotationProcessor"(lombok)
 
         scriptingDependencies().forEach { "implementation"(it) }
+        editorDependencies().forEach { "implementation"(it) }
         // Baritone is optional at runtime: the mod only talks to its API when the Baritone mod is installed.
         "compileOnly"(files(rootProject.file("libs/baritone/baritone-api-1.20.0.jar")))
     }
