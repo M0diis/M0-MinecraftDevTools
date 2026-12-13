@@ -1,43 +1,51 @@
 package me.m0dii.modules.datapack.ui;
 
 import me.m0dii.modules.datapack.DialogGraph;
+import me.m0dii.modules.datapack.DialogLayout;
 
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.awt.geom.CubicCurve2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
-import java.util.HashMap;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
 /**
- * A map of the dialogs: boxes in columns by how many steps away from the Esc menu or the quick-actions key they are,
- * with an arrow for every button, list or command that opens another. Click a box to open that dialog's file.
+ * A map of the dialogs: a box for each, one line for every pair that open each other. Hover a box or a line to light up
+ * what it connects and read the button names; click a box to open that dialog's file. The layout menu picks how the
+ * boxes are placed ("fewest crossings" tries to keep lines from crossing).
  */
 final class DialogGraphPanel extends JPanel {
-    private static final int W = 190;
-    private static final int H = 54;
-    private static final int GAP_X = 110;
-    private static final int GAP_Y = 26;
-    private static final int MARGIN = 30;
+    private static final DialogLayout.Metrics METRICS = new DialogLayout.Metrics(190, 54, 130, 22, 30);
+    private static final Color LINE = new Color(0x6B7385);
+    private static final Color HOT = new Color(0x4FB66A);
 
     private final Consumer<String> open;
-    private final Runnable refresh;
     private final JLabel info = new JLabel(" ");
     private final Canvas canvas = new Canvas();
+    private final JComboBox<DialogLayout.Mode> modes = new JComboBox<>(DialogLayout.Mode.values());
+    private final JCheckBox back = new JCheckBox("Links back", true);
+    private final JCheckBox labels = new JCheckBox("Button names", false);
     private DialogGraph.Graph graph = new DialogGraph.Graph(List.of(), List.of());
+    private DialogLayout.Result layout = new DialogLayout.Result(java.util.Map.of(), List.of(), 0, 0, 0);
+    private final List<Path2D> paths = new ArrayList<>();
+    private final List<List<DialogLayout.Pt>> shown = new ArrayList<>();
+    /** How far the user has dragged each box from where the layout put it. */
+    private final java.util.Map<String, double[]> moved = new java.util.HashMap<>();
+    private final List<Shape> hitAreas = new ArrayList<>();
     private String current;
     private String hovered;
+    private int hoveredRoute = -1;
+    private String summary = "";
 
     /** @param open called with a dialog id when its box is clicked; @param refresh asks the window to rescan the packs */
     DialogGraphPanel(Consumer<String> open, Runnable refresh) {
         super(new BorderLayout());
         this.open = open;
-        this.refresh = refresh;
         JToolBar bar = new JToolBar();
         bar.setFloatable(false);
         JButton reload = new JButton("Refresh");
@@ -45,6 +53,32 @@ final class DialogGraphPanel extends JPanel {
         reload.setFocusable(false);
         reload.addActionListener(e -> refresh.run());
         bar.add(reload);
+        bar.addSeparator();
+        bar.add(new JLabel("Layout "));
+        modes.setFocusable(false);
+        modes.setMaximumSize(modes.getPreferredSize());
+        modes.addActionListener(e -> relayout());
+        bar.add(modes);
+        bar.addSeparator();
+        back.setFocusable(false);
+        back.setToolTipText("Show the lines of buttons that go back to a dialog opened earlier (such as Back buttons).");
+        back.addActionListener(e -> relayout());
+        bar.add(back);
+        labels.setFocusable(false);
+        labels.setToolTipText("Write the button name on every line. Hovering always shows it.");
+        labels.addActionListener(e -> canvas.repaint());
+        bar.add(labels);
+        JButton reset = new JButton("Reset boxes");
+        reset.putClientProperty("JButton.buttonType", "toolBarButton");
+        reset.setFocusable(false);
+        reset.setToolTipText("Put every box back where the layout placed it. Drag a box to move it.");
+        reset.addActionListener(e -> {
+            moved.clear();
+            rebuildPaths();
+            canvas.revalidate();
+            canvas.repaint();
+        });
+        bar.add(reset);
         bar.addSeparator();
         bar.add(info);
         add(bar, BorderLayout.NORTH);
@@ -58,10 +92,8 @@ final class DialogGraphPanel extends JPanel {
         this.current = current;
         long dialogs = graph.nodes().stream().filter(n -> !n.entry()).count();
         long missing = graph.nodes().stream().filter(n -> !n.exists()).count();
-        info.setText(dialogs + " dialog(s), " + graph.edges().size() + " link(s)" + (missing > 0 ? ", " + missing + " point to a dialog that is not in your packs" : "")
-                + ". Click a box to open it.");
-        canvas.revalidate();
-        canvas.repaint();
+        summary = dialogs + " dialog(s), " + graph.edges().size() + " link(s)" + (missing > 0 ? ", " + missing + " point to a dialog that is not in your packs" : "");
+        relayout();
     }
 
     void focus(String id) {
@@ -69,8 +101,71 @@ final class DialogGraphPanel extends JPanel {
         canvas.repaint();
     }
 
-    private Rectangle box(DialogGraph.Node node) {
-        return new Rectangle(MARGIN + node.layer() * (W + GAP_X), MARGIN + node.order() * (H + GAP_Y), W, H);
+    private void relayout() {
+        layout = DialogLayout.layout(graph, (DialogLayout.Mode) modes.getSelectedItem(), METRICS, back.isSelected());
+        moved.clear();
+        rebuildPaths();
+        hovered = null;
+        hoveredRoute = -1;
+        info.setText(summary + (layout.crossings() >= 0 ? ", " + layout.crossings() + " crossing(s)" : "") + ". Click a box to open it, drag to move it.");
+        canvas.revalidate();
+        canvas.repaint();
+    }
+
+    private DialogLayout.Box box(String id) {
+        DialogLayout.Box base = layout.boxes().get(id);
+        double[] by = moved.get(id);
+        return base == null || by == null ? base : new DialogLayout.Box(base.x() + by[0], base.y() + by[1], base.w(), base.h());
+    }
+
+    private DialogLayout.Pt shift(DialogLayout.Pt p, String id) {
+        double[] by = moved.get(id);
+        return by == null ? p : new DialogLayout.Pt(p.x() + by[0], p.y() + by[1]);
+    }
+
+    /** The routes with the ends following their boxes. */
+    private void rebuildPaths() {
+        paths.clear();
+        hitAreas.clear();
+        shown.clear();
+        for (DialogLayout.Route route : layout.routes()) {
+            List<DialogLayout.Pt> p = new ArrayList<>(route.points());
+            int last = p.size() - 1;
+            p.set(0, shift(p.get(0), route.lower()));
+            p.set(last, shift(p.get(last), route.higher()));
+            if (route.kind() == DialogLayout.Kind.ARC) {
+                DialogLayout.Pt a = shift(new DialogLayout.Pt(0, 0), route.lower());
+                DialogLayout.Pt b = shift(new DialogLayout.Pt(0, 0), route.higher());
+                p.set(1, new DialogLayout.Pt(p.get(1).x() + (a.x() + b.x()) / 2, p.get(1).y() + (a.y() + b.y()) / 2));
+            }
+            shown.add(p);
+            Path2D path = path(route.kind(), p);
+            paths.add(path);
+            hitAreas.add(new BasicStroke(9f).createStrokedShape(path));
+        }
+    }
+
+    private static Path2D path(DialogLayout.Kind kind, List<DialogLayout.Pt> p) {
+        Path2D path = new Path2D.Double();
+        path.moveTo(p.getFirst().x(), p.getFirst().y());
+        switch (kind) {
+            case HORIZONTAL -> {
+                for (int i = 0; i + 1 < p.size(); i++) {
+                    DialogLayout.Pt a = p.get(i);
+                    DialogLayout.Pt b = p.get(i + 1);
+                    double dx = Math.max(24, Math.abs(b.x() - a.x()) / 2);
+                    path.curveTo(a.x() + dx, a.y(), b.x() - dx, b.y(), b.x(), b.y());
+                }
+            }
+            case LOOP -> {
+                DialogLayout.Pt a = p.get(0);
+                DialogLayout.Pt b = p.get(1);
+                double bulge = 34 + Math.abs(b.y() - a.y()) * 0.12;
+                path.curveTo(Math.max(a.x(), b.x()) + bulge, a.y(), Math.max(a.x(), b.x()) + bulge, b.y(), b.x(), b.y());
+            }
+            case ARC -> path.quadTo(p.get(1).x(), p.get(1).y(), p.get(2).x(), p.get(2).y());
+        }
+        return path;
     }
 
     private final class Canvas extends JComponent {
@@ -79,41 +174,106 @@ final class DialogGraphPanel extends JPanel {
                 @Override
                 public void mouseMoved(MouseEvent e) {
                     String now = at(e.getPoint());
-                    if (!java.util.Objects.equals(now, hovered)) {
+                    int route = now == null ? routeAt(e.getPoint()) : -1;
+                    if (!java.util.Objects.equals(now, hovered) || route != hoveredRoute) {
                         hovered = now;
+                        hoveredRoute = route;
                         setCursor(now == null ? Cursor.getDefaultCursor() : Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
                         repaint();
                     }
                 }
             });
-            addMouseListener(new MouseAdapter() {
+            MouseAdapter press = new MouseAdapter() {
+                private String grabbed;
+                private double grabX;
+                private double grabY;
+                private Point start;
+                private boolean dragged;
+
                 @Override
                 public void mousePressed(MouseEvent e) {
-                    String id = at(e.getPoint());
-                    DialogGraph.Node node = id == null ? null : graph.node(id);
-                    if (node != null && node.exists() && !node.entry()) {
-                        current = id;
-                        repaint();
-                        open.accept(id);
+                    grabbed = at(e.getPoint());
+                    start = e.getPoint();
+                    dragged = false;
+                    if (grabbed != null) {
+                        DialogLayout.Box b = box(grabbed);
+                        grabX = e.getX() - b.x();
+                        grabY = e.getY() - b.y();
                     }
                 }
-            });
+
+                @Override
+                public void mouseDragged(MouseEvent e) {
+                    if (grabbed == null) {
+                        return;
+                    }
+                    if (!dragged && start.distance(e.getPoint()) < 5) {
+                        return;
+                    }
+                    dragged = true;
+                    setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
+                    DialogLayout.Box base = layout.boxes().get(grabbed);
+                    double x = Math.max(4, e.getX() - grabX);
+                    double y = Math.max(4, e.getY() - grabY);
+                    moved.put(grabbed, new double[]{x - base.x(), y - base.y()});
+                    rebuildPaths();
+                    revalidate();
+                    repaint();
+                }
+
+                @Override
+                public void mouseReleased(MouseEvent e) {
+                    if (grabbed != null && !dragged) {
+                        DialogGraph.Node node = graph.node(grabbed);
+                        if (node != null && node.exists() && !node.entry()) {
+                            current = grabbed;
+                            repaint();
+                            open.accept(grabbed);
+                        }
+                    }
+                    grabbed = null;
+                    setCursor(Cursor.getDefaultCursor());
+                }
+
+                @Override
+                public void mouseExited(MouseEvent e) {
+                    hovered = null;
+                    hoveredRoute = -1;
+                    repaint();
+                }
+            };
+            addMouseListener(press);
+            addMouseMotionListener(press);
         }
 
         private String at(Point point) {
-            for (DialogGraph.Node node : graph.nodes()) {
-                if (box(node).contains(point)) {
-                    return node.id();
+            for (String id : layout.boxes().keySet()) {
+                if (box(id).contains(point.x, point.y)) {
+                    return id;
                 }
             }
             return null;
         }
 
+        private int routeAt(Point point) {
+            for (int i = hitAreas.size() - 1; i >= 0; i--) {
+                if (hitAreas.get(i).contains(point)) {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
         @Override
         public Dimension getPreferredSize() {
-            int layers = graph.nodes().stream().mapToInt(DialogGraph.Node::layer).max().orElse(0) + 1;
-            int rows = graph.nodes().stream().mapToInt(DialogGraph.Node::order).max().orElse(0) + 1;
-            return new Dimension(MARGIN * 2 + layers * W + (layers - 1) * GAP_X, MARGIN * 2 + rows * H + (rows - 1) * GAP_Y);
+            double w = layout.width();
+            double h = layout.height();
+            for (String id : layout.boxes().keySet()) {
+                DialogLayout.Box b = box(id);
+                w = Math.max(w, b.x() + b.w() + 40);
+                h = Math.max(h, b.y() + b.h() + 40);
+            }
+            return new Dimension((int) w, (int) h);
         }
 
         @Override
@@ -127,61 +287,105 @@ final class DialogGraphPanel extends JPanel {
                 g2.dispose();
                 return;
             }
-            Map<String, Integer> outgoing = new HashMap<>();
-            for (DialogGraph.Edge edge : graph.edges()) {
-                paintEdge(g2, edge, outgoing);
+            String focus = hovered != null ? hovered : current;
+            boolean any = hoveredRoute >= 0 || (focus != null && layout.routes().stream().anyMatch(r -> r.lower().equals(focus) || r.higher().equals(focus)));
+            List<Integer> hot = new ArrayList<>();
+            for (int i = 0; i < paths.size(); i++) {
+                DialogLayout.Route route = layout.routes().get(i);
+                boolean lit = i == hoveredRoute || (hoveredRoute < 0 && focus != null && (route.lower().equals(focus) || route.higher().equals(focus)));
+                if (lit) {
+                    hot.add(i);
+                } else {
+                    paintRoute(g2, i, false, any);
+                }
             }
-            for (DialogGraph.Node node : graph.nodes()) {
-                paintNode(g2, node);
+            for (int i : hot) {
+                paintRoute(g2, i, true, any);
+            }
+            for (String id : layout.boxes().keySet()) {
+                DialogGraph.Node node = graph.node(id);
+                if (node != null) {
+                    paintNode(g2, node, box(id));
+                }
+            }
+            for (int i = 0; i < paths.size(); i++) {
+                if (labels.isSelected() || hot.contains(i)) {
+                    paintLabel(g2, layout.routes().get(i), shown.get(i), hot.contains(i));
+                }
             }
             g2.dispose();
         }
 
-        private void paintEdge(Graphics2D g2, DialogGraph.Edge edge, Map<String, Integer> outgoing) {
-            DialogGraph.Node from = graph.node(edge.from());
-            DialogGraph.Node to = graph.node(edge.to());
-            if (from == null || to == null) {
-                return;
+        private void paintRoute(Graphics2D g2, int index, boolean hot, boolean dim) {
+            DialogLayout.Route route = layout.routes().get(index);
+            boolean backLink = route.towardLower() && !route.towardHigher();
+            Color base = hot ? HOT : backLink ? new Color(0xC792EA) : LINE;
+            Color color = !hot && dim ? new Color(base.getRed(), base.getGreen(), base.getBlue(), 55) : base;
+            g2.setColor(color);
+            g2.setStroke(new BasicStroke(hot ? 2.6f : 1.5f));
+            g2.draw(paths.get(index));
+            List<DialogLayout.Pt> p = shown.get(index);
+            if (route.towardHigher()) {
+                DialogLayout.Pt tip = p.getLast();
+                head(g2, tip, switch (route.kind()) {
+                    case HORIZONTAL -> 0;
+                    case LOOP -> Math.PI;
+                    case ARC -> Math.atan2(tip.y() - p.get(1).y(), tip.x() - p.get(1).x());
+                });
             }
-            Rectangle a = box(from);
-            Rectangle b = box(to);
-            boolean hot = edge.from().equals(hovered) || edge.to().equals(hovered);
-            boolean forward = to.layer() > from.layer();
-            int slot = outgoing.merge(edge.from(), 1, Integer::sum) - 1;
-            Point2D start = new Point2D.Double(forward ? a.x + a.width : a.x + a.width / 2.0, forward ? a.y + a.height / 2.0 + (slot % 5 - 2) * 4 : a.y + a.height);
-            Point2D end = new Point2D.Double(forward ? b.x : b.x + b.width / 2.0, forward ? b.y + b.height / 2.0 : b.y + b.height);
-            Shape curve;
-            if (forward) {
-                double dx = Math.max(40, (end.getX() - start.getX()) / 2);
-                curve = new CubicCurve2D.Double(start.getX(), start.getY(), start.getX() + dx, start.getY(), end.getX() - dx, end.getY(), end.getX(), end.getY());
-            } else {
-                // A way back loops under the boxes so that it is not mistaken for a forward link.
-                double drop = 50 + slot * 10;
-                curve = new CubicCurve2D.Double(start.getX(), start.getY(), start.getX(), start.getY() + drop, end.getX(), end.getY() + drop, end.getX(), end.getY());
-            }
-            g2.setStroke(new BasicStroke(hot ? 2.4f : 1.5f));
-            g2.setColor(hot ? new Color(0x4FB66A) : forward ? new Color(0x6B7385) : new Color(0xC792EA));
-            g2.draw(curve);
-            // The arrow head, along the last bit of the curve.
-            Point2D tip = end;
-            double angle = forward ? 0 : -Math.PI / 2;
-            Path2D arrow = new Path2D.Double();
-            arrow.moveTo(tip.getX(), tip.getY());
-            arrow.lineTo(tip.getX() - 9 * Math.cos(angle - 0.4), tip.getY() - 9 * Math.sin(angle - 0.4));
-            arrow.lineTo(tip.getX() - 9 * Math.cos(angle + 0.4), tip.getY() - 9 * Math.sin(angle + 0.4));
-            arrow.closePath();
-            g2.fill(arrow);
-            if (hot || edge.via().length() < 22) {
-                g2.setFont(g2.getFont().deriveFont(10.5f));
-                Point2D mid = forward ? new Point2D.Double((start.getX() + end.getX()) / 2, (start.getY() + end.getY()) / 2 - 4)
-                        : new Point2D.Double((start.getX() + end.getX()) / 2, Math.max(start.getY(), end.getY()) + 50 + slot * 10 - 8);
-                g2.setColor(hot ? Color.WHITE : new Color(0x9AA3B5));
-                g2.drawString(edge.via(), (float) mid.getX() - g2.getFontMetrics().stringWidth(edge.via()) / 2f, (float) mid.getY());
+            if (route.towardLower()) {
+                DialogLayout.Pt tip = p.getFirst();
+                head(g2, tip, switch (route.kind()) {
+                    case HORIZONTAL, LOOP -> Math.PI;
+                    case ARC -> Math.atan2(tip.y() - p.get(1).y(), tip.x() - p.get(1).x());
+                });
             }
         }
 
-        private void paintNode(Graphics2D g2, DialogGraph.Node node) {
-            Rectangle box = box(node);
+        private void head(Graphics2D g2, DialogLayout.Pt tip, double angle) {
+            Path2D arrow = new Path2D.Double();
+            arrow.moveTo(tip.x(), tip.y());
+            arrow.lineTo(tip.x() - 9 * Math.cos(angle - 0.4), tip.y() - 9 * Math.sin(angle - 0.4));
+            arrow.lineTo(tip.x() - 9 * Math.cos(angle + 0.4), tip.y() - 9 * Math.sin(angle + 0.4));
+            arrow.closePath();
+            g2.fill(arrow);
+        }
+
+        private void paintLabel(Graphics2D g2, DialogLayout.Route route, List<DialogLayout.Pt> p, boolean hot) {
+            double x;
+            double y;
+            if (route.kind() == DialogLayout.Kind.ARC) {
+                DialogLayout.Pt a = p.get(0);
+                DialogLayout.Pt b = p.get(1);
+                DialogLayout.Pt c = p.get(2);
+                x = (a.x() + 2 * b.x() + c.x()) / 4;
+                y = (a.y() + 2 * b.y() + c.y()) / 4;
+            } else if (route.kind() == DialogLayout.Kind.LOOP) {
+                x = Math.max(p.get(0).x(), p.get(1).x()) + 34;
+                y = (p.get(0).y() + p.get(1).y()) / 2;
+            } else {
+                int mid = (p.size() - 1) / 2;
+                x = (p.get(mid).x() + p.get(mid + 1).x()) / 2;
+                y = (p.get(mid).y() + p.get(mid + 1).y()) / 2;
+            }
+            String text = String.join(", ", route.labels());
+            if (text.length() > 44) {
+                text = text.substring(0, 43) + "…";
+            }
+            g2.setFont(g2.getFont().deriveFont(Font.PLAIN, 10.5f));
+            FontMetrics fm = g2.getFontMetrics();
+            int w = fm.stringWidth(text) + 10;
+            int h = fm.getHeight() + 2;
+            g2.setColor(new Color(0x14161A, false));
+            g2.fillRoundRect((int) (x - w / 2.0), (int) (y - h / 2.0), w, h, 8, 8);
+            g2.setColor(hot ? HOT : new Color(0x4A5060));
+            g2.drawRoundRect((int) (x - w / 2.0), (int) (y - h / 2.0), w, h, 8, 8);
+            g2.setColor(hot ? Color.WHITE : new Color(0x9AA3B5));
+            g2.drawString(text, (float) (x - w / 2.0 + 5), (float) (y - h / 2.0 + fm.getAscent() + 1));
+        }
+
+        private void paintNode(Graphics2D g2, DialogGraph.Node node, DialogLayout.Box rect) {
+            Rectangle box = new Rectangle((int) rect.x(), (int) rect.y(), (int) rect.w(), (int) rect.h());
             boolean hot = node.id().equals(hovered);
             boolean isCurrent = node.id().equals(current);
             Color fill = node.entry() ? new Color(0x2D3A4A) : !node.exists() ? new Color(0x4A2D2D) : new Color(0x2A2E37);

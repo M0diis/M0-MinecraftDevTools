@@ -581,6 +581,34 @@ final class EditorTab extends JPanel implements Undoable {
         return function;
     }
 
+    /** True for files that hold JSON. */
+    boolean isJson() {
+        String name = file.getFileName().toString();
+        return name.endsWith(".json") || name.endsWith(".mcmeta");
+    }
+
+    /**
+     * Rewrites the text as indented JSON, keeping the caret near where it was.
+     *
+     * @return null when done, else why it could not (the text is left alone)
+     */
+    String formatJson() {
+        String before = text.getText();
+        com.google.gson.JsonElement parsed;
+        try {
+            parsed = com.google.gson.JsonParser.parseString(before);
+        } catch (RuntimeException e) {
+            return "Not valid JSON yet: " + String.valueOf(e.getMessage()).replaceAll("(?s)\s+", " ");
+        }
+        String after = me.m0dii.modules.datapack.JsonTools.pretty(parsed);
+        if (!after.equals(before)) {
+            int caret = Math.min(text.getCaretPosition(), after.length());
+            text.replaceRange(after, 0, text.getDocument().getLength());
+            text.setCaretPosition(caret);
+        }
+        return null;
+    }
+
     List<Problem> problems() {
         return problems;
     }

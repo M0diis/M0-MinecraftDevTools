@@ -95,7 +95,15 @@ final class FontFormPanel extends JPanel implements FormView {
         buttons.add(copy);
         buttons.add(status);
         use.add(buttons, BorderLayout.SOUTH);
-        place.addActionListener(e -> showCommands());
+        place.setRenderer((list, value, index, isSelected, focus) -> {
+            JLabel label = new JLabel(value == null ? "" : value.place());
+            label.setOpaque(true);
+            label.setBackground(isSelected ? list.getSelectionBackground() : list.getBackground());
+            label.setForeground(isSelected ? list.getSelectionForeground() : list.getForeground());
+            label.setBorder(BorderFactory.createEmptyBorder(2, 6, 2, 6));
+            return label;
+        });
+        place.addActionListener(e -> showText());
         shift.addChangeListener(e -> showCommands());
 
         JSplitPane lower = new JSplitPane(JSplitPane.VERTICAL_SPLIT, previewBox, use);
@@ -255,24 +263,34 @@ final class FontFormPanel extends JPanel implements FormView {
 
     // ---- using ----
 
+    private boolean rebuilding;
+
+    /** Refills the "Where" list for the selected glyph, keeping the place that was picked. */
     private void showCommands() {
-        place.removeAllItems();
+        int keep = Math.max(0, place.getSelectedIndex());
+        rebuilding = true;
+        try {
+            place.removeAllItems();
+            if (selected >= 0) {
+                List<GlyphCommands.Recipe> recipes = GlyphCommands.recipes(GlyphFont.escape(selected), fontId, (Integer) shift.getValue());
+                recipes.forEach(place::addItem);
+                place.setSelectedIndex(Math.min(keep, recipes.size() - 1));
+            }
+        } finally {
+            rebuilding = false;
+        }
+        showText();
+    }
+
+    /** Shows the commands of the place that is picked; picking does not touch the list. */
+    private void showText() {
+        if (rebuilding) {
+            return;
+        }
         if (selected < 0) {
             commands.setText("Click a glyph above, then pick where to show it.");
             return;
         }
-        int keep = place.getSelectedIndex();
-        List<GlyphCommands.Recipe> recipes = GlyphCommands.recipes(GlyphFont.escape(selected), fontId, (Integer) shift.getValue());
-        recipes.forEach(place::addItem);
-        place.setSelectedIndex(Math.max(0, keep));
-        place.setRenderer((list, value, index, isSelected, focus) -> {
-            JLabel label = new JLabel(value == null ? "" : value.place());
-            label.setOpaque(true);
-            label.setBackground(isSelected ? list.getSelectionBackground() : list.getBackground());
-            label.setForeground(isSelected ? list.getSelectionForeground() : list.getForeground());
-            label.setBorder(BorderFactory.createEmptyBorder(2, 6, 2, 6));
-            return label;
-        });
         GlyphCommands.Recipe recipe = (GlyphCommands.Recipe) place.getSelectedItem();
         commands.setText(recipe == null ? "" : "# " + recipe.note() + "\n" + String.join("\n", recipe.commands()));
         commands.setCaretPosition(0);

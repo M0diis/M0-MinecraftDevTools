@@ -328,7 +328,7 @@ final class ModelFormPanel extends JPanel implements FormView {
                         projected[i] = view(p, yawR, pitchR);
                     }
                     double[] normal = cross(projected);
-                    if (normal[2] <= 0) {
+                    if (normal[2] >= 0) {
                         continue;
                     }
                     double depth = (projected[0][2] + projected[1][2] + projected[2][2] + projected[3][2]) / 4;

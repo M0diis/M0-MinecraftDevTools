@@ -29,7 +29,7 @@ public final class SceneBuilder {
                 }
                 continue;
             }
-            out.add(new IsoScene.Voxel(block.x(), block.y(), block.z(), colour.applyAsInt(name)));
+            out.add(new IsoScene.Voxel(block.x(), block.y(), block.z(), colour.applyAsInt(name), name));
         }
         return out;
     }
@@ -46,7 +46,7 @@ public final class SceneBuilder {
                 }
                 int[] at = JigsawAssembler.turnedPosition(block.x(), block.z(), structure.size(), piece.turns());
                 out.add(new IsoScene.Voxel(piece.x() + at[0], piece.y() + block.y(), piece.z() + at[1],
-                        byPiece ? pieceColour : colour.applyAsInt(name)));
+                        byPiece ? pieceColour : colour.applyAsInt(name), byPiece ? null : name));
             }
         }
         return out;

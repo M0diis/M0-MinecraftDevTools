@@ -9,8 +9,11 @@ import java.util.Set;
 
 /** Draws blocks as an isometric picture of cubes, turned to one of four sides; hidden faces are skipped. */
 public final class IsoScene {
-    /** One block with its colour (0xRRGGBB). */
-    public record Voxel(int x, int y, int z, int rgb) {
+    /** One block with its colour (0xRRGGBB) and, when known, its block state such as {@code minecraft:oak_log[axis=y]}. */
+    public record Voxel(int x, int y, int z, int rgb, String block) {
+        public Voxel(int x, int y, int z, int rgb) {
+            this(x, y, z, rgb, null);
+        }
     }
 
     public record Picture(BufferedImage image, int voxels) {

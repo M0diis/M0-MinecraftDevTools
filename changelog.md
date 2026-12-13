@@ -13,6 +13,21 @@ Version names follow `j<java>-mc<minecraft>-<version>`. Dates are when the versi
     looking at. A watch panel shows the scores and storage the open files use.
   - Running and reloading need cheats. Not available on macOS. Leave fullscreen to see the window.
   - Unsaved text is kept as `<file>.unsaved` if the game is closed with the editor open.
+  - Tabs can be dragged to reorder, closed with middle-click, and the tab menu has Close Others, Close to the
+    Right, Close to the Left and Close All.
+  - The structure 3D view is a real orbit viewer: drag to rotate in any direction, right-drag to pan, wheel to
+    zoom, with axes, view presets, a layer range and a faint "hidden layers" ghost.
+  - The dialog map has layout choices (fewest crossings, in opening order, circle), draws two-way links as one line,
+    and lights up what a box or line connects when hovered.
+  - The 3D structure view draws real block textures (toggle "Block textures"); boxes in the dialog map can be dragged
+    and put back with "Reset boxes".
+  - Format JSON (`Ctrl+Alt+L`) indents the open file. Roll Loot rolls the open loot table many times and lists what
+    drops and how often.
+  - Right-click an item definition for "Add placement function": it writes functions that place the model as a block
+    (a vanilla block of the same shape for hitbox and outline, with an item display on top), remove it, and clean up
+    when it is broken. Try in game then offers the commands to place it.
+  - Model preview no longer shows faces inside out (stairs and other shapes); "Try in game" defaults to paper so a
+    custom block item no longer places plain stone.
   - New Content is a searchable list with starred favourites and a preview of the files it makes; tags ask which
     registry they are for.
   - The Game Data and Registries tabs star favourites and have "Create from…", which copies a recipe, loot table,

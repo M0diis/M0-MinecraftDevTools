@@ -101,9 +101,10 @@ public final class ShowcasePacks {
                 """);
         text(files, "data/showcase/function/give_gems.mcfunction", """
                 # Custom models without a mod: the resource pack defines item_model, the item says which to use.
+                # Use an item that cannot be placed (paper, stick): a block item such as stone would place plain stone.
                 give @s minecraft:paper[minecraft:item_model="showcase:ruby_gem",minecraft:item_name={text:"Ruby Gem",color:"red"}] 3
-                give @s minecraft:stick[minecraft:item_model="showcase:ruby_rod"]
-                give @s minecraft:stone[minecraft:item_model="showcase:ruby_crate"]
+                give @s minecraft:stick[minecraft:item_model="showcase:ruby_rod",minecraft:item_name={text:"Ruby Rod"}]
+                give @s minecraft:paper[minecraft:item_model="showcase:ruby_crate",minecraft:item_name={text:"Ruby Crate"}]
                 """);
         text(files, "data/showcase/function/dialogs/open_main.mcfunction", "dialog show @s showcase:main_menu\n");
         text(files, "data/showcase/examples/broken.mcfunction", """
@@ -190,14 +191,15 @@ public final class ShowcasePacks {
 
     /** A text array that shows one glyph, then plain words; the empty first entry keeps the glyph's font off the words. */
     private static String withIcon(String glyph, String words) {
-        return "[\"\",{\"text\":\"" + glyph + " \"," + GLYPH_ICONS + "},\"" + words + "\"]";
+        // The space goes with the words: the icon font has no space glyph, so a space inside it draws as a box.
+        return "[\"\",{\"text\":\"" + glyph + "\"," + GLYPH_ICONS + "},\" " + words + "\"]";
     }
 
     private static void dialogs(Map<String, byte[]> files) {
         text(files, "data/showcase/dialog/main_menu.json", """
                 {
                   "type":"minecraft:multi_action",
-                  "title":["",{"text":"\\uE000 ","font":"showcase:icons"},{"text":"Showcase","color":"gold"}],
+                  "title":["",{"text":"\\uE000","font":"showcase:icons"},{"text":" Showcase","color":"gold"}],
                   "can_close_with_escape":true,
                   "columns":2,
                   "body":[
@@ -244,7 +246,7 @@ public final class ShowcasePacks {
         text(files, "data/showcase/dialog/shop/weapons.json", """
                 {
                   "type":"minecraft:multi_action",
-                  "title":["",{"text":"\\uE002 ","font":"showcase:icons"},"Weapons"],
+                  "title":["",{"text":"\\uE002","font":"showcase:icons"}," Weapons"],
                   "body":[{"type":"minecraft:plain_message","contents":"Free today."}],
                   "actions":[
                     {"label":"Sword","action":{"type":"minecraft:run_command","command":"give @s minecraft:iron_sword"}},

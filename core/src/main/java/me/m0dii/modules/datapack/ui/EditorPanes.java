@@ -67,6 +67,15 @@ final class EditorPanes extends JPanel {
             @Override
             public void mousePressed(MouseEvent e) {
                 active = pane;
+                if (SwingUtilities.isMiddleMouseButton(e)) {
+                    // On press, not click: a click is dropped when the pointer moves a pixel or presses come quickly.
+                    int index = pane.indexAtLocation(e.getX(), e.getY());
+                    if (index >= 0) {
+                        Component tab = pane.getComponentAt(index);
+                        SwingUtilities.invokeLater(() -> closer.accept(tab));
+                    }
+                    return;
+                }
                 popup(e);
             }
 
@@ -88,7 +97,15 @@ final class EditorPanes extends JPanel {
                     item(menu, "Move to Next Pane", () -> moveToNext(tab));
                 }
                 menu.addSeparator();
+                int at = pane.indexOfComponent(tab);
                 item(menu, "Close", () -> closer.accept(tab));
+                JMenuItem others = item(menu, "Close Others", () -> closeAll(pane, c -> c != tab));
+                others.setEnabled(pane.getTabCount() > 1);
+                JMenuItem right = item(menu, "Close to the Right", () -> closeSide(pane, tab, true));
+                right.setEnabled(at < pane.getTabCount() - 1);
+                JMenuItem left = item(menu, "Close to the Left", () -> closeSide(pane, tab, false));
+                left.setEnabled(at > 0);
+                item(menu, "Close All", () -> closeAll(pane, c -> true));
                 menu.show(pane, e.getX(), e.getY());
             }
         });
@@ -151,6 +168,8 @@ final class EditorPanes extends JPanel {
     private boolean dragging;
     private JTabbedPane hoverPane;
     private Zone hoverZone = Zone.CENTER;
+    /** Where the dragged tab would be inserted when the pointer is over a tab strip; -1 otherwise. */
+    private int hoverIndex = -1;
     private final DropOverlay overlay = new DropOverlay();
 
     /** Finds which pane and which part of it the pointer is over and shows what dropping there would do. */
@@ -163,9 +182,19 @@ final class EditorPanes extends JPanel {
             root.setGlassPane(overlay);
         }
         hoverPane = null;
+        hoverIndex = -1;
         for (JTabbedPane candidate : panes) {
             Point at = SwingUtilities.convertPoint(e.getComponent(), e.getPoint(), candidate);
             if (candidate.contains(at) && candidate.isShowing()) {
+                int slot = stripSlot(candidate, at);
+                if (slot >= 0) {
+                    hoverPane = candidate;
+                    hoverZone = Zone.CENTER;
+                    hoverIndex = slot;
+                    Rectangle line = slotLine(candidate, slot);
+                    overlay.show(SwingUtilities.convertRectangle(candidate, line, overlay), null);
+                    break;
+                }
                 int w = candidate.getWidth();
                 int h = candidate.getHeight();
                 double left = at.x / (double) w;
@@ -196,6 +225,36 @@ final class EditorPanes extends JPanel {
         }
     }
 
+    /** The insertion index when the point is on the tab strip of the pane, else -1. */
+    private static int stripSlot(JTabbedPane pane, Point at) {
+        int count = pane.getTabCount();
+        if (count == 0) {
+            return -1;
+        }
+        Rectangle first = pane.getBoundsAt(0);
+        int stripBottom = first != null ? first.y + first.height : 30;
+        if (at.y > stripBottom) {
+            return -1;
+        }
+        for (int i = 0; i < count; i++) {
+            Rectangle b = pane.getBoundsAt(i);
+            if (b != null && at.x < b.x + b.width / 2) {
+                return i;
+            }
+        }
+        return count;
+    }
+
+    private static Rectangle slotLine(JTabbedPane pane, int slot) {
+        int count = pane.getTabCount();
+        Rectangle b = pane.getBoundsAt(Math.min(slot, count - 1));
+        if (b == null) {
+            return new Rectangle(0, 0, 3, 30);
+        }
+        int x = slot >= count ? b.x + b.width : b.x;
+        return new Rectangle(x - 1, b.y, 3, b.height);
+    }
+
     /** For the self test: does what dropping the selected tab on the edge of the only pane would do. */
     boolean dropSelectedOnEdge(String zone) {
         Component tab = active.getSelectedComponent();
@@ -220,8 +279,12 @@ final class EditorPanes extends JPanel {
         JTabbedPane source = dragSource;
         switch (hoverZone) {
             case CENTER -> {
-                if (target != source) {
-                    move(tab, source, target);
+                if (target == source) {
+                    if (hoverIndex >= 0) {
+                        reorder(source, tab, hoverIndex);
+                    }
+                } else {
+                    move(tab, source, target, hoverIndex);
                     fold(source);
                 }
             }
@@ -276,10 +339,37 @@ final class EditorPanes extends JPanel {
         }
     }
 
-    private static void item(JPopupMenu menu, String label, Runnable action) {
+    private static JMenuItem item(JPopupMenu menu, String label, Runnable action) {
         JMenuItem item = new JMenuItem(label);
         item.addActionListener(e -> action.run());
         menu.add(item);
+        return item;
+    }
+
+    /** Asks to close every tab of the pane the filter accepts (each may ask about unsaved changes). */
+    private void closeAll(JTabbedPane pane, java.util.function.Predicate<Component> filter) {
+        List<Component> doomed = new ArrayList<>();
+        for (int i = 0; i < pane.getTabCount(); i++) {
+            if (filter.test(pane.getComponentAt(i))) {
+                doomed.add(pane.getComponentAt(i));
+            }
+        }
+        for (Component c : doomed) {
+            closer.accept(c);
+        }
+    }
+
+    private void closeSide(JTabbedPane pane, Component tab, boolean right) {
+        int at = pane.indexOfComponent(tab);
+        List<Component> doomed = new ArrayList<>();
+        for (int i = 0; i < pane.getTabCount(); i++) {
+            if (right ? i > at : i < at) {
+                doomed.add(pane.getComponentAt(i));
+            }
+        }
+        for (Component c : doomed) {
+            closer.accept(c);
+        }
     }
 
     // ---- what the window asks of its tabs ----
@@ -419,12 +509,41 @@ final class EditorPanes extends JPanel {
         fold(source);
     }
 
+    /** Moves a tab within its pane so it sits at {@code slot}, an insertion index counted before the move. */
+    private void reorder(JTabbedPane pane, Component tab, int slot) {
+        int from = pane.indexOfComponent(tab);
+        int to = slot > from ? slot - 1 : slot;
+        if (from < 0 || to == from) {
+            return;
+        }
+        String title = pane.getTitleAt(from);
+        Icon icon = pane.getIconAt(from);
+        String tip = pane.getToolTipTextAt(from);
+        Component header = pane.getTabComponentAt(from);
+        pane.remove(from);
+        pane.insertTab(title, icon, tab, tip, to);
+        if (header != null) {
+            pane.setTabComponentAt(to, header);
+        }
+        pane.setSelectedComponent(tab);
+        active = pane;
+        changed.run();
+    }
+
     private void move(Component tab, JTabbedPane from, JTabbedPane to) {
+        move(tab, from, to, -1);
+    }
+
+    private void move(Component tab, JTabbedPane from, JTabbedPane to, int slot) {
         int index = from.indexOfComponent(tab);
         String title = from.getTitleAt(index);
         Icon icon = from.getIconAt(index);
         from.remove(index);
-        to.addTab(title, icon, tab);
+        if (slot >= 0 && slot <= to.getTabCount()) {
+            to.insertTab(title, icon, tab, null, slot);
+        } else {
+            to.addTab(title, icon, tab);
+        }
         to.setSelectedComponent(tab);
         active = to;
         changed.run();

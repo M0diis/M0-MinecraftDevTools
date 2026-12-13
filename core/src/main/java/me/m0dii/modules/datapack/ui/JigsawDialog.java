@@ -56,6 +56,7 @@ final class JigsawDialog extends JDialog {
         JTable table = new JTable(pieces);
         table.getColumnModel().getColumn(0).setMaxWidth(36);
         JScrollPane tableScroll = new JScrollPane(table);
+        scene.setTextures(new BlockTextures(assets::modelText, assets::texture));
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, tableScroll, scene);
         split.setResizeWeight(0.25);
         split.setDividerLocation(300);

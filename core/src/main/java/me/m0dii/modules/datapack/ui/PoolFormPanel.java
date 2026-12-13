@@ -106,6 +106,7 @@ final class PoolFormPanel extends JPanel implements FormView {
         }
         String id = pool.entries().get(row).location();
         SceneView scene = new SceneView();
+        scene.setTextures(new BlockTextures(assets::modelText, assets::texture));
         JDialog dialog = new JDialog(SwingUtilities.getWindowAncestor(this), id, Dialog.ModalityType.MODELESS);
         dialog.add(scene);
         dialog.setSize(800, 600);

@@ -308,7 +308,7 @@ public final class PackTemplates {
                               "up":{"uv":[6,0,10,4],"texture":"#0"},"down":{"uv":[6,0,10,4],"texture":"#0"}}}
                           ],
                           "display":{
-                            "gui":{"rotation":[30,45,0],"scale":[0.9,0.9,0.9]},
+                            "gui":{"rotation":[30,45,0],"translation":[0,0,0],"scale":[1.5,1.5,1.5]},
                             "ground":{"translation":[0,2,0],"scale":[0.5,0.5,0.5]},
                             "fixed":{"rotation":[0,180,0],"scale":[0.9,0.9,0.9]},
                             "thirdperson_righthand":{"rotation":[75,45,0],"translation":[0,2.5,1],"scale":[0.5,0.5,0.5]},
