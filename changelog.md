@@ -122,12 +122,6 @@ Version names follow `j<java>-mc<minecraft>-<version>`. Dates are when the versi
     Coverage paints the lines of open functions green when they ran and red when they never did.
 - **Selector X-ray** (`/selectorxray <selector>`, `/selectorxray off`, or `Ctrl+E` in the editor): boxes the entities
   a selector matches and the ones it rejects, labelled with the condition that failed.
-
-## 2.6.0-RC - `j25-mc26.3-2.6.0-RC` (2026-12-05)
-
-First release candidate: the features are in place, and this version is about stability and fixes.
-
-### New
 - **World map 3D view, rebuilt on the game's own renderer.** The "3D" button flies a free camera over the world the
   seed generates, drawn by Minecraft itself: real block models, textures, biome tints, lighting and distance, with
   structures as markers and your waypoints on top.
@@ -170,6 +164,12 @@ First release candidate: the features are in place, and this version is about st
     borders. Chunks made before the timeline was opened have no record and are estimated.
   - **Stage bar:** presets on top of that: the terrain alone, up to a pass, or finished; Play steps through them.
   - Re-sent chunks now really replace what is drawn (the connection's handler left the old picture on screen).
+
+## 2.6.0-RC - `j25-mc26.3-2.6.0-RC` (2026-12-05)
+
+First release candidate: the features are in place, and this version is about stability and fixes.
+
+### New
 - **Packet inspector moved to the Canvas sidebar** as a "Packets" tab. `/packets`, its keybind and the ClickGUI
   all open it there; saved captures open in the same tab.
 - **Packet inspector, expanded.**
