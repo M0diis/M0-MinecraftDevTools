@@ -62,6 +62,8 @@ public final class DebugMap {
     private static boolean planned;
     /** The middle of the map at ground height; fixed, so that every run lays the stations out the same way. */
     private static BlockPos hub;
+    private static String worldId;
+    private static volatile boolean showcaseDone;
 
     private DebugMap() {
     }
@@ -174,6 +176,41 @@ public final class DebugMap {
             mc().options.pauseOnLostFocus = false;
             mc().getTutorial().setStep(TutorialSteps.NONE);
         });
+        // The editor showcase: a datapack and a resource pack that use every part of the editor. Dialogs only load when a
+        // world opens, so the world is left and opened once more after the packs are in.
+        run(DebugMap::installShowcase);
+        await(() -> showcaseDone);
+        run(() -> mc().disconnectFromWorld(Component.literal("installing the editor showcase")));
+        pause(20);
+        // The server must be gone before the world can be opened again. Fast quit's "still saving" flag is only waited
+        // for a while: the world is already closed once the server has stopped.
+        int[] waited = {0};
+        await(() -> mc().getSingleplayerServer() == null
+                && (!me.m0dii.modules.fastquit.FastQuitManager.anySaving() || ++waited[0] > 300));
+        run(() -> mc().createWorldOpenFlows().openWorld(worldId, () -> {
+        }));
+        pause(60);
+        run(() -> {
+            // Vanilla asks before opening a world whose data packs changed; this is a throwaway world, so load it.
+            var screen = mc().gui.screen();
+            if (screen instanceof net.minecraft.client.gui.screens.BackupConfirmScreen) {
+                var buttons = screen.children().stream().filter(c -> c instanceof net.minecraft.client.gui.components.Button)
+                        .map(c -> (net.minecraft.client.gui.components.Button) c).toList();
+                System.out.println("[DebugMap] backup prompt buttons: " + buttons.stream().map(b -> b.getMessage().getString()).toList());
+                if (buttons.size() >= 2) {
+                    // Back up and load, load without a backup, cancel: take the second.
+                    buttons.get(1).onPress(new net.minecraft.client.input.KeyEvent(257, 0, 0));
+                } else {
+                    problem("the world asked for a backup confirmation when it was reopened");
+                }
+            }
+        });
+        await(() -> mc().player != null && mc().level != null && mc().gui.screen() == null);
+        pause(60);
+        run(() -> {
+            mc().options.pauseOnLostFocus = false;
+            mc().getTutorial().setStep(TutorialSteps.NONE);
+        });
         onServer(server -> {
             Builder world = new Builder(server, hub.above());
             for (String rule : new String[]{"advance_time false", "advance_weather false", "spawn_mobs false",
@@ -184,8 +221,8 @@ public final class DebugMap {
             world.command("time set noon");
             world.command("weather clear");
             world.command("gamemode creative @a");
-            world.optional("forceload add %d %d %d %d".formatted(hub.getX() - 60, hub.getZ() - 36,
-                    hub.getX() + 60, hub.getZ() + 36));
+            world.optional("forceload add %d %d %d %d".formatted(hub.getX() - 84, hub.getZ() - 36,
+                    hub.getX() + 84, hub.getZ() + 36));
         });
         // The forced chunks need to finish generating before anything is built in them.
         pause(100);
@@ -218,12 +255,48 @@ public final class DebugMap {
 
     private static void createWorld() {
         String name = "m0dev-debugmap-" + System.currentTimeMillis();
+        worldId = name;
         LevelSettings settings = new LevelSettings(name, GameType.CREATIVE,
                 LevelSettings.DifficultySettings.DEFAULT, true, WorldDataConfiguration.DEFAULT);
         // Superflat with structures, so that villages exist for the structure overlay and map.
         mc().createWorldOpenFlows().createFreshLevel(name, settings, new WorldOptions(SEED, true, false),
                 registries -> registries.lookupOrThrow(Registries.WORLD_PRESET).getOrThrow(WorldPresets.FLAT).value()
                         .createWorldDimensions(), mc().gui.screen());
+    }
+
+    /** Writes the showcase datapack and resource pack, switches both on and reloads, then lets the plan carry on. */
+    private static void installShowcase() {
+        showcaseDone = false;
+        try {
+            var server = mc().getSingleplayerServer();
+            var game = new me.m0dii.modules.datapack.IntegratedDatapackGame(server);
+            int[] data = game.packFormat();
+            int[] resources = game.resourcePackFormat();
+            var packs = me.m0dii.modules.datapack.ShowcasePacks.build(data[0], data[1], resources[0], resources[1],
+                    net.minecraft.SharedConstants.getCurrentVersion().dataVersion().version());
+            writePack(game.datapacksDir().resolve(me.m0dii.modules.datapack.ShowcasePacks.NAME), packs.datapack());
+            writePack(game.resourcePacksDir().resolve(me.m0dii.modules.datapack.ShowcasePacks.NAME), packs.resourcePack());
+            // No reload here: the game turns a new pack in the world's folder on by itself when the world opens, and a
+            // reload now would fail, because the dialogs the pack's functions name do not exist yet.
+            game.enableResourcePack(me.m0dii.modules.datapack.ShowcasePacks.NAME)
+                    .whenComplete((message, failure) -> {
+                        if (failure != null) {
+                            problem("editor showcase: " + failure);
+                        }
+                        showcaseDone = true;
+                    });
+        } catch (java.io.IOException | RuntimeException e) {
+            problem("editor showcase: " + e);
+            showcaseDone = true;
+        }
+    }
+
+    private static void writePack(java.nio.file.Path root, java.util.Map<String, byte[]> files) throws java.io.IOException {
+        for (var file : files.entrySet()) {
+            java.nio.file.Path target = root.resolve(file.getKey());
+            java.nio.file.Files.createDirectories(target.getParent());
+            java.nio.file.Files.write(target, file.getValue());
+        }
     }
 
     private static void addWaypoints() {
@@ -511,8 +584,35 @@ public final class DebugMap {
                 "Freecam, freelook, no-clip, zoom, /ruler, bridging, placement restriction", DebugMap::movement));
         STATIONS.add(new Station("biomes", "Biomes", -2, 1, "blue",
                 "Biome and chunk borders, map biome overlay", DebugMap::biomes));
+        STATIONS.add(new Station("editor", "Editor showcase", 3, 0, "yellow",
+                "/packide: open the datapack and resource pack m0_editor_showcase. Esc has a Showcase button",
+                DebugMap::editorStation));
         STATIONS.add(new Station("survival", "Hunger and chat", -2, -1, "pink",
                 "Hunger tweaks, chat highlight, secondary chat, histories", DebugMap::survival));
+    }
+
+    /** The custom blocks and items of the showcase resource pack on display, and the commands to try. */
+    private static void editorStation(Builder b) {
+        String[] shown = {"ruby_gem", "ruby_sword", "ruby_rod", "ruby_potion", "ruby_cube", "ruby_crate", "ruby_ore",
+                "ruby_furnace", "ruby_slab", "ruby_stairs", "ruby_flower", "ruby_carpet", "ruby_compass"};
+        for (int i = 0; i < shown.length; i++) {
+            b.summon("item_display", -6 + i, 1, 3, ("{item:{id:\"minecraft:stone\",count:1,components:{\"minecraft:item_model\":"
+                    + "\"showcase:%s\"}},billboard:\"vertical\",transformation:{left_rotation:[0f,0f,0f,1f],"
+                    + "right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[0.8f,0.8f,0.8f]}}").formatted(shown[i]));
+        }
+        b.label(0, 3, 3, "Custom models from the resource pack: models, textures, glyph fonts");
+        b.label(0, 2, -4, "Open /packide, then m0_editor_showcase (datapack and resource pack)");
+        b.label(-5, 2, -2, "Dialogs: press Esc and pick Showcase");
+        b.label(5, 2, -2, "Functions, recipes, loot, jigsaw pool");
+        b.button(-4, -1, "Open the dialog", "dialog show @p showcase:main_menu");
+        b.button(-2, -1, "Run welcome", "function showcase:welcome");
+        b.button(0, -1, "Give the custom items", "function showcase:give_gems");
+        b.button(2, -1, "Scores demo", "function showcase:scores");
+        b.button(4, -1, "Show the dungeon pool", "say Open worldgen/template_pool/start and press Assemble");
+        b.container(-3, 0, -3, "minecraft:chest[facing=south]",
+                item("paper", 1), item("stick", 1), item("diamond", 16), item("redstone", 64), item("flint", 8));
+        b.command("give @a minecraft:paper[minecraft:item_model=\"showcase:ruby_gem\"] 1");
+        b.command("give @a minecraft:stick[minecraft:item_model=\"showcase:ruby_rod\"] 1");
     }
 
     private static void hubStation(Builder b) {

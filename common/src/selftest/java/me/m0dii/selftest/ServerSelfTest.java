@@ -54,6 +54,7 @@ public final class ServerSelfTest {
 
     public static void start() {
         ServerLifecycleEvents.SERVER_STARTED.register(ServerSelfTest::checkCommands);
+        ServerLifecycleEvents.SERVER_STARTED.register(ServerSelfTest::checkRemoteEditing);
         ServerLifecycleEvents.SERVER_STARTED.register(ServerSelfTest::startProfilerAndLootChecks);
         ServerTickEvents.END_SERVER_TICK.register(ServerSelfTest::finishProfilerChecks);
         ServerTickEvents.END_SERVER_TICK.register(server -> {
@@ -76,6 +77,26 @@ public final class ServerSelfTest {
                 record("/" + name + " is open to operators", node.canUse(operator));
                 record("/" + name + " is open to ordinary players", node.canUse(player));
             }
+        }
+    }
+
+    /** Remote datapack editing: off by default, and its server logic runs with no client classes around. */
+    private static void checkRemoteEditing(MinecraftServer server) {
+        try {
+            var config = me.m0dii.modules.datapack.remote.DatapackRemoteConfig.get(true);
+            record("remote datapack editing is off by default", !config.enabled);
+            record("remote datapack editing writes its config file",
+                    Files.exists(Platform.configDir().resolve(me.m0dii.modules.datapack.remote.DatapackRemoteConfig.FILE_NAME)));
+            var files = new me.m0dii.modules.datapack.remote.RemoteFiles(
+                    server.getWorldPath(net.minecraft.world.level.storage.LevelResource.DATAPACK_DIR), 1_000_000, 10_000_000, 1000);
+            files.manifest();
+            record("remote datapack editing lists the world's datapacks", true);
+            var errors = me.m0dii.modules.datapack.DatapackServer.check(server, List.of("say hi", "sya hi"));
+            record("datapack editor checks commands on a dedicated server", errors.get(0) == null && errors.get(1) != null);
+            record("datapack editor reads the game's data on a dedicated server",
+                    !me.m0dii.modules.datapack.DatapackServer.dataIds(server, "recipe").isEmpty());
+        } catch (IOException | RuntimeException e) {
+            record("remote datapack editing works on a dedicated server: " + e, false);
         }
     }
 

@@ -356,23 +356,30 @@ public final class SelfTest {
         pause(80);
         run("~world shot", () -> screenshot("world"));
 
-        planEventsAndHud();
-        planCommands();
-        planNetworking();
-        planClipboard();
-        WorldEditSelfTest.plan();
-        ComfortSelfTest.plan();
-        planTweaks();
-        planClickGui();
-        planSelectionTypes();
-        planFreecam();
-        planEntityRadar();
-        planInput();
-        planScreens();
-        planModules();
-        planWorldMap();
-        planScripts();
-        planSnippets();
+        // -Pm0only=datapack runs just the datapack editor checks, which is much quicker.
+        boolean everything = System.getProperty("m0dev.selftest.only", "").isEmpty();
+        if (everything) {
+            planEventsAndHud();
+            planCommands();
+            planNetworking();
+            planClipboard();
+            WorldEditSelfTest.plan();
+            ComfortSelfTest.plan();
+            planTweaks();
+            planClickGui();
+            planSelectionTypes();
+            planFreecam();
+            planEntityRadar();
+        }
+        DatapackSelfTest.plan();
+        if (everything) {
+            planInput();
+            planScreens();
+            planModules();
+            planWorldMap();
+            planScripts();
+            planSnippets();
+        }
 
         run("leave the world", () -> {
             inWorld = false;
