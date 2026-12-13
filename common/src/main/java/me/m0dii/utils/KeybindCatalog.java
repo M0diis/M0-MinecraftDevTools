@@ -22,6 +22,7 @@ public final class KeybindCatalog {
     public static final KeybindSpec LOOT_SCREEN = new KeybindSpec("key.m0-dev-tools.open_loot_screen", InputConstants.UNKNOWN.getValue());
     public static final KeybindSpec SCHEMATIC_ADJUST = new KeybindSpec("key.m0-dev-tools.adjust_schematic", InputConstants.UNKNOWN.getValue());
 
+    public static final KeybindSpec DATAPACK_IDE = new KeybindSpec("key.m0-dev-tools.open_datapack_ide", InputConstants.UNKNOWN.getValue());
     public static final KeybindSpec OPEN_MODULES_SCREEN = new KeybindSpec("key.m0-dev-tools.open_modules_screen", InputConstants.KEY_N);
     public static final KeybindSpec CLICKGUI_TOGGLE = new KeybindSpec("key.m0-dev-tools.clickgui", InputConstants.KEY_GRAVE);
     public static final KeybindSpec COMMAND_HISTORY = new KeybindSpec("key.m0-dev-tools.command_history", InputConstants.KEY_SEMICOLON);

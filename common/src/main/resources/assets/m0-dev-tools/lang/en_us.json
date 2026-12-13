@@ -3,6 +3,7 @@
   "key.m0-dev-tools.adjust_schematic": "Adjust Schematic Placement",
   "key.m0-dev-tools.open_profiler_screen": "Open Profiler Screen",
   "key.m0-dev-tools.open_loot_screen": "Open Loot Table Viewer",
+  "key.m0-dev-tools.open_datapack_ide": "Open Datapack Editor",
   "key.m0-dev-tools.toggle_easy_place": "Toggle Schematic Easy Place",
   "key.m0-dev-tools.toggle_printer": "Toggle Schematic Printer",
   "key.m0-dev-tools.openscripteditor": "Open Script Editor",

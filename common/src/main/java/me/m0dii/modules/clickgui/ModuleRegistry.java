@@ -90,6 +90,7 @@ public class ModuleRegistry {
         safeAdd(overlays, MobAiVisualizerModule.INSTANCE);
         safeAdd(overlays, EntityHealthBarsModule.INSTANCE);
         safeAdd(overlays, me.m0dii.modules.debugviews.DebugViewsModule.INSTANCE);
+        safeAdd(overlays, me.m0dii.modules.selectorxray.SelectorXrayModule.INSTANCE);
         categories.add(overlays);
 
         ModuleCategory vision = new ModuleCategory("Vision");

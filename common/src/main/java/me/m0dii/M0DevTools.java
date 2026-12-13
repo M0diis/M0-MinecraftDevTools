@@ -41,6 +41,7 @@ public final class M0DevTools {
         MetricsPayloads.registerPayloadTypes();
         me.m0dii.modules.profiler.ProfilerPayloads.registerPayloadTypes();
         me.m0dii.modules.loot.LootPayloads.registerPayloadTypes();
+        me.m0dii.modules.datapack.remote.DatapackRemotePayloads.registerPayloadTypes();
         GetDataSyncServer.registerReceivers();
         ItemDataSyncServer.registerReceivers();
         XrayOptInNetworking.registerReceivers();
@@ -51,6 +52,7 @@ public final class M0DevTools {
         MetricsServer.registerReceivers();
         me.m0dii.modules.profiler.ProfilerServer.register();
         me.m0dii.modules.loot.LootServer.register();
+        me.m0dii.modules.datapack.remote.DatapackRemoteServer.register();
         MobAiDebugCommands.register();
         MobDropTrackerServer.register();
         ConvenienceServerCommands.register();
