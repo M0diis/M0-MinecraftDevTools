@@ -258,15 +258,39 @@ final class WorldMapOverlays {
             if (under) {
                 hovered = found;
             }
-            context.fill(x - 8, y - 8, x + 8, y + 8, under ? 0xFFFFFFFF : 0xFF000000);
-            context.fill(x - 7, y - 7, x + 7, y + 7, 0xFF262C37);
-            context.pose().pushMatrix();
-            context.pose().translate(x - 6, y - 6);
-            context.pose().scale(0.75f, 0.75f);
-            context.item(icon(found), 0, 0);
-            context.pose().popMatrix();
+            drawIcon(context, found, x, y, under);
         }
         return hovered;
+    }
+
+    private void drawIcon(GuiGraphicsExtractor context, StructureFinder.Found found, int x, int y, boolean highlighted) {
+        context.fill(x - 8, y - 8, x + 8, y + 8, highlighted ? 0xFFFFFFFF : 0xFF000000);
+        context.fill(x - 7, y - 7, x + 7, y + 7, 0xFF262C37);
+        context.pose().pushMatrix();
+        context.pose().translate(x - 6, y - 6);
+        context.pose().scale(0.75f, 0.75f);
+        context.item(icon(found), 0, 0);
+        context.pose().popMatrix();
+    }
+
+    /** The structures of the switched on sets within a number of chunks of a point, for the 3D view. */
+    List<StructureFinder.Found> structuresAround(Set<String> hidden, double x, double z, int chunks) {
+        if (finder == null) {
+            return List.of();
+        }
+        List<Holder<StructureSet>> wanted = world.structureSets().stream()
+                .filter(set -> !hidden.contains(SeedWorld.id(set)))
+                .toList();
+        int cx = (int) Math.floor(x) >> 4;
+        int cz = (int) Math.floor(z) >> 4;
+        structures = finder.find(wanted, cx - chunks, cz - chunks, cx + chunks, cz + chunks);
+        structuresShown = true;
+        return structures.found();
+    }
+
+    /** Draws a structure's icon at a screen position, for the 3D view. */
+    void drawStructureIcon(GuiGraphicsExtractor context, StructureFinder.Found found, int x, int y, boolean highlighted) {
+        drawIcon(context, found, x, y, highlighted);
     }
 
     private ItemStack icon(StructureFinder.Found found) {

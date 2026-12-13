@@ -6,7 +6,7 @@ Version names follow `j<java>-mc<minecraft>-<version>`. Dates are when the versi
 
 ### New
 - **Datapack editor** (`/packide`, or the unbound `Open Datapack Editor` key): a separate window for editing the
-  world's datapacks, for singleplayer and the LAN host.
+  world's datapacks, for singleplayer, the LAN host and servers that have the mod and allow it.
   - Project tree, tabs, templates for new packs and content, and highlighting for `.mcfunction` and JSON.
   - Commands are checked and completed by the game's own parser. JSON files get a form beside the text.
   - `F5` saves and reloads and lists what failed to load; `Ctrl+Enter` runs a line; `Ctrl+I` inserts what you are
@@ -128,6 +128,48 @@ Version names follow `j<java>-mc<minecraft>-<version>`. Dates are when the versi
 First release candidate: the features are in place, and this version is about stability and fixes.
 
 ### New
+- **World map 3D view, rebuilt on the game's own renderer.** The "3D" button flies a free camera over the world the
+  seed generates, drawn by Minecraft itself: real block models, textures, biome tints, lighting and distance, with
+  structures as markers and your waypoints on top.
+  - **Singleplayer: the real world.** Chunks come from the integrated server's own generator, so trees, villages and
+    other structures, caves, ores and light are exact. Chunks that did not exist yet are generated for the view
+    and not saved as complete chunks (neighbours the generator needs may be, as when exploring).
+  - **Any seed:** with a seed entered for a server, the terrain and surface blocks are generated from the seed alone
+    (no trees, caves or structure buildings), and the camera stays near you.
+  - Far terrain appears first from a fast preview and is replaced by the real chunks as they finish, nearest first.
+  - **Navigation:** WASD flies along the view, Space/Shift up and down, Ctrl fast, Alt slow, drag to look, right drag
+    to pan, scroll to move. Speed follows the height above the ground and movement eases in and out.
+- **3D view: faster, adjustable, and clickable.** The real generator now fills the near area on its own (a preview there
+  only competed with it) and chunks in front of the camera come first. "View" and "Real" buttons set how many chunks
+  are shown and how many come from the world's generator (the rest is the seed preview); both are saved. Right click
+  teleports (where `/tp` is allowed), adds a waypoint at the block under the pointer, or opens the menu of a waypoint
+  or structure marker.
+- **Seed Extractor module** (`/seedextractor`) - now with passive cracking, so it works on servers that do not
+  give the seed away. The seed cracker is ported from SeedCrackerX (MIT, KaptainWutax and contributors; its libraries are
+  bundled): finders watch the chunks the server sends for structures and features whose placement depends on the seed
+  (desert and jungle temples, igloos, swamp huts, shipwrecks, monuments, buried treasure, outposts, trial chambers,
+  dungeons, end pillars and more), and once enough are seen the search finds the seed, which the server's hashed seed
+  then confirms. About 5 temples, igloos, huts or shipwrecks are enough. No server opt-in is involved.
+  - `/seedextractor passive` shows what is collected; `reset`, `reload`, `restore`, `on`/`off` and
+    `finders <type> on|off` manage it. Structures seen on a server are saved and can be restored next time.
+  - Also: singleplayer reads the seed directly, `get` asks `/seed`, `try <seed or text>` checks a guess,
+    `structure <number>` completes a 48-bit structure seed and `scan` tries every 32-bit seed. A confirmed seed is given to the
+    world map, which then works on that server too.
+- **3D view fixes:** chunks that the client ignored (because the camera had moved on) or that failed once were left as
+  holes and never made again; they are now. The camera also no longer sinks below the world over a chunk that has not
+  arrived yet. The commands were missing because the module was never registered.
+- **3D view timeline** ("Timeline" button): shows what the world generator is doing while you look.
+  - **What is happening:** how many real chunks are at each step (structures, biomes, terrain, features, light), the
+    decoration passes of the game (lakes, ores, underground decoration, vegetation, top layer ...) with the time each takes
+    and what it adds (for example "+17000 oak leaves"), what the workers are placing at this moment, the seed preview
+    and whether everything is drawn. Click a chunk to see what each pass made of it.
+  - **Show or hide passes one by one:** every decoration pass has a checkbox, and clicking a pass also lists the features
+    inside it (oak trees, a kind of ore, patches of grass ...) with how many blocks they wrote, each with its own checkbox.
+    The picture is made from a record of every block the generator wrote while it made the chunk (which pass, which
+    feature, and what it replaced), so structures, trees, ores and lakes disappear completely, also across chunk
+    borders. Chunks made before the timeline was opened have no record and are estimated.
+  - **Stage bar:** presets on top of that: the terrain alone, up to a pass, or finished; Play steps through them.
+  - Re-sent chunks now really replace what is drawn (the connection's handler left the old picture on screen).
 - **Packet inspector moved to the Canvas sidebar** as a "Packets" tab. `/packets`, its keybind and the ClickGUI
   all open it there; saved captures open in the same tab.
 - **Packet inspector, expanded.**

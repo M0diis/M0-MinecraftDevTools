@@ -5,7 +5,7 @@
   "name": "M0 Dev Tools runtime tests",
   "environment": "client",
   "entrypoints": {
-    "fabric-client-gametest": ["me.m0dii.RuntimeSmokeTest", "me.m0dii.FeatureVisualTest", "me.m0dii.ShowcaseTest"]
+    "fabric-client-gametest": ["me.m0dii.RuntimeSmokeTest", "me.m0dii.FeatureVisualTest", "me.m0dii.ShowcaseTest", "me.m0dii.Terrain3DTest", "me.m0dii.SeedExtractorTest", "me.m0dii.SeedCrackerTest", "me.m0dii.TimelineTest"]
   },
   "depends": {
     "m0-dev-tools": "*",

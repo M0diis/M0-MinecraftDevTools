@@ -299,7 +299,7 @@ public final class RuntimeSmokeTest implements FabricClientGameTest {
                 String name = script + extension;
                 String source = readResource("example_scripts/" + name);
                 String result = context.computeOnClient(client ->
-                        String.valueOf(ScriptTypes.managerFor(name).runScript(source, ScriptTypes.defaultContext())));
+                        String.valueOf(ScriptTypes.managerFor(name).runScript(source, me.m0dii.modules.scripting.ScriptEnvironment.defaultContext())));
                 boolean ok = SCRIPT_SUCCESS_PREFIXES.stream().anyMatch(result::startsWith);
                 System.out.println("[RuntimeSmokeTest] " + name + " -> " + result);
                 if (!ok) {

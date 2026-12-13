@@ -14,6 +14,22 @@ subprojects {
         maven {
             url = uri("https://jitpack.io")
         }
+        // The seedfinding libraries behind the seed cracker; LattiCG has a repository of its own.
+        maven {
+            name = "SeedFinding"
+            url = uri("https://maven-snapshots.seedfinding.com/")
+            content {
+                includeGroup("com.seedfinding")
+                excludeModule("com.seedfinding", "latticg")
+            }
+        }
+        maven {
+            name = "LattiCG"
+            url = uri("https://maven.latticg.com/")
+            content {
+                includeModule("com.seedfinding", "latticg")
+            }
+        }
         exclusiveContent {
             forRepository {
                 maven {
@@ -59,6 +75,10 @@ configure(listOf(project(":core"), project(":platform"), project(":common"), pro
 
         scriptingDependencies().forEach { "implementation"(it) }
         editorDependencies().forEach { "implementation"(it) }
+        // The mc_* libraries stay at the exact commits they are pinned to: resolving their dependencies would swap in releases.
+        seedfindingDependencies().forEach { notation ->
+            "implementation"(notation) { isTransitive = !notation.contains(":mc_") }
+        }
         // Baritone is optional at runtime: the mod only talks to its API when the Baritone mod is installed.
         "compileOnly"(files(rootProject.file("libs/baritone/baritone-api-1.20.0.jar")))
     }

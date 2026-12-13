@@ -31,7 +31,12 @@ fun Project.kotlinDependencies(): List<String> {
  */
 fun Project.libraryClosure(libraries: List<String>): List<String> {
     val closure = configurations.detachedConfiguration(
-        *libraries.map { dependencies.create(it) }.toTypedArray()
+        *libraries.map { notation ->
+            val dependency = dependencies.create(notation) as org.gradle.api.artifacts.ModuleDependency
+            // The seedfinding mc_* libraries are pinned to commits; their own dependencies would replace them.
+            if (notation.startsWith("com.seedfinding:mc_")) dependency.isTransitive = false
+            dependency
+        }.toTypedArray()
     )
     closure.attributes.attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage::class.java, Usage.JAVA_RUNTIME))
     listOf(
@@ -47,3 +52,19 @@ fun Project.libraryClosure(libraries: List<String>): List<String> {
         .distinct()
         .sorted()
 }
+
+/**
+ * The seedfinding libraries behind the seed cracker (MIT licensed, as is the SeedCrackerX code it is ported from).
+ * Pinned to the commits SeedCrackerX uses for Minecraft 26.3.
+ */
+fun Project.seedfindingDependencies(): List<String> = listOf(
+    "com.seedfinding:mc_math:${property("seedfinding_math_version")}",
+    "com.seedfinding:mc_seed:${property("seedfinding_seed_version")}",
+    "com.seedfinding:mc_core:${property("seedfinding_core_version")}",
+    "com.seedfinding:mc_noise:${property("seedfinding_noise_version")}",
+    "com.seedfinding:mc_biome:${property("seedfinding_biome_version")}",
+    "com.seedfinding:mc_terrain:${property("seedfinding_terrain_version")}",
+    "com.seedfinding:mc_feature:${property("seedfinding_feature_version")}",
+    "com.seedfinding:mc_reversal:${property("seedfinding_reversal_version")}",
+    "com.seedfinding:latticg:${property("latticg_version")}",
+)

@@ -6,6 +6,9 @@
     "defaultRequire": 1
   },
   "mixins": [
+    "ChunkGeneratorDecorationMixin",
+    "WorldGenRegionPlacingMixin",
+    "LevelChunkSectionWriteMixin",
     "tweaks.PlayerNoClipMixin",
     "EntityMobDropTrackerMixin",
     "LivingEntityMobDropTrackerMixin",
@@ -54,6 +57,7 @@
     "BlockPlacementMixin",
     "CameraMixin",
     "ChatHudMixin",
+    "SeedCrackerPacketMixin",
     "ChatScreenHistorySearchMixin",
     "GuiGraphicsDimMixin",
     "ChatScreenPlaceholderMixin",

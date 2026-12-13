@@ -18,7 +18,7 @@ dependencies {
     // Only for the config button; Mod Menu itself stays optional.
     compileOnly("maven.modrinth:modmenu:${property("modmenu_version")}")
 
-    libraryClosure(scriptingDependencies() + editorDependencies()).forEach { "include"(it) }
+    libraryClosure(scriptingDependencies() + seedfindingDependencies() + editorDependencies()).forEach { "include"(it) }
 
     "productionRuntimeMods"(fabricApiModule)
 

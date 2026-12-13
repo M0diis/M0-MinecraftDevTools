@@ -53,6 +53,7 @@ public class ChatHudMixin {
         MessageHistoryManager.addMessage(message);
         me.m0dii.modules.scripting.ChatTerminalLog.add(message);
         CoreProtectTracker.onChatMessage(message);
+        me.m0dii.modules.seed.SeedExtractorModule.INSTANCE.onChatMessage(message);
         AutomationModule.INSTANCE.onChatMessage(message);
     }
 

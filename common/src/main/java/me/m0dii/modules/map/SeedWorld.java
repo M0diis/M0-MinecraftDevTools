@@ -112,6 +112,29 @@ final class SeedWorld {
         return holder.unwrapKey().map(key -> key.identifier().toString()).orElse("unknown");
     }
 
+    /** The height of the terrain's top (the block above the highest solid one) as the generator makes it, before features. */
+    int baseHeight(int x, int z, Heightmap.Types type) {
+        return generator.getBaseHeight(x, z, type, LevelHeightAccessor.create(generator.getMinY(), generator.getGenDepth()),
+                randomState);
+    }
+
+    /** A freshly generated chunk of terrain, or {@code null} for a generator that is not the noise one. */
+    net.minecraft.world.level.chunk.@Nullable ProtoChunk synthesize(int chunkX, int chunkZ,
+            net.minecraft.world.level.chunk.PalettedContainerFactory containers, BiomeResolver resolver) {
+        if (!(generator instanceof NoiseBasedChunkGenerator noise)) {
+            return null;
+        }
+        return ChunkSynth.generate(noise, randomState, seed, chunkX, chunkZ, containers, resolver);
+    }
+
+    int seaLevel() {
+        return generator.getSeaLevel();
+    }
+
+    int minY() {
+        return generator.getMinY();
+    }
+
     /** A biome lookup for one thread. */
     BiomeResolver biomes() {
         BiomeSource source = generator.getBiomeSource();
