@@ -570,7 +570,8 @@ final class DatapackSelfTest {
                 all = all.thenCompose(list -> game.validate(relative, text).thenApply(problems -> {
                     // Tags and dialogs of the pack are not loaded in this world, so references to them are not known yet.
                     problems.stream().filter(p -> !p.contains("Missing tag") && !p.contains("from registry minecraft:dialog")
-                            && !p.contains("Failed to parse either") && !p.contains("from registry minecraft:worldgen/template_pool")).forEach(p -> list.add(path + ": " + p));
+                            && !p.contains("Failed to parse either") && !p.contains("from registry minecraft:worldgen/template_pool")
+                            && !p.contains("#showcase:")).forEach(p -> list.add(path + ": " + p));
                     return list;
                 }));
             }
