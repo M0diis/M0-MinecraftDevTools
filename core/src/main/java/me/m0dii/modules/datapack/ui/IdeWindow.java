@@ -65,6 +65,7 @@ public final class IdeWindow {
     private final JLabel status = new JLabel(" ");
     private ProfilePanel profilePanel;
     private DialogGraphPanel dialogGraph;
+    private SearchPanel searchPanel;
     private JSplitPane rightSplit;
     private final Map<String, Path> dialogFiles = new HashMap<>();
     private JButton drawButton;
@@ -505,8 +506,8 @@ public final class IdeWindow {
         tree.setActions(treeActions());
         resourceTree.setActions(treeActions());
         frame.setJMenuBar(menuBar());
-        trees.addTab("Datapacks", new JScrollPane(tree));
-        trees.addTab("Resource packs", new JScrollPane(resourceTree));
+        trees.addTab("Datapacks", treePanel(tree));
+        trees.addTab("Resource packs", treePanel(resourceTree));
         center.add(welcome(), "welcome");
         center.add(editors, "editors");
 
@@ -532,6 +533,8 @@ public final class IdeWindow {
         profilePanel = new ProfilePanel(game, this::applyCoverage, this::openFunction);
         bottom.addTab("Profile", profilePanel);
         dialogGraph = new DialogGraphPanel(this::openDialog, () -> refreshDialogGraph(null));
+        searchPanel = new SearchPanel(searchHost());
+        bottom.addTab("Search", searchPanel);
         bottom.addTab("Dialogs", dialogGraph);
         bottom.addChangeListener(e -> {
             if (bottom.getSelectedComponent() == dialogGraph) {
@@ -559,8 +562,10 @@ public final class IdeWindow {
         rightSplit = right;
         right.setResizeWeight(0.75);
         right.setDividerLocation(500);
+        SplitMemory.remember(right, "window.bottom");
         JSplitPane main = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, trees, right);
         main.setDividerLocation(260);
+        SplitMemory.remember(main, "window.tree");
 
         status.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(1, 0, 0, 0, UIManager.getColor("Component.borderColor")),
@@ -947,6 +952,88 @@ public final class IdeWindow {
         return ws(file) == resources ? resourceTree : tree;
     }
 
+    /** A tree with a strip of buttons above it for opening and closing all folders. */
+    private JComponent treePanel(ProjectTree projectTree) {
+        JToolBar bar = new JToolBar();
+        bar.setFloatable(false);
+        JButton expand = new JButton("⊞");
+        expand.setToolTipText("Expand all folders");
+        expand.addActionListener(e -> projectTree.expandAll());
+        JButton collapse = new JButton("⊟");
+        collapse.setToolTipText("Collapse all folders");
+        collapse.addActionListener(e -> projectTree.collapseAll());
+        for (JButton b : new JButton[]{expand, collapse}) {
+            b.setFocusable(false);
+            b.putClientProperty("JButton.buttonType", "toolBarButton");
+            bar.add(b);
+        }
+        JPanel panel = new JPanel(new BorderLayout());
+        panel.add(bar, BorderLayout.NORTH);
+        panel.add(new JScrollPane(projectTree), BorderLayout.CENTER);
+        return panel;
+    }
+
+    private SearchPanel.Host searchHost() {
+        return new SearchPanel.Host() {
+            @Override
+            public List<Path> packs() {
+                List<Path> all = new ArrayList<>();
+                try {
+                    all.addAll(workspace.packs());
+                    all.addAll(resources.packs());
+                } catch (IOException e) {
+                    // Whatever was listed is searched.
+                }
+                return all;
+            }
+
+            @Override
+            public void open(Path file, int line, int column, int length) {
+                openFile(file);
+                SwingUtilities.invokeLater(() -> {
+                    EditorTab tab = current();
+                    if (tab != null && tab.file().equals(file)) {
+                        tab.goToMatch(line, column, length);
+                    }
+                });
+            }
+
+            @Override
+            public void saveAll() {
+                IdeWindow.this.saveAll();
+            }
+
+            @Override
+            public void write(Path file, String text) throws IOException {
+                ws(file).write(file, text);
+            }
+
+            @Override
+            public void changed() {
+                checkExternalChanges();
+                refreshTrees();
+            }
+
+            @Override
+            public String display(Path file) {
+                for (Path pack : packs()) {
+                    if (file.startsWith(pack)) {
+                        return pack.getFileName() + "/" + pack.relativize(file).toString().replace('\\', '/');
+                    }
+                }
+                return file.toString();
+            }
+        };
+    }
+
+    /** Shows the Search tab, with the selected word (when there is one line of it) ready to look for. */
+    private void showSearch() {
+        EditorTab tab = current();
+        String selected = tab == null ? null : tab.text.getSelectedText();
+        bottom.setSelectedComponent(searchPanel);
+        searchPanel.focusQuery(selected);
+    }
+
     private ProjectTree activeTree() {
         return trees.getSelectedIndex() == 1 ? resourceTree : tree;
     }
@@ -989,6 +1076,9 @@ public final class IdeWindow {
             tab.saveEverything = this::saveAll;
             tab.graphAction = this::showDialogGraph;
             tab.createDialogFont = this::createDialogFont;
+            tab.editFontAction = this::openFontFile;
+            tab.dialogIds = () -> new ArrayList<>(listDialogs().keySet());
+            tab.glyphToDialogAction = this::glyphToDialog;
             tab.tagAction = (tagName, dialogId) -> addToTag(tab.file(), tagName, dialogId);
             tab.modified = EditorTab.modifiedTime(file);
             editors.addTab(tab.title(), FileIcons.of(tab.file()), tab);
@@ -997,6 +1087,9 @@ public final class IdeWindow {
             tab.text.requestFocusInWindow();
         } catch (IOException e) {
             error("Could not open " + file.getFileName() + ": " + e.getMessage());
+        } catch (RuntimeException e) {
+            // A form that cannot be built must not leave a half-made tab: say so, and open the plain text instead if possible.
+            error("Could not open " + file.getFileName() + ": " + e);
         }
     }
 
@@ -1279,6 +1372,8 @@ public final class IdeWindow {
     private void treeMenu(JPopupMenu menu, Path path) {
         if (path == null) {
             menuItem(menu, "New Pack…", this::newPack);
+            menuItem(menu, "Expand all folders", () -> activeTree().expandAll());
+            menuItem(menu, "Collapse all folders", () -> activeTree().collapseAll());
             menuItem(menu, "Refresh", this::syncAndRefresh);
             return;
         }
@@ -1303,6 +1398,8 @@ public final class IdeWindow {
         menuItem(menu, "Duplicate", Icons.Name.COPY, "Ctrl+D", () -> duplicate(path));
         menuItem(menu, "Rename…", Icons.Name.RENAME, "F2", () -> rename(path));
         menuItem(menu, "Delete", Icons.Name.DELETE, "Del", () -> delete(path));
+        menuItem(menu, "Expand all folders", () -> treeFor(path).expandAll());
+        menuItem(menu, "Collapse all folders", () -> treeFor(path).collapseAll());
         menuItem(menu, "Refresh", this::syncAndRefresh);
     }
 
@@ -1866,6 +1963,139 @@ public final class IdeWindow {
         return null;
     }
 
+    /** Opens a font such as {@code my:icons} from the resource packs in the glyph editor. */
+    private void openFontFile(String id) {
+        int colon = id.indexOf(':');
+        String namespace = id.substring(0, colon);
+        String path = id.substring(colon + 1);
+        try {
+            for (Path pack : resources.packs()) {
+                Path file = pack.resolve("assets").resolve(namespace).resolve("font").resolve(path + ".json");
+                if (Files.isRegularFile(file)) {
+                    openFile(file);
+                    reveal(file);
+                    return;
+                }
+            }
+        } catch (IOException e) {
+            error(e.getMessage());
+            return;
+        }
+        error("The font " + id + " is not in your resource packs (it may be one of the game's).");
+    }
+
+    /** Every dialog in the datapacks being edited, by id such as {@code ns:menu}. */
+    private Map<String, Path> listDialogs() {
+        Map<String, Path> found = new java.util.TreeMap<>();
+        try {
+            for (Path pack : workspace.packs()) {
+                Path data = pack.resolve("data");
+                if (!Files.isDirectory(data)) {
+                    continue;
+                }
+                try (Stream<Path> walk = Files.walk(data)) {
+                    walk.filter(Files::isRegularFile).forEach(f -> {
+                        String id = dialogIdOf(f);
+                        if (id != null) {
+                            found.put(id, f);
+                        }
+                    });
+                }
+            }
+        } catch (IOException e) {
+            // Whatever was found is offered.
+        }
+        return found;
+    }
+
+    /** Asks which dialog and which text (title or a button label) should get the glyph, and puts it in front of the words. */
+    private void glyphToDialog(String font, int code) {
+        Map<String, Path> dialogs = listDialogs();
+        if (dialogs.isEmpty()) {
+            error("There are no dialogs in your datapacks yet. Make one with New Content, then come back.");
+            return;
+        }
+        Object picked = JOptionPane.showInputDialog(frame, "Which dialog should get the glyph?", "Put glyph in a dialog",
+                JOptionPane.PLAIN_MESSAGE, null, dialogs.keySet().toArray(), dialogs.keySet().iterator().next());
+        if (picked == null) {
+            return;
+        }
+        Path file = dialogs.get((String) picked);
+        try {
+            // Save an open copy first so the change is made to what is on screen.
+            saveAll();
+            com.google.gson.JsonObject root = com.google.gson.JsonParser.parseString(ws(file).read(file)).getAsJsonObject();
+            List<String> names = new ArrayList<>();
+            List<com.google.gson.JsonObject> owners = new ArrayList<>();
+            List<String> keys = new ArrayList<>();
+            names.add("Title");
+            owners.add(root);
+            keys.add("title");
+            collectLabels(root, names, owners, keys);
+            Object where = names.size() == 1 ? names.getFirst() : JOptionPane.showInputDialog(frame, "Put it in which text?", "Put glyph in a dialog",
+                    JOptionPane.PLAIN_MESSAGE, null, names.toArray(), names.getFirst());
+            if (where == null) {
+                return;
+            }
+            int at = names.indexOf(where);
+            com.google.gson.JsonObject owner = owners.get(at);
+            String key = keys.get(at);
+            com.google.gson.JsonObject piece = new com.google.gson.JsonObject();
+            piece.addProperty("text", new String(Character.toChars(code)));
+            piece.addProperty("font", font);
+            com.google.gson.JsonArray array = new com.google.gson.JsonArray();
+            com.google.gson.JsonElement old = owner.get(key);
+            if (old != null && old.isJsonArray() && !old.getAsJsonArray().isEmpty() && old.getAsJsonArray().get(0).isJsonPrimitive()
+                    && old.getAsJsonArray().get(0).getAsString().isEmpty()) {
+                // Already "[\"\", ...]": the glyph goes right after the empty first entry.
+                array.add("");
+                array.add(piece);
+                array.add(" ");
+                for (int i = 1; i < old.getAsJsonArray().size(); i++) {
+                    array.add(old.getAsJsonArray().get(i));
+                }
+            } else {
+                // The empty first entry keeps the glyph's font from spreading to the words; the space is outside the glyph font.
+                array.add("");
+                array.add(piece);
+                if (old != null && !(old.isJsonPrimitive() && old.getAsString().isEmpty())) {
+                    array.add(" ");
+                    array.add(old);
+                }
+            }
+            owner.add(key, array);
+            String json = me.m0dii.modules.datapack.JsonTools.pretty(root);
+            StringBuilder escaped = new StringBuilder();
+            json.codePoints().forEach(c -> escaped.append(c >= 0xE000 && c <= 0xF8FF ? String.format("\\u%04X", c) : new String(Character.toChars(c))));
+            ws(file).write(file, escaped.toString());
+            checkExternalChanges();
+            openFile(file);
+            status.setText("Put the glyph in " + picked + " (" + where + "). Turn the resource pack on to see it in the game.");
+        } catch (IOException | RuntimeException e) {
+            error("Could not change the dialog: " + e.getMessage());
+        }
+    }
+
+    /** Finds the {@code label} texts of buttons anywhere in a dialog. */
+    private static void collectLabels(com.google.gson.JsonElement element, List<String> names, List<com.google.gson.JsonObject> owners, List<String> keys) {
+        if (element.isJsonArray()) {
+            element.getAsJsonArray().forEach(e -> collectLabels(e, names, owners, keys));
+        } else if (element.isJsonObject()) {
+            com.google.gson.JsonObject object = element.getAsJsonObject();
+            if (object.has("label")) {
+                String text = me.m0dii.modules.datapack.DialogText.plain(object.get("label")).replaceAll("[\\uE000-\\uF8FF]", "").strip();
+                names.add("Button: " + (text.isEmpty() ? "(no text)" : text) + (names.contains("Button: " + text) ? " #" + names.size() : ""));
+                owners.add(object);
+                keys.add("label");
+            }
+            object.entrySet().forEach(e -> {
+                if (!e.getKey().equals("title") && !e.getKey().equals("label")) {
+                    collectLabels(e.getValue(), names, owners, keys);
+                }
+            });
+        }
+    }
+
     /** Makes a font for dialog art (icons, a banner, negative space) in a resource pack; returns its id, or null. */
     private String createDialogFont() {
         Path pack = resourceTree.selected() != null ? packOf(resourceTree.selected()) : null;
@@ -2016,6 +2246,7 @@ public final class IdeWindow {
         tools.setMnemonic('T');
         add(tools, "Run Line as You", Icons.Name.RUN, ctrl(KeyEvent.VK_ENTER), this::runLine);
         add(tools, "Insert Crosshair Target", Icons.Name.TARGET, ctrl(KeyEvent.VK_I), this::insertCrosshair);
+        add(tools, "Find in Files…", Icons.Name.SEARCH, ctrl(KeyEvent.VK_F, InputEvent.SHIFT_DOWN_MASK), this::showSearch);
         add(tools, "Roll Loot Table…", Icons.Name.RUN, null, this::rollLoot);
         add(tools, "Format JSON", Icons.Name.RENAME, ctrl(KeyEvent.VK_L, InputEvent.ALT_DOWN_MASK), this::formatJson);
         add(tools, "Snippets…", Icons.Name.SNIPPET, null, this::showSnippets);
@@ -2037,6 +2268,9 @@ public final class IdeWindow {
             trees.setSelectedIndex(1);
             resourceTree.requestFocusInWindow();
         });
+        view.addSeparator();
+        add(view, "Expand All Folders", null, null, () -> activeTree().expandAll());
+        add(view, "Collapse All Folders", null, null, () -> activeTree().collapseAll());
         view.addSeparator();
         add(view, "Split Right", null, ctrl(KeyEvent.VK_BACK_SLASH), () -> {
             if (!editors.splitSelected(JSplitPane.HORIZONTAL_SPLIT)) {

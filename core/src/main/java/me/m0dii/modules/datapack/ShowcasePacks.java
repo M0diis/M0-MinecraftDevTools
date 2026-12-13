@@ -211,12 +211,14 @@ public final class ShowcasePacks {
                     {"label":%s,"width":120,"action":{"type":"minecraft:show_dialog","dialog":"showcase:shop"}},
                     {"label":%s,"width":120,"action":{"type":"minecraft:show_dialog","dialog":"showcase:form"}},
                     {"label":%s,"width":120,"action":{"type":"minecraft:show_dialog","dialog":"showcase:about"}},
+                    {"label":%s,"width":250,"action":{"type":"minecraft:show_dialog","dialog":"showcase:canvas_demo"}},
                     {"label":%s,"width":250,"tooltip":"Asks first","action":{"type":"minecraft:show_dialog","dialog":"showcase:confirm"}}
                   ],
                   "exit_action":{"label":"Close","width":200}
                 }
                 """.formatted(withIcon("\\uE001", "Settings"), withIcon("\\uE002", "Shop"), withIcon("\\uE003", "Form"),
-                withIcon("\\uE004", "About"), withIcon("\\uE005", "Reset everything")));
+                withIcon("\\uE004", "About"), "\"Glyph UI demo\"", withIcon("\\uE005", "Reset everything")));
+        ShowcaseGlyphs.dialogs().forEach((file, json) -> text(files, "data/showcase/dialog/" + file + ".json", json));
         text(files, "data/showcase/dialog/settings.json", """
                 {
                   "type":"minecraft:multi_action",
@@ -501,6 +503,12 @@ public final class ShowcasePacks {
                     text(files, file.getKey(), file.getValue());
                 }
             }
+        }
+        // A font of pixel-art UI pieces (panel, tabs, toggles, slider) that the "Glyph UI demo" dialog stacks into a screen.
+        var canvasGlyphs = ShowcaseGlyphs.all();
+        text(files, "assets/showcase/font/canvas.json", ShowcaseGlyphs.fontJson(canvasGlyphs));
+        for (var glyph : canvasGlyphs) {
+            files.put("assets/showcase/" + ShowcaseGlyphs.texturePath(glyph), ShowcaseGlyphs.png(glyph.image()));
         }
         com.google.gson.JsonObject langJson = new com.google.gson.JsonObject();
         lang.forEach(langJson::addProperty);

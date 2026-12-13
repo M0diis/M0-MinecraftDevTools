@@ -40,7 +40,8 @@ final class FontFormPanel extends JPanel implements FormView {
     private int selected = -1;
     private int generation;
 
-    FontFormPanel(AssetSource assets, DatapackGame game, String fontId, Consumer<String> changed) {
+    FontFormPanel(AssetSource assets, DatapackGame game, String fontId, Consumer<String> changed,
+                  java.util.function.BiConsumer<String, Integer> toDialog) {
         super(new BorderLayout(0, 6));
         this.assets = assets;
         this.game = game;
@@ -91,8 +92,18 @@ final class FontFormPanel extends JPanel implements FormView {
             Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(commands.getText()), null);
             status.setText("Copied.");
         });
+        JButton dialog = new JButton("Put in a dialog…");
+        dialog.setToolTipText("Adds the selected glyph to the title or a button of a dialog you pick");
+        dialog.addActionListener(e -> {
+            if (selected < 0) {
+                status.setText("Click a glyph above first.");
+            } else {
+                toDialog.accept(fontId, selected);
+            }
+        });
         buttons.add(run);
         buttons.add(copy);
+        buttons.add(dialog);
         buttons.add(status);
         use.add(buttons, BorderLayout.SOUTH);
         place.setRenderer((list, value, index, isSelected, focus) -> {
@@ -109,9 +120,11 @@ final class FontFormPanel extends JPanel implements FormView {
         JSplitPane lower = new JSplitPane(JSplitPane.VERTICAL_SPLIT, previewBox, use);
         lower.setResizeWeight(0.5);
         lower.setDividerLocation(170);
+        SplitMemory.remember(lower, "font.lower");
         JSplitPane main = new JSplitPane(JSplitPane.VERTICAL_SPLIT, mapScroll, lower);
         main.setResizeWeight(0.4);
         main.setDividerLocation(230);
+        SplitMemory.remember(main, "font.main");
         add(main, BorderLayout.CENTER);
 
         setTransferHandler(new TransferHandler() {

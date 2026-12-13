@@ -38,7 +38,11 @@ public final class DialogRenderer {
     public record Hit(Rectangle area, String id) {
     }
 
-    public record Result(BufferedImage image, List<Hit> hits) {
+    /** {@code maxScroll} is how far (in game pixels) a tall body can be scrolled; 0 when it all fits. */
+    public record Result(BufferedImage image, List<Hit> hits, int maxScroll) {
+        public Result(BufferedImage image, List<Hit> hits) {
+            this(image, hits, 0);
+        }
     }
 
     private static final int HEADER = 33;
@@ -62,6 +66,8 @@ public final class DialogRenderer {
     private final McFont font;
     private final List<Hit> hits = new ArrayList<>();
     private final Map<String, GuiSprite> sprites = new HashMap<>();
+    private int scrollWanted;
+    private int maxScroll;
 
     private DialogRenderer(Graphics2D g, Assets assets, int scale, String hovered) {
         this.g = g;
@@ -82,6 +88,11 @@ public final class DialogRenderer {
 
     /** As above, and {@code hovered} is the piece under the mouse, drawn the way the game draws one that is under the mouse. */
     public static Result render(JsonObject root, Assets assets, int logicalW, int logicalH, int scale, String selected, String hovered) {
+        return render(root, assets, logicalW, logicalH, scale, selected, hovered, 0);
+    }
+
+    /** As above, scrolled {@code scroll} game pixels down when the body is taller than the room (the game gives it a scroll bar). */
+    public static Result render(JsonObject root, Assets assets, int logicalW, int logicalH, int scale, String selected, String hovered, int scroll) {
         BufferedImage image = new BufferedImage(logicalW * scale, logicalH * scale, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = image.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
@@ -95,6 +106,7 @@ public final class DialogRenderer {
         g.setColor(new Color(0, 0, 0, 45));
         g.fillRect(0, 0, image.getWidth(), image.getHeight());
         DialogRenderer r = new DialogRenderer(g, assets, scale, hovered);
+        r.scrollWanted = Math.max(0, scroll);
         r.draw(root, logicalW, logicalH);
         if (selected != null) {
             g.setColor(new Color(0x4FB66A));
@@ -106,7 +118,7 @@ public final class DialogRenderer {
             }
         }
         g.dispose();
-        return new Result(image, List.copyOf(r.hits));
+        return new Result(image, List.copyOf(r.hits), r.maxScroll);
     }
 
     // ---- layout ----
@@ -206,14 +218,21 @@ public final class DialogRenderer {
             }
         }
 
-        // The contents start 30 below the header, but a tall dialog moves up so that its end meets the footer.
+        // The contents start 30 below the header. A body that is taller than the room scrolls, as in the game: it starts at
+        // the top and a bar on the right shows where you are.
         int contentHeight = SPACING * Math.max(0, stack.size() - 1);
+        int widest = 0;
         for (Piece piece : stack) {
             contentHeight += piece.h();
+            widest = Math.max(widest, piece.w());
         }
         int bottom = h - FOOTER;
-        int y = Math.max(HEADER, Math.min(HEADER + CONTENT_TOP_MARGIN, bottom - contentHeight));
-        g.setClip(0, HEADER * scale, w * scale, (bottom - HEADER) * scale);
+        int room = bottom - HEADER;
+        boolean scrolls = contentHeight > room - 4;
+        maxScroll = scrolls ? contentHeight - room + 8 : 0;
+        int scroll = Math.min(scrollWanted, maxScroll);
+        int y = scrolls ? HEADER + 4 - scroll : Math.max(HEADER, Math.min(HEADER + CONTENT_TOP_MARGIN, bottom - contentHeight));
+        g.setClip(0, HEADER * scale, w * scale, room * scale);
         for (Piece piece : stack) {
             int x = (w - piece.w()) / 2;
             piece.painter().paint(x, y);
@@ -221,6 +240,16 @@ public final class DialogRenderer {
                 hits.add(new Hit(new Rectangle(x * scale, y * scale, piece.w() * scale, piece.h() * scale), piece.id()));
             }
             y += piece.h() + SPACING;
+        }
+        if (scrolls) {
+            int barX = (w + widest) / 2 + 6;
+            int handle = Math.max(20, room * room / (room + maxScroll));
+            int handleY = HEADER + (room - handle) * scroll / Math.max(1, maxScroll);
+            g.setColor(Color.BLACK);
+            g.fillRect(barX * scale, HEADER * scale, 6 * scale, room * scale);
+            g.setColor(new Color(0xC0C0C0));
+            g.fillRect(barX * scale, handleY * scale, 6 * scale, handle * scale);
+            hits.add(new Hit(new Rectangle(barX * scale, HEADER * scale, 6 * scale, room * scale), "scrollbar"));
         }
         g.setClip(null);
         // The footer is centred in its strip.

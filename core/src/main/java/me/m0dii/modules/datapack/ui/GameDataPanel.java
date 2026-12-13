@@ -93,6 +93,7 @@ final class GameDataPanel extends JPanel {
         previewHost.add(new JScrollPane(preview), "text");
         previewHost.add(new JScrollPane(picture), "image");
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, new JScrollPane(list), previewHost);
+        SplitMemory.remember(split, "gamedata");
         split.setResizeWeight(0.4);
         add(split, BorderLayout.CENTER);
 

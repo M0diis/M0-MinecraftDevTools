@@ -79,12 +79,19 @@ final class DialogGraphPanel extends JPanel {
             canvas.repaint();
         });
         bar.add(reset);
+        JButton fitView = new JButton("Fit");
+        fitView.putClientProperty("JButton.buttonType", "toolBarButton");
+        fitView.setFocusable(false);
+        fitView.setToolTipText("Zoom and move the view so that every box is in sight");
+        fitView.addActionListener(e -> {
+            canvas.fit();
+            canvas.repaint();
+        });
+        bar.add(fitView);
         bar.addSeparator();
         bar.add(info);
         add(bar, BorderLayout.NORTH);
-        JScrollPane scroll = new JScrollPane(canvas);
-        scroll.getViewport().setBackground(new Color(0x14161A));
-        add(scroll, BorderLayout.CENTER);
+        add(canvas, BorderLayout.CENTER);
     }
 
     void show(DialogGraph.Graph graph, String current) {
@@ -107,7 +114,8 @@ final class DialogGraphPanel extends JPanel {
         rebuildPaths();
         hovered = null;
         hoveredRoute = -1;
-        info.setText(summary + (layout.crossings() >= 0 ? ", " + layout.crossings() + " crossing(s)" : "") + ". Click a box to open it, drag to move it.");
+        info.setText(summary + (layout.crossings() >= 0 ? ", " + layout.crossings() + " crossing(s)" : "") + ". Click a box to open it, drag it to move it; drag empty space (or use the middle or right button) to pan, wheel to zoom.");
+        canvas.needFit = true;
         canvas.revalidate();
         canvas.repaint();
     }
@@ -169,7 +177,52 @@ final class DialogGraphPanel extends JPanel {
     }
 
     private final class Canvas extends JComponent {
+        double zoom = 1;
+        double panX = 20;
+        double panY = 20;
+        boolean needFit = true;
+
+        /** A point of the window as a point of the drawing (before the pan and zoom). */
+        private Point2D.Double model(Point p) {
+            return new Point2D.Double((p.x - panX) / zoom, (p.y - panY) / zoom);
+        }
+
+        /** Zooms and moves the view so that all the boxes fit, centred; never magnifies past 100%. */
+        void fit() {
+            double minX = Double.MAX_VALUE;
+            double minY = Double.MAX_VALUE;
+            double maxX = -Double.MAX_VALUE;
+            double maxY = -Double.MAX_VALUE;
+            for (String id : layout.boxes().keySet()) {
+                DialogLayout.Box b = box(id);
+                minX = Math.min(minX, b.x());
+                minY = Math.min(minY, b.y());
+                maxX = Math.max(maxX, b.x() + b.w());
+                maxY = Math.max(maxY, b.y() + b.h());
+            }
+            if (minX == Double.MAX_VALUE || getWidth() <= 0 || getHeight() <= 0) {
+                return;
+            }
+            double w = maxX - minX + 60;
+            double h = maxY - minY + 60;
+            zoom = Math.max(0.25, Math.min(1.0, Math.min(getWidth() / w, getHeight() / h)));
+            panX = (getWidth() - (maxX - minX) * zoom) / 2 - minX * zoom;
+            panY = (getHeight() - (maxY - minY) * zoom) / 2 - minY * zoom;
+            needFit = false;
+        }
+
         Canvas() {
+            setOpaque(true);
+            addMouseWheelListener(e -> {
+                // The wheel zooms around the pointer, so what is under it stays under it.
+                Point2D.Double at = model(e.getPoint());
+                double next = Math.max(0.2, Math.min(2.5, zoom * Math.pow(1.12, -e.getPreciseWheelRotation())));
+                panX = e.getX() - at.x * next;
+                panY = e.getY() - at.y * next;
+                zoom = next;
+                needFit = false;
+                repaint();
+            });
             addMouseMotionListener(new MouseAdapter() {
                 @Override
                 public void mouseMoved(MouseEvent e) {
@@ -188,36 +241,47 @@ final class DialogGraphPanel extends JPanel {
                 private double grabX;
                 private double grabY;
                 private Point start;
+                private Point last;
                 private boolean dragged;
+                private boolean panning;
 
                 @Override
                 public void mousePressed(MouseEvent e) {
-                    grabbed = at(e.getPoint());
+                    // The left button on a box moves the box; anywhere else, or another button, moves the view.
+                    grabbed = SwingUtilities.isLeftMouseButton(e) ? at(e.getPoint()) : null;
+                    panning = grabbed == null;
                     start = e.getPoint();
+                    last = e.getPoint();
                     dragged = false;
                     if (grabbed != null) {
                         DialogLayout.Box b = box(grabbed);
-                        grabX = e.getX() - b.x();
-                        grabY = e.getY() - b.y();
+                        Point2D.Double m = model(e.getPoint());
+                        grabX = m.x - b.x();
+                        grabY = m.y - b.y();
                     }
                 }
 
                 @Override
                 public void mouseDragged(MouseEvent e) {
-                    if (grabbed == null) {
-                        return;
-                    }
                     if (!dragged && start.distance(e.getPoint()) < 5) {
                         return;
                     }
                     dragged = true;
                     setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
+                    if (panning) {
+                        panX += e.getX() - last.x;
+                        panY += e.getY() - last.y;
+                        last = e.getPoint();
+                        needFit = false;
+                        repaint();
+                        return;
+                    }
                     DialogLayout.Box base = layout.boxes().get(grabbed);
-                    double x = Math.max(4, e.getX() - grabX);
-                    double y = Math.max(4, e.getY() - grabY);
+                    Point2D.Double m = model(e.getPoint());
+                    double x = Math.max(4, m.x - grabX);
+                    double y = Math.max(4, m.y - grabY);
                     moved.put(grabbed, new double[]{x - base.x(), y - base.y()});
                     rebuildPaths();
-                    revalidate();
                     repaint();
                 }
 
@@ -232,6 +296,7 @@ final class DialogGraphPanel extends JPanel {
                         }
                     }
                     grabbed = null;
+                    panning = false;
                     setCursor(Cursor.getDefaultCursor());
                 }
 
@@ -247,8 +312,9 @@ final class DialogGraphPanel extends JPanel {
         }
 
         private String at(Point point) {
+            Point2D.Double m = model(point);
             for (String id : layout.boxes().keySet()) {
-                if (box(id).contains(point.x, point.y)) {
+                if (box(id).contains(m.x, m.y)) {
                     return id;
                 }
             }
@@ -256,8 +322,9 @@ final class DialogGraphPanel extends JPanel {
         }
 
         private int routeAt(Point point) {
+            Point2D.Double m = model(point);
             for (int i = hitAreas.size() - 1; i >= 0; i--) {
-                if (hitAreas.get(i).contains(point)) {
+                if (hitAreas.get(i).contains(m)) {
                     return i;
                 }
             }
@@ -265,20 +332,13 @@ final class DialogGraphPanel extends JPanel {
         }
 
         @Override
-        public Dimension getPreferredSize() {
-            double w = layout.width();
-            double h = layout.height();
-            for (String id : layout.boxes().keySet()) {
-                DialogLayout.Box b = box(id);
-                w = Math.max(w, b.x() + b.w() + 40);
-                h = Math.max(h, b.y() + b.h() + 40);
-            }
-            return new Dimension((int) w, (int) h);
-        }
-
-        @Override
         protected void paintComponent(Graphics g) {
             Graphics2D g2 = (Graphics2D) g.create();
+            g2.setColor(new Color(0x14161A));
+            g2.fillRect(0, 0, getWidth(), getHeight());
+            if (needFit) {
+                fit();
+            }
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             if (graph.nodes().isEmpty()) {
@@ -287,6 +347,8 @@ final class DialogGraphPanel extends JPanel {
                 g2.dispose();
                 return;
             }
+            g2.translate(panX, panY);
+            g2.scale(zoom, zoom);
             String focus = hovered != null ? hovered : current;
             boolean any = hoveredRoute >= 0 || (focus != null && layout.routes().stream().anyMatch(r -> r.lower().equals(focus) || r.higher().equals(focus)));
             List<Integer> hot = new ArrayList<>();

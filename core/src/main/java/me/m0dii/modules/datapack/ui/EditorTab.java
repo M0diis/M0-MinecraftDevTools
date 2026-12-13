@@ -55,6 +55,14 @@ final class EditorTab extends JPanel implements Undoable {
     java.util.function.Supplier<String> createDialogFont = () -> null;
     java.util.function.Consumer<String> graphAction = id -> {
     };
+    /** The ids of the dialogs in the datapacks, for choosing what a clicked glyph opens. */
+    java.util.function.Supplier<java.util.List<String>> dialogIds = java.util.List::of;
+    /** Opens a font (such as {@code my:icons}) in the glyph editor. */
+    java.util.function.Consumer<String> editFontAction = id -> {
+    };
+    /** Puts a glyph (font id, character) into a dialog the user picks. */
+    java.util.function.BiConsumer<String, Integer> glyphToDialogAction = (font, code) -> {
+    };
     java.util.function.BiConsumer<String, String> tagAction = (tag, id) -> {
     };
     private boolean formStale;
@@ -210,11 +218,12 @@ final class EditorTab extends JPanel implements Undoable {
                 java.util.regex.Matcher dialogFile = DIALOG_FILE.matcher(path);
                 dialogFile.find();
                 form = new DialogDesigner(game, assets, dialogFile.group(1) + ":" + dialogFile.group(2), fromFormText,
-                        (tag, id) -> tagAction.accept(tag, id), () -> createDialogFont.get(), id -> graphAction.accept(id));
+                        (tag, id) -> tagAction.accept(tag, id), () -> createDialogFont.get(), id -> graphAction.accept(id), id -> editFontAction.accept(id), () -> dialogIds.get());
             } else if (FONT_FILE.matcher(path).find()) {
                 java.util.regex.Matcher fontFile = FONT_FILE.matcher(path);
                 fontFile.find();
-                form = new FontFormPanel(assets, game, fontFile.group(1) + ":" + fontFile.group(2), fromFormText);
+                form = new FontFormPanel(assets, game, fontFile.group(1) + ":" + fontFile.group(2), fromFormText,
+                        (font, code) -> glyphToDialogAction.accept(font, code));
             } else if (POOL_FILE.matcher(path).find()) {
                 java.util.regex.Matcher pool = POOL_FILE.matcher(path);
                 pool.find();
@@ -234,6 +243,7 @@ final class EditorTab extends JPanel implements Undoable {
             boolean wide = form instanceof DialogDesigner || form instanceof FontFormPanel;
             split.setResizeWeight(wide ? 0.75 : 0.55);
             split.setDividerLocation(wide ? 800 : 470);
+            SplitMemory.remember(split, "form." + form.getClass().getSimpleName());
             add(split, BorderLayout.CENTER);
         } else {
             add(editorWithFind, BorderLayout.CENTER);
@@ -545,6 +555,18 @@ final class EditorTab extends JPanel implements Undoable {
             int start = text.getLineStartOffset(row);
             text.setCaretPosition(Math.min(start + Math.max(0, column), text.getDocument().getLength()));
             text.requestFocusInWindow();
+        } catch (BadLocationException e) {
+            text.setCaretPosition(0);
+        }
+    }
+
+    /** Goes to a match and selects it ({@code line} and {@code column} count from 0). */
+    void goToMatch(int line, int column, int length) {
+        try {
+            int row = Math.clamp(line, 0, text.getLineCount() - 1);
+            int start = Math.min(text.getLineStartOffset(row) + Math.max(0, column), text.getDocument().getLength());
+            text.requestFocusInWindow();
+            text.select(start, Math.min(start + Math.max(0, length), text.getDocument().getLength()));
         } catch (BadLocationException e) {
             text.setCaretPosition(0);
         }

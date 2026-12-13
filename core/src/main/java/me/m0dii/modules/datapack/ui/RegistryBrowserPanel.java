@@ -66,6 +66,7 @@ final class RegistryBrowserPanel extends JPanel {
         JScrollPane right = new JScrollPane(members);
         right.setBorder(BorderFactory.createTitledBorder("Expands to"));
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, left, right);
+        SplitMemory.remember(split, "registry");
         split.setResizeWeight(0.5);
         add(split, BorderLayout.CENTER);
 

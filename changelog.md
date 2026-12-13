@@ -19,6 +19,7 @@ Version names follow `j<java>-mc<minecraft>-<version>`. Dates are when the versi
     zoom, with axes, view presets, a layer range and a faint "hidden layers" ghost.
   - The dialog map has layout choices (fewest crossings, in opening order, circle), draws two-way links as one line,
     and lights up what a box or line connects when hovered.
+    The map pans (drag empty space, or the middle or right button) and zooms (wheel); Fit puts every box in view.
   - The 3D structure view draws real block textures (toggle "Block textures"); boxes in the dialog map can be dragged
     and put back with "Reset boxes".
   - Format JSON (`Ctrl+Alt+L`) indents the open file. Roll Loot rolls the open loot table many times and lists what
@@ -26,6 +27,24 @@ Version names follow `j<java>-mc<minecraft>-<version>`. Dates are when the versi
   - Right-click an item definition for "Add placement function": it writes functions that place the model as a block
     (a vanilla block of the same shape for hitbox and outline, with an item display on top), remove it, and clean up
     when it is broken. Try in game then offers the commands to place it.
+  - Glyph editor and dialog designer are linked: "Put in a dialog…" adds the selected glyph to a dialog's title or a
+    button, and the glyph picker's "Edit this font…" opens the font in the glyph editor.
+  - Text fields in the dialog designer have a ▦ glyph row builder: a line of words, glyphs and gaps edited part by part
+    (reorder, duplicate, colour, "Fill" a gap to push the rest to the edge) instead of as JSON. A glyph can open a dialog
+    when clicked, with a hover hint. The preview scrolls a tall dialog like the game does.
+  - The showcase has a "Glyph UI demo": a control panel made of individual glyph components (tabs, buttons, dropdown,
+    toggles, steppers, slider, bar) in the font `showcase:canvas`, with clickable toggles and crop buttons.
+  - Find and replace in the editor (`Ctrl+F`, `Ctrl+H`/`Ctrl+R` for replace): match case, whole word and regular
+    expression switches, search in the selection only (`Alt+S`), a "3 of 12" counter, earlier searches (the ⌄ button, or
+    Up and Down in the box), `Enter`/`Shift+Enter`/`F3` to step, `Ctrl+Alt+Enter` to replace all.
+  - Find in Files (`Ctrl+Shift+F`, the Search tab): searches every text file of the datapacks and resource packs with a
+    file mask, lists matches by file, opens one at its line, and can replace in all files after asking.
+  - The pack trees have buttons, menu items and a View menu entry to expand and collapse all folders.
+  - The dialog preview can be zoomed (Ctrl+wheel or the Zoom box) and dragged around with the middle or right button,
+    or with the left button on empty space.
+  - Pane widths are remembered per kind of editor (all dialogs share theirs, all models theirs, ...), also after a restart.
+  - In the dialog preview you can drag a piece's edge to change its width, drag a piece up or down to move it, double-click
+    to edit its text, and drag the scroll bar.
   - Model preview no longer shows faces inside out (stairs and other shapes); "Try in game" defaults to paper so a
     custom block item no longer places plain stone.
   - New Content is a searchable list with starred favourites and a preview of the files it makes; tags ask which

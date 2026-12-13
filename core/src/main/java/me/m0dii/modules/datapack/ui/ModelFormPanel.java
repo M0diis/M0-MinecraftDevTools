@@ -69,6 +69,7 @@ final class ModelFormPanel extends JPanel implements FormView {
         JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, top, formScroll);
         split.setResizeWeight(0.6);
         split.setDividerLocation(330);
+        SplitMemory.remember(split, "model.preview");
         split.setBorder(null);
         add(split, BorderLayout.CENTER);
         TransferHandler drops = new DropHandler();

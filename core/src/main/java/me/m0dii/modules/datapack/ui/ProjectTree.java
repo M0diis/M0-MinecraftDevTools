@@ -96,9 +96,20 @@ final class ProjectTree extends JTree {
                 handle(e);
             }
 
+            private TreePath pressedRow;
+
             private void handle(MouseEvent e) {
                 TreePath at = getPathForLocation(e.getX(), e.getY());
                 Path path = at == null ? null : pathOf(at);
+                if (e.getID() == MouseEvent.MOUSE_PRESSED && SwingUtilities.isLeftMouseButton(e)) {
+                    pressedRow = at;
+                }
+                // Opens when the button comes up on the row it went down on. A "click" event is not sent if the pointer
+                // moved even a pixel in between, which made files sometimes not open.
+                if (e.getID() == MouseEvent.MOUSE_RELEASED && SwingUtilities.isLeftMouseButton(e) && !e.isPopupTrigger()
+                        && at != null && at.equals(pressedRow) && path != null && Files.isRegularFile(path)) {
+                    open.accept(path);
+                }
                 if (e.isPopupTrigger()) {
                     if (at != null) {
                         setSelectionPath(at);
@@ -109,14 +120,6 @@ final class ProjectTree extends JTree {
                 }
             }
 
-            @Override
-            public void mouseClicked(MouseEvent e) {
-                TreePath at = getPathForLocation(e.getX(), e.getY());
-                Path path = at == null ? null : pathOf(at);
-                if (SwingUtilities.isLeftMouseButton(e) && e.getClickCount() == 1 && path != null && Files.isRegularFile(path)) {
-                    open.accept(path);
-                }
-            }
         });
         setDragEnabled(true);
         setDropMode(DropMode.ON);
@@ -258,6 +261,28 @@ final class ProjectTree extends JTree {
 
     private static Path pathOf(TreePath path) {
         return (Path) ((DefaultMutableTreeNode) path.getLastPathComponent()).getUserObject();
+    }
+
+    /** Opens every folder. */
+    void expandAll() {
+        // Opening a row adds its children below it, so keep going until there is nothing left to open.
+        for (int row = 0; row < getRowCount(); row++) {
+            expandRow(row);
+        }
+    }
+
+    /** Closes every folder but keeps the packs themselves in view (the top level stays open). */
+    void collapseAll() {
+        for (int row = getRowCount() - 1; row >= 0; row--) {
+            if (getPathForRow(row).getPathCount() > 2) {
+                collapseRow(row);
+            }
+        }
+        for (int row = getRowCount() - 1; row >= 0; row--) {
+            if (getPathForRow(row).getPathCount() == 2) {
+                collapseRow(row);
+            }
+        }
     }
 
     /** Rereads the disk, keeping what was expanded and selected. */

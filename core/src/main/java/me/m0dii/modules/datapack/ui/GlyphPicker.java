@@ -28,7 +28,8 @@ final class GlyphPicker extends JDialog {
      * @param createFont makes a font in a resource pack and returns its id, or null when it could not
      * @param picked     gets the font id and the character
      */
-    GlyphPicker(Window owner, AssetSource assets, Supplier<String> createFont, BiConsumer<String, Integer> picked) {
+    GlyphPicker(Window owner, AssetSource assets, Supplier<String> createFont, BiConsumer<String, Integer> picked,
+                java.util.function.Consumer<String> editFont) {
         super(owner, "Insert a glyph", ModalityType.APPLICATION_MODAL);
         this.assets = assets;
         this.picked = picked;
@@ -53,12 +54,24 @@ final class GlyphPicker extends JDialog {
                 reload(id);
             }
         });
+        JButton edit = new JButton("Edit this font…");
+        edit.setToolTipText("Opens the font in the glyph editor so you can add or change glyphs; reopen this window after");
+        edit.addActionListener(e -> {
+            String id = fontList.getSelectedValue();
+            if (id != null && editFont != null) {
+                // This window blocks the editor, so close it first.
+                dispose();
+                editFont.accept(id);
+            }
+        });
+        edit.setVisible(editFont != null);
         JButton insert = new JButton("Insert");
         insert.addActionListener(e -> accept());
         JButton cancel = new JButton("Cancel");
         cancel.addActionListener(e -> dispose());
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         buttons.add(make);
+        buttons.add(edit);
         buttons.add(cancel);
         buttons.add(insert);
         bottom.add(info, BorderLayout.CENTER);

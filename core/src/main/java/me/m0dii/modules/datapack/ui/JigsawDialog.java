@@ -60,6 +60,7 @@ final class JigsawDialog extends JDialog {
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, tableScroll, scene);
         split.setResizeWeight(0.25);
         split.setDividerLocation(300);
+        SplitMemory.remember(split, "jigsaw");
         notes.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
         add(bar, BorderLayout.NORTH);
         add(split, BorderLayout.CENTER);

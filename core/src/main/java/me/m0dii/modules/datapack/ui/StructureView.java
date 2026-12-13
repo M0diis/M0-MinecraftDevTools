@@ -140,6 +140,7 @@ final class StructureView extends JPanel {
         JSplitPane main = new JSplitPane(JSplitPane.VERTICAL_SPLIT, canvasScroll, lower);
         main.setResizeWeight(0.5);
         main.setDividerLocation(250);
+        SplitMemory.remember(main, "structure.main");
         add(main, BorderLayout.CENTER);
         add(info, BorderLayout.SOUTH);
     }

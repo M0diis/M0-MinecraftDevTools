@@ -81,4 +81,64 @@ class ShowcasePacksTest {
         assertTrue(text(packs.resourcePack(), "assets/showcase/lang/en_us.json").contains("item.showcase.ruby_gem"));
         assertTrue(text(packs.resourcePack(), "assets/showcase/lang/en_us.json").contains("block.showcase.ruby_slab"));
     }
+
+    @Test
+    void theGlyphUiFontAdvancesAsTheDemoDialogAssumes() throws IOException {
+        var font = me.m0dii.modules.datapack.glyph.GlyphFont.resolve(
+                me.m0dii.modules.datapack.glyph.GlyphFont.parse(text(packs.resourcePack(), "assets/showcase/font/canvas.json")), id -> null);
+        var renderer = new me.m0dii.modules.datapack.glyph.GlyphRenderer(font, id -> {
+            try {
+                String path = "assets/showcase/textures/" + id.substring(id.indexOf(':') + 1) + ".png";
+                return javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(packs.resourcePack().get(path)));
+            } catch (IOException | RuntimeException e) {
+                return null;
+            }
+        });
+        for (var glyph : ShowcaseGlyphs.all()) {
+            var cell = renderer.cell(glyph.code());
+            assertNotNull(cell, glyph.name());
+            assertEquals(glyph.advance(), cell.advance(), 0.001, glyph.name() + " must be drawn to its last column");
+        }
+        assertTrue(text(packs.datapack(), "data/showcase/dialog/canvas_demo.json").contains("showcase:canvas"));
+    }
+
+    @Test
+    void noGlyphIsTooBigForTheGamesFontTexture() {
+        for (var glyph : ShowcaseGlyphs.all()) {
+            assertTrue(glyph.image().getWidth() <= 256 && glyph.image().getHeight() <= 256, glyph.name() + " does not fit a 256 pixel font texture");
+            assertTrue(glyph.ascent() <= glyph.image().getHeight(), glyph.name() + ": the game rejects an ascent above the height");
+        }
+    }
+
+    @Test
+    void theDemoUsesOnlyGlyphsTheFontHas() {
+        String dialog = text(packs.datapack(), "data/showcase/dialog/canvas_demo.json");
+        for (var glyph : ShowcaseGlyphs.all()) {
+            // Not every glyph is in the demo, but the demo may not use a character the font lacks.
+            assertTrue(glyph.code() >= 0xE100);
+        }
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\\\uE1([0-9A-F]{2})").matcher(dialog);
+        int max = 0xE100 + ShowcaseGlyphs.all().size();
+        while (m.find()) {
+            assertTrue(0xE100 + Integer.parseInt(m.group(1), 16) < max, "the demo uses " + m.group());
+        }
+    }
+
+    @Test
+    void everyClickInTheGlyphDemoOpensADialogThatExists() {
+        var all = ShowcaseGlyphs.dialogs();
+        assertEquals(12, all.size());
+        java.util.regex.Pattern target = java.util.regex.Pattern.compile("\"dialog\": \"showcase:([a-z0-9_/]+)\"");
+        all.forEach((file, json) -> {
+            var m = target.matcher(json);
+            int clicks = 0;
+            while (m.find()) {
+                if (!m.group(1).equals("main_menu")) {
+                    clicks++;
+                    assertTrue(all.containsKey(m.group(1)), file + " points at missing " + m.group(1));
+                }
+            }
+            assertEquals(5, clicks, file + " should have five clickable components");
+        });
+    }
 }

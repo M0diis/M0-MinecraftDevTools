@@ -110,6 +110,7 @@ final class NbtTab extends JPanel implements FileTab, Undoable {
         JSplitPane treeSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT, new JScrollPane(tree), new JScrollPane(text));
         treeSplit.setResizeWeight(0.75);
         treeSplit.setDividerLocation(420);
+        SplitMemory.remember(treeSplit, "nbt.tree");
 
         JComponent body = treeSplit;
         Structure structure = null;

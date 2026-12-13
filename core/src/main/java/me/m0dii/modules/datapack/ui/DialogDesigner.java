@@ -42,23 +42,56 @@ final class DialogDesigner extends JPanel implements FormView {
     private final DialogAssets dialogAssets;
     private final AssetSource assets;
     private final Supplier<String> createFont;
+    private final Consumer<String> editFont;
+    private final Supplier<java.util.List<String>> dialogIds;
     private final String dialogId;
     private final Consumer<String> changed;
     private final BiConsumer<String, String> addToTag;
     private JsonObject root = new JsonObject();
-    private final JPanel editor = new JPanel();
+    /** Always as wide as the pane it scrolls in, so a long value scrolls inside its own field instead of widening everything. */
+    private static final class Column extends JPanel implements Scrollable {
+        @Override
+        public Dimension getPreferredScrollableViewportSize() {
+            return getPreferredSize();
+        }
+
+        @Override
+        public int getScrollableUnitIncrement(Rectangle visible, int orientation, int direction) {
+            return 16;
+        }
+
+        @Override
+        public int getScrollableBlockIncrement(Rectangle visible, int orientation, int direction) {
+            return 64;
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportWidth() {
+            return true;
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportHeight() {
+            return false;
+        }
+    }
+
+    private final JPanel editor = new Column();
     private final Preview preview = new Preview();
     private final JLabel status = new JLabel(" ");
     private final Map<String, JComponent> cards = new HashMap<>();
     private String selected;
 
     DialogDesigner(DatapackGame game, AssetSource assets, String dialogId, Consumer<String> changed, BiConsumer<String, String> addToTag,
-                   Supplier<String> createFont, Consumer<String> showGraph) {
+                   Supplier<String> createFont, Consumer<String> showGraph, Consumer<String> editFont,
+                   Supplier<java.util.List<String>> dialogIds) {
         super(new BorderLayout());
         this.game = game;
         this.dialogAssets = new DialogAssets(assets);
         this.assets = assets;
         this.createFont = createFont;
+        this.editFont = editFont;
+        this.dialogIds = dialogIds;
         this.dialogId = dialogId;
         this.changed = changed;
         this.addToTag = addToTag;
@@ -86,6 +119,7 @@ final class DialogDesigner extends JPanel implements FormView {
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, editorScroll, preview);
         split.setResizeWeight(0.4);
         split.setDividerLocation(350);
+        SplitMemory.remember(split, "dialog.editor");
         split.setBorder(null);
         add(bar, BorderLayout.NORTH);
         add(split, BorderLayout.CENTER);
@@ -556,12 +590,12 @@ final class DialogDesigner extends JPanel implements FormView {
             int at = i;
             JsonObject option = options.get(i).getAsJsonObject();
             JPanel line = new JPanel(new GridLayout(1, 3, 4, 0));
-            JTextField id = new JTextField(option.has("id") ? option.get("id").getAsString() : "");
+            JTextField id = compact(option.has("id") ? option.get("id").getAsString() : "");
             commit(id, () -> {
                 option.addProperty("id", id.getText().strip());
                 publish(false);
             });
-            JTextField shown = new JTextField(DialogText.edit(option.get("display")));
+            JTextField shown = compact(DialogText.edit(option.get("display")));
             commit(shown, () -> {
                 option.add("display", DialogText.parse(shown.getText()));
                 publish(false);
@@ -597,7 +631,7 @@ final class DialogDesigner extends JPanel implements FormView {
     }
 
     private JComponent keyRow(JsonObject input) {
-        JTextField key = new JTextField(input.has("key") ? input.get("key").getAsString() : "");
+        JTextField key = compact(input.has("key") ? input.get("key").getAsString() : "");
         key.setToolTipText("The name the answer is sent under, for example in a command as $(key)");
         commit(key, () -> {
             String value = key.getText().strip();
@@ -666,7 +700,7 @@ final class DialogDesigner extends JPanel implements FormView {
     }
 
     private JComponent commandRow(JsonObject owner, String key, String label) {
-        JTextField field = new JTextField(owner.has(key) ? owner.get(key).getAsString() : "");
+        JTextField field = compact(owner.has(key) ? owner.get(key).getAsString() : "");
         commit(field, () -> {
             owner.addProperty(key, field.getText().strip().replaceFirst("^/", ""));
             publish(false);
@@ -703,7 +737,7 @@ final class DialogDesigner extends JPanel implements FormView {
     // ---- rows ----
 
     private JComponent textRow(JsonObject owner, String key, String label, boolean component) {
-        JTextField field = new JTextField(DialogText.edit(owner.get(key)));
+        JTextField field = compact(DialogText.edit(owner.get(key)));
         if (component) {
             field.setToolTipText("Plain text, or a JSON text component such as {\"text\":\"Hi\",\"color\":\"gold\"}");
         }
@@ -739,10 +773,19 @@ final class DialogDesigner extends JPanel implements FormView {
                 }
                 field.setText(next);
                 field.postActionEvent();
-            }).setVisible(true);
+            }, editFont).setVisible(true);
         });
         glyph.setToolTipText("Put a glyph from your resource pack fonts in this text (an icon, a banner...)");
-        withGlyph.add(glyph, BorderLayout.EAST);
+        JButton builder = small("▦", () -> new GlyphRowBuilder(SwingUtilities.getWindowAncestor(this), assets, dialogAssets, owner.get(key), dialogIds,
+                createFont, editFont, json -> {
+                    field.setText(json);
+                    field.postActionEvent();
+                }).setVisible(true));
+        builder.setToolTipText("Build this line from words, glyphs and gaps, instead of editing the JSON by hand");
+        JPanel tools = new JPanel(new FlowLayout(FlowLayout.RIGHT, 2, 0));
+        tools.add(glyph);
+        tools.add(builder);
+        withGlyph.add(tools, BorderLayout.EAST);
         return row(label, withGlyph);
     }
 
@@ -791,6 +834,13 @@ final class DialogDesigner extends JPanel implements FormView {
         return row(label, box);
     }
 
+    /** A text field that is as wide as the layout makes it, not as wide as its text, so long values scroll inside it. */
+    private static JTextField compact(String text) {
+        JTextField field = new JTextField(text, 16);
+        field.setCaretPosition(0);
+        return field;
+    }
+
     private static void commit(JTextField field, Runnable action) {
         String[] last = {field.getText()};
         Runnable ifChanged = () -> {
@@ -800,12 +850,112 @@ final class DialogDesigner extends JPanel implements FormView {
             }
         };
         field.addActionListener(e -> ifChanged.run());
+        // Also while typing, a moment after the last key, so the preview follows without clicking away.
+        Timer typing = new Timer(300, e -> ifChanged.run());
+        typing.setRepeats(false);
+        field.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            @Override
+            public void insertUpdate(javax.swing.event.DocumentEvent e) {
+                typing.restart();
+            }
+
+            @Override
+            public void removeUpdate(javax.swing.event.DocumentEvent e) {
+                typing.restart();
+            }
+
+            @Override
+            public void changedUpdate(javax.swing.event.DocumentEvent e) {
+                typing.restart();
+            }
+        });
         field.addFocusListener(new FocusAdapter() {
             @Override
             public void focusLost(FocusEvent e) {
                 ifChanged.run();
             }
         });
+    }
+
+    // ---- editing from the picture ----
+
+    /** The JSON object a piece id such as {@code body/2}, {@code actions/0} or {@code yes} stands for, or null. */
+    private JsonObject pieceOf(String id) {
+        int slash = id.indexOf('/');
+        if (slash < 0) {
+            return root.has(id) && root.get(id).isJsonObject() ? root.getAsJsonObject(id) : null;
+        }
+        String list = id.substring(0, slash);
+        int index;
+        try {
+            index = Integer.parseInt(id.substring(slash + 1));
+        } catch (NumberFormatException e) {
+            return null;
+        }
+        if (!root.has(list) || !root.get(list).isJsonArray() || index < 0 || index >= root.getAsJsonArray(list).size()
+                || !root.getAsJsonArray(list).get(index).isJsonObject()) {
+            return null;
+        }
+        return root.getAsJsonArray(list).get(index).getAsJsonObject();
+    }
+
+    private boolean hasWidth(String id) {
+        JsonObject piece = pieceOf(id);
+        if (piece == null) {
+            return false;
+        }
+        // An item picture has no width; messages, buttons and inputs do.
+        return !(id.startsWith("body/") && piece.has("type") && piece.get("type").getAsString().replace("minecraft:", "").equals("item"));
+    }
+
+    private boolean movable(String id) {
+        return id.startsWith("body/") || id.startsWith("inputs/") || id.startsWith("actions/");
+    }
+
+    /** Sets the width of a piece while it is dragged; the form is rebuilt when the drag ends or the next edit happens. */
+    private void resizeItem(String id, int width) {
+        JsonObject piece = pieceOf(id);
+        if (piece == null) {
+            return;
+        }
+        piece.addProperty("width", width);
+        changed.accept(GSON.toJson(root) + "\n");
+        preview.repaint();
+    }
+
+    /** Moves the piece {@code from} to where {@code to} is, within the same list. */
+    private void moveItem(String from, String to) {
+        int a = from.indexOf('/');
+        int b = to.indexOf('/');
+        if (a < 0 || b < 0 || !from.substring(0, a).equals(to.substring(0, b))) {
+            return;
+        }
+        JsonArray array = root.getAsJsonArray(from.substring(0, a));
+        int i = Integer.parseInt(from.substring(a + 1));
+        int j = Integer.parseInt(to.substring(b + 1));
+        if (array == null || i == j) {
+            return;
+        }
+        move(array, i, j - i);
+        mark(from.substring(0, a) + "/" + j);
+    }
+
+    /** Asks for new text for a piece: a button's label, a message's text, an input's label. */
+    private void editText(String id) {
+        JsonObject piece = pieceOf(id);
+        if (piece == null) {
+            return;
+        }
+        String key = piece.has("label") ? "label" : piece.has("contents") ? "contents" : piece.has("description") ? "description" : null;
+        if (key == null) {
+            return;
+        }
+        String now = DialogText.edit(piece.get(key));
+        Object entered = JOptionPane.showInputDialog(this, "Text", "Edit", JOptionPane.PLAIN_MESSAGE, null, null, now);
+        if (entered != null && !entered.toString().equals(now)) {
+            piece.add(key, DialogText.parse(entered.toString()));
+            publish(true);
+        }
     }
 
     // ---- the picture ----
@@ -816,11 +966,15 @@ final class DialogDesigner extends JPanel implements FormView {
         private final JComboBox<String> size = new JComboBox<>(new String[]{"854 × 480", "1280 × 720", "1920 × 1080", "640 × 360"});
         private final JSpinner guiScale = new JSpinner(new SpinnerNumberModel(2, 1, 4, 1));
         private final JCheckBox fit = new JCheckBox("Fit", true);
+        private final JSpinner zoom = new JSpinner(new SpinnerNumberModel(100, 25, 400, 25));
         private volatile java.awt.image.BufferedImage image;
         private volatile List<me.m0dii.modules.datapack.DialogRenderer.Hit> hits = List.of();
         private volatile String problem = "";
         private String hovered;
         private int generation;
+        /** How far a tall body is scrolled (game pixels) and how far it can be, as the last picture reported. */
+        private int bodyScroll;
+        private volatile int maxScroll;
 
         Preview() {
             super(new BorderLayout());
@@ -829,8 +983,19 @@ final class DialogDesigner extends JPanel implements FormView {
             bar.add(size);
             bar.add(new JLabel("GUI scale"));
             bar.add(guiScale);
-            fit.setToolTipText("Shrink the picture to the space there is; off shows it at full size");
+            fit.setToolTipText("Shrink the picture to the space there is. Turn it off (or zoom with Ctrl+wheel) to drag the picture around.");
             bar.add(fit);
+            bar.add(new JLabel("Zoom"));
+            zoom.setToolTipText("How big the picture is when Fit is off, in percent (Ctrl+wheel)");
+            zoom.setEditor(new JSpinner.NumberEditor(zoom, "0'%'"));
+            zoom.addChangeListener(e -> {
+                canvas.revalidate();
+                canvas.repaint();
+            });
+            bar.add(zoom);
+            JLabel panHint = new JLabel("drag a piece’s edge to resize it, drag it up or down to move it, double-click to edit its text");
+            panHint.setForeground(Color.GRAY);
+            bar.add(panHint);
             add(bar, BorderLayout.NORTH);
             JScrollPane scroll = new JScrollPane(canvas);
             scroll.getViewport().setBackground(new Color(0x14161A));
@@ -841,44 +1006,244 @@ final class DialogDesigner extends JPanel implements FormView {
                 canvas.revalidate();
                 canvas.repaint();
             });
-            canvas.addMouseMotionListener(new MouseAdapter() {
-                @Override
-                public void mouseMoved(MouseEvent e) {
-                    double factor = canvas.factor();
-                    Point at = new Point((int) ((e.getX() - canvas.offsetX()) / factor), (int) ((e.getY() - canvas.offsetY()) / factor));
-                    String now = null;
-                    for (var hit : hits) {
-                        if (hit.area().contains(at)) {
-                            now = hit.id();
-                        }
+            canvas.addMouseWheelListener(e -> {
+                if (e.isControlDown()) {
+                    // Ctrl+wheel zooms; that leaves "Fit" so the picture can be dragged around.
+                    int now = ((Number) zoom.getValue()).intValue();
+                    if (fit.isSelected()) {
+                        now = (int) Math.round(canvas.factor() * 100 / 25.0) * 25;
+                        fit.setSelected(false);
                     }
-                    if (!java.util.Objects.equals(now, hovered)) {
-                        hovered = now;
-                        repaint();
-                    }
+                    zoom.setValue(Math.max(25, Math.min(400, now + (e.getWheelRotation() < 0 ? 25 : -25))));
+                    canvas.revalidate();
+                    canvas.repaint();
+                    return;
                 }
-            });
-            canvas.addMouseListener(new MouseAdapter() {
-                @Override
-                public void mouseExited(MouseEvent e) {
-                    if (hovered != null) {
+                // Like the game's own scroll bar: the wheel moves a tall body, three lines a notch.
+                if (maxScroll > 0) {
+                    int next = Math.max(0, Math.min(maxScroll, bodyScroll + (int) Math.round(e.getPreciseWheelRotation() * 18)));
+                    if (next != bodyScroll) {
+                        bodyScroll = next;
                         hovered = null;
                         repaint();
                     }
+                } else if (canvas.getParent() != null) {
+                    // Nothing to scroll in the dialog, so the wheel goes on to the panel around it.
+                    canvas.getParent().dispatchEvent(SwingUtilities.convertMouseEvent(canvas, e, canvas.getParent()));
                 }
+            });
+            PreviewMouse mouse = new PreviewMouse();
+            canvas.addMouseListener(mouse);
+            canvas.addMouseMotionListener(mouse);
+        }
 
-                @Override
-                public void mousePressed(MouseEvent e) {
-                    double factor = canvas.factor();
-                    Point at = new Point((int) ((e.getX() - canvas.offsetX()) / factor), (int) ((e.getY() - canvas.offsetY()) / factor));
-                    for (var hit : hits) {
-                        if (hit.area().contains(at)) {
-                            mark(hit.id());
-                            return;
+        /** Where in the picture (image pixels) a mouse event is. */
+        private Point imagePoint(MouseEvent e) {
+            double factor = canvas.factor();
+            return new Point((int) ((e.getX() - canvas.offsetX()) / factor), (int) ((e.getY() - canvas.offsetY()) / factor));
+        }
+
+        private me.m0dii.modules.datapack.DialogRenderer.Hit hitAt(Point at) {
+            me.m0dii.modules.datapack.DialogRenderer.Hit found = null;
+            for (var hit : hits) {
+                if (hit.area().contains(at)) {
+                    found = hit;
+                }
+            }
+            return found;
+        }
+
+        /**
+         * The mouse in the picture: click selects a piece; drag its left or right edge to change its width; drag a piece up
+         * or down to move it among its neighbours; double-click to edit its text; drag the scroll bar; drag empty space (or use
+         * the middle or right button) to pan a zoomed picture.
+         */
+        private final class PreviewMouse extends MouseAdapter {
+            private static final int EDGE = 6;
+
+            private enum Mode { NONE, PAN, RESIZE, MOVE, SCROLL }
+
+            private Mode mode = Mode.NONE;
+            private String target;
+            private Point start;
+            private Point origin;
+            private boolean dragged;
+
+            /** True when the point is at the left or right edge of a piece that has a width. */
+            private boolean onEdge(Point at, me.m0dii.modules.datapack.DialogRenderer.Hit hit) {
+                int scale = (Integer) guiScale.getValue();
+                return hit != null && hasWidth(hit.id()) && (Math.abs(at.x - hit.area().x) <= EDGE * scale / 2.0 + 2
+                        || Math.abs(at.x - (hit.area().x + hit.area().width)) <= EDGE * scale / 2.0 + 2);
+            }
+
+            private boolean pannable() {
+                JViewport view = (JViewport) SwingUtilities.getAncestorOfClass(JViewport.class, canvas);
+                if (view == null) {
+                    return false;
+                }
+                Dimension all = canvas.getPreferredSize();
+                Dimension extent = view.getExtentSize();
+                return all.width > extent.width || all.height > extent.height;
+            }
+
+            @Override
+            public void mouseMoved(MouseEvent e) {
+                Point at = imagePoint(e);
+                var hit = hitAt(at);
+                String now = hit == null || hit.id().equals("scrollbar") ? null : hit.id();
+                if (!java.util.Objects.equals(now, hovered)) {
+                    hovered = now;
+                    repaint();
+                }
+                canvas.setCursor(hit != null && hit.id().equals("scrollbar") ? Cursor.getPredefinedCursor(Cursor.N_RESIZE_CURSOR)
+                        : onEdge(at, hit) ? Cursor.getPredefinedCursor(Cursor.E_RESIZE_CURSOR) : Cursor.getDefaultCursor());
+            }
+
+            @Override
+            public void mouseExited(MouseEvent e) {
+                if (hovered != null && mode == Mode.NONE) {
+                    hovered = null;
+                    repaint();
+                }
+            }
+
+            @Override
+            public void mousePressed(MouseEvent e) {
+                Point at = imagePoint(e);
+                var hit = hitAt(at);
+                start = e.getPoint();
+                dragged = false;
+                mode = Mode.NONE;
+                target = null;
+                if (SwingUtilities.isLeftMouseButton(e) && hit != null) {
+                    target = hit.id();
+                    if (hit.id().equals("scrollbar")) {
+                        mode = Mode.SCROLL;
+                        scrollTo(at);
+                    } else {
+                        mark(hit.id());
+                        mode = onEdge(at, hit) ? Mode.RESIZE : movable(hit.id()) ? Mode.MOVE : Mode.NONE;
+                    }
+                } else if (pannable()) {
+                    JViewport view = (JViewport) SwingUtilities.getAncestorOfClass(JViewport.class, canvas);
+                    mode = Mode.PAN;
+                    origin = view.getViewPosition();
+                    start = e.getLocationOnScreen();
+                }
+            }
+
+            @Override
+            public void mouseDragged(MouseEvent e) {
+                if (mode == Mode.NONE) {
+                    return;
+                }
+                if (mode == Mode.PAN) {
+                    // The pointer only turns into a hand once it really moves, so a plain click does not flash it.
+                    if (!dragged && e.getLocationOnScreen().distance(start) < 4) {
+                        return;
+                    }
+                    dragged = true;
+                    canvas.setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
+                    JViewport view = (JViewport) SwingUtilities.getAncestorOfClass(JViewport.class, canvas);
+                    Point now = e.getLocationOnScreen();
+                    Dimension extent = view.getExtentSize();
+                    Dimension all = canvas.getPreferredSize();
+                    int x = Math.max(0, Math.min(Math.max(0, all.width - extent.width), origin.x - (now.x - start.x)));
+                    int y = Math.max(0, Math.min(Math.max(0, all.height - extent.height), origin.y - (now.y - start.y)));
+                    view.setViewPosition(new Point(x, y));
+                    return;
+                }
+                if (!dragged && e.getPoint().distance(start) < 4) {
+                    return;
+                }
+                dragged = true;
+                Point at = imagePoint(e);
+                switch (mode) {
+                    case SCROLL -> scrollTo(at);
+                    case RESIZE -> {
+                        int scale = (Integer) guiScale.getValue();
+                        java.awt.image.BufferedImage shown = image;
+                        if (shown != null) {
+                            // The pieces are centred, so the width is twice the distance from the middle to the pointer.
+                            int width = (int) Math.round(2.0 * Math.abs(at.x - shown.getWidth() / 2.0) / scale);
+                            resizeItem(target, Math.max(20, Math.min(1024, width)));
+                        }
+                    }
+                    case MOVE -> {
+                        canvas.setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
+                        String over = neighbourAt(target, at);
+                        if (!java.util.Objects.equals(over, hovered)) {
+                            hovered = over;
+                            repaint();
+                        }
+                    }
+                    default -> {
+                    }
+                }
+            }
+
+            @Override
+            public void mouseReleased(MouseEvent e) {
+                if (mode == Mode.MOVE && dragged) {
+                    String over = neighbourAt(target, imagePoint(e));
+                    if (over != null && !over.equals(target)) {
+                        moveItem(target, over);
+                    }
+                }
+                if (mode == Mode.RESIZE && dragged) {
+                    String id = target;
+                    publish(true);
+                    mark(id);
+                }
+                mode = Mode.NONE;
+                canvas.setCursor(Cursor.getDefaultCursor());
+            }
+
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) {
+                    var hit = hitAt(imagePoint(e));
+                    if (hit != null && !hit.id().equals("scrollbar")) {
+                        editText(hit.id());
+                    }
+                }
+            }
+
+            /** The piece of the same list that the pointer is over (or the nearest above or below it). */
+            private String neighbourAt(String from, Point at) {
+                String group = from.contains("/") ? from.substring(0, from.indexOf('/')) : from;
+                String best = null;
+                int bestDistance = Integer.MAX_VALUE;
+                for (var hit : hits) {
+                    if (hit.id().contains("/") && hit.id().substring(0, hit.id().indexOf('/')).equals(group)) {
+                        int middle = hit.area().y + hit.area().height / 2;
+                        int d = Math.abs(middle - at.y);
+                        if (d < bestDistance) {
+                            bestDistance = d;
+                            best = hit.id();
                         }
                     }
                 }
-            });
+                return best;
+            }
+
+            /** Moves the body's scroll to where the pointer is on the bar. */
+            private void scrollTo(Point at) {
+                var track = hits.stream().filter(h -> h.id().equals("scrollbar")).findFirst().orElse(null);
+                if (track == null || maxScroll <= 0) {
+                    return;
+                }
+                int scale = (Integer) guiScale.getValue();
+                int room = track.area().height / scale;
+                double handle = Math.max(20, room * room / (double) (room + maxScroll)) * scale;
+                double free = Math.max(1, track.area().height - handle);
+                double fraction = Math.max(0, Math.min(1, (at.y - track.area().y - handle / 2) / free));
+                int next = (int) Math.round(fraction * maxScroll);
+                if (next != bodyScroll) {
+                    bodyScroll = next;
+                    repaint();
+                }
+            }
         }
 
         /** Draws again soon, off the event thread, because fonts and pictures may come from the game. */
@@ -896,13 +1261,18 @@ final class DialogDesigner extends JPanel implements FormView {
             JsonObject snapshot = root.deepCopy();
             String chosen = selected;
             String over = hovered;
+            int scrolled = this.bodyScroll;
             Thread worker = new Thread(() -> {
                 try {
-                    var result = me.m0dii.modules.datapack.DialogRenderer.render(snapshot, dialogAssets, pixelsW / scale, pixelsH / scale, scale, chosen, over);
+                    var result = me.m0dii.modules.datapack.DialogRenderer.render(snapshot, dialogAssets, pixelsW / scale, pixelsH / scale, scale, chosen, over, scrolled);
                     SwingUtilities.invokeLater(() -> {
                         if (mine == generation) {
                             image = result.image();
                             hits = result.hits();
+                            maxScroll = result.maxScroll();
+                            if (this.bodyScroll > maxScroll) {
+                                this.bodyScroll = maxScroll;
+                            }
                             problem = "";
                             canvas.revalidate();
                             canvas.repaint();
@@ -923,7 +1293,10 @@ final class DialogDesigner extends JPanel implements FormView {
             /** How much the picture is shrunk to fit; 1 when "Fit" is off or there is room. */
             double factor() {
                 java.awt.image.BufferedImage shown = image;
-                if (shown == null || !fit.isSelected() || getParent() == null) {
+                if (shown != null && !fit.isSelected()) {
+                    return ((Number) zoom.getValue()).intValue() / 100.0;
+                }
+                if (shown == null || getParent() == null) {
                     return 1.0;
                 }
                 return Math.min(1.0, Math.min(getParent().getWidth() / (double) shown.getWidth(), getParent().getHeight() / (double) shown.getHeight()));
@@ -945,7 +1318,11 @@ final class DialogDesigner extends JPanel implements FormView {
                 if (shown == null) {
                     return new Dimension(400, 300);
                 }
-                return fit.isSelected() && getParent() != null ? getParent().getSize() : new Dimension(shown.getWidth(), shown.getHeight());
+                if (fit.isSelected() && getParent() != null) {
+                    return getParent().getSize();
+                }
+                double f = factor();
+                return new Dimension((int) Math.ceil(shown.getWidth() * f), (int) Math.ceil(shown.getHeight() * f));
             }
 
             @Override

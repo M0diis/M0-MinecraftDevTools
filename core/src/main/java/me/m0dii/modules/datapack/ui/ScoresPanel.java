@@ -145,6 +145,7 @@ final class ScoresPanel extends JPanel {
 
         JTable scores = new JTable(scoreModel);
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, new JScrollPane(scores), new JScrollPane(eventTable));
+        SplitMemory.remember(split, "scores");
         split.setResizeWeight(0.35);
         add(split, BorderLayout.CENTER);
         eventTable.getColumnModel().getColumn(0).setPreferredWidth(60);

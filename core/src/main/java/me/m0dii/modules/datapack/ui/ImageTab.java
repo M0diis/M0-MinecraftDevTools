@@ -132,6 +132,7 @@ final class ImageTab extends JPanel implements FileTab, Undoable {
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, scroll, side);
         split.setResizeWeight(1.0);
         split.setDividerLocation(0.72);
+        SplitMemory.remember(split, "image.palette");
         add(split, BorderLayout.CENTER);
         add(info, BorderLayout.SOUTH);
         info.setBorder(BorderFactory.createEmptyBorder(2, 8, 2, 8));
