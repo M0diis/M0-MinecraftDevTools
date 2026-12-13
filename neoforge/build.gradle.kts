@@ -45,6 +45,7 @@ neoForge {
             sourceSet.set(selftest)
             gameDirectory.set(file("run-selftest"))
             systemProperty("m0dev.selftest.kotlin", withKotlin.toString())
+            systemProperty("m0dev.selftest.only", providers.gradleProperty("m0only").getOrElse(""))
         }
         // A fresh world with a test station for every module group; see DebugMap.
         create("debugMap") {
@@ -86,7 +87,7 @@ repositories {
 }
 
 dependencies {
-    libraryClosure(scriptingDependencies() + seedfindingDependencies()).forEach { "jarJar"(it) }
+    libraryClosure(scriptingDependencies() + seedfindingDependencies() + editorDependencies()).forEach { "jarJar"(it) }
     "jarJar"("baritone:baritone-api-neoforge") {
         version {
             strictly("[1.20.0,2)")

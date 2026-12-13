@@ -18,7 +18,7 @@ dependencies {
     // Only for the config button; Mod Menu itself stays optional.
     compileOnly("maven.modrinth:modmenu:${property("modmenu_version")}")
 
-    libraryClosure(scriptingDependencies() + seedfindingDependencies()).forEach { "include"(it) }
+    libraryClosure(scriptingDependencies() + seedfindingDependencies() + editorDependencies()).forEach { "include"(it) }
 
     "productionRuntimeMods"(fabricApiModule)
 
@@ -54,6 +54,7 @@ loom {
             sourceSet.set("selftest")
             runDirectory.set(layout.projectDirectory.dir("run-selftest"))
             systemProperties.put("m0dev.selftest.kotlin", withKotlin.toString())
+            systemProperties.put("m0dev.selftest.only", providers.gradleProperty("m0only").getOrElse(""))
         }
         // A fresh world with a test station for every module group; see DebugMap.
         create("debugMap") {

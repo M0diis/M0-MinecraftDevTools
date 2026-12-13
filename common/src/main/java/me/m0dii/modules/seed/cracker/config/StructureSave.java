@@ -86,7 +86,12 @@ public class StructureSave {
         if (minecraftClient.getConnection() != null) {
             Connection connection = minecraftClient.getConnection().getConnection();
             if (connection.isMemoryConnection()) {
-                String address = minecraftClient.getSingleplayerServer().getWorldPath(LevelResource.ROOT).getParent().getFileName().toString();
+                // On NeoForge the disconnect event comes after the integrated server has been cleared.
+                var server = minecraftClient.getSingleplayerServer();
+                if (server == null) {
+                    return "Invalid.txt";
+                }
+                String address = server.getWorldPath(LevelResource.ROOT).getParent().getFileName().toString();
                 return address.replace("/","_").replace(":", "_")+".txt";
             } else {
                 return connection.getRemoteAddress().toString().replace("/","_").replace(":","_")+".txt";

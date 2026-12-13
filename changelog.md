@@ -2,6 +2,127 @@
 
 Version names follow `j<java>-mc<minecraft>-<version>`. Dates are when the version was set in the project.
 
+## Unreleased
+
+### New
+- **Datapack editor** (`/packide`, or the unbound `Open Datapack Editor` key): a separate window for editing the
+  world's datapacks, for singleplayer, the LAN host and servers that have the mod and allow it.
+  - Project tree, tabs, templates for new packs and content, and highlighting for `.mcfunction` and JSON.
+  - Commands are checked and completed by the game's own parser. JSON files get a form beside the text.
+  - `F5` saves and reloads and lists what failed to load; `Ctrl+Enter` runs a line; `Ctrl+I` inserts what you are
+    looking at. A watch panel shows the scores and storage the open files use.
+  - Running and reloading need cheats. Not available on macOS. Leave fullscreen to see the window.
+  - Unsaved text is kept as `<file>.unsaved` if the game is closed with the editor open.
+  - New Content is a searchable list with starred favourites and a preview of the files it makes; tags ask which
+    registry they are for.
+  - The Game Data and Registries tabs star favourites and have "Create from…", which copies a recipe, loot table,
+    function, registry entry or tag into a pack (use the `minecraft` namespace to override the game's file).
+  - **Resource packs** next to datapacks (a second tree tab): new resource pack, templates for blocks, items and
+    models, a **pixel image editor** for PNG textures (pencil, fill, line, rectangle, mirror drawing, palette, tiled
+    preview, undo, flip, rotate, canvas size) and a **3D model preview** for block and item models, drawn as you type.
+    The Game Data tab also browses the game's own textures, models, block states and language files.
+  - **NBT editor** for `.nbt` files: an editable tree with undo and copy-as-SNBT, and for structure files a layer view
+    from above with the jigsaw blocks marked and listed (name, target, pool, joint), plus a **3D** tab that draws the
+    whole structure as coloured cubes (turn with the buttons or by dragging, zoom with the wheel).
+  - **Template pool view** for `worldgen/template_pool` files: each piece with its chance, whether its structure
+    exists, its size and jigsaw count, and "View piece" in 3D. **Assemble from this pool** plays out jigsaw generation
+    (names and targets, facings, weights, fallback pool, levels, range, seed) and shows the result in 3D, one colour
+    per piece if you like. It is a simulation: no terrain matching or processors, and not the game's random order.
+  - **Colour maps** (`textures/colormap/*.png`): pick a biome or type a temperature and downfall to see the colour the
+    game reads and the pixel it comes from.
+  - **Keyboard and menus**: a File/Edit/Tools/View/Help menu bar shows every shortcut (F1 lists them all). In the
+    file tree: Delete, F2 rename, Ctrl+D duplicate, Enter open, Ctrl+C/V copy and paste, Ctrl+Shift+C copy id.
+    Ctrl+Z / Ctrl+Y undo and redo in text, forms, the NBT tree, the image editor and file operations (delete, rename,
+    move, duplicate, import), so deleting no longer asks first.
+  - **Drag and drop**: drag files within the tree to move them (Ctrl copies), drop files from the desktop to import,
+    drag a file onto any editor or field to insert its id, and drag a texture onto a model to pick the variable it
+    fills (or a model to set as parent); the file is rewritten with the correct id.
+  - **Suggestions** while typing in forms: model ids for `parent` and `model`, texture ids in `textures`, `#variables`
+    on faces, all from your packs first and then the game. Ctrl+Space or Down opens the list.
+  - **Resource pack templates now come with textures**: new blocks and items get a generated 16×16 stand-in picture
+    (top, bottom and side for sided blocks) plus the item definition, so they show something real straight away.
+  - **Try in game…** (Tools menu, right-click an item definition, or right after creating one from a template): shows
+    commands to give yourself the item (through the `item_model` component, no mod needed) or put it on the ground as
+    an item display at an offset from you (default one block below), with Run and Copy buttons, a remove command, and
+    a button that turns the resource pack on and reloads resources.
+  - **Split view**: right-click a tab (or View menu, Ctrl+\) to split the editor right or down, any number of times;
+    tabs move between panes and empty panes fold away.
+  - **More resource pack templates**: six different faces, front/side/top block that faces you, slab, stairs, crossed
+    plant, carpet, rod-style item, two-layer item, small cube item and a 3D item with your own boxes and hand poses.
+  - **Reload (F5) follows what you are working on**: in a resource pack it saves and reloads the textures (turning the
+    pack on if needed), in a datapack it reloads data packs.
+  - **Image editor**: click a pixel, then Shift+click or Ctrl+click another to draw a line between them (a dashed
+    preview shows it); the colours in the image now wrap into a grid instead of one long row.
+  - Window dividers now show a visible grip, and the Snippets menu opens under its button.
+  - **Drag a tab to split**: drag an editor tab over another pane and it highlights where it will land (left, right,
+    top, bottom, or the middle to move it there); drop to split like in a code editor.
+  - Try in game now checks whether the resource pack is on, says so, and turns it on (and waits for the reload)
+    before running a command, since an item whose pack is off shows as the purple-and-black missing model.
+  - Model previews now update as soon as a texture changes, including while you are still painting it, and when you
+    come back to the window after editing the file elsewhere.
+  - Cleaner look: line icons on the toolbar, menus and tree.
+  - Fixed: structure palettes in the current format (`id`/`properties`) were read as unknown blocks.
+  - **Dialog designer** for `data/<ns>/dialog/*.json`, the game's own screens: build notices, yes/no questions, button
+    menus in a grid (set the columns), forms with text boxes, toggles, sliders and choices, and dialog lists, with a
+    live preview that draws the grid. Click anything in the preview to jump to its settings. **Show in game** opens
+    the dialog at once (it sends the dialog itself, no reload), and **Add to pause menu** / **Add to quick actions**
+    puts it on the Esc menu or the quick-actions key. Every dialog the designer builds is checked against the game's
+    own codec in the tests. Note that dialogs, like worldgen, load when a world opens, so a new one needs the world
+    to be rejoined before the Esc menu shows it. Templates: notice, yes/no, grid menu, form, pause menu button.
+  - **The dialog preview now looks like the game**: it uses the game's own font (with colours, bold, shadow and your
+    own glyph fonts), its button, text field, slider and checkbox pictures, the warning button, real item icons and
+    the game's layout (title and warning button on top, contents 30 pixels below, buttons in a grid with two pixels
+    between, the exit or confirm buttons at the bottom, tall dialogs moving up to fit). It was checked against screenshots
+    of the real dialogs, and you can pick the window size and GUI scale or let it fit the pane.
+  - **Hover states**: the dialog preview highlights the button, slider, checkbox or text field under the mouse, the way
+    the game does.
+  - **Dialog map** (the Dialogs tab at the bottom, or Graph in the designer): every dialog in your datapacks as a box,
+    in columns by how many steps it is from the Esc menu or the quick-actions key, with an arrow for every button, list
+    or `/dialog show` command that opens another. Dialogs that point at one that does not exist are drawn red. Click a
+    box to open its file.
+  - **Editor showcase packs**: the debug map (`runDebugMap` on Fabric and NeoForge) installs a datapack and a resource
+    pack named `m0_editor_showcase` that use every part of the editor: functions with macros, schedules, scores and
+    deliberate mistakes, recipes with custom item models, loot, advancements, predicates, tags, eight dialogs that open
+    each other (with an Esc menu button), a jigsaw dungeon to assemble, custom blocks and items with models and
+    textures, glyph fonts, and a model that points at missing files for Check Assets. There is an "Editor showcase"
+    station with the custom items on display. The world is reopened once so the dialogs load.
+  - Fixed: fonts in resource packs were listed as `ns:font/name` instead of `ns:name`, so the glyph picker showed no glyphs.
+  - **Pretty dialogs the Canvas way**: the ✦ button next to every text field in the designer puts a glyph from one of
+    your resource pack fonts into a title, label or message, and **New UI font…** makes a font with eight icons, a title
+    banner and negative space in your resource pack. The preview draws those glyphs, so you can build screens with
+    icons on buttons, banners over titles and coloured text, and see them as the game will.
+  - **Glyph fonts** for `assets/<ns>/font/*.json`: every glyph shown as a picture with its code point, add a picture
+    or a whole sheet (it hands out unused private-use characters), add the standard negative space so text can be
+    moved sideways by any number of pixels, and preview any text in the font. For the selected glyph it writes the
+    commands to show it in chat, the action bar, a title, a boss bar, the sidebar (title, lines and numbers), the
+    TAB list (team prefix or suffix), over a head and as an item name, with an optional pixel offset, and can run them.
+    Drop a texture on the font to add it. Templates: icon sheet font and title banner font, with pictures.
+  - **Edit on a server** (the mod must also be on the server): `/packide` (or its key) on a server copies the world's
+    datapacks to a local folder, and your saves go back to the server a moment later. Commands are checked and run by
+    the server, reloads and `/reload` effects happen there, and the game's data, codec checks, scoreboard,
+    profiler and Selector X-ray all come from the server. If someone else changed a file you were editing, yours is
+    held back and you are asked before it replaces theirs.
+    It is off until a server owner turns it on in `config/m0-dev-tools-datapack-editor.json`
+    (`"enabled": true`); then permission level 4 (`minimumLevel`) or a name in `allowedPlayers` is needed. Writes stay
+    inside the world's datapacks folder (no `..`, no links, size limits) and are logged. Singleplayer and the LAN
+    host never need the file. Textures, models and resource packs stay on your own computer.
+  - **Check Assets** looks through every resource pack for models, parents, textures and block state or item models
+    that are named but missing, and lists them in Problems.
+  - **Import** from another pack, a zip or a mod jar: pick files, choose the target packs, optionally rename a namespace
+    (paths and `namespace:` references inside text files).
+  - **The game's own codecs check your JSON** as you type (recipes, loot tables, advancements, worldgen and more), and
+    "+ field" suggests the fields the game's own files use at that spot.
+  - Snippets menu: run every X seconds (three ways), cooldowns, once per player, random numbers and more, with the
+    values asked for. New templates for repeating timers, menus, boss bars, kill and block counters and more.
+  - Scores tab: every objective and score, and with Track changes a log of each change with the function line that
+    made it (double-click to open it).
+  - "Draw in-game" replaces X-ray in the toolbar and turns off again; the outline no longer trails moving entities.
+    Insert Target also offers the plain block id.
+  - The Profile tab records function calls and the time each command takes (ms per tick, share of the 50 ms tick).
+    Coverage paints the lines of open functions green when they ran and red when they never did.
+- **Selector X-ray** (`/selectorxray <selector>`, `/selectorxray off`, or `Ctrl+E` in the editor): boxes the entities
+  a selector matches and the ones it rejects, labelled with the condition that failed.
+
 ## 2.6.0-RC - `j25-mc26.3-2.6.0-RC` (2026-12-05)
 
 First release candidate: the features are in place, and this version is about stability and fixes.

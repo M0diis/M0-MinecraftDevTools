@@ -74,6 +74,7 @@ configure(listOf(project(":core"), project(":platform"), project(":common"), pro
         "annotationProcessor"(lombok)
 
         scriptingDependencies().forEach { "implementation"(it) }
+        editorDependencies().forEach { "implementation"(it) }
         // The mc_* libraries stay at the exact commits they are pinned to: resolving their dependencies would swap in releases.
         seedfindingDependencies().forEach { notation ->
             "implementation"(notation) { isTransitive = !notation.contains(":mc_") }

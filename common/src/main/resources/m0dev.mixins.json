@@ -15,7 +15,11 @@
     "MobEntityAccessor",
     "ProfilerLevelMixin",
     "ProfilerServerLevelMixin",
-    "ProfilerMinecraftServerMixin"
+    "ProfilerMinecraftServerMixin",
+    "datapack.CallFunctionProbeMixin",
+    "datapack.ServerFunctionManagerProbeMixin",
+    "datapack.ServerScoreboardTrackerMixin",
+    "datapack.CommandsContextEndMixin"
   ],
   "client": [
     "chunkkeep.ClientPacketListenerWorldDlMixin",

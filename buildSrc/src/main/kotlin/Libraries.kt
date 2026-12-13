@@ -7,6 +7,12 @@ fun Project.scriptingDependencies(): List<String> = listOf(
     "org.mozilla:rhino:${property("rhino_version")}",
 )
 
+/** The window toolkit of the datapack editor, bundled inside the mod jar. */
+fun Project.editorDependencies(): List<String> = listOf(
+    "com.formdev:flatlaf:${property("flatlaf_version")}",
+    "com.fifesoft:rsyntaxtextarea:${property("rsyntaxtextarea_version")}",
+)
+
 /** Kotlin scripting, bundled inside the separate add-on (addons/kotlin). */
 fun Project.kotlinDependencies(): List<String> {
     val kotlin = property("kotlin_version")

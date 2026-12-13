@@ -33,6 +33,9 @@ M0-Dev Tools is a client-side toolbox for Minecraft modders, builders, and techn
 - `/getdata` block/entity data inspection
 - `/itemdata` item component inspector/editor
 - Watson/CoreProtect-style tracking helpers
+- `/packide` datapack and resource pack editor: commands checked by the game, forms checked by its codecs, a model and
+  pixel editor, NBT and jigsaw tools, dialogs and glyph fonts, working on servers that have the mod
+- `/selectorxray` shows what an entity selector matches and why the others do not
 ## Project layout
 
 | Directory | Contents |
@@ -97,6 +100,10 @@ the mod does not require it from players. When it is installed on a server:
   data from `/itemdata` are open to every player, with no permission check.
 - WorldEdit needs operator permission (cheats on, in singleplayer), and block data requests need operator
   permission unless you are alone in your own singleplayer world.
+- Editing a server's datapacks from the editor is off until the owner sets `"enabled": true` in
+  `config/m0-dev-tools-datapack-editor.json`. Then a player needs permission level 4 (`minimumLevel`) or a name in
+  `allowedPlayers`. Files are limited to the world's datapacks folder, with size limits, and every write and command is
+  logged. Singleplayer and the LAN host never need the file.
 
 ## Usage
 - Open modules from keybinds / ClickHUD.
@@ -121,6 +128,13 @@ the mod does not require it from players. When it is installed on a server:
 - Default keys avoid vanilla 26.3 keys; the full list is in `description.md` and key changes are in `changelog.md`.
   Mod hotkeys are ignored while F3 is held.
 ### New tools
+- Datapack editor: `/packide` (or the `Open Datapack Editor` key) opens a separate window. Datapacks and resource packs have
+  their own trees; `Ctrl+Space` completes, `Ctrl+Enter` runs a line, `F5` saves and reloads (the resource pack when you are
+  working in one), `Ctrl+Z`/`Ctrl+Y` undo and redo, files drag between folders, and tabs drag to split the window. JSON files
+  get forms, and models, textures, NBT, structures, template pools, dialogs and fonts have their own views.
+  `F1` lists every shortcut. The debug map installs a showcase datapack and resource pack (`m0_editor_showcase`).
+- Selector X-ray: `/selectorxray <selector>` (or `Ctrl+E` on a selector line in the editor) outlines what a selector matches
+  and says which condition rules out each nearby entity. `/selectorxray off` stops it.
 - Ruler: bind "Ruler: mark point" (or `/ruler mark`) and mark two blocks to see size, block count, area and distance.
 - Portal Linker (Overlays): remembers portals you visit and shows where the one you stand at leads, and warns when the
   way back ends at a different portal. `/portal` prints it, `/portal forget` clears this world.

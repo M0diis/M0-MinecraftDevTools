@@ -154,6 +154,9 @@ public final class M0DevToolsClient {
         me.m0dii.modules.tickcontrol.TickControlModule.INSTANCE.register();
         me.m0dii.modules.chestfinder.ChestFinderModule.INSTANCE.register();
 
+        me.m0dii.modules.selectorxray.SelectorXrayModule.INSTANCE.register();
+        me.m0dii.modules.datapack.DatapackIde.register();
+
         // Populate ModuleRegistry categories after modules have had a chance to create their singletons
         ModuleRegistry.initializeCategories();
         // Saved settings, favourites and profiles; on/off states are restored on the first world join.

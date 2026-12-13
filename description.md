@@ -137,6 +137,12 @@ Unbound by default (bind them if you use them): Redstone / Light / Slime Chunk /
 - **Mob drops tracker** (`/mobdrops`) - kills, items per minute, unique items
 - **Mob AI visualizer** (`/mobai`) - active goals, targets and paths
 
+### Datapack editor & Selector X-ray
+
+- `/packide` opens a datapack editor in its own window (singleplayer or LAN host, not macOS): templates, completion and
+  error checking from the game's parser, save and reload with a problem list, and a score/storage watch.
+- `/selectorxray <selector>` shows what a selector matches in the world, and why other entities are rejected.
+
 ### Building, movement & utility tools
 
 - **Xray** - selected blocks through walls (server opt-in)
