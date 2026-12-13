@@ -21,6 +21,7 @@ Modules listed here appear in ClickHUD and the module browser, grouped by catego
 | Entity Health Bars             | `entity_health_bars`             | `me.m0dii.modules.healthbars` |               |
 | Portal Linker                  | `portal_linker`                  | `me.m0dii.modules.portals`    |               |
 | Range Overlays                 | `range_overlays`                 | `me.m0dii.modules.ranges`     |               |
+| Selector X-ray                 | `selector_xray`                  | `me.m0dii.modules.selectorxray` |             |
 
 ## HUD
 
