@@ -72,7 +72,8 @@ public final class GlyphRenderer {
     public BufferedImage render(String text, int scale) {
         int[] points = text.codePoints().toArray();
         double width = 0;
-        int top = 0;
+        // Plain letters are drawn 8 pixels tall above the baseline, so leave room even with no pictures.
+        int top = 8;
         int bottom = 8;
         for (int c : points) {
             Cell cell = cells.get(c);

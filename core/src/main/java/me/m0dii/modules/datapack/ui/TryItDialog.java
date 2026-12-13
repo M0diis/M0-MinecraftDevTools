@@ -29,12 +29,12 @@ final class TryItDialog extends JDialog {
     private final JTextArea remove = area();
     private final JLabel status = new JLabel(" ");
 
-    TryItDialog(Window owner, DatapackGame game, String packFolder, String id, boolean flat) {
+    TryItDialog(Window owner, DatapackGame game, String packFolder, String id, boolean flat, String placement) {
         super(owner, "Try " + id + " in the game", ModalityType.MODELESS);
         this.game = game;
         this.packFolder = packFolder;
         this.id = id;
-        this.base = new SuggestField(flat ? "minecraft:paper" : "minecraft:stone", 22, () -> game.registryIds("minecraft:item"));
+        this.base = new SuggestField("minecraft:paper", 22, () -> game.registryIds("minecraft:item"));
         this.dy = offset(flat ? 0.0 : -0.5);
         JPanel form = new JPanel(new GridBagLayout());
         form.setBorder(BorderFactory.createEmptyBorder(10, 12, 6, 12));
@@ -44,7 +44,7 @@ final class TryItDialog extends JDialog {
         int row = 0;
         row = line(form, c, row, "Shown on item", base);
         row = line(form, c, row, "Amount", count);
-        row = line(form, c, row, "Name (optional)", customName);
+        row = line(form, c, row, "Name (blank: from the id)", customName);
         JPanel offsets = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         offsets.add(new JLabel("right/left"));
         offsets.add(dx);
@@ -80,6 +80,14 @@ final class TryItDialog extends JDialog {
         commands.add(block("Give to you", give));
         commands.add(block("Put it on the ground (an item display)", place));
         commands.add(block("Remove what you placed nearby", remove));
+        if (placement != null) {
+            JTextArea placeBlock = area();
+            placeBlock.setText("execute at @s positioned ^ ^ ^2 align xyz run function " + placement);
+            JTextArea removeBlock = area();
+            removeBlock.setText("execute at @s positioned ^ ^ ^2 align xyz run function " + placement + "_remove");
+            commands.add(block("Place it as a block, 2 blocks ahead (your placement function; reload first if you just added it)", placeBlock));
+            commands.add(block("Remove that block", removeBlock));
+        }
 
         add(form, BorderLayout.NORTH);
         add(commands, BorderLayout.CENTER);
@@ -184,7 +192,10 @@ final class TryItDialog extends JDialog {
 
     private void update() {
         String item = base.getText().strip().isEmpty() ? "minecraft:paper" : base.getText().strip();
-        String name = customName.getText().strip().replace("\\", "\\\\").replace("\"", "\\\"");
+        String typed = customName.getText().strip();
+        // Without a typed name the item is named like a normal one ("Ruby Ore"), not after the item it is shown on.
+        String name = (typed.isEmpty() ? me.m0dii.modules.datapack.PlacementFunctions.titleOf(id.substring(id.indexOf(':') + 1)) : typed)
+                .replace("\\", "\\\\").replace("\"", "\\\"");
         String giveComponents = "minecraft:item_model=\"" + id + "\"" + (name.isEmpty() ? "" : ",minecraft:item_name={text:\"" + name + "\"}");
         String components = "\"minecraft:item_model\":\"" + id + "\"" + (name.isEmpty() ? "" : ",\"minecraft:item_name\":{text:\"" + name + "\"}");
         give.setText("give @s " + item + "[" + giveComponents + "] " + count.getValue());

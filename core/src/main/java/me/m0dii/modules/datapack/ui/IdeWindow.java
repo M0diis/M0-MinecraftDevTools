@@ -613,6 +613,8 @@ public final class IdeWindow {
         button(bar, "Run Line", "Run the command on this line as you (Ctrl+Enter)", ctrl(KeyEvent.VK_ENTER), this::runLine);
         button(bar, "Import…", "Copy files from another pack, a zip or a mod jar into yours", null, this::importPack);
         button(bar, "Check Assets", "Find models and textures that your resource packs point at but nobody has", null, this::checkAssets);
+        button(bar, "Format JSON", "Indent this JSON file neatly (Ctrl+Alt+L)", ctrl(KeyEvent.VK_L, InputEvent.ALT_DOWN_MASK), this::formatJson);
+        button(bar, "Roll Loot", "Roll the open loot table many times and see what it gives", null, this::rollLoot);
         button(bar, "Snippets", "Insert a timer, cooldown or other ready-made piece of code", null, this::showSnippets);
         button(bar, "Insert Target", "Paste the position, block or entity under your crosshair (Ctrl+I)", ctrl(KeyEvent.VK_I), this::insertCrosshair);
         bar.addSeparator();
@@ -650,6 +652,8 @@ public final class IdeWindow {
             case "Import…" -> Icons.Name.IMPORT;
             case "Check Assets" -> Icons.Name.CHECK;
             case "Snippets" -> Icons.Name.SNIPPET;
+            case "Format JSON" -> Icons.Name.RENAME;
+            case "Roll Loot" -> Icons.Name.RUN;
             case "Insert Target" -> Icons.Name.TARGET;
             case "Draw in-game" -> Icons.Name.DRAW;
             default -> null;
@@ -1286,6 +1290,8 @@ public final class IdeWindow {
         menuItem(menu, "New from template…", this::newContent);
         if (ws(path) == resources && path.toString().replace('\\', '/').contains("/items/") && Files.isRegularFile(path)) {
             menuItem(menu, "Try in game…", Icons.Name.RUN, "", () -> tryInGame(path));
+            String placeLabel = placementComplete(path) ? "Open placement function" : placementFile(path) != null ? "Complete placement function" : hasDatapack() ? "Add placement function" : "Create placement function";
+            menuItem(menu, placeLabel, Icons.Name.RUN, "", () -> placementFunction(path));
         }
         Path pack = packOf(path);
         String id = pack == null ? null : PackWorkspace.resourceId(pack, path);
@@ -1646,6 +1652,160 @@ public final class IdeWindow {
     }
 
     /** Opens the commands to give or place an item defined by an {@code assets/<ns>/items/<name>.json} file. */
+    private boolean hasDatapack() {
+        try {
+            return !workspace.packs().isEmpty();
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    /** The place function of an item definition when a datapack already has one, else null. */
+    private Path placementFile(Path itemFile) {
+        Path pack = packOf(itemFile);
+        String id = pack == null ? null : PackWorkspace.resourceId(pack, itemFile);
+        if (id == null) {
+            return null;
+        }
+        String ns = id.substring(0, id.indexOf(':'));
+        String name = id.substring(id.indexOf(':') + 1);
+        try {
+            for (Path datapack : workspace.packs()) {
+                Path file = datapack.resolve("data").resolve(ns).resolve(me.m0dii.modules.datapack.PlacementFunctions.relativePath(name, ""));
+                if (Files.isRegularFile(file)) {
+                    return file;
+                }
+            }
+        } catch (IOException e) {
+            // None found.
+        }
+        return null;
+    }
+
+    /** True when a datapack has every placement file for the item and none is out of date. */
+    private boolean placementComplete(Path itemFile) {
+        Path pack = packOf(itemFile);
+        String id = pack == null ? null : PackWorkspace.resourceId(pack, itemFile);
+        if (id == null) {
+            return false;
+        }
+        String ns = id.substring(0, id.indexOf(':'));
+        String name = id.substring(id.indexOf(':') + 1);
+        try {
+            for (Path datapack : workspace.packs()) {
+                boolean all = true;
+                for (String rel : me.m0dii.modules.datapack.PlacementFunctions.allPaths(name)) {
+                    Path file = datapack.resolve("data").resolve(ns).resolve(rel);
+                    if (!Files.isRegularFile(file) || (rel.endsWith(".json")
+                            && me.m0dii.modules.datapack.PlacementFunctions.isOldAdvancement(Files.readString(file)))) {
+                        all = false;
+                        break;
+                    }
+                }
+                if (all) {
+                    return true;
+                }
+            }
+        } catch (IOException e) {
+            return false;
+        }
+        return false;
+    }
+
+    /** The function id to offer in Try in game: {@code ns:place/name} when it exists in a datapack. */
+    private String placementOf(String itemId) {
+        int colon = itemId.indexOf(':');
+        String ns = itemId.substring(0, colon);
+        String name = itemId.substring(colon + 1);
+        try {
+            for (Path datapack : workspace.packs()) {
+                if (Files.isRegularFile(datapack.resolve("data").resolve(ns).resolve(me.m0dii.modules.datapack.PlacementFunctions.relativePath(name, "")))) {
+                    return me.m0dii.modules.datapack.PlacementFunctions.functionId(ns, name);
+                }
+            }
+        } catch (IOException e) {
+            // No placement function.
+        }
+        return null;
+    }
+
+    /** Opens the item's placement function, or writes one (and the datapack for it, if there is none) first. */
+    private void placementFunction(Path itemFile) {
+        if (placementComplete(itemFile)) {
+            openFile(placementFile(itemFile));
+            return;
+        }
+        Path pack = packOf(itemFile);
+        String id = pack == null ? null : PackWorkspace.resourceId(pack, itemFile);
+        if (id == null) {
+            error("Pick an item definition (a file in assets/<namespace>/items/) first.");
+            return;
+        }
+        String ns = id.substring(0, id.indexOf(':'));
+        String name = id.substring(id.indexOf(':') + 1);
+        String definition;
+        try {
+            definition = ws(itemFile).read(itemFile);
+        } catch (IOException e) {
+            error(e.getMessage());
+            return;
+        }
+        status.setText("Looking at the model…");
+        Thread worker = new Thread(() -> {
+            String model = me.m0dii.modules.datapack.PlacementFunctions.modelOf(definition);
+            var shape = model == null ? null
+                    : me.m0dii.modules.datapack.PlacementFunctions.shapeOf(me.m0dii.modules.datapack.ModelPreview.normal(model), assets::modelText);
+            SwingUtilities.invokeLater(() -> {
+                if (shape == null) {
+                    error("The item definition does not point at a model, so there is no shape to place.");
+                    return;
+                }
+                writePlacement(ns, name, shape);
+            });
+        }, "m0-placement");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    private void writePlacement(String ns, String name, me.m0dii.modules.datapack.PlacementFunctions.Shape shape) {
+        try {
+            List<Path> packs = workspace.packs();
+            Path target;
+            if (packs.isEmpty()) {
+                int[] format = game.packFormat();
+                target = workspace.createPack(ns, ns, "Placement functions for " + ns, format[0], format[1]);
+            } else if (packs.size() == 1) {
+                target = packs.getFirst();
+            } else {
+                Object choice = JOptionPane.showInputDialog(frame, "Which datapack should get the placement functions?", "Placement function",
+                        JOptionPane.PLAIN_MESSAGE, null, packs.stream().map(p -> p.getFileName().toString()).toArray(), packs.getFirst().getFileName().toString());
+                if (choice == null) {
+                    status.setText(" ");
+                    return;
+                }
+                target = packs.stream().filter(p -> p.getFileName().toString().equals(choice)).findFirst().orElse(packs.getFirst());
+            }
+            Map<String, String> files = new java.util.LinkedHashMap<>();
+            me.m0dii.modules.datapack.PlacementFunctions.files(ns, name, shape)
+                    .forEach((path, text) -> files.put("data/" + ns + "/" + path, text));
+            // An advancement from an earlier version is rejected by the game and would stop every reload: replace it.
+            Path advancement = target.resolve("data").resolve(ns).resolve("advancement/place/" + name + ".json");
+            if (Files.isRegularFile(advancement)
+                    && me.m0dii.modules.datapack.PlacementFunctions.isOldAdvancement(Files.readString(advancement))) {
+                Files.delete(advancement);
+            }
+            List<Path> changed = workspace.apply(target, files);
+            refreshTrees();
+            if (!changed.isEmpty()) {
+                openFile(changed.getFirst());
+                reveal(changed.getFirst());
+            }
+            status.setText("Added placement functions for " + ns + ":" + name + " (" + shape.why() + "). Reload (F5), then use Try in game.");
+        } catch (IOException e) {
+            error(e.getMessage());
+        }
+    }
+
     private void tryInGame(Path file) {
         Path pack = file == null ? null : packOf(file);
         String id = pack == null ? null : PackWorkspace.resourceId(pack, file);
@@ -1674,7 +1834,7 @@ public final class IdeWindow {
                 // Unreadable: treat it as a block-like model.
             }
             boolean isFlat = flat;
-            SwingUtilities.invokeLater(() -> new TryItDialog(frame, game, folder, id, isFlat).setVisible(true));
+            SwingUtilities.invokeLater(() -> new TryItDialog(frame, game, folder, id, isFlat, placementOf(id)).setVisible(true));
         }, "m0-try-it");
         worker.setDaemon(true);
         worker.start();
@@ -1856,6 +2016,8 @@ public final class IdeWindow {
         tools.setMnemonic('T');
         add(tools, "Run Line as You", Icons.Name.RUN, ctrl(KeyEvent.VK_ENTER), this::runLine);
         add(tools, "Insert Crosshair Target", Icons.Name.TARGET, ctrl(KeyEvent.VK_I), this::insertCrosshair);
+        add(tools, "Roll Loot Table…", Icons.Name.RUN, null, this::rollLoot);
+        add(tools, "Format JSON", Icons.Name.RENAME, ctrl(KeyEvent.VK_L, InputEvent.ALT_DOWN_MASK), this::formatJson);
         add(tools, "Snippets…", Icons.Name.SNIPPET, null, this::showSnippets);
         add(tools, "Try Item in Game…", Icons.Name.RUN, null, () -> {
             Path selected = resourceTree.selected();
@@ -2189,6 +2351,32 @@ public final class IdeWindow {
         } else {
             game.run(List.of(command.text())).whenComplete(this::showLines);
         }
+    }
+
+    private void rollLoot() {
+        EditorTab tab = current();
+        if (tab == null || !tab.file().toString().replace('\\', '/').contains("/loot_table/")) {
+            status.setText("Open a loot table (a .json file in a loot_table folder) to roll it.");
+            return;
+        }
+        String name = tab.file().getFileName().toString();
+        new LootRollDialog(frame, name, tab.text::getText, id -> {
+            try {
+                return game.dataText("loot_table", id).join();
+            } catch (RuntimeException e) {
+                return null;
+            }
+        }).setVisible(true);
+    }
+
+    private void formatJson() {
+        EditorTab tab = current();
+        if (tab == null || !tab.isJson()) {
+            status.setText("Format JSON works on .json files.");
+            return;
+        }
+        String problem = tab.formatJson();
+        status.setText(problem == null ? "Formatted " + tab.file().getFileName() : problem);
     }
 
     private void insertCrosshair() {

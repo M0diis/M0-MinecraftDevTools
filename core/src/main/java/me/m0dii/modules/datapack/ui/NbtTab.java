@@ -122,6 +122,21 @@ final class NbtTab extends JPanel implements FileTab, Undoable {
             JTabbedPane tabs = new JTabbedPane();
             tabs.addTab("Structure", new StructureView(game, structure));
             SceneView scene = new SceneView();
+            scene.setTextures(new BlockTextures(
+                    id -> {
+                        try {
+                            return new String(game.assetBytes("models", id, ".json").join(), java.nio.charset.StandardCharsets.UTF_8);
+                        } catch (RuntimeException e) {
+                            return null;
+                        }
+                    },
+                    id -> {
+                        try {
+                            return javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(game.assetBytes("textures", id, ".png").join()));
+                        } catch (java.io.IOException | RuntimeException e) {
+                            return null;
+                        }
+                    }));
             tabs.addTab("3D", scene);
             final Structure shown = structure;
             Thread worker = new Thread(() -> {
