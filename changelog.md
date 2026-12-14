@@ -5,6 +5,7 @@ Version names follow `j<java>-mc<minecraft>-<version>`. Dates are when the versi
 ## Unreleased
 
 ### New
+
 - **Datapack editor** (`/packide`, or the unbound `Open Datapack Editor` key): a separate window for editing the
   world's datapacks, for singleplayer, the LAN host and servers that have the mod and allow it.
   - Project tree, tabs, templates for new packs and content, and highlighting for `.mcfunction` and JSON.
@@ -45,8 +46,6 @@ Version names follow `j<java>-mc<minecraft>-<version>`. Dates are when the versi
   - Pane widths are remembered per kind of editor (all dialogs share theirs, all models theirs, ...), also after a restart.
   - In the dialog preview you can drag a piece's edge to change its width, drag a piece up or down to move it, double-click
     to edit its text, and drag the scroll bar.
-  - Model preview no longer shows faces inside out (stairs and other shapes); "Try in game" defaults to paper so a
-    custom block item no longer places plain stone.
   - New Content is a searchable list with starred favourites and a preview of the files it makes; tags ask which
     registry they are for.
   - The Game Data and Registries tabs star favourites and have "Create from…", which copies a recipe, loot table,
@@ -67,7 +66,7 @@ Version names follow `j<java>-mc<minecraft>-<version>`. Dates are when the versi
   - **Keyboard and menus**: a File/Edit/Tools/View/Help menu bar shows every shortcut (F1 lists them all). In the
     file tree: Delete, F2 rename, Ctrl+D duplicate, Enter open, Ctrl+C/V copy and paste, Ctrl+Shift+C copy id.
     Ctrl+Z / Ctrl+Y undo and redo in text, forms, the NBT tree, the image editor and file operations (delete, rename,
-    move, duplicate, import), so deleting no longer asks first.
+    move, duplicate, import), so deleting does not ask first.
   - **Drag and drop**: drag files within the tree to move them (Ctrl copies), drop files from the desktop to import,
     drag a file onto any editor or field to insert its id, and drag a texture onto a model to pick the variable it
     fills (or a model to set as parent); the file is rewritten with the correct id.
@@ -86,24 +85,26 @@ Version names follow `j<java>-mc<minecraft>-<version>`. Dates are when the versi
   - **Reload (F5) follows what you are working on**: in a resource pack it saves and reloads the textures (turning the
     pack on if needed), in a datapack it reloads data packs.
   - **Image editor**: click a pixel, then Shift+click or Ctrl+click another to draw a line between them (a dashed
-    preview shows it); the colours in the image now wrap into a grid instead of one long row.
-  - Window dividers now show a visible grip, and the Snippets menu opens under its button.
+    preview shows it); the colours in the image are listed in a wrapping grid.
+  - Window dividers show a grip, and the Snippets menu opens under its button.
   - **Drag a tab to split**: drag an editor tab over another pane and it highlights where it will land (left, right,
     top, bottom, or the middle to move it there); drop to split like in a code editor.
-  - Try in game now checks whether the resource pack is on, says so, and turns it on (and waits for the reload)
+  - Try in game checks whether the resource pack is on, says so, and turns it on (and waits for the reload)
     before running a command, since an item whose pack is off shows as the purple-and-black missing model.
-  - Model previews now update as soon as a texture changes, including while you are still painting it, and when you
+  - Model previews update as soon as a texture changes, including while you are still painting it, and when you
     come back to the window after editing the file elsewhere.
   - Cleaner look: line icons on the toolbar, menus and tree.
-  - Fixed: structure palettes in the current format (`id`/`properties`) were read as unknown blocks.
   - **Dialog designer** for `data/<ns>/dialog/*.json`, the game's own screens: build notices, yes/no questions, button
     menus in a grid (set the columns), forms with text boxes, toggles, sliders and choices, and dialog lists, with a
     live preview that draws the grid. Click anything in the preview to jump to its settings. **Show in game** opens
     the dialog at once (it sends the dialog itself, no reload), and **Add to pause menu** / **Add to quick actions**
-    puts it on the Esc menu or the quick-actions key. Every dialog the designer builds is checked against the game's
+    puts it on the Esc menu or the quick-actions key (keeping what is already there), and **Remove from…** lists
+    what is on them and takes the ticked ones off. The game sends a dialog together with every dialog it links to, so
+    Show in game switches those links off in the preview (a loop of links would crash the client); they work when the
+    dialog is opened from its menu. Every dialog the designer builds is checked against the game's
     own codec in the tests. Note that dialogs, like worldgen, load when a world opens, so a new one needs the world
     to be rejoined before the Esc menu shows it. Templates: notice, yes/no, grid menu, form, pause menu button.
-  - **The dialog preview now looks like the game**: it uses the game's own font (with colours, bold, shadow and your
+  - **The dialog preview looks like the game**: it uses the game's own font (with colours, bold, shadow and your
     own glyph fonts), its button, text field, slider and checkbox pictures, the warning button, real item icons and
     the game's layout (title and warning button on top, contents 30 pixels below, buttons in a grid with two pixels
     between, the exit or confirm buttons at the bottom, tall dialogs moving up to fit). It was checked against screenshots
@@ -120,7 +121,6 @@ Version names follow `j<java>-mc<minecraft>-<version>`. Dates are when the versi
     each other (with an Esc menu button), a jigsaw dungeon to assemble, custom blocks and items with models and
     textures, glyph fonts, and a model that points at missing files for Check Assets. There is an "Editor showcase"
     station with the custom items on display. The world is reopened once so the dialogs load.
-  - Fixed: fonts in resource packs were listed as `ns:font/name` instead of `ns:name`, so the glyph picker showed no glyphs.
   - **Pretty dialogs the Canvas way**: the ✦ button next to every text field in the designer puts a glyph from one of
     your resource pack fonts into a title, label or message, and **New UI font…** makes a font with eight icons, a title
     banner and negative space in your resource pack. The preview draws those glyphs, so you can build screens with
@@ -150,8 +150,8 @@ Version names follow `j<java>-mc<minecraft>-<version>`. Dates are when the versi
     values asked for. New templates for repeating timers, menus, boss bars, kill and block counters and more.
   - Scores tab: every objective and score, and with Track changes a log of each change with the function line that
     made it (double-click to open it).
-  - "Draw in-game" replaces X-ray in the toolbar and turns off again; the outline no longer trails moving entities.
-    Insert Target also offers the plain block id.
+  - "Draw in-game" outlines what a selector matches in the world and turns off again; the outline follows moving
+    entities. Insert Target also offers the plain block id.
   - The Profile tab records function calls and the time each command takes (ms per tick, share of the 50 ms tick).
     Coverage paints the lines of open functions green when they ran and red when they never did.
 - **Selector X-ray** (`/selectorxray <selector>`, `/selectorxray off`, or `Ctrl+E` in the editor): boxes the entities

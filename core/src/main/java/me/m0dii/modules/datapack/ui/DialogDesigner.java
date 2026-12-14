@@ -105,9 +105,15 @@ final class DialogDesigner extends JPanel implements FormView {
             addToTag.accept("pause_screen_additions", dialogId);
             status.setText("Added. Dialogs load when a world opens, so leave and rejoin the world to see it.");
         }));
+        bar.add(toolButton("Remove from pause menu", null, "Lists what is on the Esc menu and takes the ticked ones off", () -> {
+            addToTag.accept("-pause_screen_additions", dialogId);
+        }));
         bar.add(toolButton("Add to quick actions", null, "Opens from the quick-actions key (tag quick_actions)", () -> {
             addToTag.accept("quick_actions", dialogId);
             status.setText("Added. Dialogs load when a world opens, so leave and rejoin the world to see it.");
+        }));
+        bar.add(toolButton("Remove from quick actions", null, "Lists what is on the quick-actions key and takes the ticked ones off", () -> {
+            addToTag.accept("-quick_actions", dialogId);
         }));
         bar.add(toolButton("Graph", null, "Shows which dialogs open which", () -> showGraph.accept(dialogId)));
         bar.addSeparator();
@@ -167,10 +173,53 @@ final class DialogDesigner extends JPanel implements FormView {
      * saved or reloaded; dialogs in data packs only load when a world opens.
      */
     private void showInGame() {
-        String snbt = me.m0dii.modules.datapack.DialogSnbt.of(root);
+        // The game sends a dialog together with every dialog it links to. Dialogs that link to each other in a loop (a
+        // Back button on a page the menu opens) never finish, and the game drops the connection with a stack overflow.
+        // So the links are switched off for this preview; they still work when the dialog is opened from its menu.
+        JsonElement copy = root.deepCopy();
+        int cut = unlink(copy);
+        String snbt = me.m0dii.modules.datapack.DialogSnbt.of(copy);
         status.setText("Opening…");
         game.run(List.of("dialog show @s " + snbt)).whenComplete((lines, failure) -> SwingUtilities.invokeLater(() -> status.setText(
-                failure != null ? "Failed: " + failure.getMessage() : lines.stream().skip(1).findFirst().orElse("Opened it in the game."))));
+                failure != null ? "Failed: " + failure.getMessage()
+                        : (cut > 0 ? cut + " link(s) to other dialogs are switched off in this preview. " : "")
+                        + lines.stream().skip(1).findFirst().orElse("Opened it in the game."))));
+    }
+
+    private static boolean opensDialog(JsonElement element) {
+        if (!element.isJsonObject()) {
+            return false;
+        }
+        for (String key : new String[]{"type", "action"}) {
+            JsonObject object = element.getAsJsonObject();
+            if (object.has(key) && object.get(key).isJsonPrimitive()
+                    && object.get(key).getAsString().replace("minecraft:", "").equals("show_dialog")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Removes every show_dialog action below {@code element}; returns how many there were. */
+    private static int unlink(JsonElement element) {
+        int cut = 0;
+        if (element.isJsonObject()) {
+            JsonObject object = element.getAsJsonObject();
+            for (String key : new java.util.ArrayList<>(object.keySet())) {
+                JsonElement child = object.get(key);
+                if (opensDialog(child)) {
+                    object.remove(key);
+                    cut++;
+                } else {
+                    cut += unlink(child);
+                }
+            }
+        } else if (element.isJsonArray()) {
+            for (JsonElement child : element.getAsJsonArray()) {
+                cut += unlink(child);
+            }
+        }
+        return cut;
     }
 
     // ---- building the form ----

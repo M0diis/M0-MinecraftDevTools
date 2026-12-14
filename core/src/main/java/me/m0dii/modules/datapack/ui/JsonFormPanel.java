@@ -65,6 +65,9 @@ final class JsonFormPanel extends JPanel implements Scrollable, FormView {
         add(Box.createVerticalGlue());
         revalidate();
         repaint();
+        // The button that was clicked is gone after a rebuild; keep focus here so it doesn't jump to the toolbar.
+        setFocusable(true);
+        requestFocusInWindow();
     }
 
     /** Publishes the document; a structural change also rebuilds the form. */
@@ -92,16 +95,27 @@ final class JsonFormPanel extends JPanel implements Scrollable, FormView {
             JButton add = smallButton("+ field");
             add.addActionListener(e -> {
                 String type = object.has("type") && object.get("type").isJsonPrimitive() ? object.get("type").getAsString() : null;
-                List<String> hints = fieldHints.apply(key, type).stream().filter(h -> !object.has(h)).toList();
+                List<String> known = fieldHints.apply(key, type);
+                if (known.isEmpty()) {
+                    known = builtInHints(key);
+                }
+                List<String> hints = known.stream().filter(h -> !object.has(h)).toList();
                 JComboBox<String> nameBox = new JComboBox<>(hints.toArray(String[]::new));
                 nameBox.setEditable(true);
                 nameBox.setSelectedItem("");
-                Object[] prompt = {hints.isEmpty() ? "Field name" : "Field name (suggestions come from the game's own files)", nameBox};
-                String name = JOptionPane.showConfirmDialog(this, prompt, "Add field", JOptionPane.OK_CANCEL_OPTION,
-                        JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION && nameBox.getSelectedItem() != null
-                        ? nameBox.getSelectedItem().toString().strip() : null;
-                if (name != null && !name.isBlank() && !object.has(name)) {
-                    chooseValue(value -> object.add(name, value));
+                JComboBox<String> typeBox = new JComboBox<>(KINDS);
+                Object[] prompt = {hints.isEmpty() ? "Field name" : "Field name (suggestions come from the game's own files)", nameBox,
+                        "Value type", typeBox};
+                if (JOptionPane.showConfirmDialog(this, prompt, "Add field", JOptionPane.OK_CANCEL_OPTION,
+                        JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) {
+                    return;
+                }
+                // An editable combo only commits typed text on Enter or focus loss; read the editor itself.
+                Object typed = nameBox.getEditor().getItem();
+                String name = typed == null ? "" : typed.toString().strip();
+                if (!name.isBlank() && !object.has(name)) {
+                    object.add(name, newValue(typeBox.getSelectedIndex()));
+                    publish(true);
                 }
             });
             box.add(buttonRow(add));
@@ -164,21 +178,38 @@ final class JsonFormPanel extends JPanel implements Scrollable, FormView {
         return field;
     }
 
-    private void chooseValue(Consumer<JsonElement> add) {
-        String[] kinds = {"Text", "Number", "Toggle", "Object", "List", "Null"};
-        int kind = JOptionPane.showOptionDialog(this, "What kind of value?", "Add", JOptionPane.DEFAULT_OPTION,
-                JOptionPane.QUESTION_MESSAGE, null, kinds, kinds[0]);
-        if (kind < 0) {
-            return;
-        }
-        add.accept(switch (kind) {
+    /** Common field names for files outside data packs (models), where the game has no sample files to learn from. */
+    private static List<String> builtInHints(String path) {
+        return switch (path) {
+            case "" -> List.of("parent", "textures", "elements", "display", "gui_light", "ambient_occlusion", "overrides");
+            case "textures" -> List.of("all", "particle", "top", "bottom", "side", "front", "back", "north", "south", "east", "west",
+                    "up", "down", "end", "layer0", "layer1", "layer2", "texture");
+            case "display" -> List.of("gui", "ground", "fixed", "head", "firstperson_righthand", "firstperson_lefthand",
+                    "thirdperson_righthand", "thirdperson_lefthand");
+            default -> List.of();
+        };
+    }
+
+    private static final String[] KINDS = {"Text", "Number", "Toggle", "Object", "List", "Null"};
+
+    private static JsonElement newValue(int kind) {
+        return switch (kind) {
             case 1 -> new JsonPrimitive(0);
             case 2 -> new JsonPrimitive(false);
             case 3 -> new JsonObject();
             case 4 -> new JsonArray();
             case 5 -> JsonNull.INSTANCE;
             default -> new JsonPrimitive("");
-        });
+        };
+    }
+
+    private void chooseValue(Consumer<JsonElement> add) {
+        int kind = JOptionPane.showOptionDialog(this, "What kind of value?", "Add", JOptionPane.DEFAULT_OPTION,
+                JOptionPane.QUESTION_MESSAGE, null, KINDS, KINDS[0]);
+        if (kind < 0) {
+            return;
+        }
+        add.accept(newValue(kind));
         publish(true);
     }
 

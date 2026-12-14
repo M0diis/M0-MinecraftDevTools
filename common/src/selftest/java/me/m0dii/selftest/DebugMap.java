@@ -211,6 +211,21 @@ public final class DebugMap {
             mc().options.pauseOnLostFocus = false;
             mc().getTutorial().setStep(TutorialSteps.NONE);
         });
+        // The editor showcase's glyph dialog must open without dropping the connection.
+        for (String id : new String[]{"showcase:canvas/a1g1c2", "showcase:canvas/a1g0c0"}) {
+            onServer(server -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "dialog show @a " + id));
+            pause(40);
+            run(() -> {
+                boolean alive = mc().level != null && mc().getConnection() != null;
+                System.out.println("[DebugMap] DIALOG " + id + " alive=" + alive + " screen="
+                        + (mc().gui.screen() == null ? "none" : mc().gui.screen().getClass().getSimpleName()));
+                if (!alive) {
+                    problem("opening dialog " + id + " dropped the connection");
+                }
+                mc().gui.setScreen(null);
+            });
+            pause(10);
+        }
         onServer(server -> {
             Builder world = new Builder(server, hub.above());
             for (String rule : new String[]{"advance_time false", "advance_weather false", "spawn_mobs false",

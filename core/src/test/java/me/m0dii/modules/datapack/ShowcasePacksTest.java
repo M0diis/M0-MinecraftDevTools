@@ -127,13 +127,13 @@ class ShowcasePacksTest {
     @Test
     void everyClickInTheGlyphDemoOpensADialogThatExists() {
         var all = ShowcaseGlyphs.dialogs();
-        assertEquals(12, all.size());
-        java.util.regex.Pattern target = java.util.regex.Pattern.compile("\"dialog\": \"showcase:([a-z0-9_/]+)\"");
+        assertEquals(13, all.size());
+        java.util.regex.Pattern target = java.util.regex.Pattern.compile("\"command\": \"dialog show @s showcase:([a-z0-9_/]+)\"");
         all.forEach((file, json) -> {
             var m = target.matcher(json);
             int clicks = 0;
             while (m.find()) {
-                if (!m.group(1).equals("main_menu")) {
+                {
                     clicks++;
                     assertTrue(all.containsKey(m.group(1)), file + " points at missing " + m.group(1));
                 }

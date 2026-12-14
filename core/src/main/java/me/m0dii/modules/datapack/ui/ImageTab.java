@@ -79,6 +79,7 @@ final class ImageTab extends JPanel implements FileTab, Undoable {
             throw new IOException("Not a PNG image.");
         }
         this.image = argb(read);
+        this.saved = pixels();
         zoom = Math.clamp(256 / Math.max(image.getWidth(), image.getHeight()), 2, 32);
 
         add(toolbar(), BorderLayout.NORTH);
@@ -95,7 +96,8 @@ final class ImageTab extends JPanel implements FileTab, Undoable {
         } else {
             side.add(preview, BorderLayout.NORTH);
         }
-        palette.setBorder(BorderFactory.createTitledBorder("Colours in this image"));
+        // The title border lives on the scroll pane: a border on a wrapping JList skews its height and the top row can't be scrolled back to.
+        palette.setBorder(BorderFactory.createEmptyBorder());
         palette.setLayoutOrientation(JList.HORIZONTAL_WRAP);
         palette.setVisibleRowCount(-1);
         palette.setFixedCellWidth(24);
@@ -128,6 +130,7 @@ final class ImageTab extends JPanel implements FileTab, Undoable {
         ToolTipManager.sharedInstance().registerComponent(palette);
         JScrollPane paletteScroll = new JScrollPane(palette, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
                 ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        paletteScroll.setBorder(BorderFactory.createTitledBorder("Colours in this image"));
         side.add(paletteScroll, BorderLayout.CENTER);
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, scroll, side);
         split.setResizeWeight(1.0);
@@ -231,6 +234,7 @@ final class ImageTab extends JPanel implements FileTab, Undoable {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         ImageIO.write(image, "png", out);
         workspace.writeBytes(file, out.toByteArray());
+        saved = pixels();
         dirty = false;
         changed.accept(this);
     }
@@ -282,9 +286,29 @@ final class ImageTab extends JPanel implements FileTab, Undoable {
         edited();
     }
 
+    private int[] saved;
+
+    private int[] pixels() {
+        return image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth());
+    }
+
     private void edited() {
-        dirty = true;
+        // Only a real difference from the saved picture counts: clicking empty space or undoing back to the start is not a change.
+        dirty = saved == null || image.getWidth() * image.getHeight() != saved.length || !java.util.Arrays.equals(pixels(), saved);
         changed.accept(this);
+        refreshAll();
+    }
+
+    private int cellX(int px) {
+        return Math.floorDiv(px - canvas.originX(), zoom);
+    }
+
+    private int cellY(int py) {
+        return Math.floorDiv(py - canvas.originY(), zoom);
+    }
+
+    private void setZoom(int z) {
+        zoom = Math.clamp(z, 1, 64);
         refreshAll();
     }
 
@@ -329,6 +353,9 @@ final class ImageTab extends JPanel implements FileTab, Undoable {
             group.add(button);
             bar.add(button);
         }
+        bar.addSeparator();
+        action(bar, "Zoom −", () -> setZoom(zoom - Math.max(1, zoom / 4)));
+        action(bar, "Zoom +", () -> setZoom(zoom + Math.max(1, zoom / 4)));
         bar.addSeparator();
         swatch.setPreferredSize(new Dimension(36, 24));
         swatch.setToolTipText("Pick a colour");
@@ -499,7 +526,41 @@ final class ImageTab extends JPanel implements FileTab, Undoable {
         }
     }
 
-    private final class Canvas extends JComponent {
+    private final class Canvas extends JComponent implements Scrollable {
+        /** Where the picture starts: centred when the pane is bigger than it. */
+        int originX() {
+            return Math.max(0, (getWidth() - image.getWidth() * zoom) / 2);
+        }
+
+        int originY() {
+            return Math.max(0, (getHeight() - image.getHeight() * zoom) / 2);
+        }
+
+        @Override
+        public Dimension getPreferredScrollableViewportSize() {
+            return getPreferredSize();
+        }
+
+        @Override
+        public int getScrollableUnitIncrement(Rectangle r, int o, int d) {
+            return 16;
+        }
+
+        @Override
+        public int getScrollableBlockIncrement(Rectangle r, int o, int d) {
+            return o == SwingConstants.VERTICAL ? r.height : r.width;
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportWidth() {
+            return getParent() instanceof JViewport v && v.getWidth() > getPreferredSize().width;
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportHeight() {
+            return getParent() instanceof JViewport v && v.getHeight() > getPreferredSize().height;
+        }
+
         private int startX;
         private int startY;
         private int hoverX = -1;
@@ -512,8 +573,8 @@ final class ImageTab extends JPanel implements FileTab, Undoable {
             MouseAdapter mouse = new MouseAdapter() {
                 @Override
                 public void mousePressed(MouseEvent e) {
-                    int x = e.getX() / zoom;
-                    int y = e.getY() / zoom;
+                    int x = cellX(e.getX());
+                    int y = cellY(e.getY());
                     secondary = SwingUtilities.isRightMouseButton(e);
                     int paint = secondary ? 0 : color.getRGB();
                     if (tool == Tool.PICKER) {
@@ -557,8 +618,8 @@ final class ImageTab extends JPanel implements FileTab, Undoable {
 
                 @Override
                 public void mouseDragged(MouseEvent e) {
-                    int x = e.getX() / zoom;
-                    int y = e.getY() / zoom;
+                    int x = cellX(e.getX());
+                    int y = cellY(e.getY());
                     hoverX = x;
                     hoverY = y;
                     int paint = secondary ? 0 : color.getRGB();
@@ -595,8 +656,8 @@ final class ImageTab extends JPanel implements FileTab, Undoable {
 
                 @Override
                 public void mouseMoved(MouseEvent e) {
-                    hoverX = e.getX() / zoom;
-                    hoverY = e.getY() / zoom;
+                    hoverX = cellX(e.getX());
+                    hoverY = cellY(e.getY());
                     lineHint = (e.isShiftDown() || e.isControlDown()) && lastX >= 0
                             && (tool == Tool.PENCIL || tool == Tool.ERASER);
                     if (hoverX < image.getWidth() && hoverY < image.getHeight()) {
@@ -609,8 +670,7 @@ final class ImageTab extends JPanel implements FileTab, Undoable {
                 @Override
                 public void mouseWheelMoved(MouseWheelEvent e) {
                     if (e.isControlDown()) {
-                        zoom = Math.clamp(zoom + (e.getWheelRotation() < 0 ? 2 : -2), 2, 64);
-                        refreshAll();
+                        setZoom(zoom + (e.getWheelRotation() < 0 ? Math.max(1, zoom / 4) : -Math.max(1, zoom / 4)));
                     } else {
                         getParent().dispatchEvent(SwingUtilities.convertMouseEvent(Canvas.this, e, getParent()));
                     }
@@ -624,6 +684,7 @@ final class ImageTab extends JPanel implements FileTab, Undoable {
         @Override
         protected void paintComponent(Graphics g) {
             Graphics2D g2 = (Graphics2D) g.create();
+            g2.translate(originX(), originY());
             int w = image.getWidth() * zoom;
             int h = image.getHeight() * zoom;
             int cell = Math.max(4, zoom / 2);

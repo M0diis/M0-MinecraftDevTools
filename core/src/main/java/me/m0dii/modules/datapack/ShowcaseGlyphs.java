@@ -28,7 +28,7 @@ import java.util.function.Consumer;
  * and a component can be swapped for its other state by changing one character. Every picture is drawn here, so the
  * showcase needs no art files, and every one is far below the 256 pixel limit of the game's font textures.
  */
-final class ShowcaseGlyphs {
+public final class ShowcaseGlyphs {
     static final String FONT = "showcase:canvas";
     /** Width every row is padded to, so the rows of the demo line up with each other. */
     static final int ROW = 252;
@@ -183,13 +183,13 @@ final class ShowcaseGlyphs {
             return "a" + (armed ? 1 : 0) + "g" + (generator ? 1 : 0) + "c" + crop;
         }
 
-        /** {@code showcase:canvas_demo} for the first state, else a dialog under {@code canvas/}. */
+        /** The dialog a click opens. Never {@code canvas_demo}: that one links back to the menu, see {@link #dialogs()}. */
         String dialogId() {
-            return equals(START) ? "showcase:canvas_demo" : "showcase:canvas/" + code();
+            return "showcase:canvas/" + code();
         }
 
         String file() {
-            return equals(START) ? "canvas_demo" : "canvas/" + code();
+            return "canvas/" + code();
         }
     }
 
@@ -238,16 +238,20 @@ final class ShowcaseGlyphs {
     }
 
     /** Every dialog of the demo, by file name below {@code data/showcase/dialog/} (without {@code .json}). */
-    static Map<String, String> dialogs() {
+    public static Map<String, String> dialogs() {
         Map<String, String> out = new LinkedHashMap<>();
         for (boolean armed : new boolean[]{true, false}) {
             for (boolean generator : new boolean[]{false, true}) {
                 for (int crop = 0; crop < 3; crop++) {
                     State st = new State(armed, generator, crop);
-                    out.put(st.file(), demoDialog(st));
+                    out.put(st.file(), demoDialog(st, false));
                 }
             }
         }
+        // The one the menu opens. It can link back to the menu because the game opens it on its own side. The states above
+        // are sent by a command, and a dialog the server sends carries every dialog it links to inside the packet, so a
+        // link back into the menu (which links here again) is a loop and the client runs out of stack.
+        out.put("canvas_demo", demoDialog(State.START, true));
         return out;
     }
 
@@ -255,7 +259,7 @@ final class ShowcaseGlyphs {
      * The dialog: one message per row, each row padded to the same width. Every row starts with an empty line because the
      * components are taller than a line of text.
      */
-    static String demoDialog(State state) {
+    static String demoDialog(State state, boolean entry) {
         List<Glyph> all = all();
         JsonArray body = new JsonArray();
         for (List<Part> row : rows(state)) {
@@ -292,8 +296,10 @@ final class ShowcaseGlyphs {
                             c.addProperty("text", new String(Character.toChars(glyph(all, item.name()).code())));
                             c.addProperty("font", FONT);
                             JsonObject click = new JsonObject();
-                            click.addProperty("action", "show_dialog");
-                            click.addProperty("dialog", item.click());
+                            // Not show_dialog: dialogs that point at each other through text clicks are sent to the client nested inside
+                            // one another, and a cycle (toggle on <-> off) overflows the stack and drops the connection.
+                            click.addProperty("action", "run_command");
+                            click.addProperty("command", "dialog show @s " + item.click());
                             c.add("click_event", click);
                             JsonObject hover = new JsonObject();
                             hover.addProperty("action", "show_text");
@@ -320,11 +326,13 @@ final class ShowcaseGlyphs {
         body.add(hint);
 
         JsonObject back = new JsonObject();
-        back.addProperty("label", "Back");
-        JsonObject act = new JsonObject();
-        act.addProperty("type", "minecraft:show_dialog");
-        act.addProperty("dialog", "showcase:main_menu");
-        back.add("action", act);
+        back.addProperty("label", entry ? "Back" : "Close");
+        if (entry) {
+            JsonObject act = new JsonObject();
+            act.addProperty("type", "minecraft:show_dialog");
+            act.addProperty("dialog", "showcase:main_menu");
+            back.add("action", act);
+        }
         JsonObject root = new JsonObject();
         root.addProperty("type", "minecraft:notice");
         root.addProperty("title", "Glyph UI demo");

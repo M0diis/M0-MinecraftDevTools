@@ -506,8 +506,9 @@ public final class IdeWindow {
         tree.setActions(treeActions());
         resourceTree.setActions(treeActions());
         frame.setJMenuBar(menuBar());
-        trees.addTab("Datapacks", treePanel(tree));
-        trees.addTab("Resource packs", treePanel(resourceTree));
+        trees.addTab("Datapacks", new JScrollPane(tree));
+        trees.addTab("Resource packs", new JScrollPane(resourceTree));
+        trees.putClientProperty("JTabbedPane.trailingComponent", treeButtons());
         center.add(welcome(), "welcome");
         center.add(editors, "editors");
 
@@ -607,14 +608,24 @@ public final class IdeWindow {
     }
 
     private JComponent toolbar() {
-        JToolBar bar = new JToolBar();
-        bar.setFloatable(false);
+        JPanel bar = new JPanel(new WrapLayout(FlowLayout.LEFT, 2, 2));
+        bar.addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                // The wrapped height depends on the width, so the parent must re-measure.
+                SwingUtilities.invokeLater(() -> {
+                    if (bar.getParent() != null) {
+                        bar.getParent().revalidate();
+                    }
+                });
+            }
+        });
         button(bar, "New Pack", "Create a datapack in this world", null, this::newPack);
         button(bar, "New Content", "Add a function, recipe, loot table, ... from a template", ctrl(KeyEvent.VK_N), this::newContent);
-        bar.addSeparator();
+        bar.add(divider());
         button(bar, "Save", "Save this file (Ctrl+S)", ctrl(KeyEvent.VK_S), this::saveCurrent);
         button(bar, "Reload", "Save everything and reload: data packs, or the resource pack when you are working in one (F5)", KeyStroke.getKeyStroke(KeyEvent.VK_F5, 0), this::reload);
-        bar.addSeparator();
+        bar.add(divider());
         button(bar, "Run Line", "Run the command on this line as you (Ctrl+Enter)", ctrl(KeyEvent.VK_ENTER), this::runLine);
         button(bar, "Import…", "Copy files from another pack, a zip or a mod jar into yours", null, this::importPack);
         button(bar, "Check Assets", "Find models and textures that your resource packs point at but nobody has", null, this::checkAssets);
@@ -622,8 +633,6 @@ public final class IdeWindow {
         button(bar, "Roll Loot", "Roll the open loot table many times and see what it gives", null, this::rollLoot);
         button(bar, "Snippets", "Insert a timer, cooldown or other ready-made piece of code", null, this::showSnippets);
         button(bar, "Insert Target", "Paste the position, block or entity under your crosshair (Ctrl+I)", ctrl(KeyEvent.VK_I), this::insertCrosshair);
-        bar.addSeparator();
-        bar.add(Box.createHorizontalGlue());
         selectorField.putClientProperty("JTextField.placeholderText", "@e[type=zombie,distance=..10]");
         selectorField.setMaximumSize(selectorField.getPreferredSize());
         selectorField.addActionListener(e -> xray(selectorField.getText()));
@@ -641,12 +650,18 @@ public final class IdeWindow {
         return bar;
     }
 
+    private static JComponent divider() {
+        JSeparator sep = new JSeparator(SwingConstants.VERTICAL);
+        sep.setPreferredSize(new Dimension(6, 22));
+        return sep;
+    }
+
     private static KeyStroke ctrl(int key) {
         int mask = System.getProperty("os.name", "").startsWith("Mac") ? InputEvent.META_DOWN_MASK : InputEvent.CTRL_DOWN_MASK;
         return KeyStroke.getKeyStroke(key, mask);
     }
 
-    private void button(JToolBar bar, String label, String tip, KeyStroke stroke, Runnable action) {
+    private void button(Container bar, String label, String tip, KeyStroke stroke, Runnable action) {
         JButton button = new JButton(label);
         Icons.Name icon = switch (label) {
             case "New Pack" -> Icons.Name.NEW_PACK;
@@ -952,25 +967,23 @@ public final class IdeWindow {
         return ws(file) == resources ? resourceTree : tree;
     }
 
-    /** A tree with a strip of buttons above it for opening and closing all folders. */
-    private JComponent treePanel(ProjectTree projectTree) {
+    /** Small expand/collapse buttons that sit at the right end of the tree tabs and act on the visible tree. */
+    private JComponent treeButtons() {
         JToolBar bar = new JToolBar();
         bar.setFloatable(false);
+        bar.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 2));
         JButton expand = new JButton("⊞");
         expand.setToolTipText("Expand all folders");
-        expand.addActionListener(e -> projectTree.expandAll());
+        expand.addActionListener(e -> activeTree().expandAll());
         JButton collapse = new JButton("⊟");
         collapse.setToolTipText("Collapse all folders");
-        collapse.addActionListener(e -> projectTree.collapseAll());
+        collapse.addActionListener(e -> activeTree().collapseAll());
         for (JButton b : new JButton[]{expand, collapse}) {
             b.setFocusable(false);
             b.putClientProperty("JButton.buttonType", "toolBarButton");
             bar.add(b);
         }
-        JPanel panel = new JPanel(new BorderLayout());
-        panel.add(bar, BorderLayout.NORTH);
-        panel.add(new JScrollPane(projectTree), BorderLayout.CENTER);
-        return panel;
+        return bar;
     }
 
     private SearchPanel.Host searchHost() {
@@ -2195,19 +2208,98 @@ public final class IdeWindow {
         refreshDialogGraph(focus);
     }
 
-    /** Adds a dialog to a vanilla dialog tag, such as the pause menu additions, in the pack the file belongs to. */
+    /**
+     * Adds a dialog to a vanilla dialog tag, such as the pause menu additions, in the pack the file belongs to, keeping
+     * what the tag already lists. A tag name starting with "-" removes the dialog from that tag in every pack instead.
+     */
     private void addToTag(Path file, String tagName, String dialogId) {
-        Path pack = packOf(file);
-        if (pack == null) {
+        try {
+            if (tagName.startsWith("-")) {
+                removeFromTag(tagName.substring(1), dialogId);
+                return;
+            }
+            Path pack = packOf(file);
+            if (pack == null) {
+                return;
+            }
+            String rel = "data/minecraft/tags/dialog/" + tagName + ".json";
+            com.google.gson.JsonArray values = tagValues(ws(file), pack.resolve(rel));
+            boolean present = false;
+            for (var v : values) {
+                present |= v.isJsonPrimitive() && v.getAsString().equals(dialogId);
+            }
+            if (!present) {
+                values.add(dialogId);
+            }
+            ws(file).apply(pack, Map.of(rel, tagText(values)));
+            refreshTrees();
+        } catch (IOException | RuntimeException e) {
+            error(String.valueOf(e.getMessage()));
+        }
+    }
+
+    /** Lists what the tag holds in every pack, preselects {@code dialogId}, and removes what the user ticks. */
+    private void removeFromTag(String tagName, String dialogId) throws IOException {
+        String rel = "data/minecraft/tags/dialog/" + tagName + ".json";
+        java.util.Set<String> entries = new java.util.TreeSet<>();
+        for (Path pack : workspace.packs()) {
+            Path tagFile = pack.resolve(rel);
+            if (java.nio.file.Files.isRegularFile(tagFile)) {
+                tagValues(workspace, tagFile).forEach(v -> {
+                    if (v.isJsonPrimitive()) {
+                        entries.add(v.getAsString());
+                    }
+                });
+            }
+        }
+        String where = tagName.equals("pause_screen_additions") ? "the pause menu" : "the quick actions";
+        if (entries.isEmpty()) {
+            JOptionPane.showMessageDialog(frame, "Nothing is on " + where + " in your data packs.", "Remove", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
-        try {
-            ws(file).apply(pack, Map.of("data/minecraft/tags/dialog/" + tagName + ".json",
-                    "{\"values\":[\"" + dialogId + "\"]}\n"));
-            refreshTrees();
-        } catch (IOException e) {
-            error(e.getMessage());
+        JList<String> list = new JList<>(entries.toArray(String[]::new));
+        list.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
+        if (entries.contains(dialogId)) {
+            list.setSelectedValue(dialogId, true);
         }
+        Object[] prompt = {"These dialogs are on " + where + ". Pick the ones to take off:", new JScrollPane(list)};
+        if (JOptionPane.showConfirmDialog(frame, prompt, "Remove from " + where, JOptionPane.OK_CANCEL_OPTION,
+                JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION || list.getSelectedValuesList().isEmpty()) {
+            return;
+        }
+        java.util.Set<String> drop = new java.util.HashSet<>(list.getSelectedValuesList());
+        for (Path pack : workspace.packs()) {
+            Path tagFile = pack.resolve(rel);
+            if (!java.nio.file.Files.isRegularFile(tagFile)) {
+                continue;
+            }
+            com.google.gson.JsonArray values = tagValues(workspace, tagFile);
+            com.google.gson.JsonArray kept = new com.google.gson.JsonArray();
+            for (var v : values) {
+                if (!(v.isJsonPrimitive() && drop.contains(v.getAsString()))) {
+                    kept.add(v);
+                }
+            }
+            if (kept.size() != values.size()) {
+                workspace.apply(pack, Map.of(rel, tagText(kept)));
+            }
+        }
+        refreshTrees();
+        status.setText("Removed " + String.join(", ", drop) + " from " + where + ". Dialogs load when a world opens, so leave and rejoin the world.");
+    }
+
+    private static com.google.gson.JsonArray tagValues(PackWorkspace workspace, Path tagFile) throws IOException {
+        if (!java.nio.file.Files.isRegularFile(tagFile)) {
+            return new com.google.gson.JsonArray();
+        }
+        var json = com.google.gson.JsonParser.parseString(workspace.read(tagFile)).getAsJsonObject();
+        return json.has("values") && json.get("values").isJsonArray() ? json.getAsJsonArray("values") : new com.google.gson.JsonArray();
+    }
+
+    private static String tagText(com.google.gson.JsonArray values) {
+        com.google.gson.JsonObject root = new com.google.gson.JsonObject();
+        root.add("values", values);
+        return new com.google.gson.GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create().toJson(root) + "\n";
     }
 
     // ---- menus ----

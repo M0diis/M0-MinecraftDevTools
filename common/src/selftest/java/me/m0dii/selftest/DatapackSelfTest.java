@@ -47,7 +47,13 @@ final class DatapackSelfTest {
     }
 
 
+    private static String showcaseCanvas() {
+        // The dialogs of the pack are not loaded in this world, so its Back button points somewhere that exists.
+        return me.m0dii.modules.datapack.ShowcaseGlyphs.dialogs().get("canvas/a1g0c0");
+    }
+
     private static final String[][] DIALOG_SAMPLES = {
+            {"canvas", showcaseCanvas()},
             {"confirm", "{\"type\":\"minecraft:confirmation\",\"title\":\"Are you sure?\",\"body\":[{\"type\":\"minecraft:plain_message\",\"contents\":\"This cannot be undone.\"},"
                     + "{\"type\":\"minecraft:item\",\"item\":{\"id\":\"minecraft:diamond\",\"count\":1}}],"
                     + "\"yes\":{\"label\":{\"text\":\"Yes\",\"color\":\"green\"}},\"no\":{\"label\":{\"text\":\"No\",\"color\":\"red\"}}}"},

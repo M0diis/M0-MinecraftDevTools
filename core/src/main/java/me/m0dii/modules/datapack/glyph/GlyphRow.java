@@ -17,6 +17,8 @@ import java.util.Set;
  * piece of its own so the click belongs to it alone.
  */
 public final class GlyphRow {
+    private static final String SHOW = "dialog show @s ";
+
     public sealed interface Part permits Words, Glyph, Gap, Other {
     }
 
@@ -126,12 +128,16 @@ public final class GlyphRow {
         String tip = null;
         if (o.has("click_event")) {
             JsonObject c = o.get("click_event").isJsonObject() ? o.getAsJsonObject("click_event") : null;
-            if (c == null || !c.has("action") || !c.get("action").getAsString().equals("show_dialog") || !c.has("dialog")
-                    || !c.get("dialog").isJsonPrimitive()) {
+            String action = c != null && c.has("action") ? c.get("action").getAsString() : "";
+            if (action.equals("show_dialog") && c.has("dialog") && c.get("dialog").isJsonPrimitive()) {
+                click = c.get("dialog").getAsString();
+            } else if (action.equals("run_command") && c.has("command") && c.get("command").isJsonPrimitive()
+                    && c.get("command").getAsString().startsWith(SHOW)) {
+                click = c.get("command").getAsString().substring(SHOW.length());
+            } else {
                 parts.add(new Other(item));
                 return;
             }
-            click = c.get("dialog").getAsString();
         }
         if (o.has("hover_event")) {
             JsonObject h = o.get("hover_event").isJsonObject() ? o.getAsJsonObject("hover_event") : null;
@@ -236,8 +242,10 @@ public final class GlyphRow {
                         c.addProperty("font", g.font());
                         if (clickable) {
                             JsonObject click = new JsonObject();
-                            click.addProperty("action", "show_dialog");
-                            click.addProperty("dialog", g.click());
+                            // A command, not show_dialog: text clicks that point at each other (a toggle's on and off
+                            // states) are sent nested inside one another and overflow the stack when they form a cycle.
+                            click.addProperty("action", "run_command");
+                            click.addProperty("command", SHOW + g.click());
                             c.add("click_event", click);
                         }
                         if (g.tip() != null && !g.tip().isBlank()) {
