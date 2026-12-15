@@ -100,6 +100,22 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
             this.label = label;
             this.subtitle = subtitle;
         }
+
+        public String icon() {
+            return icon;
+        }
+
+        public String navLabel() {
+            return navLabel;
+        }
+
+        public String label() {
+            return label;
+        }
+
+        public String subtitle() {
+            return subtitle;
+        }
     }
 
     /** Height of the page header (title, subtitle and Save/Done) on non-canvas tabs. */
@@ -1636,46 +1652,65 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
     }
 
     private static final int NAV_MENU_ROW_H = 16;
-    private static final int NAV_MENU_W = 128;
+    private static final int NAV_MENU_MIN_ROW_H = 11;
+
+    /** Row height that lets the whole menu fit under the button; shrinks at large GUI scales instead of running off screen. */
+    private int navMenuRowH() {
+        int room = this.height - canvasNavMenuY() - Theme.GAP_S * 3;
+        int fit = room / Math.max(1, Tab.values().length);
+        return Math.max(NAV_MENU_MIN_ROW_H, Math.min(NAV_MENU_ROW_H, fit));
+    }
+
+    private int navMenuW() {
+        int widest = 0;
+        for (Tab t : Tab.values()) {
+            widest = Math.max(widest, this.font.width(t.label));
+        }
+        return Math.max(128, widest + 22 + Theme.GAP_M);
+    }
 
     private int canvasNavMenuY() {
         return this.canvasMenuButton.getY() + this.canvasMenuButton.getHeight() + Theme.GAP_S;
     }
 
     private void renderCanvasNavMenu(GuiGraphicsExtractor context, int mouseX, int mouseY) {
+        int rowH = navMenuRowH();
+        int menuW = navMenuW();
         int x = this.canvasMenuButton.getX();
         int y = canvasNavMenuY();
-        int h = Tab.values().length * NAV_MENU_ROW_H + Theme.GAP_S * 2;
-        ThemeDraw.box(context, x, y, NAV_MENU_W, h, Theme.SIDEBAR);
-        ThemeDraw.outline(context, x, y, NAV_MENU_W, h, Theme.BORDER_STRONG);
+        int h = Tab.values().length * rowH + Theme.GAP_S * 2;
+        ThemeDraw.box(context, x, y, menuW, h, Theme.SIDEBAR);
+        ThemeDraw.outline(context, x, y, menuW, h, Theme.BORDER_STRONG);
         int rowY = y + Theme.GAP_S;
         for (Tab tabDef : Tab.values()) {
             boolean current = tabDef == this.tab;
-            boolean hovered = containsBox(mouseX, mouseY, x + 2, rowY, NAV_MENU_W - 4, NAV_MENU_ROW_H);
+            boolean hovered = containsBox(mouseX, mouseY, x + 2, rowY, menuW - 4, rowH);
             if (current) {
-                ThemeDraw.box(context, x + 2, rowY, NAV_MENU_W - 4, NAV_MENU_ROW_H, Theme.ACCENT_SOFT);
+                ThemeDraw.box(context, x + 2, rowY, menuW - 4, rowH, Theme.ACCENT_SOFT);
             } else if (hovered) {
-                ThemeDraw.box(context, x + 2, rowY, NAV_MENU_W - 4, NAV_MENU_ROW_H, Theme.SURFACE_HOVER);
+                ThemeDraw.box(context, x + 2, rowY, menuW - 4, rowH, Theme.SURFACE_HOVER);
             }
-            int textY = rowY + (NAV_MENU_ROW_H - 8) / 2;
-            me.m0dii.gui.theme.NavIcons.draw(context, tabDef.icon, x + 6, rowY + (NAV_MENU_ROW_H - me.m0dii.gui.theme.NavIcons.SIZE) / 2,
+            int textY = rowY + (rowH - 8) / 2;
+            me.m0dii.gui.theme.NavIcons.draw(context, tabDef.icon, x + 6, rowY + (rowH - me.m0dii.gui.theme.NavIcons.SIZE) / 2,
                     current ? Theme.ACCENT_TEXT : Theme.TEXT_DIM);
             context.text(this.font, tabDef.label, x + 22, textY, current || hovered ? Theme.TEXT : Theme.TEXT_MUTED, false);
-            rowY += NAV_MENU_ROW_H;
+            rowY += rowH;
         }
     }
 
     /** @return true when the click was consumed by the open navigation menu. */
     private boolean onCanvasNavMenuClick(double mouseX, double mouseY) {
+        int rowH = navMenuRowH();
+        int menuW = navMenuW();
         int x = this.canvasMenuButton.getX();
         int rowY = canvasNavMenuY() + Theme.GAP_S;
         this.canvasNavOpen = false;
         for (Tab tabDef : Tab.values()) {
-            if (mouseX >= x && mouseX <= x + NAV_MENU_W && mouseY >= rowY && mouseY < rowY + NAV_MENU_ROW_H) {
+            if (mouseX >= x && mouseX <= x + menuW && mouseY >= rowY && mouseY < rowY + rowH) {
                 setTab(tabDef);
                 return true;
             }
-            rowY += NAV_MENU_ROW_H;
+            rowY += rowH;
         }
         // Clicking the menu button itself just closes the menu.
         return containsBox(mouseX, mouseY, x, this.canvasMenuButton.getY(), this.canvasMenuButton.getWidth(), this.canvasMenuButton.getHeight());
@@ -2377,13 +2412,10 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         ThemeDraw.sectionLabel(context, this.font, "Commands", textX, kb.commands().y() - 10, rowW);
         ThemeDraw.sectionLabel(context, this.font, "Delay (ticks)", textX, kb.delay().y() - 10, kb.delay().width());
     }
-
+    /** A key cap: edged flat rectangle. */
     /** A key cap with its four corner pixels cut, so it reads as rounded. */
     private static void roundedKey(GuiGraphicsExtractor context, int x, int y, int w, int h, int bg, int border) {
-        context.fill(x + 1, y, x + w - 1, y + h, border);
-        context.fill(x, y + 1, x + w, y + h - 1, border);
-        context.fill(x + 2, y + 1, x + w - 2, y + h - 1, bg);
-        context.fill(x + 1, y + 2, x + w - 1, y + h - 2, bg);
+        me.m0dii.gui.theme.ThemeDraw.frame(context, x, y, w, h, bg, border);
     }
 
     /** A legend chip that filters the keyboard when clicked; returns the next x, or -1 when it does not fit. */
@@ -3796,7 +3828,7 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
                 VanillaSidebarMetrics metrics = currentSidebarMetrics();
                 context.pose().pushMatrix();
                 context.pose().translate(-metrics.left(), -metrics.top());
-                ((InGameHudAccessor) this.minecraft.gui).m0dev$renderScoreboardSidebar(context, objective);
+                ((InGameHudAccessor) this.minecraft.gui.hud).m0dev$renderScoreboardSidebar(context, objective);
                 context.pose().popMatrix();
                 return;
             }
@@ -5657,39 +5689,49 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         return Math.max(12, Math.round(vanillaBaseHeight(type) * Math.clamp(scale, HudTweaksSettings.MIN_SCALE, HudTweaksSettings.MAX_SCALE)));
     }
 
+    /** The area the real HUD is drawn in: the game view when the client layout is on, otherwise the whole screen. */
+    private me.m0dii.layout.ClientViewport.Rect vanillaHudArea() {
+        me.m0dii.layout.ClientViewport.Rect view = me.m0dii.layout.ClientViewport.guiRect();
+        return view != null ? view : new me.m0dii.layout.ClientViewport.Rect(0, 0, this.width, this.height);
+    }
+
     private int defaultVanillaElementX(HudTweaksSettings.ElementType type, float scale) {
         int width = vanillaScaledWidth(type, scale);
+        me.m0dii.layout.ClientViewport.Rect area = vanillaHudArea();
         return switch (type) {
             case ACTION_BAR, BOSS_BAR, CROSSHAIR, HOTBAR_GROUP, PLAYER_LIST, SCREEN_TITLE, TOOLTIP ->
                     type == HudTweaksSettings.ElementType.PLAYER_LIST
-                            ? currentPlayerListMetrics(scale).left()
-                            : Math.round((this.width - width) / 2.0f);
-            case DEBUG_SCREEN -> vanillaScaledOffset(2, scale);
-            case SCOREBOARD -> currentSidebarMetrics(scale).left();
-            case STATUS_EFFECT -> this.width - width - vanillaScaledOffset(1, scale);
-            case SUBTITLES -> this.width - width - vanillaScaledOffset(8, scale);
-            case TOAST -> this.width - width;
+                            ? area.x() + currentPlayerListMetrics(scale).left() + (area.width() - this.width) / 2
+                            : area.x() + Math.round((area.width() - width) / 2.0f);
+            case DEBUG_SCREEN -> area.x() + vanillaScaledOffset(2, scale);
+            case SCOREBOARD -> area.x() + area.width() - (this.width - currentSidebarMetrics(scale).left());
+            case STATUS_EFFECT -> area.x() + area.width() - width - vanillaScaledOffset(1, scale);
+            case SUBTITLES -> area.x() + area.width() - width - vanillaScaledOffset(8, scale);
+            case TOAST -> area.x() + area.width() - width;
         };
     }
 
     private int defaultVanillaElementY(HudTweaksSettings.ElementType type, float scale) {
         int height = vanillaScaledHeight(type, scale);
-        int canvasHeight = canvasHeightBound();
-        int canvasBottom = canvasBottomBound();
-        int canvasCenter = canvasTopBound() + canvasHeight / 2;
+        me.m0dii.layout.ClientViewport.Rect view = me.m0dii.layout.ClientViewport.guiRect();
+        int canvasTop = view != null ? view.y() : canvasTopBound();
+        int canvasHeight = view != null ? view.height() : canvasHeightBound();
+        int canvasBottom = view != null ? view.y() + view.height() : canvasBottomBound();
+        int canvasCenter = canvasTop + canvasHeight / 2;
+        int originY = view != null ? view.y() : 0;
         return switch (type) {
             case ACTION_BAR -> canvasBottom - vanillaScaledOffset(72, scale);
-            case BOSS_BAR -> vanillaScaledOffset(3, scale);
-            case CROSSHAIR -> canvasTopBound() + Math.round((canvasHeight - height) / 2.0f);
-            case DEBUG_SCREEN -> vanillaScaledOffset(2, scale);
+            case BOSS_BAR -> originY + vanillaScaledOffset(3, scale);
+            case CROSSHAIR -> canvasTop + Math.round((canvasHeight - height) / 2.0f);
+            case DEBUG_SCREEN -> originY + vanillaScaledOffset(2, scale);
             case HOTBAR_GROUP -> canvasBottom - height;
-            case PLAYER_LIST -> currentPlayerListMetrics(scale).top();
-            case SCOREBOARD -> currentSidebarMetrics(scale).top();
+            case PLAYER_LIST -> originY + currentPlayerListMetrics(scale).top();
+            case SCOREBOARD -> originY + currentSidebarMetrics(scale).top();
             case SCREEN_TITLE -> canvasCenter - vanillaScaledOffset(40, scale);
-            case STATUS_EFFECT -> vanillaScaledOffset(1, scale);
+            case STATUS_EFFECT -> originY + vanillaScaledOffset(1, scale);
             case SUBTITLES -> canvasBottom - height - vanillaScaledOffset(30, scale);
-            case TOAST -> vanillaScaledOffset(16, scale);
-            case TOOLTIP -> canvasTopBound() + Math.round((canvasHeight - height) / 2.0f) + vanillaScaledOffset(20, scale);
+            case TOAST -> originY + vanillaScaledOffset(16, scale);
+            case TOOLTIP -> canvasTop + Math.round((canvasHeight - height) / 2.0f) + vanillaScaledOffset(20, scale);
         };
     }
 

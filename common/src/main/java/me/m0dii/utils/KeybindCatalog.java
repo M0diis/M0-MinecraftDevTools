@@ -38,6 +38,7 @@ public final class KeybindCatalog {
     public static final KeybindSpec XRAY_MENU = new KeybindSpec("key.m0-dev-tools.xray_menu", InputConstants.KEY_LBRACKET);
     public static final KeybindSpec SECONDARY_CHAT_TOGGLE = new KeybindSpec("key.m0-dev-tools.toggle_secondary_chat", InputConstants.KEY_Y);
     public static final KeybindSpec FULLBRIGHT_TOGGLE = new KeybindSpec("key.m0-dev-tools.fullbright", InputConstants.KEY_J);
+    public static final KeybindSpec CLIENT_LAYOUT = new KeybindSpec("key.m0-dev-tools.client_layout", InputConstants.KEY_BACKSLASH);
     public static final KeybindSpec ZOOM_HOLD = new KeybindSpec("key.m0-dev-tools.zoom", InputConstants.KEY_Z);
 
     public static final KeybindSpec QUICK_TP_UP = new KeybindSpec("key.m0-dev-tools.teleport_up", InputConstants.UNKNOWN.getValue());
@@ -100,6 +101,7 @@ public final class KeybindCatalog {
                 BARITONE_CANCEL,
                 SECONDARY_CHAT_TOGGLE,
                 FULLBRIGHT_TOGGLE,
+                CLIENT_LAYOUT,
                 ZOOM_HOLD,
                 QUICK_TP_UP,
                 QUICK_TP_DOWN,

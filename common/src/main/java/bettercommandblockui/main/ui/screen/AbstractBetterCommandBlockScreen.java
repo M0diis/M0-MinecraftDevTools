@@ -30,7 +30,7 @@ import java.time.Duration;
 
 import static bettercommandblockui.main.BetterCommandBlockUI.*;
 
-public abstract class AbstractBetterCommandBlockScreen extends Screen {
+public abstract class AbstractBetterCommandBlockScreen extends Screen implements me.m0dii.gui.theme.ThemedScreen {
 
     @AllArgsConstructor
     protected static class CommandBlockState {

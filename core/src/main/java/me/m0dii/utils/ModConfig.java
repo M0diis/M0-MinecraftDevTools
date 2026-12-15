@@ -39,6 +39,48 @@ public final class ModConfig {
         return Platform.configDir().resolve(FILE_NAME);
     }
 
+    @Setting(name = "Client Layout Enabled")
+    public static boolean viewportEnabled = false;
+
+    @Setting(name = "Client Layout Dock Collapsed")
+    public static boolean dockCollapsed = false;
+
+    @Setting(name = "Dock Page Modules Side (0 off, 1 right, 2 left)", min = 0, max = 2, step = 1)
+    public static int dockSideModules = 1;
+
+    @Setting(name = "Dock Page Nearby Side (0 off, 1 right, 2 left)", min = 0, max = 2, step = 1)
+    public static int dockSideNearby = 1;
+
+    @Setting(name = "Dock Page Commands Side (0 off, 1 right, 2 left)", min = 0, max = 2, step = 1)
+    public static int dockSideCommands = 1;
+
+    @Setting(name = "Dock Page Messages Side (0 off, 1 right, 2 left)", min = 0, max = 2, step = 1)
+    public static int dockSideMessages = 1;
+
+    @Setting(name = "Dock Page Waypoints Side (0 off, 1 right, 2 left)", min = 0, max = 2, step = 1)
+    public static int dockSideWaypoints = 1;
+
+    @Setting(name = "Dock Page Layout Side (1 right, 2 left)", min = 1, max = 2, step = 1)
+    public static int dockSideLayout = 1;
+
+    @Setting(name = "Client Layout Left Dock Collapsed")
+    public static boolean dockCollapsedLeft = false;
+
+    @Setting(name = "Dock Font Size %", min = 75, max = 200, step = 25)
+    public static int dockFontPercent = 100;
+
+    @Setting(name = "Viewport Margin Left", min = 0, max = 400, step = 10)
+    public static int viewportMarginLeft = 0;
+
+    @Setting(name = "Viewport Margin Top", min = 0, max = 200, step = 10)
+    public static int viewportMarginTop = 0;
+
+    @Setting(name = "Viewport Margin Right", min = 0, max = 400, step = 10)
+    public static int viewportMarginRight = 160;
+
+    @Setting(name = "Viewport Margin Bottom", min = 0, max = 200, step = 10)
+    public static int viewportMarginBottom = 0;
+
     @Setting(name = "Fullbright Gamma", min = 0, max = 100, step = 5)
     public static double fullbrightGamma = 100;
 

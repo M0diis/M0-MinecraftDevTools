@@ -25,7 +25,7 @@ import java.util.function.Supplier;
  * Moves the placed schematic while looking at it: the world stays fully visible behind a small side panel. Dragging
  * turns the view and the movement keys still move the player, so the placement can be checked from every side.
  */
-public final class SchematicPlacementScreen extends Screen {
+public final class SchematicPlacementScreen extends Screen implements me.m0dii.gui.theme.ThemedScreen {
     private static final int PANEL_W = 150;
     private static final int MARGIN = 6;
     private static final int PADDING = 5;
@@ -127,7 +127,7 @@ public final class SchematicPlacementScreen extends Screen {
     @Override
     public void extractRenderState(@NotNull GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
         SchematicSession.Placement placement = SchematicSession.placement();
-        ThemeDraw.card(context, panelX, panelY, PANEL_W, panelH);
+        ThemeDraw.window(context, panelX, panelY, PANEL_W, panelH);
         int textW = PANEL_W - PADDING * 2;
         int x = panelX + PADDING;
         String name = placement == null ? "Nothing loaded" : placement.file();

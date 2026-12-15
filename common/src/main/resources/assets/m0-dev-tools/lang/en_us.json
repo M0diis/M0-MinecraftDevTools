@@ -62,6 +62,7 @@
   "key.m0-dev-tools.chest_finder": "Chest finder search",
   "key.m0-dev-tools.spectator_toggle": "Toggle Spectator Mode",
   "key.m0-dev-tools.fullbright": "Toggle Fullbright",
+  "key.m0-dev-tools.client_layout": "Toggle Client Layout",
   "key.m0-dev-tools.toggle_watson_cp": "Toggle Watson CoreProtect",
   "key.m0-dev-tools.ruler_mark": "Ruler: mark point",
   "key.m0-dev-tools.packet_inspector": "Open packet inspector",

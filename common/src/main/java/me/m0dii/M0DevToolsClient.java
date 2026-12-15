@@ -106,6 +106,7 @@ public final class M0DevToolsClient {
         ShulkerTooltipModule.INSTANCE.register();
         ItemPickupNotifierModule.INSTANCE.register();
         FullbrightModule.INSTANCE.register();
+        me.m0dii.layout.ClientLayoutModule.INSTANCE.register();
         HeldLightModule.INSTANCE.register();
         HudTweaksModule.INSTANCE.register();
         HungerTweaksModule.INSTANCE.register();

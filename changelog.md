@@ -6,6 +6,15 @@ Version names follow `j<java>-mc<minecraft>-<version>`. Dates are when the versi
 
 ### New
 
+- **Client layout (experimental, 26.3 only).** Turn on "Client Layout Enabled" in Settings (or bind "Toggle Client Layout",
+  \ by default) and the 3D game view shrinks to leave margins you set. The right margin is a RuneLite-style dock: a
+  strip of icons picks a panel with live content: **Modules** (switch any module on or off), **Nearby** (entities around
+  you by kind and distance), **Info** (position, facing, FPS, time, health, the block you look at), **Commands** (click to
+  put one in the chat box), **Messages** (click to copy), **Waypoints** (click to track) and **Layout** (dock font size and the
+  margins). Open chat to use the dock with the mouse. The crosshair and hotbar sit inside the game view, while Canvas
+  elements keep the same whole-window positions the Canvas editor shows, so you can place one on a margin. Off by
+  default.
+- **Editable dock pages.** The Info page and any page you add with the + in the sidebar can be changed from chat: press "Edit panel", then click a row to change it or use "+ Add entry". Entries are sections, text with live `{placeholders}`, buttons that send a command or message, inputs that set a `{var.name}` variable, and text areas. The dock scrollbar can now be dragged, and Canvas elements (minimap, NBT inspector, pick-up notifier, secondary chat) sit where the Canvas shows them even with the layout on.
 - **Datapack editor** (`/packide`, or the unbound `Open Datapack Editor` key): a separate window for editing the
   world's datapacks, for singleplayer, the LAN host and servers that have the mod and allow it.
   - Project tree, tabs, templates for new packs and content, and highlighting for `.mcfunction` and JSON.
@@ -198,6 +207,13 @@ Version names follow `j<java>-mc<minecraft>-<version>`. Dates are when the versi
     borders. Chunks made before the timeline was opened have no record and are estimated.
   - **Stage bar:** presets on top of that: the terrain alone, up to a pass, or finished; Play steps through them.
   - Re-sent chunks now really replace what is drawn (the connection's handler left the old picture on screen).
+
+### Changed
+
+- **Menus redesigned with sharp, flat controls.** Buttons, fields, cards, switches and tabs now use hard-edged
+  rectangles with a 1px edge and a faint top highlight, hover tints fade in, the selected tab or button is a solid
+  accent fill, and surfaces are a little deeper. The settings, schematic placement and command block screens now use
+  the same look. Shared pieces (windows, sections, tabs, scrollbars, badges, headers) live in `ThemeDraw`.
 
 ## 2.6.0-RC - `j25-mc26.3-2.6.0-RC` (2026-12-05)
 

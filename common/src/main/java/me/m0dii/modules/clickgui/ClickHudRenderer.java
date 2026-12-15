@@ -351,12 +351,12 @@ public class ClickHudRenderer implements Toggleable {
     /** Row highlight: soft fill plus an accent bar on the left when the column has focus. */
     private static void rowHighlight(GuiGraphicsExtractor g, int x, int y, int w, boolean selected, boolean focused, boolean flash) {
         if (flash) {
-            g.fill(x + 1, y, x + w - 1, y + ROW_H, Theme.ACCENT_SOFT);
+            g.fill(x, y, x + w, y + ROW_H, Theme.ACCENT_SOFT);
         }
         if (!selected) {
             return;
         }
-        g.fill(x + 1, y, x + w - 1, y + ROW_H, focused ? Theme.SURFACE_PRESSED : Theme.SURFACE_HOVER);
+        g.fill(x, y, x + w, y + ROW_H, focused ? Theme.SURFACE_PRESSED : Theme.SURFACE_HOVER);
         g.fill(x + 1, y + 2, x + 3, y + ROW_H - 2, focused ? Theme.ACCENT : Theme.BORDER_STRONG);
     }
 

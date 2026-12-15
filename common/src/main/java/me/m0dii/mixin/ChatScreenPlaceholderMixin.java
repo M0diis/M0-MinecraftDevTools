@@ -24,6 +24,7 @@ public abstract class ChatScreenPlaceholderMixin extends Screen {
     @Shadow
     protected EditBox input;
 
+
     @Unique
     private PlaceholderAssist m0dev$assist;
 
@@ -33,7 +34,7 @@ public abstract class ChatScreenPlaceholderMixin extends Screen {
 
     @Inject(method = "init", at = @At("TAIL"))
     private void m0dev$attach(CallbackInfo ci) {
-        this.m0dev$assist = new PlaceholderAssist(this.input);
+        this.m0dev$assist = new PlaceholderAssist(this.input, () -> this.input.getValue().startsWith("/") ? new int[]{this.width, this.input.getY() - 4, 0, 0} : null);
     }
 
     @ModifyVariable(method = "handleChatInput", at = @At("HEAD"), argsOnly = true)

@@ -15,7 +15,7 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import com.mojang.blaze3d.platform.InputConstants;
 
-public class ConfigScreen extends Screen implements me.m0dii.gui.theme.MinGuiSize {
+public class ConfigScreen extends Screen implements me.m0dii.gui.theme.MinGuiSize, me.m0dii.gui.theme.ThemedScreen {
 
     private final Screen parent;
     private final String sampleText = "setblock ~ ~1 ~ oak_hanging_sign{front_text:{messages:['[\"[Brackets within a String]\"]','[\"Some more text\"]','[\"A really long example text to demonstrate text wraparound. Remember to stay hydrated and take care of yourself, I hope you have a lovely day :)\"]','[\"\"]']}}";

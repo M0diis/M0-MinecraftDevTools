@@ -21,9 +21,9 @@ public final class SecondaryChatOverlay {
     public static void register() {
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT,
                 Identifier.fromNamespaceAndPath(M0DevToolsClient.MOD_ID, "secondary_chat"),
-                (ctx, tick) -> me.m0dii.modules.hudcanvas.HudDim.run(
+                (ctx, tick) -> me.m0dii.layout.ClientViewport.wholeWindow(ctx, () -> me.m0dii.modules.hudcanvas.HudDim.run(
                         me.m0dii.modules.hudcanvas.HudCanvasDataHandler.ELEMENT_SECONDARY_CHAT,
-                        me.m0dii.modules.macros.gui.MacroWorkbenchExternalProxies::defaultSecondaryChatCanvas, () -> onHudRender(ctx, tick))
+                        me.m0dii.modules.macros.gui.MacroWorkbenchExternalProxies::defaultSecondaryChatCanvas, () -> onHudRender(ctx, tick)))
         );
     }
 

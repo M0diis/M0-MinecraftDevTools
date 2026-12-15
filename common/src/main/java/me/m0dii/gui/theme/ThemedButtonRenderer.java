@@ -44,11 +44,11 @@ public final class ThemedButtonRenderer {
         switch (variant) {
             case PRIMARY -> {
                 bg = !active ? Theme.ACCENT_SOFT : hovered ? Theme.ACCENT_HOVER : Theme.ACCENT;
-                border = 0;
-                text = active ? 0xFFFFFFFF : Theme.TEXT_DIM;
+                border = !active ? Theme.ACCENT_SOFT : Theme.ACCENT_HOVER;
+                text = active ? Theme.ON_ACCENT : Theme.TEXT_DIM;
             }
             case DANGER -> {
-                bg = !active ? Theme.SURFACE : hovered ? Theme.DANGER_SOFT : Theme.SURFACE_RAISED;
+                bg = !active ? Theme.SURFACE : hovered ? ThemeDraw.mix(Theme.SURFACE_RAISED, Theme.DANGER, 0.22f) : Theme.SURFACE_RAISED;
                 border = hovered ? Theme.DANGER : Theme.BORDER;
                 text = active ? Theme.DANGER : Theme.TEXT_DIM;
             }
@@ -58,20 +58,22 @@ public final class ThemedButtonRenderer {
                 text = !active ? Theme.TEXT_DIM : hovered ? Theme.TEXT : Theme.TEXT_MUTED;
             }
             case SELECTED -> {
-                bg = Theme.ACCENT_SOFT;
-                border = Theme.ACCENT;
-                text = Theme.ACCENT_TEXT;
+                bg = Theme.ACCENT;
+                border = Theme.ACCENT_HOVER;
+                text = Theme.ON_ACCENT;
             }
             default -> {
-                bg = !active ? Theme.SURFACE : hovered ? Theme.SURFACE_HOVER : Theme.SURFACE_RAISED;
-                border = hovered ? Theme.BORDER_STRONG : Theme.BORDER;
+                float ease = ThemeDraw.ease(button, hovered);
+                bg = !active ? Theme.SURFACE : ThemeDraw.mix(Theme.SURFACE_RAISED, Theme.SURFACE_HOVER, ease);
+                border = ThemeDraw.mix(Theme.BORDER, Theme.BORDER_STRONG, ease);
                 text = active ? Theme.TEXT : Theme.TEXT_DIM;
             }
         }
-        if (bg != 0) {
+        if (bg != 0 && border != 0) {
+            ThemeDraw.buttonFace(g, x, y, w, h, bg, border);
+        } else if (bg != 0) {
             ThemeDraw.box(g, x, y, w, h, bg);
-        }
-        if (border != 0) {
+        } else if (border != 0) {
             ThemeDraw.outline(g, x, y, w, h, border);
         }
         if (icon != null) {
@@ -95,7 +97,7 @@ public final class ThemedButtonRenderer {
                     y + (h - 8) / 2, color, false);
             return;
         }
-        NavIcons.draw(g, icon, x + (w - NavIcons.SIZE) / 2, iconY, color);
+        NavIcons.drawCentered(g, icon, x, y, w, h, color);
         if (hovered && button.isHovered()) {
             // isHovered, not hovered: a clicked button keeps keyboard focus, which would pin the tooltip on screen.
             Minecraft mc = Minecraft.getInstance();
@@ -107,8 +109,8 @@ public final class ThemedButtonRenderer {
 
     private static void renderToggle(GuiGraphicsExtractor g, Font font, int x, int y, int w, int h,
                                      String label, boolean on, boolean active, boolean hovered) {
-        ThemeDraw.box(g, x, y, w, h, !active ? Theme.SURFACE : hovered ? Theme.SURFACE_HOVER : Theme.SURFACE_RAISED);
-        ThemeDraw.outline(g, x, y, w, h, hovered ? Theme.BORDER_STRONG : Theme.BORDER);
+        ThemeDraw.buttonFace(g, x, y, w, h, !active ? Theme.SURFACE : hovered ? Theme.SURFACE_HOVER : Theme.SURFACE_RAISED,
+                hovered ? Theme.BORDER_STRONG : Theme.BORDER);
 
         int padding = 6;
         int labelColor = active ? Theme.TEXT : Theme.TEXT_DIM;

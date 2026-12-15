@@ -5,17 +5,17 @@ package me.m0dii.gui.theme;
  */
 public final class Theme {
     // Surfaces, darkest to lightest.
-    public static final int SCRIM = 0xE60B0D11;
-    public static final int SIDEBAR = 0xFF111419;
-    public static final int SURFACE = 0xFF171B22;
-    public static final int SURFACE_RAISED = 0xFF1E232C;
-    public static final int SURFACE_HOVER = 0xFF262C37;
-    public static final int SURFACE_PRESSED = 0xFF2E3542;
-    public static final int INPUT = 0xFF0F1216;
+    public static final int SCRIM = 0xE608090F;
+    public static final int SIDEBAR = 0xFF0E1118;
+    public static final int SURFACE = 0xFF141822;
+    public static final int SURFACE_RAISED = 0xFF1A1F2C;
+    public static final int SURFACE_HOVER = 0xFF232A3B;
+    public static final int SURFACE_PRESSED = 0xFF2B3347;
+    public static final int INPUT = 0xFF0C0F16;
 
-    public static final int BORDER = 0xFF2A303B;
-    public static final int BORDER_STRONG = 0xFF3A4250;
-    public static final int DIVIDER = 0xFF232832;
+    public static final int BORDER = 0xFF2A3246;
+    public static final int BORDER_STRONG = 0xFF3E4864;
+    public static final int DIVIDER = 0xFF222A3B;
 
     public static final int TEXT = 0xFFE7EAF0;
     public static final int TEXT_MUTED = 0xFF98A1B3;
@@ -26,6 +26,13 @@ public final class Theme {
     public static final int ACCENT_PRESSED = 0xFF3B76DB;
     public static final int ACCENT_SOFT = 0x334C8BF5;
     public static final int ACCENT_TEXT = 0xFF9CC1FF;
+
+    /** Opaque stand-in for ACCENT_SOFT where a fill must not show what is behind it. */
+    public static final int ACCENT_SOFT_SOLID = 0xFF1F2F52;
+    /** Dark ink for text placed on a solid accent fill. */
+    public static final int ON_ACCENT = 0xFF0B1226;
+    /** Faint light line along the top inner edge of raised faces. */
+    public static final int HIGHLIGHT = 0x14FFFFFF;
 
     public static final int DANGER = 0xFFE5534B;
     public static final int DANGER_SOFT = 0x33E5534B;

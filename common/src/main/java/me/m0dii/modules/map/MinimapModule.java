@@ -74,9 +74,9 @@ public class MinimapModule extends Module implements PersistentSettings, Numeric
     public void register() {
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT,
                 Identifier.fromNamespaceAndPath(M0DevToolsClient.MOD_ID, "minimap"),
-                (ctx, tick) -> me.m0dii.modules.hudcanvas.HudDim.run(
+                (ctx, tick) -> me.m0dii.layout.ClientViewport.wholeWindow(ctx, () -> me.m0dii.modules.hudcanvas.HudDim.run(
                         me.m0dii.modules.hudcanvas.HudCanvasDataHandler.ELEMENT_MINIMAP,
-                        me.m0dii.modules.macros.gui.MacroWorkbenchExternalProxies::defaultMinimapCanvas, () -> onHudRender(ctx, tick)));
+                        me.m0dii.modules.macros.gui.MacroWorkbenchExternalProxies::defaultMinimapCanvas, () -> onHudRender(ctx, tick))));
 
         registerZoomKey(KeybindCatalog.MINIMAP_ZOOM_IN, 1);
         registerZoomKey(KeybindCatalog.MINIMAP_ZOOM_OUT, -1);

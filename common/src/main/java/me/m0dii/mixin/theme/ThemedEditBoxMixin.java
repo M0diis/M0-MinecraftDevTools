@@ -25,7 +25,7 @@ public abstract class ThemedEditBoxMixin {
             return;
         }
         EditBox self = (EditBox) (Object) this;
-        ThemeDraw.box(graphics, x, y, w, h, Theme.INPUT);
+        ThemeDraw.frame(graphics, x, y, w, h, Theme.INPUT, Theme.BORDER);
         int border = !self.isActive() ? Theme.DIVIDER : self.isFocused() ? Theme.ACCENT : self.isHovered() ? Theme.BORDER_STRONG : Theme.BORDER;
         ThemeDraw.outline(graphics, x, y, w, h, border);
     }

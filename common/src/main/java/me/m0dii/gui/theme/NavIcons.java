@@ -256,22 +256,55 @@ public final class NavIcons {
     }
 
     /** Draws the icon centred in a {@link #SIZE} square whose top left corner is {@code x, y}. */
+    private static final Map<String, int[]> BOUNDS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Lit-pixel bounds of an icon as {minCol, minRow, width, height}; bitmaps are not all the same size or padded alike. */
+    private static int[] bounds(String id, String[] rows) {
+        return BOUNDS.computeIfAbsent(id, k -> {
+            int minCol = Integer.MAX_VALUE;
+            int maxCol = -1;
+            int minRow = Integer.MAX_VALUE;
+            int maxRow = -1;
+            for (int row = 0; row < rows.length; row++) {
+                for (int col = 0; col < rows[row].length(); col++) {
+                    if (rows[row].charAt(col) == '#') {
+                        minCol = Math.min(minCol, col);
+                        maxCol = Math.max(maxCol, col);
+                        minRow = Math.min(minRow, row);
+                        maxRow = Math.max(maxRow, row);
+                    }
+                }
+            }
+            if (maxCol < 0) {
+                return new int[]{0, 0, SIZE, SIZE};
+            }
+            return new int[]{minCol, minRow, maxCol - minCol + 1, maxRow - minRow + 1};
+        });
+    }
+
+    /** Draws the icon with its visible pixels centered in the {@link #SIZE} square at {@code x, y}. */
     public static void draw(GuiGraphicsExtractor g, String id, int x, int y, int color) {
+        drawCentered(g, id, x, y, SIZE, SIZE, color);
+    }
+
+    /** Draws the icon with its visible pixels centered in the {@code w} x {@code h} box at {@code x, y}. */
+    public static void drawCentered(GuiGraphicsExtractor g, String id, int x, int y, int w, int h, int color) {
         String[] rows = ICONS.get(id);
         if (rows == null) {
             return;
         }
-        int top = y + (SIZE - rows.length) / 2;
+        int[] b = bounds(id, rows);
+        int originX = x + (w - b[2]) / 2 - b[0];
+        int originY = y + (h - b[3]) / 2 - b[1];
         for (int row = 0; row < rows.length; row++) {
             String line = rows[row];
-            int left = x + (SIZE - line.length()) / 2;
             int start = -1;
             for (int col = 0; col <= line.length(); col++) {
                 boolean lit = col < line.length() && line.charAt(col) == '#';
                 if (lit && start < 0) {
                     start = col;
                 } else if (!lit && start >= 0) {
-                    g.fill(left + start, top + row, left + col, top + row + 1, color);
+                    g.fill(originX + start, originY + row, originX + col, originY + row + 1, color);
                     start = -1;
                 }
             }

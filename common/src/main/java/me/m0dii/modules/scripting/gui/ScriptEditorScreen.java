@@ -1570,16 +1570,12 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
             int x = tabs.x + i * tabW();
             boolean active = values[i] == tab;
             boolean hover = mouseX >= x && mouseX < x + tabW() && mouseY >= tabs.y && mouseY < tabs.y + tabs.h;
-            int bg = active ? Theme.SURFACE_PRESSED : (hover ? Theme.SURFACE_HOVER : Theme.SIDEBAR);
-            context.fill(x + 1, tabs.y + 1, x + tabW() - 1, tabs.y + tabs.h - 1, bg);
-            if (active) {
-                context.fill(x + 1, tabs.y + tabs.h - 2, x + tabW() - 1, tabs.y + tabs.h, Theme.ACCENT);
-            }
+            me.m0dii.gui.theme.ThemeDraw.tab(context, x + 1, tabs.y + 1, tabW() - 2, tabs.h - 3, active, hover);
             context.centeredText(font, Component.literal(switch (values[i]) {
                         case MAIN -> "Editor";
                         case DOCS -> "Docs";
                     }),
-                    x + tabW() / 2, tabs.y + 7, active ? Theme.TEXT : (hover ? Theme.TEXT : Theme.TEXT_MUTED));
+                    x + tabW() / 2, tabs.y + 7, active ? Theme.ON_ACCENT : (hover ? Theme.TEXT : Theme.TEXT_MUTED));
         }
     }
 

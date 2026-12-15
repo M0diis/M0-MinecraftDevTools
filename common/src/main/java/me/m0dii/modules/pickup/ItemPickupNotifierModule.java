@@ -48,9 +48,9 @@ public class ItemPickupNotifierModule extends Module {
         ClientTickEvents.END_CLIENT_TICK.register(this::onEndTick);
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT,
                 Identifier.fromNamespaceAndPath(M0DevToolsClient.MOD_ID, "pickup_notifier"),
-                (ctx, tick) -> me.m0dii.modules.hudcanvas.HudDim.run(
+                (ctx, tick) -> me.m0dii.layout.ClientViewport.wholeWindow(ctx, () -> me.m0dii.modules.hudcanvas.HudDim.run(
                         me.m0dii.modules.hudcanvas.HudCanvasDataHandler.ELEMENT_PICKUP_NOTIFIER,
-                        me.m0dii.modules.macros.gui.MacroWorkbenchExternalProxies::defaultPickupNotifierCanvas, () -> onHudRender(ctx, tick))
+                        me.m0dii.modules.macros.gui.MacroWorkbenchExternalProxies::defaultPickupNotifierCanvas, () -> onHudRender(ctx, tick)))
         );
     }
 

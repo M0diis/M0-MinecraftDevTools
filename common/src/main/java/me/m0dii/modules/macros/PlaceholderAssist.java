@@ -19,8 +19,16 @@ public final class PlaceholderAssist {
     private final EditBox box;
     private int selected;
 
+    private final java.util.function.Supplier<int[]> gameList;
+
     public PlaceholderAssist(EditBox box) {
+        this(box, () -> null);
+    }
+
+    /** @param gameList a region (x, y, width, height) to keep clear of, or null; ours then sits beside it */
+    public PlaceholderAssist(EditBox box, java.util.function.Supplier<int[]> gameList) {
         this.box = box;
+        this.gameList = gameList;
         box.addFormatter(this::format);
     }
 
@@ -70,6 +78,10 @@ public final class PlaceholderAssist {
         if (suggestions.isEmpty()) {
             return false;
         }
+        // While the game shows its own list the plain keys belong to it; ours then answer to Ctrl.
+        if (this.gameList.get() != null && !Minecraft.getInstance().hasControlDown()) {
+            return false;
+        }
         this.selected = Math.clamp(this.selected, 0, suggestions.size() - 1);
         if (key == InputConstants.KEY_TAB) {
             accept(suggestions.get(this.selected));
@@ -111,6 +123,16 @@ public final class PlaceholderAssist {
         int rowH = 12;
         int total = rowH * suggestions.size();
         int top = above ? this.box.getY() - total - 4 : this.box.getY() + this.box.getHeight() + 2;
+        int[] game = this.gameList.get();
+        if (game != null) {
+            int fullWidth = width + 98;
+            int screenWidth = Minecraft.getInstance().gui.screen() != null ? Minecraft.getInstance().gui.screen().width : Integer.MAX_VALUE;
+            x = game[0] + game[2] + 6;
+            if (x + fullWidth > screenWidth) {
+                x = Math.max(2, game[0] - fullWidth - 2);
+            }
+            top = game[1] + game[3] - total;
+        }
         context.fill(x - 2, top - 2, x + width + 96, top + total + 1, 0xF0101018);
         for (int i = 0; i < suggestions.size(); i++) {
             int y = top + i * rowH;
@@ -120,6 +142,6 @@ public final class PlaceholderAssist {
             }
             context.text(font, "{" + suggestions.get(i) + "}", x + 1, y + 1, on ? 0xFFFFFFFF : 0xFF9FD8FF, false);
         }
-        context.text(font, "Tab: complete", x + width + 14, top + 1, 0xFF808080, false);
+        context.text(font, game != null ? "Ctrl+Tab" : "Tab: complete", x + width + 14, top + 1, 0xFF808080, false);
     }
 }

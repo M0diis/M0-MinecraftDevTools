@@ -39,6 +39,27 @@ public final class MacroHudRuntime {
     }
 
     public static void extractRenderState(@NotNull GuiGraphicsExtractor context, boolean interactiveMode) {
+        // The HUD canvas is laid out in whole-window coordinates, exactly as the Canvas editor shows it. The HUD may
+        // be drawn with an offset (the client layout's game view), so undo whatever translation the pose carries.
+        float offsetX = context.pose().m20();
+        float offsetY = context.pose().m21();
+        me.m0dii.layout.ClientViewport.Rect view = me.m0dii.layout.ClientViewport.hudView();
+        if (view == null && offsetX == 0f && offsetY == 0f) {
+            drawElements(context, interactiveMode);
+            return;
+        }
+        context.pose().pushMatrix();
+        context.pose().translate(-offsetX, -offsetY);
+        me.m0dii.layout.ClientViewport.setHudView(null);
+        try {
+            drawElements(context, interactiveMode);
+        } finally {
+            me.m0dii.layout.ClientViewport.setHudView(view);
+            context.pose().popMatrix();
+        }
+    }
+
+    private static void drawElements(@NotNull GuiGraphicsExtractor context, boolean interactiveMode) {
         MacroHudDataHandler.HudConfig cfg = MacroHudDataHandler.getConfigCopy();
         if (!cfg.enabled) {
             return;
