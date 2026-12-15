@@ -104,7 +104,6 @@ public class ModuleRegistry {
         ModuleCategory navigation = new ModuleCategory("Navigation");
         safeAdd(navigation, me.m0dii.modules.map.MinimapModule.INSTANCE);
         safeAdd(navigation, me.m0dii.modules.map.WorldMapModule.INSTANCE);
-        safeAdd(navigation, me.m0dii.modules.seed.SeedExtractorModule.INSTANCE);
         safeAdd(navigation, WaypointModule.INSTANCE);
         safeAdd(navigation, EntityRadarModule.INSTANCE);
         safeAdd(navigation, me.m0dii.modules.baritone.BaritoneModule.INSTANCE);

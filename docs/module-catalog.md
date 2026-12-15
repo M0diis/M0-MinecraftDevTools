@@ -85,7 +85,6 @@ Modules listed here appear in ClickHUD and the module browser, grouped by catego
 | Freecam        | `freecam`        | `me.m0dii.modules.freecam`       | yes           |
 | Freelook       | `freelook`       | `me.m0dii.modules.freelook`      |               |
 | World Map      | `world_map`      | `me.m0dii.modules.map`           | mobs, caves   |
-| Seed Extractor | `seed_extractor` | `me.m0dii.modules.seed`          |               |
 | Creative No-Clip | `creative_noclip` | `me.m0dii.modules.tweaks`        | yes           |
 
 ## Chat

@@ -4,17 +4,29 @@ Version names follow `j<java>-mc<minecraft>-<version>`. Dates are when the versi
 
 ## Unreleased
 
+## 2.7.0-RC - `j25-mc26.3-2.7.0-RC` (2026-12-15)
+
+Second release candidate: the datapack editor, a 3D world map and an experimental client layout, with a flatter menu look.
+
 ### New
 
 - **Client layout (experimental, 26.3 only).** Turn on "Client Layout Enabled" in Settings (or bind "Toggle Client Layout",
-  \ by default) and the 3D game view shrinks to leave margins you set. The right margin is a RuneLite-style dock: a
-  strip of icons picks a panel with live content: **Modules** (switch any module on or off), **Nearby** (entities around
-  you by kind and distance), **Info** (position, facing, FPS, time, health, the block you look at), **Commands** (click to
-  put one in the chat box), **Messages** (click to copy), **Waypoints** (click to track) and **Layout** (dock font size and the
-  margins). Open chat to use the dock with the mouse. The crosshair and hotbar sit inside the game view, while Canvas
-  elements keep the same whole-window positions the Canvas editor shows, so you can place one on a margin. Off by
-  default.
-- **Editable dock pages.** The Info page and any page you add with the + in the sidebar can be changed from chat: press "Edit panel", then click a row to change it or use "+ Add entry". Entries are sections, text with live `{placeholders}`, buttons that send a command or message, inputs that set a `{var.name}` variable, and text areas. The dock scrollbar can now be dragged, and Canvas elements (minimap, NBT inspector, pick-up notifier, secondary chat) sit where the Canvas shows them even with the layout on.
+  `\` by default) and the 3D game view shrinks to leave margins you set on any side. The left and right margins are
+  RuneLite-style docks: a strip of icons picks a page with live content, and you can use one dock or both. Open chat to
+  use them with the mouse. Off by default.
+  - **Pages:** Modules (switch any module on or off), Nearby (entities around you by kind and distance), Commands (click
+    to put one in the chat box), Messages (click to copy), Waypoints (click to track, click again to stop), Layout, and
+    the Info page and any page you add (see below). Clicking the selected icon collapses that dock to its strip.
+  - **Which dock a page lives in:** the Layout page has a row per page that steps through Right, Left and Off (Layout
+    itself and custom pages cannot be turned off). A page whose dock has no width moves to the other dock, so no page is
+    lost when only one dock is in use.
+  - **Resize with the mouse:** in chat, drag the inner edge of the left or right dock or the top or bottom margin; Shift
+    snaps to 5 px instead of 1 px. Hold Ctrl to see the grab handle. The chat input line follows the margins as they
+    change.
+  - **Placement:** the crosshair and hotbar sit inside the game view, while Canvas elements keep the whole-window
+    positions the Canvas editor shows, so you can place one on a margin. Font size and the margins are set on the Layout
+    page.
+- **Editable dock pages.** The Info page and any page you add with the + on a dock's strip (it is created in that dock) can be changed from chat: press "Edit panel", then click a row to change it or use "+ Add entry". Entries are sections, text with live `{placeholders}`, buttons that send a command or message, inputs that set a `{var.name}` variable, and text areas. The dock scrollbar can be dragged.
 - **Datapack editor** (`/packide`, or the unbound `Open Datapack Editor` key): a separate window for editing the
   world's datapacks, for singleplayer, the LAN host and servers that have the mod and allow it.
   - Project tree, tabs, templates for new packs and content, and highlighting for `.mcfunction` and JSON.
@@ -81,7 +93,7 @@ Version names follow `j<java>-mc<minecraft>-<version>`. Dates are when the versi
     fills (or a model to set as parent); the file is rewritten with the correct id.
   - **Suggestions** while typing in forms: model ids for `parent` and `model`, texture ids in `textures`, `#variables`
     on faces, all from your packs first and then the game. Ctrl+Space or Down opens the list.
-  - **Resource pack templates now come with textures**: new blocks and items get a generated 16×16 stand-in picture
+  - **Resource pack templates come with textures**: new blocks and items get a generated 16×16 stand-in picture
     (top, bottom and side for sided blocks) plus the item definition, so they show something real straight away.
   - **Try in game…** (Tools menu, right-click an item definition, or right after creating one from a template): shows
     commands to give yourself the item (through the `item_model` component, no mod needed) or put it on the ground as
@@ -181,20 +193,6 @@ Version names follow `j<java>-mc<minecraft>-<version>`. Dates are when the versi
   are shown and how many come from the world's generator (the rest is the seed preview); both are saved. Right click
   teleports (where `/tp` is allowed), adds a waypoint at the block under the pointer, or opens the menu of a waypoint
   or structure marker.
-- **Seed Extractor module** (`/seedextractor`) - now with passive cracking, so it works on servers that do not
-  give the seed away. The seed cracker is ported from SeedCrackerX (MIT, KaptainWutax and contributors; its libraries are
-  bundled): finders watch the chunks the server sends for structures and features whose placement depends on the seed
-  (desert and jungle temples, igloos, swamp huts, shipwrecks, monuments, buried treasure, outposts, trial chambers,
-  dungeons, end pillars and more), and once enough are seen the search finds the seed, which the server's hashed seed
-  then confirms. About 5 temples, igloos, huts or shipwrecks are enough. No server opt-in is involved.
-  - `/seedextractor passive` shows what is collected; `reset`, `reload`, `restore`, `on`/`off` and
-    `finders <type> on|off` manage it. Structures seen on a server are saved and can be restored next time.
-  - Also: singleplayer reads the seed directly, `get` asks `/seed`, `try <seed or text>` checks a guess,
-    `structure <number>` completes a 48-bit structure seed and `scan` tries every 32-bit seed. A confirmed seed is given to the
-    world map, which then works on that server too.
-- **3D view fixes:** chunks that the client ignored (because the camera had moved on) or that failed once were left as
-  holes and never made again; they are now. The camera also no longer sinks below the world over a chunk that has not
-  arrived yet. The commands were missing because the module was never registered.
 - **3D view timeline** ("Timeline" button): shows what the world generator is doing while you look.
   - **What is happening:** how many real chunks are at each step (structures, biomes, terrain, features, light), the
     decoration passes of the game (lakes, ores, underground decoration, vegetation, top layer ...) with the time each takes
@@ -206,10 +204,12 @@ Version names follow `j<java>-mc<minecraft>-<version>`. Dates are when the versi
     feature, and what it replaced), so structures, trees, ores and lakes disappear completely, also across chunk
     borders. Chunks made before the timeline was opened have no record and are estimated.
   - **Stage bar:** presets on top of that: the terrain alone, up to a pass, or finished; Play steps through them.
-  - Re-sent chunks now really replace what is drawn (the connection's handler left the old picture on screen).
 
 ### Changed
 
+- **Placeholder suggestions in commands** no longer sit on the game's own list (for example the NBT keys after `{`). In a
+  command the placeholder list opens at the right edge above the input line and uses Ctrl+Tab and Ctrl+Up/Down, so
+  Tab and the arrows stay with the game's suggestions. In normal chat nothing changes.
 - **Menus redesigned with sharp, flat controls.** Buttons, fields, cards, switches and tabs now use hard-edged
   rectangles with a 1px edge and a faint top highlight, hover tints fade in, the selected tab or button is a solid
   accent fill, and surfaces are a little deeper. The settings, schematic placement and command block screens now use

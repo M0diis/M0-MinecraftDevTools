@@ -21,6 +21,7 @@ M0-Dev Tools is a client-side toolbox for Minecraft modders, builders, and techn
 - Command history and message history
 - Better command block UI integration
 - UI utilities for packet send/delay and screen behavior helpers
+- Client layout (experimental, off by default): shrinks the game view to leave margins, with left and right docks of live pages (modules, nearby entities, command and message history, waypoints, your own pages), resizable by dragging
 ### Macros, scripting, and automation
 - Macro manager and keybind workflows
 - Macro workbench canvas/editor
@@ -133,6 +134,9 @@ the mod does not require it from players. When it is installed on a server:
   working in one), `Ctrl+Z`/`Ctrl+Y` undo and redo, files drag between folders, and tabs drag to split the window. JSON files
   get forms, and models, textures, NBT, structures, template pools, dialogs and fonts have their own views.
   `F1` lists every shortcut. The debug map installs a showcase datapack and resource pack (`m0_editor_showcase`).
+- Client layout: turn on "Client Layout Enabled" in Settings (or press `\`) to shrink the 3D view and get docks on the left,
+  right or both. Pick a page with the icon strip, choose which dock each page lives in on the Layout page, and in chat drag
+  a dock or margin edge to resize it (Shift snaps to 5 px, hold Ctrl to see the handle).
 - Selector X-ray: `/selectorxray <selector>` (or `Ctrl+E` on a selector line in the editor) outlines what a selector matches
   and says which condition rules out each nearby entity. `/selectorxray off` stops it.
 - Ruler: bind "Ruler: mark point" (or `/ruler mark`) and mark two blocks to see size, block count, area and distance.

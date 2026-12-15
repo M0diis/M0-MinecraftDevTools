@@ -46,6 +46,13 @@ import java.util.regex.Pattern;
 public class SeedExtractorModule extends Module implements PersistentSettings {
     public static final SeedExtractorModule INSTANCE = new SeedExtractorModule();
 
+    /**
+     * The module is switched off for now: it is not in the module list, registers no commands or events, and nothing
+     * here runs. Set this to false and restore the two lines that were removed from {@code ModuleRegistry} and
+     * {@code M0DevToolsClient} to bring it back.
+     */
+    private static final boolean DISABLED = true;
+
     private static final String PREFIX = "Seed Extractor";
     private static final Pattern SEED_REPLY = Pattern.compile("(?i)seed[^-\\d]{0,12}(-?\\d{1,20})");
     private static final long REPLY_WINDOW_MS = 8000;
@@ -92,7 +99,7 @@ public class SeedExtractorModule extends Module implements PersistentSettings {
 
     /** Whether the passive cracker is looking at what the server sends. */
     public static boolean isCracking() {
-        return INSTANCE.isEnabled() && INSTANCE.passive && Config.get().active;
+        return !DISABLED && INSTANCE.isEnabled() && INSTANCE.passive && Config.get().active;
     }
 
     @Override
@@ -109,9 +116,6 @@ public class SeedExtractorModule extends Module implements PersistentSettings {
         });
         ClientPlayConnectionEvents.JOIN.register((handler, client) -> {
             onJoin();
-            if (isCracking() && !StructureSave.loadStructures().isEmpty()) {
-                say("Structures seen on this server before were saved. /seedextractor passive restore adds them again.");
-            }
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             last = null;
@@ -262,7 +266,7 @@ public class SeedExtractorModule extends Module implements PersistentSettings {
 
     /** Chat hook: sees the answer to {@code /seed}. */
     public void onChatMessage(Component message) {
-        if (System.currentTimeMillis() > awaitingReplyUntil || !isEnabled()) {
+        if (DISABLED || System.currentTimeMillis() > awaitingReplyUntil || !isEnabled()) {
             return;
         }
         Matcher matcher = SEED_REPLY.matcher(message.getString());

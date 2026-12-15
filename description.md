@@ -2,7 +2,7 @@
 
 M0-Dev Tools is a client-side toolbox for Minecraft modders, builders, and technical players, on Fabric and NeoForge. It bundles overlays, HUDs, movement helpers, macros, scripting, automation, and debugging tools into one mod.
 
-**Version 2.6.0-RC (release candidate) for Minecraft 26.3 (Java 25). Needs either Fabric Loader and Fabric API, or NeoForge.**
+**Version 2.7.0-RC (release candidate) for Minecraft 26.3 (Java 25). Needs either Fabric Loader and Fabric API, or NeoForge.**
 
 **Some modules (X-Ray, Freecam, Reach, Instant Break, Entity Radar, schematic Easy Place and Printer, creative no-clip) only work when the server also has the mod installed and opts in.**
 
@@ -26,6 +26,14 @@ Things can change with any update, and I may not be able to provide support for 
 # Updates
 
 See version changelog for the full list.
+
+## What's new in 2.7.0-RC
+
+- **Datapack editor** (`/packide`): a separate window for datapacks and resource packs, with commands checked by the game, forms checked by its codecs, model, pixel and NBT editors, a dialog designer with a map, glyph fonts, Selector X-ray (`/selectorxray`), and editing on servers that have the mod.
+- **World map 3D view** rebuilt on the game's own renderer, with a generation timeline.
+- **Client layout** (experimental, off by default): the game view shrinks to leave margins, with left and right docks of live pages that you can resize by dragging.
+- **Flat menus**: sharp-edged buttons, fields, cards, switches and tabs across the mod's screens.
+- Placeholder suggestions in commands no longer cover the game's own list.
 
 ## What's new in 2.6.0-RC
 
@@ -86,6 +94,7 @@ All keys can be changed in Options → Controls → Key Binds (category "M0-Dev 
 | Open Macro Manager / Workbench | `M`                     |
 | Open Macro Workbench (Canvas)  | `K`                     |
 | Open Script Editor             | `,` (comma)             |
+| Toggle Client Layout           | `\` (backslash)         |
 | Open Command History           | `;` (semicolon)         |
 | Open Message History           | `'` (apostrophe)        |
 | Toggle Secondary Chat          | `Y`                     |
@@ -136,6 +145,14 @@ Unbound by default (bind them if you use them): Redstone / Light / Slime Chunk /
 - **Item pickup notifier**
 - **Mob drops tracker** (`/mobdrops`) - kills, items per minute, unique items
 - **Mob AI visualizer** (`/mobai`) - active goals, targets and paths
+
+### Client layout (experimental)
+
+- Shrinks the 3D game view to leave margins (Settings → "Client Layout Enabled", or `\`). The left and right margins are
+  docks with an icon strip and live pages: modules, nearby entities, command and message history, waypoints (click again
+  to stop tracking), the Info page and pages you build yourself.
+- Each page can live in the left dock, the right dock or be turned off (Layout page). In chat, drag a dock or margin edge
+  to resize it; Shift snaps to 5 px, and holding Ctrl shows the handle.
 
 ### Datapack editor & Selector X-ray
 
