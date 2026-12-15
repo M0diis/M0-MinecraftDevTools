@@ -14,10 +14,7 @@ import java.util.Locale;
  * A list of materials as a table: item icon, name, and right-aligned columns for what is needed, placed, held and
  * missing, each in its own colour. Rows can be children (the raw materials of the item above them) or headings.
  */
-public final class MaterialTable {
-    public static final int ROW_H = 18;
-    private static final int HEADER_H = 12;
-
+public final class MaterialTable extends ScrollTable<MaterialTable.Row> {
     private static final int COLOR_HAVE = 0xFF58A6FF;
     private static final int COLOR_MISSING = 0xFFE5534B;
     private static final int COLOR_DONE = 0xFF3FB950;
@@ -42,33 +39,16 @@ public final class MaterialTable {
         }
     }
 
-    private int x;
-    private int y;
-    private int width = 1;
-    private int height = 1;
-    private int scroll;
     private int selected = -1;
     private boolean selectable;
     private boolean showPlaced = true;
-    private String emptyText = "";
-    private List<Row> rows = List.of();
-    private boolean dragging;
-    private int dragGrab;
 
-    public void setBounds(int x, int y, int width, int height) {
-        this.x = x;
-        this.y = y;
-        this.width = Math.max(1, width);
-        this.height = Math.max(1, height);
-        this.scroll = Math.clamp(this.scroll, 0, maxScroll());
-    }
-
+    @Override
     public void setRows(List<Row> rows) {
-        this.rows = rows == null ? List.of() : rows;
+        super.setRows(rows);
         if (this.selected >= this.rows.size()) {
             this.selected = -1;
         }
-        this.scroll = Math.clamp(this.scroll, 0, maxScroll());
     }
 
     public void setSelectable(boolean selectable) {
@@ -83,45 +63,9 @@ public final class MaterialTable {
         this.showPlaced = showPlaced;
     }
 
-    public void setEmptyText(String text) {
-        this.emptyText = text == null ? "" : text;
-    }
-
     /** The caller's index of the selected row, or -1. */
     public int selectedSource() {
         return this.selected >= 0 && this.selected < this.rows.size() ? this.rows.get(this.selected).source() : -1;
-    }
-
-    private int bodyTop() {
-        return this.y + HEADER_H + 4;
-    }
-
-    private int visibleRows() {
-        return Math.max(1, (this.y + this.height - 4 - bodyTop()) / ROW_H);
-    }
-
-    private int maxScroll() {
-        return Math.max(0, this.rows.size() - visibleRows());
-    }
-
-    private boolean overBar(double mouseX, double mouseY) {
-        return this.rows.size() > visibleRows() && mouseX >= this.x + this.width - 9 && mouseX <= this.x + this.width
-                && mouseY >= this.y && mouseY <= this.y + this.height;
-    }
-
-    private int thumbHeight() {
-        int track = this.y + this.height - 4 - bodyTop();
-        return Math.max(10, track * visibleRows() / Math.max(1, this.rows.size()));
-    }
-
-    private int thumbTop() {
-        int track = this.y + this.height - 4 - bodyTop();
-        return bodyTop() + (track - thumbHeight()) * this.scroll / Math.max(1, maxScroll());
-    }
-
-    private void dragTo(double mouseY) {
-        int room = Math.max(1, this.y + this.height - 4 - bodyTop() - thumbHeight());
-        this.scroll = Math.clamp((int) Math.round((mouseY - this.dragGrab - bodyTop()) / room * maxScroll()), 0, maxScroll());
     }
 
     private static String number(long value) {
@@ -129,16 +73,7 @@ public final class MaterialTable {
     }
 
     public void extractRenderState(GuiGraphicsExtractor g, Font font, int mouseX, int mouseY) {
-        if (this.dragging) {
-            if (ScrollbarDrag.leftDown()) {
-                dragTo(mouseY);
-            } else {
-                this.dragging = false;
-            }
-        }
-        ThemeDraw.card(g, this.x, this.y, this.width, this.height);
-        if (this.rows.isEmpty()) {
-            g.text(font, ThemeDraw.fit(font, this.emptyText, this.width - 16), this.x + 8, this.y + 8, Theme.TEXT_DIM, false);
+        if (!drawCard(g, font, mouseY)) {
             return;
         }
 
@@ -172,14 +107,7 @@ public final class MaterialTable {
         }
         int nameRight = cursor + gap - 8;
 
-        int headerY = this.y + 4;
-        for (int i = 0; i < 4; i++) {
-            if (ends[i] >= 0) {
-                g.text(font, titles[i], ends[i] - font.width(titles[i]), headerY, Theme.TEXT_DIM, false);
-            }
-        }
-        g.text(font, "Item", this.x + 28, headerY, Theme.TEXT_DIM, false);
-        g.fill(this.x + 1, this.y + HEADER_H + 2, this.x + this.width - 1, this.y + HEADER_H + 3, Theme.DIVIDER);
+        drawHeader(g, font, titles, ends);
 
         int visible = visibleRows();
         for (int i = 0; i < visible && this.scroll + i < this.rows.size(); i++) {
@@ -220,14 +148,7 @@ public final class MaterialTable {
             drawNumber(g, font, ends[3], textY, row.missing(), row.missing() > 0 ? COLOR_MISSING : COLOR_DONE);
         }
 
-        if (this.rows.size() > visible) {
-            int trackX = this.x + this.width - 5;
-            int top = bodyTop();
-            int track = this.y + this.height - 4 - top;
-            boolean grab = this.dragging || overBar(mouseX, mouseY);
-            g.fill(trackX, top, trackX + 3, top + track, Theme.DIVIDER);
-            g.fill(trackX, thumbTop(), trackX + 3, thumbTop() + thumbHeight(), ScrollbarDrag.thumbColor(this.dragging, trackX, thumbTop(), 3, thumbHeight()));
-        }
+        drawScrollbar(g);
     }
 
     private static void drawNumber(GuiGraphicsExtractor g, Font font, int rightEdge, int y, long value, int color) {
@@ -235,35 +156,10 @@ public final class MaterialTable {
         g.text(font, text, rightEdge - font.width(text), y, color, false);
     }
 
-    private boolean contains(double mouseX, double mouseY) {
-        return mouseX >= this.x && mouseX <= this.x + this.width && mouseY >= this.y && mouseY <= this.y + this.height;
-    }
-
-    public boolean handleMouseClick(double mouseX, double mouseY) {
-        if (!contains(mouseX, mouseY)) {
-            return false;
+    @Override
+    protected void onRowClick(int index) {
+        if (this.selectable && this.rows.get(index).source() >= 0) {
+            this.selected = index;
         }
-        if (overBar(mouseX, mouseY)) {
-            int top = thumbTop();
-            this.dragGrab = mouseY >= top && mouseY <= top + thumbHeight() ? (int) mouseY - top : thumbHeight() / 2;
-            this.dragging = true;
-            dragTo(mouseY);
-            return true;
-        }
-        if (this.selectable && mouseY >= bodyTop()) {
-            int index = this.scroll + (int) ((mouseY - bodyTop()) / ROW_H);
-            if (index >= 0 && index < this.rows.size() && this.rows.get(index).source() >= 0) {
-                this.selected = index;
-            }
-        }
-        return true;
-    }
-
-    public boolean handleMouseScroll(double mouseX, double mouseY, double verticalAmount) {
-        if (!contains(mouseX, mouseY) || maxScroll() <= 0) {
-            return false;
-        }
-        this.scroll = Math.clamp(this.scroll + (verticalAmount > 0 ? -2 : 2), 0, maxScroll());
-        return true;
     }
 }

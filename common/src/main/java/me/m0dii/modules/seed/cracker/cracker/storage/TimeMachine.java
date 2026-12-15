@@ -233,7 +233,8 @@ public class TimeMachine {
                 try {
                     Thread.sleep(50);
                 } catch (InterruptedException e) {
-                    e.printStackTrace();
+                    Thread.currentThread().interrupt();
+                    return false;
                 }
 
                 if (this.shouldTerminate) {

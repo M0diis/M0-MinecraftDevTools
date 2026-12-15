@@ -1,14 +1,9 @@
 package me.m0dii.modules.heldlight;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import me.m0dii.ModInfo;
-import me.m0dii.utils.ConfigFileSafety;
+import me.m0dii.utils.JsonSettings;
 import me.m0dii.platform.Platform;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -27,56 +22,27 @@ public final class HeldLightConfigDataHandler {
         public List<String> tagWhitelist = new ArrayList<>(List.of("minecraft:torches"));
     }
 
-    private static final Path CONFIG_FILE = Platform.configDir().resolve("m0-dev-tools-held-light.json");
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-
-    private static Config config = new Config();
-    private static boolean loaded = false;
+    private static final JsonSettings<Config> STORE = new JsonSettings<>(
+            Platform.configDir().resolve("m0-dev-tools-held-light.json"), "held-light config",
+            Config.class, Config::new, HeldLightConfigDataHandler::sanitize);
 
     private HeldLightConfigDataHandler() {
     }
 
     public static synchronized Config get() {
-        ensureLoaded();
-        return config;
+        return STORE.get();
     }
 
     public static synchronized void updateAndSave(Runnable update) {
-        ensureLoaded();
-        update.run();
-        config = sanitize(config);
-        save();
+        STORE.updateAndSave(update);
     }
 
     public static synchronized void load() {
-        loaded = true;
-        if (!Files.exists(CONFIG_FILE)) {
-            config = new Config();
-            save();
-            return;
-        }
-        try {
-            Config loadedConfig = GSON.fromJson(Files.readString(CONFIG_FILE), Config.class);
-            config = sanitize(loadedConfig == null ? new Config() : loadedConfig);
-        } catch (Exception e) {
-            ModInfo.LOGGER.error("Failed to load held-light config: {}", e.getMessage());
-            config = new Config();
-        }
+        STORE.load();
     }
 
     public static synchronized void save() {
-        ensureLoaded();
-        try {
-            ConfigFileSafety.writeAtomically(CONFIG_FILE, GSON.toJson(sanitize(config)));
-        } catch (IOException e) {
-            ModInfo.LOGGER.error("Failed to save held-light config: {}", e.getMessage());
-        }
-    }
-
-    private static void ensureLoaded() {
-        if (!loaded) {
-            load();
-        }
+        STORE.save();
     }
 
     private static Config sanitize(Config raw) {

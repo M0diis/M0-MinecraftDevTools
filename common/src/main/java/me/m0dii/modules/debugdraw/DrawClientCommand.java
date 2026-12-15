@@ -1,5 +1,7 @@
 package me.m0dii.modules.debugdraw;
 
+import net.minecraft.world.phys.Vec3;
+import java.util.function.ToIntFunction;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.ClickEvent;
 import me.m0dii.utils.ModText;
@@ -26,6 +28,7 @@ import static me.m0dii.utils.CommandSuggestions.tokenBuilder;
 public final class DrawClientCommand {
     private static final int DEFAULT_COLOR = 0x00FFFF;
     private static final double DEFAULT_SECONDS = 20.0;
+    private static final int DEFAULT_SEGMENTS = 36;
 
     private static final Map<String, Integer> NAMED_COLORS = Map.ofEntries(
             Map.entry("red", 0xFF5555),
@@ -145,9 +148,41 @@ public final class DrawClientCommand {
         };
     }
 
-    private static int line(CommandContext<ClientCommandSource> context, String[] t) {
-        if (t.length < 7) {
-            send(context, "Expected: /draw line <x1> <y1> <z1> <x2> <y2> <z2> [color] [seconds]");
+    /** The arguments of one shape command; the optional ones follow the {@code required} tokens. */
+    private record ShapeArgs(String[] tokens, int required, Vec3 origin) {
+        double x(int index) {
+            return parseCoord(tokens[index], origin.x);
+        }
+
+        double y(int index) {
+            return parseCoord(tokens[index], origin.y);
+        }
+
+        double z(int index) {
+            return parseCoord(tokens[index], origin.z);
+        }
+
+        double number(int index) {
+            return Double.parseDouble(tokens[index]);
+        }
+
+        int color() {
+            return tokens.length > required ? parseColorToken(tokens[required]) : DEFAULT_COLOR;
+        }
+
+        double seconds() {
+            return tokens.length > required + 1 ? parseSeconds(tokens[required + 1]) : DEFAULT_SECONDS;
+        }
+
+        int segments() {
+            return tokens.length > required + 2 ? Integer.parseInt(tokens[required + 2]) : DEFAULT_SEGMENTS;
+        }
+    }
+
+    private static int addShape(CommandContext<ClientCommandSource> context, String[] t, String shape, String usage,
+                                int required, ToIntFunction<ShapeArgs> add) {
+        if (t.length < required) {
+            send(context, "Expected: /draw " + shape + " " + usage);
             return 0;
         }
         Minecraft client = context.getSource().getClient();
@@ -156,239 +191,73 @@ public final class DrawClientCommand {
         }
 
         try {
-            double x1 = parseCoord(t[1], client.player.getX());
-            double y1 = parseCoord(t[2], client.player.getY());
-            double z1 = parseCoord(t[3], client.player.getZ());
-            double x2 = parseCoord(t[4], client.player.getX());
-            double y2 = parseCoord(t[5], client.player.getY());
-            double z2 = parseCoord(t[6], client.player.getZ());
-            int color = t.length >= 8 ? parseColorToken(t[7]) : DEFAULT_COLOR;
-            double seconds = t.length >= 9 ? parseSeconds(t[8]) : DEFAULT_SECONDS;
-            int id = DebugDrawManager.addLine(x1, y1, z1, x2, y2, z2, color, seconds);
-            send(context, "Added line #" + id + " color=" + DebugDrawManager.formatColor(color));
+            ShapeArgs args = new ShapeArgs(t, required, client.player.position());
+            int id = add.applyAsInt(args);
+            send(context, "Added " + shape + " #" + id + " color=" + DebugDrawManager.formatColor(args.color()));
             return 1;
         } catch (Exception e) {
-            send(context, "Invalid line args: " + e.getMessage());
+            send(context, "Invalid " + shape + " args: " + e.getMessage());
             return 0;
         }
+    }
+
+    private static int line(CommandContext<ClientCommandSource> context, String[] t) {
+        return addShape(context, t, "line", "<x1> <y1> <z1> <x2> <y2> <z2> [color] [seconds]", 7,
+                a -> DebugDrawManager.addLine(a.x(1), a.y(2), a.z(3), a.x(4), a.y(5), a.z(6),
+                        a.color(), a.seconds()));
     }
 
     private static int box(CommandContext<ClientCommandSource> context, String[] t) {
-        if (t.length < 7) {
-            send(context, "Expected: /draw box <x1> <y1> <z1> <x2> <y2> <z2> [color] [seconds]");
-            return 0;
-        }
-        Minecraft client = context.getSource().getClient();
-        if (client.player == null) {
-            return 0;
-        }
-
-        try {
-            double x1 = parseCoord(t[1], client.player.getX());
-            double y1 = parseCoord(t[2], client.player.getY());
-            double z1 = parseCoord(t[3], client.player.getZ());
-            double x2 = parseCoord(t[4], client.player.getX());
-            double y2 = parseCoord(t[5], client.player.getY());
-            double z2 = parseCoord(t[6], client.player.getZ());
-            int color = t.length >= 8 ? parseColorToken(t[7]) : DEFAULT_COLOR;
-            double seconds = t.length >= 9 ? parseSeconds(t[8]) : DEFAULT_SECONDS;
-            int id = DebugDrawManager.addBox(x1, y1, z1, x2, y2, z2, color, seconds);
-            send(context, "Added box #" + id + " color=" + DebugDrawManager.formatColor(color));
-            return 1;
-        } catch (Exception e) {
-            send(context, "Invalid box args: " + e.getMessage());
-            return 0;
-        }
+        return addShape(context, t, "box", "<x1> <y1> <z1> <x2> <y2> <z2> [color] [seconds]", 7,
+                a -> DebugDrawManager.addBox(a.x(1), a.y(2), a.z(3), a.x(4), a.y(5), a.z(6),
+                        a.color(), a.seconds()));
     }
 
     private static int circle(CommandContext<ClientCommandSource> context, String[] t) {
-        if (t.length < 5) {
-            send(context, "Expected: /draw circle <x> <y> <z> <radius> [color] [seconds] [segments]");
-            return 0;
-        }
-        Minecraft client = context.getSource().getClient();
-        if (client.player == null) {
-            return 0;
-        }
-
-        try {
-            double x = parseCoord(t[1], client.player.getX());
-            double y = parseCoord(t[2], client.player.getY());
-            double z = parseCoord(t[3], client.player.getZ());
-            double radius = Double.parseDouble(t[4]);
-            int color = t.length >= 6 ? parseColorToken(t[5]) : DEFAULT_COLOR;
-            double seconds = t.length >= 7 ? parseSeconds(t[6]) : DEFAULT_SECONDS;
-            int segments = t.length >= 8 ? Integer.parseInt(t[7]) : 36;
-            int id = DebugDrawManager.addCircle(x, y, z, radius, color, seconds, segments);
-            send(context, "Added circle #" + id + " color=" + DebugDrawManager.formatColor(color));
-            return 1;
-        } catch (Exception e) {
-            send(context, "Invalid circle args: " + e.getMessage());
-            return 0;
-        }
+        return addShape(context, t, "circle", "<x> <y> <z> <radius> [color] [seconds] [segments]", 5,
+                a -> DebugDrawManager.addCircle(a.x(1), a.y(2), a.z(3), a.number(4),
+                        a.color(), a.seconds(), a.segments()));
     }
 
     private static int cylinder(CommandContext<ClientCommandSource> context, String[] t) {
-        if (t.length < 6) {
-            send(context, "Expected: /draw cylinder <x> <y> <z> <radius> <height> [color] [seconds] [segments]");
-            return 0;
-        }
-        Minecraft client = context.getSource().getClient();
-        if (client.player == null) {
-            return 0;
-        }
-
-        try {
-            double x = parseCoord(t[1], client.player.getX());
-            double y = parseCoord(t[2], client.player.getY());
-            double z = parseCoord(t[3], client.player.getZ());
-            double radius = Double.parseDouble(t[4]);
-            double height = Double.parseDouble(t[5]);
-            int color = t.length >= 7 ? parseColorToken(t[6]) : DEFAULT_COLOR;
-            double seconds = t.length >= 8 ? parseSeconds(t[7]) : DEFAULT_SECONDS;
-            int segments = t.length >= 9 ? Integer.parseInt(t[8]) : 36;
-            int id = DebugDrawManager.addCylinder(x, y, z, radius, height, color, seconds, segments);
-            send(context, "Added cylinder #" + id + " color=" + DebugDrawManager.formatColor(color));
-            return 1;
-        } catch (Exception e) {
-            send(context, "Invalid cylinder args: " + e.getMessage());
-            return 0;
-        }
+        return addShape(context, t, "cylinder", "<x> <y> <z> <radius> <height> [color] [seconds] [segments]", 6,
+                a -> DebugDrawManager.addCylinder(a.x(1), a.y(2), a.z(3), a.number(4), a.number(5),
+                        a.color(), a.seconds(), a.segments()));
     }
 
     private static int sphere(CommandContext<ClientCommandSource> context, String[] t) {
-        if (t.length < 5) {
-            send(context, "Expected: /draw sphere <x> <y> <z> <radius> [color] [seconds] [segments]");
-            return 0;
-        }
-        Minecraft client = context.getSource().getClient();
-        if (client.player == null) {
-            return 0;
-        }
-
-        try {
-            double x = parseCoord(t[1], client.player.getX());
-            double y = parseCoord(t[2], client.player.getY());
-            double z = parseCoord(t[3], client.player.getZ());
-            double radius = Double.parseDouble(t[4]);
-            int color = t.length >= 6 ? parseColorToken(t[5]) : DEFAULT_COLOR;
-            double seconds = t.length >= 7 ? parseSeconds(t[6]) : DEFAULT_SECONDS;
-            int segments = t.length >= 8 ? Integer.parseInt(t[7]) : 36;
-            int id = DebugDrawManager.addSphere(x, y, z, radius, color, seconds, segments);
-            send(context, "Added sphere #" + id + " color=" + DebugDrawManager.formatColor(color));
-            return 1;
-        } catch (Exception e) {
-            send(context, "Invalid sphere args: " + e.getMessage());
-            return 0;
-        }
+        return addShape(context, t, "sphere", "<x> <y> <z> <radius> [color] [seconds] [segments]", 5,
+                a -> DebugDrawManager.addSphere(a.x(1), a.y(2), a.z(3), a.number(4),
+                        a.color(), a.seconds(), a.segments()));
     }
 
     private static int diamond(CommandContext<ClientCommandSource> context, String[] t) {
-        if (t.length < 5) {
-            send(context, "Expected: /draw diamond <x> <y> <z> <radius> [color] [seconds]");
-            return 0;
-        }
-        Minecraft client = context.getSource().getClient();
-        if (client.player == null) {
-            return 0;
-        }
-
-        try {
-            double x = parseCoord(t[1], client.player.getX());
-            double y = parseCoord(t[2], client.player.getY());
-            double z = parseCoord(t[3], client.player.getZ());
-            double radius = Double.parseDouble(t[4]);
-            int color = t.length >= 6 ? parseColorToken(t[5]) : DEFAULT_COLOR;
-            double seconds = t.length >= 7 ? parseSeconds(t[6]) : DEFAULT_SECONDS;
-            int id = DebugDrawManager.addDiamond(x, y, z, radius, color, seconds);
-            send(context, "Added diamond #" + id + " color=" + DebugDrawManager.formatColor(color));
-            return 1;
-        } catch (Exception e) {
-            send(context, "Invalid diamond args: " + e.getMessage());
-            return 0;
-        }
+        return addShape(context, t, "diamond", "<x> <y> <z> <radius> [color] [seconds]", 5,
+                a -> DebugDrawManager.addDiamond(a.x(1), a.y(2), a.z(3), a.number(4),
+                        a.color(), a.seconds()));
     }
 
     private static int pyramid(CommandContext<ClientCommandSource> context, String[] t) {
-        if (t.length < 6) {
-            send(context, "Expected: /draw pyramid <x> <y> <z> <radius> <height> [color] [seconds]");
-            return 0;
-        }
-        Minecraft client = context.getSource().getClient();
-        if (client.player == null) {
-            return 0;
-        }
-
-        try {
-            double x = parseCoord(t[1], client.player.getX());
-            double y = parseCoord(t[2], client.player.getY());
-            double z = parseCoord(t[3], client.player.getZ());
-            double radius = Double.parseDouble(t[4]);
-            double height = Double.parseDouble(t[5]);
-            int color = t.length >= 7 ? parseColorToken(t[6]) : DEFAULT_COLOR;
-            double seconds = t.length >= 8 ? parseSeconds(t[7]) : DEFAULT_SECONDS;
-            int id = DebugDrawManager.addPyramid(x, y, z, radius, height, color, seconds);
-            send(context, "Added pyramid #" + id + " color=" + DebugDrawManager.formatColor(color));
-            return 1;
-        } catch (Exception e) {
-            send(context, "Invalid pyramid args: " + e.getMessage());
-            return 0;
-        }
+        return addShape(context, t, "pyramid", "<x> <y> <z> <radius> <height> [color] [seconds]", 6,
+                a -> DebugDrawManager.addPyramid(a.x(1), a.y(2), a.z(3), a.number(4), a.number(5),
+                        a.color(), a.seconds()));
     }
 
     private static int cone(CommandContext<ClientCommandSource> context, String[] t) {
-        if (t.length < 6) {
-            send(context, "Expected: /draw cone <x> <y> <z> <radius> <height> [color] [seconds] [segments]");
-            return 0;
-        }
-        Minecraft client = context.getSource().getClient();
-        if (client.player == null) {
-            return 0;
-        }
-
-        try {
-            double x = parseCoord(t[1], client.player.getX());
-            double y = parseCoord(t[2], client.player.getY());
-            double z = parseCoord(t[3], client.player.getZ());
-            double radius = Double.parseDouble(t[4]);
-            double height = Double.parseDouble(t[5]);
-            int color = t.length >= 7 ? parseColorToken(t[6]) : DEFAULT_COLOR;
-            double seconds = t.length >= 8 ? parseSeconds(t[7]) : DEFAULT_SECONDS;
-            int segments = t.length >= 9 ? Integer.parseInt(t[8]) : 36;
-            int id = DebugDrawManager.addCone(x, y, z, radius, height, color, seconds, segments);
-            send(context, "Added cone #" + id + " color=" + DebugDrawManager.formatColor(color));
-            return 1;
-        } catch (Exception e) {
-            send(context, "Invalid cone args: " + e.getMessage());
-            return 0;
-        }
+        return addShape(context, t, "cone", "<x> <y> <z> <radius> <height> [color] [seconds] [segments]", 6,
+                a -> DebugDrawManager.addCone(a.x(1), a.y(2), a.z(3), a.number(4), a.number(5),
+                        a.color(), a.seconds(), a.segments()));
     }
 
     private static int cuboid(CommandContext<ClientCommandSource> context, String[] t) {
-        if (t.length < 6) {
-            send(context, "Expected: /draw cuboid <x> <y> <z> <radius> <height> [color] [seconds]");
-            return 0;
-        }
-        Minecraft client = context.getSource().getClient();
-        if (client.player == null) {
-            return 0;
-        }
-
-        try {
-            double x = parseCoord(t[1], client.player.getX());
-            double y = parseCoord(t[2], client.player.getY());
-            double z = parseCoord(t[3], client.player.getZ());
-            double radius = Double.parseDouble(t[4]);
-            double height = Double.parseDouble(t[5]);
-            int color = t.length >= 7 ? parseColorToken(t[6]) : DEFAULT_COLOR;
-            double seconds = t.length >= 8 ? parseSeconds(t[7]) : DEFAULT_SECONDS;
-            int id = DebugDrawManager.addBox(x - radius, y, z - radius, x + radius, y + height, z + radius, color, seconds);
-            send(context, "Added cuboid #" + id + " color=" + DebugDrawManager.formatColor(color));
-            return 1;
-        } catch (Exception e) {
-            send(context, "Invalid cuboid args: " + e.getMessage());
-            return 0;
-        }
+        return addShape(context, t, "cuboid", "<x> <y> <z> <radius> <height> [color] [seconds]", 6, a -> {
+            double x = a.x(1);
+            double y = a.y(2);
+            double z = a.z(3);
+            double radius = a.number(4);
+            return DebugDrawManager.addBox(x - radius, y, z - radius, x + radius, y + a.number(5), z + radius,
+                    a.color(), a.seconds());
+        });
     }
 
     private static int boxLook(CommandContext<ClientCommandSource> context, String[] t) {

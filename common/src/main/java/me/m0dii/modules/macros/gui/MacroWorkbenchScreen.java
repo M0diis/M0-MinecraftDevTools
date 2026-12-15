@@ -20,6 +20,7 @@ import me.m0dii.modules.macros.CommandMacros;
 import me.m0dii.modules.macros.MacroDataHandler;
 import me.m0dii.modules.macros.MacroPlaceholders;
 import me.m0dii.modules.macros.gui.MacroWorkbenchModels.*;
+import me.m0dii.modules.macros.hud.HudEntityModelRenderer;
 import me.m0dii.modules.macros.hud.HudElementUtils;
 import me.m0dii.modules.macros.hud.MacroHudDataHandler;
 import me.m0dii.modules.macros.hud.MacroHudRuntime;
@@ -3472,7 +3473,7 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
             }
         }
         if ("entity_model".equalsIgnoreCase(StringUtils.safe(e.iconKind))) {
-            MacroWorkbenchEntityModelRenderer.draw(context, this.minecraft, e, x1, y1, e.width, e.height);
+            HudEntityModelRenderer.draw(context, this.minecraft, e, x1, y1, e.width, e.height);
         } else {
             ItemStack stack = resolvePreviewIconStack(e.iconKind, e.iconId);
             int ix = x1 + Math.max(0, (e.width - 16) / 2);

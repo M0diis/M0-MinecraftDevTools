@@ -190,7 +190,7 @@ final class Icons {
                 boolean undo = name == Name.UNDO;
                 g.draw(new Path2D.Double() {{
                     moveTo(undo ? 5 : 11, 4);
-                    curveTo(undo ? 12 : 4, 3, undo ? 14 : 2, 11, undo ? 8 : 8, 12);
+                    curveTo(undo ? 12 : 4, 3, undo ? 14 : 2, 11, 8, 12);
                 }});
                 g.drawLine(undo ? 5 : 11, 4, undo ? 5 : 11, 8);
                 g.drawLine(undo ? 5 : 11, 4, undo ? 9 : 7, 4);

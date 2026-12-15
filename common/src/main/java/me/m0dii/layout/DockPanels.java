@@ -69,26 +69,45 @@ public final class DockPanels {
         return side == 2 ? ClientDock.Side.LEFT : ClientDock.Side.RIGHT;
     }
 
-    /** Every module grouped by category, each with a switch. */
-    private static final class Modules extends DockPanel {
+    /** A built-in page: its identity is fixed, only the rows differ. */
+    private abstract static class BuiltInPanel extends DockPanel {
+        private final String id;
+        private final String icon;
+        private final String title;
+        private final Tab fullPage;
+
+        private BuiltInPanel(String id, String icon, String title, Tab fullPage) {
+            this.id = id;
+            this.icon = icon;
+            this.title = title;
+            this.fullPage = fullPage;
+        }
+
         @Override
         public String id() {
-            return "modules";
+            return id;
         }
 
         @Override
         public String icon() {
-            return "sliders";
+            return icon;
         }
 
         @Override
         public String title() {
-            return "Modules";
+            return title;
         }
 
         @Override
         public Tab fullPage() {
-            return Tab.CONFIGURATION;
+            return fullPage;
+        }
+    }
+
+    /** Every module grouped by category, each with a switch. */
+    private static final class Modules extends BuiltInPanel {
+        private Modules() {
+            super("modules", "sliders", "Modules", Tab.CONFIGURATION);
         }
 
         @Override
@@ -105,25 +124,9 @@ public final class DockPanels {
     }
 
     /** Entities around you, grouped by kind and sorted by distance; a click copies their coordinates. */
-    private static final class Nearby extends DockPanel {
-        @Override
-        public String id() {
-            return "nearby";
-        }
-
-        @Override
-        public String icon() {
-            return "radar";
-        }
-
-        @Override
-        public String title() {
-            return "Nearby";
-        }
-
-        @Override
-        public Tab fullPage() {
-            return Tab.ENTITY_RADAR;
+    private static final class Nearby extends BuiltInPanel {
+        private Nearby() {
+            super("nearby", "radar", "Nearby", Tab.ENTITY_RADAR);
         }
 
         @Override
@@ -158,25 +161,9 @@ public final class DockPanels {
     }
 
     /** Recently sent commands; a click puts one into the chat box when chat is open. */
-    private static final class Commands extends DockPanel {
-        @Override
-        public String id() {
-            return "commands";
-        }
-
-        @Override
-        public String icon() {
-            return "slash";
-        }
-
-        @Override
-        public String title() {
-            return "Commands";
-        }
-
-        @Override
-        public Tab fullPage() {
-            return Tab.COMMAND_HISTORY;
+    private static final class Commands extends BuiltInPanel {
+        private Commands() {
+            super("commands", "slash", "Commands", Tab.COMMAND_HISTORY);
         }
 
         @Override
@@ -198,25 +185,9 @@ public final class DockPanels {
     }
 
     /** Recently received chat messages; a click copies one. */
-    private static final class Messages extends DockPanel {
-        @Override
-        public String id() {
-            return "messages";
-        }
-
-        @Override
-        public String icon() {
-            return "chat";
-        }
-
-        @Override
-        public String title() {
-            return "Messages";
-        }
-
-        @Override
-        public Tab fullPage() {
-            return Tab.MESSAGE_HISTORY;
+    private static final class Messages extends BuiltInPanel {
+        private Messages() {
+            super("messages", "chat", "Messages", Tab.MESSAGE_HISTORY);
         }
 
         @Override
@@ -231,25 +202,9 @@ public final class DockPanels {
     }
 
     /** Waypoints of this world with their distance; a click starts tracking one. */
-    private static final class Waypoints extends DockPanel {
-        @Override
-        public String id() {
-            return "waypoints";
-        }
-
-        @Override
-        public String icon() {
-            return "pin";
-        }
-
-        @Override
-        public String title() {
-            return "Waypoints";
-        }
-
-        @Override
-        public Tab fullPage() {
-            return Tab.WAYPOINTS;
+    private static final class Waypoints extends BuiltInPanel {
+        private Waypoints() {
+            super("waypoints", "pin", "Waypoints", Tab.WAYPOINTS);
         }
 
         @Override
@@ -274,25 +229,9 @@ public final class DockPanels {
     }
 
     /** The layout itself: margins around the game view and an off switch. */
-    private static final class Layout extends DockPanel {
-        @Override
-        public String id() {
-            return "layout";
-        }
-
-        @Override
-        public String icon() {
-            return "canvas";
-        }
-
-        @Override
-        public String title() {
-            return "Layout";
-        }
-
-        @Override
-        public Tab fullPage() {
-            return Tab.CANVAS;
+    private static final class Layout extends BuiltInPanel {
+        private Layout() {
+            super("layout", "canvas", "Layout", Tab.CANVAS);
         }
 
         private static Row margin(String label, IntSupplier get, IntConsumer set, int max) {

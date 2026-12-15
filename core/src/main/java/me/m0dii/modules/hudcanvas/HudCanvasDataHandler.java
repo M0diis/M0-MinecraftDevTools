@@ -1,15 +1,10 @@
 package me.m0dii.modules.hudcanvas;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import me.m0dii.ModInfo;
-import me.m0dii.utils.ConfigFileSafety;
+import me.m0dii.utils.JsonSettings;
 import me.m0dii.platform.Platform;
 import org.jetbrains.annotations.NotNull;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -22,11 +17,9 @@ public final class HudCanvasDataHandler {
     public static final String ELEMENT_PICKUP_NOTIFIER = "pickup_notifier";
     public static final String ELEMENT_MINIMAP = "minimap";
 
-    private static final Path CONFIG_FILE = Platform.configDir().resolve("m0-dev-tools-hud-canvas.json");
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-
-    private static HudCanvasConfig config = new HudCanvasConfig();
-    private static boolean loaded = false;
+    private static final JsonSettings<HudCanvasConfig> STORE = new JsonSettings<>(
+            Platform.configDir().resolve("m0-dev-tools-hud-canvas.json"), "HUD canvas config",
+            HudCanvasConfig.class, HudCanvasConfig::new, HudCanvasDataHandler::sanitize);
 
     private HudCanvasDataHandler() {
     }
@@ -87,29 +80,11 @@ public final class HudCanvasDataHandler {
     }
 
     public static synchronized void load() {
-        loaded = true;
-        if (!Files.exists(CONFIG_FILE)) {
-            config = new HudCanvasConfig();
-            save();
-            return;
-        }
-
-        try {
-            HudCanvasConfig loadedConfig = GSON.fromJson(Files.readString(CONFIG_FILE), HudCanvasConfig.class);
-            config = sanitize(loadedConfig == null ? new HudCanvasConfig() : loadedConfig);
-        } catch (Exception e) {
-            ModInfo.LOGGER.error("Failed to load HUD canvas config: {}", e.getMessage());
-            config = new HudCanvasConfig();
-        }
+        STORE.load();
     }
 
     public static synchronized void save() {
-        ensureLoaded();
-        try {
-            ConfigFileSafety.writeAtomically(CONFIG_FILE, GSON.toJson(sanitize(config)));
-        } catch (IOException e) {
-            ModInfo.LOGGER.error("Failed to save HUD canvas config: {}", e.getMessage());
-        }
+        STORE.save();
     }
 
     /** Puts an element on the canvas (and shows it) after it was removed from there. */
@@ -124,24 +99,17 @@ public final class HudCanvasDataHandler {
 
     public static synchronized @NotNull HudCanvasElement getMutableElement(@NotNull String id,
                                                                            @NotNull Supplier<HudCanvasElement> defaultFactory) {
-        ensureLoaded();
-        HudCanvasElement existing = config.elements.get(id);
+        HudCanvasElement existing = STORE.get().elements.get(id);
         if (existing != null) {
             HudCanvasElement cleaned = sanitizeElement(existing);
-            config.elements.put(id, cleaned);
+            STORE.get().elements.put(id, cleaned);
             return cleaned;
         }
 
         HudCanvasElement created = sanitizeElement(defaultFactory.get());
-        config.elements.put(id, created);
+        STORE.get().elements.put(id, created);
         save();
         return created;
-    }
-
-    private static void ensureLoaded() {
-        if (!loaded) {
-            load();
-        }
     }
 
     private static HudCanvasConfig sanitize(HudCanvasConfig source) {

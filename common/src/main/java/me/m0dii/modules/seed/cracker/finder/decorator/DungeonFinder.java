@@ -143,7 +143,8 @@ public class DungeonFinder extends BlockFinder {
                     //server needs to send the blocks before we do a second check
                     Thread.sleep(2000);
                 } catch (InterruptedException e) {
-                    e.printStackTrace();
+                    Thread.currentThread().interrupt();
+                    return;
                 }
                 int[] floorCallsAfter = this.getFloorCalls(size, pos);
                 for (int i = 0; i < floorCallsAfter.length; i++) {

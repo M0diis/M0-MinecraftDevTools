@@ -423,8 +423,10 @@ public final class WorldEditClientOps {
         if (client.player == null) {
             return 0;
         }
-        boolean removed = BRUSHES.remove(heldItem()) != null | TOOLS.remove(heldItem()) != null;
-        say(ctx, removed ? "Unbound " + heldItem() + "." : "Nothing is bound to " + heldItem() + ".");
+        String item = heldItem();
+        boolean hadBrush = BRUSHES.remove(item) != null;
+        boolean hadTool = TOOLS.remove(item) != null;
+        say(ctx, hadBrush || hadTool ? "Unbound " + item + "." : "Nothing is bound to " + item + ".");
         return 1;
     }
 

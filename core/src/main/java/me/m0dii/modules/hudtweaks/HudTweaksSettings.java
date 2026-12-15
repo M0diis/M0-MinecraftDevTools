@@ -1,15 +1,10 @@
 package me.m0dii.modules.hudtweaks;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import me.m0dii.ModInfo;
-import me.m0dii.utils.ConfigFileSafety;
+import me.m0dii.utils.JsonSettings;
 import me.m0dii.platform.Platform;
 import org.jetbrains.annotations.NotNull;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.EnumMap;
 
 public final class HudTweaksSettings {
@@ -45,58 +40,31 @@ public final class HudTweaksSettings {
         public EnumMap<ElementType, ElementConfig> elements = new EnumMap<>(ElementType.class);
     }
 
-    private static final Path CONFIG_FILE = Platform.configDir().resolve("m0-dev-tools-hud-tweaks.json");
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-
-    private static Data data = defaults();
-    private static boolean loaded = false;
+    private static final JsonSettings<Data> STORE = new JsonSettings<>(
+            Platform.configDir().resolve("m0-dev-tools-hud-tweaks.json"), "HUD tweaks settings",
+            Data.class, HudTweaksSettings::defaults, HudTweaksSettings::sanitize);
 
     private HudTweaksSettings() {
     }
 
     public static synchronized @NotNull Data get() {
-        ensureLoaded();
-        data = sanitize(data);
-        return data;
+        return STORE.sanitized();
     }
 
     public static synchronized @NotNull ElementConfig getElement(@NotNull ElementType type) {
-        ensureLoaded();
-        data = sanitize(data);
-        return data.elements.get(type);
+        return STORE.sanitized().elements.get(type);
     }
 
     public static synchronized void updateAndSave(@NotNull Runnable update) {
-        ensureLoaded();
-        update.run();
-        data = sanitize(data);
-        save();
+        STORE.updateAndSave(update);
     }
 
     public static synchronized void load() {
-        loaded = true;
-        if (!Files.exists(CONFIG_FILE)) {
-            data = defaults();
-            save();
-            return;
-        }
-
-        try {
-            Data loadedData = GSON.fromJson(Files.readString(CONFIG_FILE), Data.class);
-            data = sanitize(loadedData == null ? defaults() : loadedData);
-        } catch (Exception e) {
-            ModInfo.LOGGER.error("Failed to load HUD tweaks settings: {}", e.getMessage());
-            data = defaults();
-        }
+        STORE.load();
     }
 
     public static synchronized void save() {
-        ensureLoaded();
-        try {
-            ConfigFileSafety.writeAtomically(CONFIG_FILE, GSON.toJson(sanitize(data)));
-        } catch (IOException e) {
-            ModInfo.LOGGER.error("Failed to save HUD tweaks settings: {}", e.getMessage());
-        }
+        STORE.save();
     }
 
     public static synchronized void resetElement(@NotNull ElementType type) {
@@ -104,13 +72,7 @@ public final class HudTweaksSettings {
     }
 
     public static synchronized void resetAll() {
-        updateAndSave(() -> data = defaults());
-    }
-
-    private static void ensureLoaded() {
-        if (!loaded) {
-            load();
-        }
+        updateAndSave(() -> STORE.set(defaults()));
     }
 
     private static Data defaults() {
