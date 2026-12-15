@@ -26,6 +26,8 @@ final class JsonFormPanel extends JPanel implements Scrollable, FormView {
     private final Function<String, List<String>> suggestions;
     private JsonElement document = new JsonObject();
     private int nodes;
+    /** Sections the user folded, by path, so a rebuild keeps them folded. */
+    private final java.util.Set<String> folded = new java.util.HashSet<>();
 
     private final java.util.function.BiFunction<String, String, List<String>> fieldHints;
 
@@ -60,7 +62,7 @@ final class JsonFormPanel extends JPanel implements Scrollable, FormView {
         if (!valid) {
             add(new JLabel("Fix the JSON errors to use the form."));
         } else {
-            add(node(document, "", replacement -> document = replacement));
+            add(node(document, "", replacement -> document = replacement, ""));
         }
         add(Box.createVerticalGlue());
         revalidate();
@@ -78,7 +80,7 @@ final class JsonFormPanel extends JPanel implements Scrollable, FormView {
         }
     }
 
-    private JComponent node(JsonElement element, String key, Consumer<JsonElement> set) {
+    private JComponent node(JsonElement element, String key, Consumer<JsonElement> set, String trail) {
         if (++nodes > MAX_NODES) {
             return new JLabel("Too large for the form; use the text view.");
         }
@@ -87,12 +89,13 @@ final class JsonFormPanel extends JPanel implements Scrollable, FormView {
             JPanel box = column();
             for (String name : new ArrayList<>(object.keySet())) {
                 JsonElement child = object.get(name);
-                box.add(row(name, child, node(child, key.isEmpty() ? name : key + "/" + name, v -> object.add(name, v)), () -> {
+                String childTrail = trail + "/" + name;
+                box.add(row(name, child, node(child, key.isEmpty() ? name : key + "/" + name, v -> object.add(name, v), childTrail), () -> {
                     object.remove(name);
                     publish(true);
-                }));
+                }, childTrail));
             }
-            JButton add = smallButton("+ field");
+            JButton add = smallButton("Add field");
             add.addActionListener(e -> {
                 String type = object.has("type") && object.get("type").isJsonPrimitive() ? object.get("type").getAsString() : null;
                 List<String> known = fieldHints.apply(key, type);
@@ -127,12 +130,13 @@ final class JsonFormPanel extends JPanel implements Scrollable, FormView {
             for (int i = 0; i < array.size(); i++) {
                 int index = i;
                 JsonElement child = array.get(i);
-                box.add(row("#" + (i + 1), child, node(child, key, v -> array.set(index, v)), () -> {
+                String childTrail = trail + "/" + i;
+                box.add(row(String.valueOf(i + 1), child, node(child, key, v -> array.set(index, v), childTrail), () -> {
                     array.remove(index);
                     publish(true);
-                }));
+                }, childTrail));
             }
-            JButton add = smallButton("+ item");
+            JButton add = smallButton("Add item");
             add.addActionListener(e -> {
                 if (array.isEmpty()) {
                     chooseValue(array::add);
@@ -157,7 +161,7 @@ final class JsonFormPanel extends JPanel implements Scrollable, FormView {
             return box;
         }
         if (primitive.isNumber()) {
-            JTextField field = new JTextField(primitive.getAsString(), 10);
+            JTextField field = new JTextField(primitive.getAsString(), 8);
             commitOnLeave(field, () -> {
                 try {
                     set.accept(new JsonPrimitive(new BigDecimal(field.getText().strip())));
@@ -230,31 +234,106 @@ final class JsonFormPanel extends JPanel implements Scrollable, FormView {
         });
     }
 
-    /** Scalars sit beside their label, objects and lists below it. */
-    private JComponent row(String label, JsonElement value, JComponent editor, Runnable remove) {
-        JButton delete = smallButton("×");
-        delete.setToolTipText("Remove " + label);
-        delete.addActionListener(e -> remove.run());
-        JLabel name = new JLabel(label);
-        JPanel row = column();
-        JPanel head = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
-        head.add(name);
+    /**
+     * A scalar is a label and its editor on one line; an object or list is a heading with a fold arrow and a count,
+     * and its content below, behind a guide line.
+     */
+    private JComponent row(String label, JsonElement value, JComponent editor, Runnable remove, String trail) {
+        JButton delete = Chrome.iconButton(Icons.Name.DELETE, "Remove " + label, remove);
+        delete.setIcon(Icons.of(Icons.Name.DELETE, 14, Chrome.muted()));
         boolean nested = value.isJsonObject() || value.isJsonArray();
+        JPanel row = column();
         if (!nested) {
-            name.setPreferredSize(new Dimension(110, name.getPreferredSize().height));
-            head.add(editor);
-        } else {
-            name.setFont(name.getFont().deriveFont(Font.BOLD));
+            JPanel line = new JPanel(new BorderLayout(8, 0));
+            line.setBorder(BorderFactory.createEmptyBorder(2, 0, 2, 0));
+            JLabel name = new JLabel(label);
+            name.setForeground(Chrome.muted());
+            name.setPreferredSize(new Dimension(128, name.getPreferredSize().height));
+            name.setToolTipText(label);
+            line.add(name, BorderLayout.WEST);
+            if (editor instanceof JTextField field && !(editor instanceof SuggestField)) {
+                // Numbers stay narrow.
+                JPanel narrow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+                field.setColumns(8);
+                narrow.add(field);
+                line.add(narrow, BorderLayout.CENTER);
+            } else if (editor instanceof JCheckBox) {
+                JPanel narrow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+                narrow.add(editor);
+                line.add(narrow, BorderLayout.CENTER);
+            } else {
+                line.add(editor, BorderLayout.CENTER);
+            }
+            line.add(delete, BorderLayout.EAST);
+            row.add(left(line));
+            return left(row);
         }
-        head.add(delete);
+        boolean closed = folded.contains(trail);
+        int size = value.isJsonObject() ? value.getAsJsonObject().size() : value.getAsJsonArray().size();
+        JPanel head = new JPanel(new BorderLayout(6, 0));
+        head.setBorder(BorderFactory.createEmptyBorder(4, 0, 2, 0));
+        JToggleButton fold = new JToggleButton(Icons.of(Icons.Name.CHEVRON, 14, Chrome.muted()));
+        fold.setSelected(closed);
+        fold.setFocusable(false);
+        fold.setBorderPainted(false);
+        fold.setContentAreaFilled(false);
+        fold.setRolloverIcon(Icons.of(Icons.Name.CHEVRON, 14, UIManager.getColor("Label.foreground")));
+        fold.setSelectedIcon(rotated(Icons.of(Icons.Name.CHEVRON, 14, Chrome.muted())));
+        JLabel name = new JLabel(label);
+        name.setFont(name.getFont().deriveFont(Font.BOLD));
+        JLabel count = new JLabel(size + (value.isJsonObject() ? (size == 1 ? " field" : " fields") : (size == 1 ? " item" : " items")));
+        count.setFont(count.getFont().deriveFont(count.getFont().getSize2D() - 1.5f));
+        count.setForeground(Chrome.muted());
+        count.setBorder(BorderFactory.createCompoundBorder(new Chrome.RoundedBorder(
+                UIManager.getColor("Component.borderColor"), 8), BorderFactory.createEmptyBorder(0, 6, 0, 6)));
+        JPanel title = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+        title.add(fold);
+        title.add(name);
+        title.add(count);
+        head.add(title, BorderLayout.WEST);
+        head.add(delete, BorderLayout.EAST);
         row.add(left(head));
-        if (nested) {
-            editor.setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createMatteBorder(0, 2, 0, 0, UIManager.getColor("Component.borderColor")),
-                    BorderFactory.createEmptyBorder(0, 10, 0, 0)));
-            row.add(left(editor));
-        }
+        editor.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createEmptyBorder(0, 9, 0, 0),
+                BorderFactory.createCompoundBorder(
+                        BorderFactory.createMatteBorder(0, 1, 0, 0, UIManager.getColor("Component.borderColor")),
+                        BorderFactory.createEmptyBorder(0, 12, 4, 0))));
+        editor.setVisible(!closed);
+        fold.addActionListener(e -> {
+            if (fold.isSelected()) {
+                folded.add(trail);
+            } else {
+                folded.remove(trail);
+            }
+            editor.setVisible(!fold.isSelected());
+            revalidate();
+            repaint();
+        });
+        row.add(editor instanceof JComponent c ? left(c) : editor);
         return left(row);
+    }
+
+    /** The chevron turned to point right, for a folded section. */
+    private static Icon rotated(Icon icon) {
+        return new Icon() {
+            @Override
+            public void paintIcon(Component c, Graphics g, int x, int y) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.rotate(-Math.PI / 2, x + getIconWidth() / 2.0, y + getIconHeight() / 2.0);
+                icon.paintIcon(c, g2, x, y);
+                g2.dispose();
+            }
+
+            @Override
+            public int getIconWidth() {
+                return icon.getIconWidth();
+            }
+
+            @Override
+            public int getIconHeight() {
+                return icon.getIconHeight();
+            }
+        };
     }
 
     private static JPanel column() {
@@ -271,15 +350,16 @@ final class JsonFormPanel extends JPanel implements Scrollable, FormView {
     }
 
     private static JComponent buttonRow(JButton button) {
-        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
+        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 2));
         row.add(button);
         return left(row);
     }
 
     private static JButton smallButton(String text) {
-        JButton button = new JButton(text);
+        JButton button = new JButton(text, Icons.of(Icons.Name.NEW_FILE, 12, Chrome.muted()));
         button.putClientProperty("JButton.buttonType", "toolBarButton");
-        button.setMargin(new Insets(0, 6, 0, 6));
+        button.setForeground(Chrome.muted());
+        button.setMargin(new Insets(0, 4, 0, 6));
         return button;
     }
 
@@ -300,7 +380,7 @@ final class JsonFormPanel extends JPanel implements Scrollable, FormView {
 
     @Override
     public boolean getScrollableTracksViewportWidth() {
-        return false;
+        return true;
     }
 
     @Override

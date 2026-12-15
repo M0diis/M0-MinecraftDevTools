@@ -15,6 +15,10 @@ final class SplitMemory {
 
     /** Puts the divider where it was last left (if ever) and keeps the key up to date from now on. Call it after the defaults. */
     static void remember(JSplitPane split, String key) {
+        if (Boolean.getBoolean("m0dev.packide.dev")) {
+            // The stand-alone editor (runPackIde) must not read or overwrite the divider positions of the real one.
+            return;
+        }
         try {
             int saved = PREFS.getInt(key, -1);
             if (saved > 0) {

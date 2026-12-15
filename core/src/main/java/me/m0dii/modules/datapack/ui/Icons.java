@@ -11,7 +11,7 @@ import java.awt.geom.RoundRectangle2D;
 final class Icons {
     enum Name {
         NEW_PACK, NEW_FILE, SAVE, RELOAD, RUN, IMPORT, CHECK, SNIPPET, TARGET, DRAW, FOLDER, FOLDER_OPEN, UNDO, REDO,
-        DELETE, RENAME, COPY, SEARCH, PACK
+        DELETE, RENAME, COPY, SEARCH, PACK, DATABASE, LAYERS, MENU, CHEVRON, TOOLS
     }
 
     private static final Color ACCENT = new Color(0x4C9BE8);
@@ -27,6 +27,11 @@ final class Icons {
     }
 
     static Icon of(Name name, int size) {
+        return of(name, size, null);
+    }
+
+    /** The icon drawn in one colour (where it would use the text colour), for the activity rail. */
+    static Icon of(Name name, int size, Color tint) {
         return new Icon() {
             @Override
             public void paintIcon(Component c, Graphics g, int x, int y) {
@@ -36,7 +41,7 @@ final class Icons {
                 g2.translate(x, y);
                 g2.scale(size / 16.0, size / 16.0);
                 g2.setStroke(new BasicStroke(1.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-                Color fg = c != null && !c.isEnabled() ? Color.GRAY : UIManager.getColor("Label.foreground");
+                Color fg = c != null && !c.isEnabled() ? Color.GRAY : tint != null ? tint : UIManager.getColor("Label.foreground");
                 paint(g2, name, fg == null ? Color.LIGHT_GRAY : fg);
                 g2.dispose();
             }
@@ -221,6 +226,54 @@ final class Icons {
                 g.setColor(fg);
                 g.draw(new Ellipse2D.Double(2.5, 2.5, 8, 8));
                 g.drawLine(9, 9, 14, 14);
+            }
+            case DATABASE -> {
+                g.setColor(fg);
+                g.draw(new Ellipse2D.Double(3, 2, 10, 4));
+                g.drawLine(3, 4, 3, 12);
+                g.drawLine(13, 4, 13, 12);
+                g.draw(new Arc2D.Double(3, 10, 10, 4, 180, 180, Arc2D.OPEN));
+                g.draw(new Arc2D.Double(3, 6, 10, 4, 180, 180, Arc2D.OPEN));
+            }
+            case LAYERS -> {
+                g.setColor(fg);
+                g.draw(new Path2D.Double() {{
+                    moveTo(8, 2);
+                    lineTo(14, 5);
+                    lineTo(8, 8);
+                    lineTo(2, 5);
+                    closePath();
+                }});
+                g.draw(new Path2D.Double() {{
+                    moveTo(2, 8);
+                    lineTo(8, 11);
+                    lineTo(14, 8);
+                }});
+                g.draw(new Path2D.Double() {{
+                    moveTo(2, 11);
+                    lineTo(8, 14);
+                    lineTo(14, 11);
+                }});
+            }
+            case MENU -> {
+                g.setColor(fg);
+                g.fill(new Ellipse2D.Double(7, 3, 2, 2));
+                g.fill(new Ellipse2D.Double(7, 7, 2, 2));
+                g.fill(new Ellipse2D.Double(7, 11, 2, 2));
+            }
+            case CHEVRON -> {
+                g.setColor(fg);
+                g.drawLine(4, 6, 8, 10);
+                g.drawLine(8, 10, 12, 6);
+            }
+            case TOOLS -> {
+                g.setColor(fg);
+                g.drawLine(2, 4, 14, 4);
+                g.drawLine(2, 8, 14, 8);
+                g.drawLine(2, 12, 14, 12);
+                g.fill(new Ellipse2D.Double(9, 2.5, 3, 3));
+                g.fill(new Ellipse2D.Double(4, 6.5, 3, 3));
+                g.fill(new Ellipse2D.Double(8, 10.5, 3, 3));
             }
             case PACK -> {
                 g.setColor(fg);

@@ -70,6 +70,13 @@ public final class IdeWindow {
     private final Map<String, Path> dialogFiles = new HashMap<>();
     private JButton drawButton;
     private JButton snippetsButton;
+    private final CardLayout sideCards = new CardLayout();
+    private final JPanel side = new JPanel(sideCards);
+    private final ButtonGroup railGroup = new ButtonGroup();
+    private final Map<String, JToggleButton> rail = new java.util.LinkedHashMap<>();
+    private JPanel toolButtons;
+    private JButton packPill;
+    private final JLabel packKind = new JLabel();
     private boolean drawing;
     private final Map<String, String> sourceNames = new HashMap<>();
     private final Map<String, java.awt.image.BufferedImage> liveTextures = new java.util.concurrent.ConcurrentHashMap<>();
@@ -434,9 +441,9 @@ public final class IdeWindow {
         FlatLaf.setGlobalExtraDefaults(Map.ofEntries(
                 Map.entry("@accentColor", "#4FB66A"),
                 Map.entry("@background", "#20232A"),
-                Map.entry("Button.arc", "8"),
-                Map.entry("Component.arc", "8"),
-                Map.entry("TextComponent.arc", "8"),
+                Map.entry("Button.arc", "6"),
+                Map.entry("Component.arc", "6"),
+                Map.entry("TextComponent.arc", "6"),
                 Map.entry("CheckBox.arc", "4"),
                 Map.entry("ScrollBar.thumbArc", "999"),
                 Map.entry("ScrollBar.trackArc", "999"),
@@ -529,13 +536,13 @@ public final class IdeWindow {
         bottom.addTab("Problems", new JScrollPane(problems));
         bottom.addTab("Output", new JScrollPane(output));
         bottom.addTab("Watch", new JScrollPane(new JTable(watchModel)));
-        bottom.addTab("Registries", registryTab());
-        bottom.addTab("Game Data", new GameDataPanel(game, this::insertText, this::createFrom, this::copyAsset, this::copyData));
+        side.add(Chrome.titled("Registries", registryTab()), "Registries");
+        side.add(Chrome.titled("Game Data", new GameDataPanel(game, this::insertText, this::createFrom, this::copyAsset, this::copyData)), "Game Data");
         profilePanel = new ProfilePanel(game, this::applyCoverage, this::openFunction);
         bottom.addTab("Profile", profilePanel);
         dialogGraph = new DialogGraphPanel(this::openDialog, () -> refreshDialogGraph(null));
         searchPanel = new SearchPanel(searchHost());
-        bottom.addTab("Search", searchPanel);
+        side.add(Chrome.titled("Search", searchPanel), "Search");
         bottom.addTab("Dialogs", dialogGraph);
         bottom.addChangeListener(e -> {
             if (bottom.getSelectedComponent() == dialogGraph) {
@@ -564,16 +571,22 @@ public final class IdeWindow {
         right.setResizeWeight(0.75);
         right.setDividerLocation(500);
         SplitMemory.remember(right, "window.bottom");
-        JSplitPane main = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, trees, right);
-        main.setDividerLocation(260);
+        side.setMinimumSize(new Dimension(80, 0));
+        side.add(trees, "Files");
+        sideCards.show(side, "Files");
+        JSplitPane main = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, side, right);
+        main.setDividerLocation(280);
         SplitMemory.remember(main, "window.tree");
 
         status.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(1, 0, 0, 0, UIManager.getColor("Component.borderColor")),
                 BorderFactory.createEmptyBorder(4, 10, 4, 10)));
         status.setForeground(UIManager.getColor("Label.disabledForeground"));
-        frame.add(toolbar(), BorderLayout.NORTH);
-        frame.add(main, BorderLayout.CENTER);
+        frame.add(header(), BorderLayout.NORTH);
+        JPanel body = new JPanel(new BorderLayout());
+        body.add(activityRail(), BorderLayout.WEST);
+        body.add(main, BorderLayout.CENTER);
+        frame.add(body, BorderLayout.CENTER);
         frame.add(status, BorderLayout.SOUTH);
         frame.setSize(1280, 780);
         frame.setLocationByPlatform(true);
@@ -585,6 +598,10 @@ public final class IdeWindow {
 
     /** Selects a tab of the bottom panel by its title, for screenshots and tests. */
     public void showBottomTab(String title) {
+        if (rail.containsKey(title)) {
+            showSide(title);
+            return;
+        }
         int index = bottom.indexOfTab(title);
         if (index >= 0) {
             bottom.setSelectedIndex(index);
@@ -605,6 +622,176 @@ public final class IdeWindow {
 
     public JFrame frame() {
         return frame;
+    }
+
+    /** The editor's side panels, chosen on the activity rail on the left. */
+    private JComponent activityRail() {
+        JPanel bar = new JPanel();
+        bar.setLayout(new BoxLayout(bar, BoxLayout.Y_AXIS));
+        bar.setBorder(BorderFactory.createMatteBorder(0, 0, 0, 1, UIManager.getColor("Component.borderColor")));
+        bar.setPreferredSize(new Dimension(44, 10));
+        bar.setBackground(UIManager.getColor("Panel.background"));
+        addRail(bar, "Files", Icons.Name.FOLDER, "Datapacks and resource packs");
+        addRail(bar, "Search", Icons.Name.SEARCH, "Find in files (Ctrl+Shift+F)");
+        addRail(bar, "Registries", Icons.Name.DATABASE, "Browse the game's registries and tags");
+        addRail(bar, "Game Data", Icons.Name.LAYERS, "The game's own recipes, loot tables, models and more");
+        bar.add(Box.createVerticalGlue());
+        rail.get("Files").setSelected(true);
+        return bar;
+    }
+
+    private void addRail(JPanel bar, String name, Icons.Name icon, String tip) {
+        JToggleButton button = Chrome.railButton(icon, tip, railGroup, () -> showSide(name));
+        rail.put(name, button);
+        bar.add(button);
+    }
+
+    /** Shows one of the side panels and marks its rail button. */
+    private void showSide(String name) {
+        JToggleButton button = rail.get(name);
+        if (button != null) {
+            button.setSelected(true);
+        }
+        sideCards.show(side, name);
+    }
+
+    /** The name of the pack the open file belongs to, or the first one in the selected tree. */
+    private String currentPackName() {
+        try {
+            EditorTab tab = current();
+            if (tab != null) {
+                for (PackWorkspace space : List.of(workspace, resources)) {
+                    for (Path pack : space.packs()) {
+                        if (tab.file().toAbsolutePath().normalize().startsWith(pack.toAbsolutePath().normalize())) {
+                            packKind.setText(space == resources ? "Resource pack" : "Datapack");
+                            return pack.getFileName().toString();
+                        }
+                    }
+                }
+            }
+            PackWorkspace space = activeWorkspace();
+            List<Path> packs = space.packs();
+            packKind.setText(space == resources ? "Resource pack" : "Datapack");
+            return packs.isEmpty() ? "No pack" : packs.getFirst().getFileName().toString();
+        } catch (IOException | RuntimeException e) {
+            return "No pack";
+        }
+    }
+
+    private void refreshPackPill() {
+        if (packPill != null) {
+            packPill.setText(currentPackName());
+            packPill.setToolTipText(packKind.getText());
+        }
+    }
+
+    private void showPackMenu() {
+        JPopupMenu menu = new JPopupMenu();
+        try {
+            for (PackWorkspace space : List.of(workspace, resources)) {
+                String kind = space == resources ? "Resource pack" : "Datapack";
+                for (Path pack : space.packs()) {
+                    JMenuItem item = new JMenuItem(pack.getFileName() + "   " + kind, Icons.of(Icons.Name.PACK));
+                    item.addActionListener(e -> {
+                        trees.setSelectedIndex(space == resources ? 1 : 0);
+                        showSide("Files");
+                        (space == resources ? resourceTree : tree).reveal(pack);
+                        refreshPackPill();
+                    });
+                    menu.add(item);
+                }
+            }
+        } catch (IOException e) {
+            menu.add(new JMenuItem("Could not list packs")).setEnabled(false);
+        }
+        menu.addSeparator();
+        JMenuItem create = new JMenuItem("New pack…", Icons.of(Icons.Name.NEW_PACK));
+        create.addActionListener(e -> newPack());
+        menu.add(create);
+        JMenuItem imports = new JMenuItem("Import files…", Icons.of(Icons.Name.IMPORT));
+        imports.addActionListener(e -> importPack());
+        menu.add(imports);
+        menu.show(packPill, 0, packPill.getHeight() + 2);
+    }
+
+    /** The header: the pack picker, New Content, and on the right Save, Reload and the other tools. */
+    private JComponent header() {
+        toolButtons = (JPanel) toolbar();
+        JPanel bar = new JPanel(new BorderLayout());
+        bar.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, UIManager.getColor("Component.borderColor")),
+                BorderFactory.createEmptyBorder(8, 10, 8, 12)));
+
+        JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        left.setBorder(BorderFactory.createEmptyBorder(0, -8, 0, 0));
+        packKind.setForeground(Chrome.muted());
+        packPill = Chrome.pill("", Icons.of(Icons.Name.PACK), false);
+        packPill.setHorizontalTextPosition(SwingConstants.TRAILING);
+        packPill.addActionListener(e -> showPackMenu());
+        left.add(packPill);
+        refreshPackPill();
+        JButton newContent = Chrome.pill("New Content", Icons.of(Icons.Name.NEW_FILE), true);
+        newContent.setToolTipText("Add a function, recipe, loot table, ... from a template (Ctrl+N)");
+        newContent.addActionListener(e -> newContent());
+        left.add(newContent);
+
+        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        right.add(headerAction("Save", Icons.Name.SAVE));
+        right.add(headerAction("Reload", Icons.Name.RELOAD));
+        JButton tools = Chrome.pill("Tools", Icons.of(Icons.Name.TOOLS), false);
+        tools.addActionListener(e -> showToolsMenu(tools));
+        right.add(tools);
+        bar.add(left, BorderLayout.WEST);
+        bar.add(right, BorderLayout.EAST);
+        return bar;
+    }
+
+    private JButton headerAction(String label, Icons.Name icon) {
+        JButton hidden = toolButton(label);
+        JButton button = Chrome.pill(label, Icons.of(icon), false);
+        button.setToolTipText(hidden == null ? label : hidden.getToolTipText());
+        button.addActionListener(e -> {
+            if (hidden != null) {
+                hidden.doClick(0);
+            }
+        });
+        return button;
+    }
+
+    private JButton toolButton(String label) {
+        for (Component c : toolButtons.getComponents()) {
+            if (c instanceof JButton b && label.equals(b.getText())) {
+                return b;
+            }
+        }
+        return null;
+    }
+
+    private void showToolsMenu(Component anchor) {
+        JPopupMenu menu = new JPopupMenu();
+        for (String label : List.of("Run Line", "Format JSON", "Roll Loot", "Check Assets", "Snippets", "Insert Target", "Import…")) {
+            JButton source = toolButton(label);
+            if (source == null) {
+                continue;
+            }
+            JMenuItem item = new JMenuItem(label, source.getIcon());
+            item.setToolTipText(source.getToolTipText());
+            item.addActionListener(e -> source.doClick(0));
+            menu.add(item);
+        }
+        menu.addSeparator();
+        JPanel xray = new JPanel(new BorderLayout(6, 0));
+        xray.setBorder(BorderFactory.createEmptyBorder(6, 10, 8, 10));
+        JLabel title = new JLabel("Selector X-ray");
+        title.setForeground(Chrome.muted());
+        xray.add(title, BorderLayout.NORTH);
+        JPanel row = new JPanel(new BorderLayout(6, 0));
+        row.setBorder(BorderFactory.createEmptyBorder(4, 0, 0, 0));
+        row.add(selectorField, BorderLayout.CENTER);
+        row.add(drawButton, BorderLayout.EAST);
+        xray.add(row, BorderLayout.CENTER);
+        menu.add(xray);
+        menu.show(anchor, anchor.getWidth() - menu.getPreferredSize().width, anchor.getHeight() + 2);
     }
 
     private JComponent toolbar() {
@@ -703,11 +890,51 @@ public final class IdeWindow {
 
     private JComponent welcome() {
         JPanel panel = new JPanel(new GridBagLayout());
-        JLabel label = new JLabel("<html><center><h2>Datapack Editor</h2>"
-                + "Open a file from the tree, or start with <b>New Pack</b>.<br><br>"
-                + "Ctrl+Space completes &nbsp;·&nbsp; F5 saves and reloads &nbsp;·&nbsp; Ctrl+Enter runs a line<br>"
-                + "Ctrl+E draws the selector on the line in the game &nbsp;·&nbsp; Ctrl+I inserts your crosshair target</center></html>");
-        panel.add(label);
+        JPanel column = new JPanel();
+        column.setLayout(new BoxLayout(column, BoxLayout.Y_AXIS));
+        JLabel title = new JLabel("Pack Editor");
+        title.setFont(title.getFont().deriveFont(Font.BOLD, 26f));
+        title.setForeground(Chrome.accent());
+        title.setAlignmentX(Component.CENTER_ALIGNMENT);
+        JLabel sub = new JLabel("Datapacks and resource packs, checked by the game itself.");
+        sub.setForeground(Chrome.muted());
+        sub.setAlignmentX(Component.CENTER_ALIGNMENT);
+        column.add(title);
+        column.add(Box.createVerticalStrut(4));
+        column.add(sub);
+        column.add(Box.createVerticalStrut(18));
+
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 0));
+        JButton content = Chrome.pill("New Content", Icons.of(Icons.Name.NEW_FILE), true);
+        content.addActionListener(e -> newContent());
+        JButton pack = Chrome.pill("New Pack", Icons.of(Icons.Name.NEW_PACK), false);
+        pack.addActionListener(e -> newPack());
+        JButton imports = Chrome.pill("Import…", Icons.of(Icons.Name.IMPORT), false);
+        imports.addActionListener(e -> importPack());
+        actions.add(content);
+        actions.add(pack);
+        actions.add(imports);
+        actions.setAlignmentX(Component.CENTER_ALIGNMENT);
+        column.add(actions);
+        column.add(Box.createVerticalStrut(22));
+
+        String[][] keys = {
+                {"Ctrl+Space", "complete"}, {"F5", "save and reload"}, {"Ctrl+Enter", "run the line"},
+                {"Ctrl+E", "draw a selector in the game"}, {"Ctrl+I", "insert your crosshair target"},
+                {"Ctrl+Shift+F", "find in files"}, {"F1", "all shortcuts"}};
+        JPanel grid = new JPanel(new GridLayout(0, 2, 24, 6));
+        grid.setAlignmentX(Component.CENTER_ALIGNMENT);
+        for (String[] key : keys) {
+            JLabel k = new JLabel(key[0]);
+            k.setFont(k.getFont().deriveFont(Font.BOLD));
+            k.setHorizontalAlignment(SwingConstants.RIGHT);
+            JLabel what = new JLabel(key[1]);
+            what.setForeground(Chrome.muted());
+            grid.add(k);
+            grid.add(what);
+        }
+        column.add(grid);
+        panel.add(column);
         return panel;
     }
 
@@ -929,6 +1156,7 @@ public final class IdeWindow {
     }
 
     private void editorSelectionChanged() {
+        refreshPackPill();
         refreshProblems();
         if (profilePanel != null && profilePanel.coverageOn()) {
             applyCoverage(profilePanel.profile());
@@ -1043,7 +1271,7 @@ public final class IdeWindow {
     private void showSearch() {
         EditorTab tab = current();
         String selected = tab == null ? null : tab.text.getSelectedText();
-        bottom.setSelectedComponent(searchPanel);
+        showSide("Search");
         searchPanel.focusQuery(selected);
     }
 

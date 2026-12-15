@@ -33,3 +33,7 @@ a class between layers needs no import changes.
 - `./gradlew :fabric:runSelfTest :neoforge:runSelfTest :fabric:runServerSelfTest :fabric:runProductionSelfTest` - the in-game
   self test with screenshots (the last one runs from the built jars, which proves all three layers are packaged).
 - `./gradlew :fabric:runDebugMap -Pm0dev.debugmap.exit` - station tour with HUD screenshots.
+- `./gradlew :core:runPackIde` - the datapack editor on its own, without Minecraft, on the showcase packs (written to
+  `core/build/packide-dev`, edits are kept). `-Pshot=out.png` writes a picture of the window and exits, `-Popen=<file in the
+  pack>[,<file>]` and `-Pbottom=<tab>` choose what is shown. There is no world behind it, so command checking, registries and
+  scores answer with nothing; it is for working on the look.

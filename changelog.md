@@ -208,12 +208,12 @@ Second release candidate: the datapack editor, a 3D world map and an experimenta
 ### Changed
 
 - **Placeholder suggestions in commands** no longer sit on the game's own list (for example the NBT keys after `{`). In a
-  command the placeholder list opens at the right edge above the input line and uses Ctrl+Tab and Ctrl+Up/Down, so
-  Tab and the arrows stay with the game's suggestions. In normal chat nothing changes.
+command the placeholder list opens at the right edge above the input line and uses Ctrl+Tab and Ctrl+Up/Down, so
+Tab and the arrows stay with the game's suggestions. In normal chat nothing changes.
 - **Menus redesigned with sharp, flat controls.** Buttons, fields, cards, switches and tabs now use hard-edged
-  rectangles with a 1px edge and a faint top highlight, hover tints fade in, the selected tab or button is a solid
-  accent fill, and surfaces are a little deeper. The settings, schematic placement and command block screens now use
-  the same look. Shared pieces (windows, sections, tabs, scrollbars, badges, headers) live in `ThemeDraw`.
+rectangles with a 1px edge and a faint top highlight, hover tints fade in, the selected tab or button is a solid
+accent fill, and surfaces are a little deeper. The settings, schematic placement and command block screens now use
+the same look. Shared pieces (windows, sections, tabs, scrollbars, badges, headers) live in `ThemeDraw`.
 
 ## 2.6.0-RC - `j25-mc26.3-2.6.0-RC` (2026-12-05)
 

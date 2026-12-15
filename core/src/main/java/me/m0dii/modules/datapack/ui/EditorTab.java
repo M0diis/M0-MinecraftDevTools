@@ -66,6 +66,9 @@ final class EditorTab extends JPanel implements Undoable {
     java.util.function.BiConsumer<String, String> tagAction = (tag, id) -> {
     };
     private boolean formStale;
+    private JLabel validity;
+    private JTextArea errorBox;
+    private JComponent errorPanel;
     private Path file;
     private String saved;
     long modified;
@@ -198,6 +201,23 @@ final class EditorTab extends JPanel implements Undoable {
         editorWithFind.add(findBar, BorderLayout.NORTH);
         editorWithFind.add(editorScroll, BorderLayout.CENTER);
         if (json) {
+            errorBox = new JTextArea();
+            errorBox.setEditable(false);
+            errorBox.setLineWrap(true);
+            errorBox.setWrapStyleWord(true);
+            errorBox.setOpaque(false);
+            errorBox.setForeground(new Color(0xFF7A72));
+            errorBox.setBorder(BorderFactory.createEmptyBorder(8, 10, 8, 10));
+            JPanel errorCard = new JPanel(new BorderLayout());
+            errorCard.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(6, 8, 8, 8),
+                    new RoundedLine(new Color(0x8A3B37), 8)));
+            errorCard.setBackground(new Color(0x3A2224));
+            errorCard.add(errorBox, BorderLayout.CENTER);
+            errorCard.setVisible(false);
+            errorPanel = errorCard;
+            editorWithFind.add(errorCard, BorderLayout.SOUTH);
+        }
+        if (json) {
             Consumer<String> fromFormText = updated -> {
                 fromForm = true;
                 text.replaceRange(updated, 0, text.getDocument().getLength());
@@ -244,6 +264,7 @@ final class EditorTab extends JPanel implements Undoable {
             split.setResizeWeight(wide ? 0.75 : 0.55);
             split.setDividerLocation(wide ? 800 : 470);
             SplitMemory.remember(split, "form." + form.getClass().getSimpleName());
+            add(documentBar(split, formScroll, editorWithFind), BorderLayout.NORTH);
             add(split, BorderLayout.CENTER);
         } else {
             add(editorWithFind, BorderLayout.CENTER);
@@ -480,6 +501,7 @@ final class EditorTab extends JPanel implements Undoable {
 
     private void show(List<Problem> found) {
         problems = found.stream().map(p -> p.in(file.toString())).toList();
+        showValidity();
         text.getHighlighter().removeAllHighlights();
         for (Problem problem : problems) {
             try {
@@ -493,6 +515,105 @@ final class EditorTab extends JPanel implements Undoable {
             }
         }
         stateChanged.accept(this);
+    }
+
+    private void showValidity() {
+        if (validity == null) {
+            return;
+        }
+        long errors = problems.stream().filter(p -> !p.warning()).count();
+        boolean ok = errors == 0;
+        validity.setText(ok ? (problems.isEmpty() ? "Valid" : "Valid, " + problems.size() + " warning" + (problems.size() == 1 ? "" : "s"))
+                : errors + (errors == 1 ? " problem" : " problems"));
+        validity.setForeground(ok ? new Color(0x4FB66A) : new Color(0xFF6B68));
+        validity.setIcon(ok ? Icons.of(Icons.Name.CHECK, 14) : Icons.of(Icons.Name.DELETE, 14));
+        if (errorPanel != null) {
+            errorPanel.setVisible(!problems.isEmpty());
+            errorBox.setText(problems.stream().limit(4).map(Problem::message).collect(java.util.stream.Collectors.joining("\n")));
+        }
+    }
+
+    /** What kind of file this is, from its folder: "Loot table", "Recipe", "Template pool"... */
+    private String kindLabel() {
+        String path = file.toString().replace('\\', '/');
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?:data|assets)/[^/]+/(.+)$").matcher(path);
+        if (!m.find()) {
+            return "JSON";
+        }
+        String[] parts = m.group(1).split("/");
+        String folder = parts[0].equals("worldgen") && parts.length > 2 ? parts[1] : parts[0];
+        if (folder.equals("tags")) {
+            return "Tag";
+        }
+        folder = switch (folder) {
+            case "models" -> "model";
+            case "lang" -> "language";
+            default -> folder;
+        };
+        String words = folder.replace('_', ' ');
+        return Character.toUpperCase(words.charAt(0)) + words.substring(1);
+    }
+
+    /** Above the form: the kind of file, which side of the game it belongs to, whether it is valid, and the view choice. */
+    private JComponent documentBar(JSplitPane split, JComponent formView, JComponent textView) {
+        JPanel bar = new JPanel(new BorderLayout());
+        bar.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, UIManager.getColor("Component.borderColor")),
+                BorderFactory.createEmptyBorder(6, 12, 6, 10)));
+        JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        JLabel kind = new JLabel(kindLabel());
+        kind.setForeground(Chrome.accent());
+        kind.setBorder(BorderFactory.createCompoundBorder(new RoundedLine(Chrome.accent(), 8),
+                BorderFactory.createEmptyBorder(2, 10, 2, 10)));
+        left.add(kind);
+        boolean data = file.toString().replace('\\', '/').contains("/data/");
+        JLabel side = new JLabel(data ? "datapack side" : "resource pack side");
+        side.setForeground(Chrome.muted());
+        left.add(side);
+        validity = new JLabel("Valid", Icons.of(Icons.Name.CHECK, 14), SwingConstants.LEADING);
+        validity.setIconTextGap(5);
+        left.add(validity);
+
+        JPanel views = new JPanel(new FlowLayout(FlowLayout.RIGHT, 2, 0));
+        ButtonGroup group = new ButtonGroup();
+        JToggleButton formOnly = segment("Form", group, false);
+        JToggleButton both = segment("Split", group, true);
+        JToggleButton jsonOnly = segment("JSON", group, false);
+        Runnable apply = () -> {
+            remove(split);
+            remove(formView);
+            remove(textView);
+            if (formOnly.isSelected()) {
+                split.setLeftComponent(null);
+                split.setRightComponent(null);
+                add(formView, BorderLayout.CENTER);
+            } else if (jsonOnly.isSelected()) {
+                split.setLeftComponent(null);
+                split.setRightComponent(null);
+                add(textView, BorderLayout.CENTER);
+            } else {
+                split.setLeftComponent(formView);
+                split.setRightComponent(textView);
+                add(split, BorderLayout.CENTER);
+            }
+            revalidate();
+            repaint();
+        };
+        for (JToggleButton b : List.of(formOnly, both, jsonOnly)) {
+            b.addActionListener(e -> apply.run());
+            views.add(b);
+        }
+        bar.add(left, BorderLayout.WEST);
+        bar.add(views, BorderLayout.EAST);
+        return bar;
+    }
+
+    private static JToggleButton segment(String label, ButtonGroup group, boolean selected) {
+        JToggleButton button = new JToggleButton(label, selected);
+        button.setFocusable(false);
+        button.putClientProperty("JButton.buttonType", "roundRect");
+        group.add(button);
+        return button;
     }
 
     /** The command on the caret's line (continuations joined), or null on a comment or empty line. */
@@ -644,6 +765,28 @@ final class EditorTab extends JPanel implements Undoable {
             return Files.getLastModifiedTime(file).toMillis();
         } catch (IOException e) {
             return 0;
+        }
+    }
+
+    /** A one-pixel outline with round corners (the stock line border's rounding is only a few pixels). */
+    private record RoundedLine(Color colour, int arc) implements javax.swing.border.Border {
+        @Override
+        public void paintBorder(Component c, Graphics g, int x, int y, int width, int height) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(colour);
+            g2.drawRoundRect(x, y, width - 1, height - 1, arc, arc);
+            g2.dispose();
+        }
+
+        @Override
+        public Insets getBorderInsets(Component c) {
+            return new Insets(1, 1, 1, 1);
+        }
+
+        @Override
+        public boolean isBorderOpaque() {
+            return false;
         }
     }
 }

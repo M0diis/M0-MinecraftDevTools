@@ -32,3 +32,18 @@ configurations.create("layerJava") {
 artifacts {
     add("layerJava", sourceSets["main"].java.sourceDirectories.singleFile)
 }
+
+// The datapack editor on its own, without Minecraft, on the showcase packs: `./gradlew :core:runPackIde`.
+// Add `-Pshot=out.png` to write a picture of the window and exit instead; `-Popen=<file in the pack>[,<file>]` and
+// `-Pbottom=<tab>` choose what is shown first.
+tasks.register<JavaExec>("runPackIde") {
+    group = "m0dev"
+    description = "Opens the datapack editor without starting Minecraft."
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("me.m0dii.modules.datapack.PackIdeDev")
+    workingDir = layout.buildDirectory.dir("packide-dev").get().asFile.also { it.mkdirs() }
+    systemProperty("m0dev.packide.dir", workingDir.absolutePath)
+    providers.gradleProperty("shot").orNull?.let { args("--snapshot", file(it).absolutePath) }
+    providers.gradleProperty("open").orNull?.let { args("--open", it) }
+    providers.gradleProperty("bottom").orNull?.let { args("--bottom", it) }
+}
