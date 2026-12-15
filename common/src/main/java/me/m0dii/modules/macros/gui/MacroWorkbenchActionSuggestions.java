@@ -85,11 +85,8 @@ public final class MacroWorkbenchActionSuggestions {
         if ("block".equalsIgnoreCase(kind)) {
             return allBlockIds.toArray(String[]::new);
         }
-        if ("entity".equalsIgnoreCase(kind)) {
-            return allEntityIds.toArray(String[]::new);
-        }
         if ("entity_model".equalsIgnoreCase(kind)) {
-            return new String[]{"player", "minecraft:player"};
+            return allEntityIds.toArray(String[]::new);
         }
         return allItemIds.toArray(String[]::new);
     }

@@ -463,7 +463,7 @@ public final class MacroHudRuntime {
             return;
         }
 
-        ItemStack stack = resolveIconStack(element);
+        ItemStack stack = resolveIconStack(element.iconKind, element.iconId);
         int ix = x + Math.max(0, (element.width - 16) / 2);
         int iy = y + Math.max(0, (element.height - 16) / 2);
         context.item(stack, ix, iy);
@@ -894,9 +894,10 @@ public final class MacroHudRuntime {
         return withAlpha;
     }
 
-    private static ItemStack resolveIconStack(MacroHudDataHandler.HudElement element) {
-        String kind = safe(element.iconKind).toLowerCase(Locale.ROOT);
-        String rawId = safe(element.iconId);
+    /** The item drawn for an item or block icon, shared with the editor preview. */
+    public static ItemStack resolveIconStack(String iconKind, String iconId) {
+        String kind = safe(iconKind).toLowerCase(Locale.ROOT);
+        String rawId = safe(iconId);
         Identifier id = Identifier.tryParse(rawId);
         if (id == null) {
             return new ItemStack(Items.BARRIER);
@@ -907,20 +908,6 @@ public final class MacroHudRuntime {
                 var block = BuiltInRegistries.BLOCK.getValue(id);
                 return block == null ? new ItemStack(Items.BARRIER) : new ItemStack(block.asItem());
             }
-            if ("entity".equals(kind)) {
-                if (BuiltInRegistries.ITEM.containsKey(id)) {
-                    var directItem = BuiltInRegistries.ITEM.getValue(id);
-                    if (directItem != null && directItem != Items.AIR) {
-                        return new ItemStack(directItem);
-                    }
-                }
-                Identifier eggId = Identifier.tryParse(id.getNamespace() + ":" + id.getPath() + "_spawn_egg");
-                if (eggId != null && BuiltInRegistries.ITEM.containsKey(eggId)) {
-                    return new ItemStack(BuiltInRegistries.ITEM.getValue(eggId));
-                }
-                return new ItemStack(Items.BARRIER);
-            }
-
             var item = BuiltInRegistries.ITEM.getValue(id);
             if (item == null || item == Items.AIR) {
                 return new ItemStack(Items.BARRIER);

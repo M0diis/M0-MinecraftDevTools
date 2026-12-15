@@ -3475,7 +3475,7 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         if ("entity_model".equalsIgnoreCase(StringUtils.safe(e.iconKind))) {
             HudEntityModelRenderer.draw(context, this.minecraft, e, x1, y1, e.width, e.height);
         } else {
-            ItemStack stack = resolvePreviewIconStack(e.iconKind, e.iconId);
+            ItemStack stack = MacroHudRuntime.resolveIconStack(e.iconKind, e.iconId);
             int ix = x1 + Math.max(0, (e.width - 16) / 2);
             int iy = y1 + Math.max(0, (e.height - 16) / 2);
             context.item(stack, ix, iy);
@@ -3485,7 +3485,7 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
             float scale = Math.max(0.5f, e.fontScale);
             int textW = Math.max(1, Math.round(styledLineWidth(label) * scale));
             int tx = alignedStartX(x1, e, textW, true);
-            int ty = alignedStartY(e, Math.max(9, Math.round(9 * scale)), true);
+            int ty = y1 + Math.max(1, e.height - Math.max(9, Math.round(9 * scale)));
             drawStyledTextLine(context, label, tx, ty, e.textColor, scale);
         }
     }
@@ -6536,30 +6536,6 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         List<String> lines = me.m0dii.modules.macros.hud.MacroKeybindLines.build(element, true);
         lines.replaceAll(this::expandForCanvas);
         return lines;
-    }
-
-    private ItemStack resolvePreviewIconStack(String kind, String iconId) {
-        Identifier id = Identifier.tryParse(StringUtils.safe(iconId));
-        if (id == null) {
-            return new ItemStack(Items.STONE);
-        }
-        if ("block".equalsIgnoreCase(kind) && BuiltInRegistries.BLOCK.containsKey(id)) {
-            return new ItemStack(BuiltInRegistries.BLOCK.getValue(id).asItem());
-        }
-        if ("entity".equalsIgnoreCase(kind)) {
-            if (BuiltInRegistries.ITEM.containsKey(id)) {
-                return new ItemStack(BuiltInRegistries.ITEM.getValue(id));
-            }
-            Identifier eggId = Identifier.tryParse(id.getNamespace() + ":" + id.getPath() + "_spawn_egg");
-            if (eggId != null && BuiltInRegistries.ITEM.containsKey(eggId)) {
-                return new ItemStack(BuiltInRegistries.ITEM.getValue(eggId));
-            }
-            return new ItemStack(Items.BARRIER);
-        }
-        if (BuiltInRegistries.ITEM.containsKey(id)) {
-            return new ItemStack(BuiltInRegistries.ITEM.getValue(id));
-        }
-        return new ItemStack(Items.STONE);
     }
 
     private Double resolveCanvasNumericToken(String token) {

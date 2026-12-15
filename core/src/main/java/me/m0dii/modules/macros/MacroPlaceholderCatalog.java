@@ -46,7 +46,7 @@ public final class MacroPlaceholderCatalog {
             "player.sprinting", "player.sneaking", "player.swimming", "player.on_ground", "world.is_day", "client.server.singleplayer"
     };
 
-    public static final String[] ICON_KIND_PRESETS = {"item", "block", "entity", "entity_model"};
+    public static final String[] ICON_KIND_PRESETS = {"item", "block", "entity_model"};
     public static final String[] SHAPE_TYPE_PRESETS = me.m0dii.modules.macros.hud.HudShapeInfo.TYPES;
 
     private static final List<String> SUPPLEMENTAL_PLACEHOLDER_TOKENS = buildSupplementalPlaceholderTokens();

@@ -246,7 +246,7 @@ public final class MacroHudDataHandler {
         public InventorySlotStyle inventorySlotStyle = InventorySlotStyle.DEFAULT;
 
         // ICON behavior.
-        public String iconKind = MacroPlaceholderCatalog.DEFAULT_ICON_KIND; // item|block|entity|entity_model
+        public String iconKind = MacroPlaceholderCatalog.DEFAULT_ICON_KIND; // item|block|entity_model
         public String iconId = MacroPlaceholderCatalog.DEFAULT_ICON_ID;
         public boolean iconShowCount = true;
         public boolean iconShowDurability = true;
