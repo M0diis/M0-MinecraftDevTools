@@ -139,6 +139,7 @@ public final class ShowcaseTest implements FabricClientGameTest {
             scene("newtabs", this::newTabs);
             scene("cavefinder", this::caveFinder);
             scene("lootviewer", this::lootViewer);
+            scene("layout", this::clientLayout);
         }
         System.out.println("[Showcase] failures: " + failures);
     }
@@ -2128,5 +2129,58 @@ public final class ShowcaseTest implements FabricClientGameTest {
         }
         context.waitTicks(6);
         cleanShot("loot-viewer");
+    }
+
+    /** Client layout: game view shrunk by a left and a right dock, pages shown from chat. */
+    private void clientLayout() {
+        int x = village.getX();
+        int z = village.getZ();
+        String[] names = {"Home Base", "Iron Farm", "Nether Portal", "Village"};
+        int[][] at = {{-6, 14}, {22, 34}, {-30, 40}, {4, 55}};
+        fly(true);
+        for (int i = 0; i < names.length; i++) {
+            tp(x + at[i][0], ground(x + at[i][0], z + at[i][1]), z + at[i][1], 0, 0);
+            String name = names[i];
+            context.runOnClient(client -> {
+                WaypointHandler.addWaypoint();
+                WaypointHandler.getWaypoints().getLast().name = name;
+                WaypointHandler.saveWaypoints();
+            });
+        }
+        String[] mobs = {"cow", "pig", "sheep", "villager", "chicken", "wolf"};
+        for (int i = 0; i < mobs.length; i++) {
+            int mx = x - 8 + i * 3;
+            server.runCommand("summon %s %d %d %d {NoAI:1b}".formatted(mobs[i], mx, ground(mx, z - 12), z - 12));
+        }
+        server.runCommand("summon zombie %d %d %d {NoAI:1b,Silent:1b,CustomName:'\"Zed\"',equipment:{head:{id:\"minecraft:iron_helmet\",count:1}}}"
+                .formatted(x + 10, ground(x + 10, z - 12), z - 12));
+        view(x + 2, ground(x, z - 26) + 11, z - 30, 0, 22);
+        context.runOnClient(client -> me.m0dii.utils.ModConfig.updateAndSave(() -> {
+            me.m0dii.utils.ModConfig.viewportEnabled = true;
+            me.m0dii.utils.ModConfig.viewportMarginLeft = 150;
+            me.m0dii.utils.ModConfig.dockSideNearby = 2;
+            me.m0dii.utils.ModConfig.dockSideWaypoints = 2;
+            me.m0dii.utils.ModConfig.dockSideModules = 1;
+        }));
+        context.waitTicks(10);
+        context.runOnClient(client -> {
+            me.m0dii.layout.ClientDock.reload();
+            me.m0dii.layout.ClientDock.select("nearby", false);
+            me.m0dii.layout.ClientDock.select("modules", false);
+        });
+        clean();
+        context.setScreen(() -> new ChatScreen("", false));
+        context.waitTicks(10);
+        shot("client-layout");
+        context.runOnClient(client -> me.m0dii.layout.ClientDock.select("waypoints", false));
+        context.waitTicks(5);
+        shot("client-layout-waypoints");
+        context.setScreen(() -> null);
+        context.runOnClient(client -> me.m0dii.utils.ModConfig.updateAndSave(() -> {
+            me.m0dii.utils.ModConfig.viewportEnabled = false;
+            me.m0dii.utils.ModConfig.viewportMarginLeft = 0;
+            me.m0dii.utils.ModConfig.dockSideNearby = 1;
+            me.m0dii.utils.ModConfig.dockSideWaypoints = 1;
+        }));
     }
 }

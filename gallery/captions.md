@@ -78,3 +78,8 @@
 | 74 | `74-workbench-profiler.png` | Profiler | Which entity types, block entities and chunks take the tick, live, with start and stop. |
 | 75 | `75-workbench-waypoints.png` | Waypoints Tab | Search, categories, colours, distance, track and teleport in one place. |
 | 76 | `76-loot-viewer.png` | Loot Viewer | Every entry of a loot table with chance, count range and 1000 simulated rolls. |
+| 77 | `77-client-layout.png` | Client Layout | The game view shrinks to make room for RuneLite-style docks: Nearby on the left, Modules on the right. |
+| 78 | `78-client-layout-waypoints.png` | Dock Pages | Switch a dock page from its icon strip; Waypoints lists every waypoint with its distance, click to track. |
+| 79 | `79-datapack-dialog-designer.png` | Datapack Editor: Dialog Designer | Edit dialogs as a form with a live preview of how the game draws them. |
+| 80 | `80-datapack-glyph-editor.png` | Datapack Editor: Glyph Editor | Build custom fonts from pictures and sheets, then preview text with your glyphs. |
+| 81 | `81-datapack-structure-viewer.png` | Datapack Editor: Structure Viewer | Inspect .nbt structures layer by layer with jigsaw blocks and block counts, beside the game data browser. |
