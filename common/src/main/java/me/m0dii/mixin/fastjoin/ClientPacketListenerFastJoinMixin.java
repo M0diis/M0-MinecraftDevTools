@@ -2,7 +2,9 @@ package me.m0dii.mixin.fastjoin;
 
 import me.m0dii.modules.fastjoin.FastJoinModule;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ConnectScreen;
 import net.minecraft.client.gui.screens.LevelLoadingScreen;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.LevelLoadTracker;
@@ -30,7 +32,10 @@ public abstract class ClientPacketListenerFastJoinMixin {
             this.levelLoadTracker = new LevelLoadTracker();
         }
         if (FastJoinModule.INSTANCE.begin(this.levelLoadTracker, player, level)) {
-            if (Minecraft.getInstance().gui.screen() instanceof LevelLoadingScreen) {
+            // Vanilla replaces the "Joining world..." connect screen with the loading screen; since we skip that
+            // swap, the connect screen would otherwise stay up forever over the running world.
+            Screen current = Minecraft.getInstance().gui.screen();
+            if (current instanceof LevelLoadingScreen || current instanceof ConnectScreen) {
                 Minecraft.getInstance().setScreenAndShow(null);
             }
             ci.cancel();
