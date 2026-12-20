@@ -3,6 +3,8 @@ package me.m0dii.modules.state;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
+import me.m0dii.modules.clickgui.ModuleBrowserScreen;
+import net.minecraft.network.chat.Component;
 import me.m0dii.ModInfo;
 import me.m0dii.modules.Module;
 import me.m0dii.modules.PersistentSettings;
@@ -11,12 +13,14 @@ import me.m0dii.modules.freecam.FreecamModule;
 import me.m0dii.utils.ConfigFileSafety;
 import me.m0dii.platform.event.ClientLifecycleEvents;
 import me.m0dii.platform.event.ClientPlayConnectionEvents;
+import me.m0dii.platform.event.ClientTickEvents;
 import me.m0dii.platform.Platform;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -42,6 +46,11 @@ public final class ModuleStateStore {
     private static boolean dirty;
     /** Nothing is saved before the file was read, so early toggles during start-up can't overwrite it. */
     private static boolean loaded;
+    /** Settings are written this long after the last change, so dragging a slider doesn't rewrite the file per step. */
+    private static final long SAVE_DELAY_MS = 500;
+    private static long saveAt;
+    /** Each module's settings as they were before the saved file was applied, for "Reset". */
+    private static final Map<String, JsonObject> DEFAULTS = new HashMap<>();
 
     private ModuleStateStore() {
     }
@@ -49,11 +58,20 @@ public final class ModuleStateStore {
     public static void register() {
         load();
         loaded = true;
+        captureDefaults();
         applySettings(data.settings);
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (saveAt != 0 && System.currentTimeMillis() >= saveAt) {
+                flush();
+            }
+        });
         ClientPlayConnectionEvents.JOIN.register((handler, client) -> {
             if (!restoredThisSession) {
                 restoredThisSession = true;
                 applyEnabled(data.enabled);
+            }
+            if (!data.browserSeen && client.player != null) {
+                client.player.sendSystemMessage(me.m0dii.modules.guide.Guide.welcome());
             }
         });
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
@@ -82,9 +100,39 @@ public final class ModuleStateStore {
         try {
             data.settings.put(module.getId(), persistent.saveSettings());
             dirty = true;
-            saveIfDirty();
+            saveAt = System.currentTimeMillis() + SAVE_DELAY_MS;
         } catch (RuntimeException e) {
             ModInfo.LOGGER.warn("Could not save settings of {}: {}", module.getId(), e.getMessage());
+        }
+    }
+
+    /** Writes pending changes now. */
+    public static void flush() {
+        saveAt = 0;
+        saveIfDirty();
+    }
+
+    /** Whether the module's settings differ from the ones it started with. */
+    public static boolean isModified(Module module) {
+        JsonObject defaults = DEFAULTS.get(module.getId());
+        return defaults != null && module instanceof PersistentSettings persistent
+                && !defaults.equals(persistent.saveSettings());
+    }
+
+    public static void resetSettings(Module module) {
+        JsonObject defaults = DEFAULTS.get(module.getId());
+        if (defaults != null && module instanceof PersistentSettings persistent) {
+            persistent.loadSettings(defaults.deepCopy());
+            onSettingsChanged(module);
+        }
+    }
+
+    /** Remembers that the module browser was opened, which ends the first-run hint. */
+    public static void markBrowserSeen() {
+        if (loaded && !data.browserSeen) {
+            data.browserSeen = true;
+            dirty = true;
+            saveIfDirty();
         }
     }
 
@@ -176,11 +224,23 @@ public final class ModuleStateStore {
 
     // ---- internals -----------------------------------------------------------------------------------------
 
-    static boolean isRemembered(Module module) {
+    public static boolean isRemembered(Module module) {
         return module != null
                 && !module.requiresServerSideOptIn()
                 && !(module instanceof FreecamModule)
                 && !TRANSIENT.contains(module.getId());
+    }
+
+    private static void captureDefaults() {
+        for (Module module : ModuleRegistry.allModules()) {
+            if (module instanceof PersistentSettings persistent) {
+                try {
+                    DEFAULTS.put(module.getId(), persistent.saveSettings().deepCopy());
+                } catch (RuntimeException e) {
+                    ModInfo.LOGGER.warn("Could not read the default settings of {}: {}", module.getId(), e.getMessage());
+                }
+            }
+        }
     }
 
     private static void applySettings(Map<String, JsonObject> settings) {

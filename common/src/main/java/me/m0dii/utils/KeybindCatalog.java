@@ -81,6 +81,15 @@ public final class KeybindCatalog {
     public static final KeybindSpec TICK_STEP = new KeybindSpec("key.m0-dev-tools.tick_step", InputConstants.UNKNOWN.getValue());
     public static final KeybindSpec TICK_SLOWER = new KeybindSpec("key.m0-dev-tools.tick_slower", InputConstants.UNKNOWN.getValue());
     public static final KeybindSpec CHEST_FINDER = new KeybindSpec("key.m0-dev-tools.chest_finder", InputConstants.UNKNOWN.getValue());
+    public static final KeybindSpec INVENTORY_TOOLS = new KeybindSpec("key.m0-dev-tools.inventory_tools", InputConstants.UNKNOWN.getValue());
+    public static final KeybindSpec AUTO_REPLENISH = new KeybindSpec("key.m0-dev-tools.auto_replenish", InputConstants.UNKNOWN.getValue());
+    public static final KeybindSpec AUTO_FISH = new KeybindSpec("key.m0-dev-tools.auto_fish", InputConstants.UNKNOWN.getValue());
+    public static final KeybindSpec AUTO_REPLANT = new KeybindSpec("key.m0-dev-tools.auto_replant", InputConstants.UNKNOWN.getValue());
+    public static final KeybindSpec RECIPE_LOOKUP = new KeybindSpec("key.m0-dev-tools.recipe_lookup", InputConstants.UNKNOWN.getValue());
+    public static final KeybindSpec SCREENSHOTS = new KeybindSpec("key.m0-dev-tools.screenshots", InputConstants.UNKNOWN.getValue());
+    public static final KeybindSpec GUIDE = new KeybindSpec("key.m0-dev-tools.guide", InputConstants.UNKNOWN.getValue());
+    public static final KeybindSpec AUTO_TOOL = new KeybindSpec("key.m0-dev-tools.auto_tool", InputConstants.UNKNOWN.getValue());
+    public static final KeybindSpec CONTAINER_SEARCH = new KeybindSpec("key.m0-dev-tools.container_search", InputConstants.UNKNOWN.getValue());
     public static final KeybindSpec CYCLE_PROFILE = new KeybindSpec("key.m0-dev-tools.cycle_profile", InputConstants.UNKNOWN.getValue());
 
     // Single place for quick overview and future validation tooling.
@@ -130,6 +139,15 @@ public final class KeybindCatalog {
                 TICK_STEP,
                 TICK_SLOWER,
                 CHEST_FINDER,
+                INVENTORY_TOOLS,
+                AUTO_REPLENISH,
+                AUTO_FISH,
+                AUTO_REPLANT,
+                RECIPE_LOOKUP,
+                SCREENSHOTS,
+                GUIDE,
+                AUTO_TOOL,
+                CONTAINER_SEARCH,
                 FREECAM_CONTROL_PLAYER,
                 FREECAM_SAVE_SPOT,
                 FREECAM_NEXT_SPOT,

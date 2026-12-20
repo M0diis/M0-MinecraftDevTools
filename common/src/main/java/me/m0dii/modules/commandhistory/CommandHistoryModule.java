@@ -20,4 +20,9 @@ public class CommandHistoryModule extends Module {
                 client -> client.gui.setScreen(me.m0dii.modules.macros.gui.MacroWorkbenchScreen.create(
                         client.gui.screen(), me.m0dii.modules.macros.gui.MacroWorkbenchScreen.Tab.COMMAND_HISTORY)));
     }
+
+    @Override
+    public java.util.function.UnaryOperator<net.minecraft.client.gui.screens.Screen> screen() {
+        return parent -> me.m0dii.modules.macros.gui.MacroWorkbenchScreen.create(parent, me.m0dii.modules.macros.gui.MacroWorkbenchScreen.Tab.COMMAND_HISTORY);
+    }
 }

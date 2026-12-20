@@ -296,13 +296,13 @@ public final class SelfTest {
         screenshot(name);
     }
 
-    private static void screenshot(String name) {
+    static void screenshot(String name) {
         Screenshot.grab(mc().gameDirectory, "selftest-" + name + ".png",
                 mc().gameRenderer.mainRenderTarget(), 1, message -> {
                 });
     }
 
-    private static void setScreen(Screen screen) {
+    static void setScreen(Screen screen) {
         mc().gui.setScreen(screen);
     }
 
@@ -356,8 +356,9 @@ public final class SelfTest {
         pause(80);
         run("~world shot", () -> screenshot("world"));
 
-        // -Pm0only=datapack runs just the datapack editor checks, which is much quicker.
-        boolean everything = System.getProperty("m0dev.selftest.only", "").isEmpty();
+        // -Pm0only=datapack or -Pm0only=browser runs just those checks, which is much quicker.
+        String only = System.getProperty("m0dev.selftest.only", "");
+        boolean everything = only.isEmpty();
         if (everything) {
             planEventsAndHud();
             planCommands();
@@ -371,7 +372,17 @@ public final class SelfTest {
             planFreecam();
             planEntityRadar();
         }
-        DatapackSelfTest.plan();
+        // Not part of a full run: it only takes the pictures for the in-game guide.
+        if (only.equals("guide")) {
+            GuideShots.plan();
+        }
+        if (everything || only.equals("datapack")) {
+            DatapackSelfTest.plan();
+        }
+        if (everything || only.equals("browser")) {
+            ModuleBrowserSelfTest.plan();
+            FeatureSelfTest.plan();
+        }
         if (everything) {
             planInput();
             planScreens();

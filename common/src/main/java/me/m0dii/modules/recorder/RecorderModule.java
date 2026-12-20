@@ -80,18 +80,18 @@ public final class RecorderModule extends Module {
 
     @Override
     public void register() {
-        KeybindManager.registerPressedKeybind(KeybindCatalog.RECORDER_RECORD.translationKey(), InputConstants.Type.KEYBOARD,
+        trackKeybind(KeybindManager.registerPressedKeybind(KeybindCatalog.RECORDER_RECORD.translationKey(), InputConstants.Type.KEYBOARD,
                 KeybindCatalog.RECORDER_RECORD.defaultKey(), client -> {
                     if (isEnabled()) {
                         toggleRecording();
                     }
-                });
-        KeybindManager.registerPressedKeybind(KeybindCatalog.RECORDER_REPLAY.translationKey(), InputConstants.Type.KEYBOARD,
+                }));
+        trackKeybind(KeybindManager.registerPressedKeybind(KeybindCatalog.RECORDER_REPLAY.translationKey(), InputConstants.Type.KEYBOARD,
                 KeybindCatalog.RECORDER_REPLAY.defaultKey(), client -> {
                     if (isEnabled()) {
                         toggleReplay();
                     }
-                });
+                }));
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
     }
 

@@ -70,7 +70,11 @@ public final class UiKeyCaptureButton {
         if (!this.capturing) {
             return false;
         }
-        if (keyCode == InputConstants.KEY_ESCAPE || keyCode == InputConstants.KEY_BACKSPACE || keyCode == InputConstants.KEY_DELETE) {
+        if (keyCode == InputConstants.KEY_ESCAPE) {
+            cancelCapture();
+            return true;
+        }
+        if (keyCode == InputConstants.KEY_BACKSPACE || keyCode == InputConstants.KEY_DELETE) {
             this.value = -1;
         } else {
             this.value = keyCode;

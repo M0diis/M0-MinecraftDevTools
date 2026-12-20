@@ -462,4 +462,9 @@ public class ChestFinderModule extends Module implements me.m0dii.modules.Persis
             // keep the current choices
         }
     }
+
+    @Override
+    public java.util.function.UnaryOperator<net.minecraft.client.gui.screens.Screen> screen() {
+        return parent -> new ChestFinderScreen(parent, "");
+    }
 }

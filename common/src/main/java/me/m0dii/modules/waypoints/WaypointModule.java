@@ -124,4 +124,9 @@ public class WaypointModule extends Module implements PersistentSettings {
         WaypointRenderer.setShowOtherDimension(PersistentSettings.readBoolean(settings, "showOtherDimension",
                 WaypointRenderer.isShowOtherDimension()));
     }
+
+    @Override
+    public java.util.function.UnaryOperator<net.minecraft.client.gui.screens.Screen> screen() {
+        return parent -> me.m0dii.modules.macros.gui.MacroWorkbenchScreen.create(parent, me.m0dii.modules.macros.gui.MacroWorkbenchScreen.Tab.WAYPOINTS);
+    }
 }

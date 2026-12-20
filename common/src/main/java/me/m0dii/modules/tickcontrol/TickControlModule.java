@@ -45,10 +45,10 @@ public class TickControlModule extends Module implements PersistentSettings {
     public void register() {
         registerPressedKeybind(KeybindCatalog.TICK_FREEZE.translationKey(), InputConstants.Type.KEYBOARD,
                 KeybindCatalog.TICK_FREEZE.defaultKey(), client -> toggleFreeze());
-        KeybindManager.registerPressedKeybind(KeybindCatalog.TICK_STEP.translationKey(), InputConstants.Type.KEYBOARD,
-                KeybindCatalog.TICK_STEP.defaultKey(), client -> step(stepSize()));
-        KeybindManager.registerPressedKeybind(KeybindCatalog.TICK_SLOWER.translationKey(), InputConstants.Type.KEYBOARD,
-                KeybindCatalog.TICK_SLOWER.defaultKey(), client -> cycleRate());
+        trackKeybind(KeybindManager.registerPressedKeybind(KeybindCatalog.TICK_STEP.translationKey(), InputConstants.Type.KEYBOARD,
+                KeybindCatalog.TICK_STEP.defaultKey(), client -> step(stepSize())));
+        trackKeybind(KeybindManager.registerPressedKeybind(KeybindCatalog.TICK_SLOWER.translationKey(), InputConstants.Type.KEYBOARD,
+                KeybindCatalog.TICK_SLOWER.defaultKey(), client -> cycleRate()));
 
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT,
                 Identifier.fromNamespaceAndPath(M0DevToolsClient.MOD_ID, "tick_control_hud"), this::renderHud);

@@ -852,6 +852,9 @@ public final class MacroHudDataHandler {
             e.inventorySlotStyle = raw.inventorySlotStyle == null ? InventorySlotStyle.DEFAULT : raw.inventorySlotStyle;
             e.iconKind = safe(raw.iconKind, MacroPlaceholderCatalog.DEFAULT_ICON_KIND).toLowerCase();
             e.iconId = safe(raw.iconId, MacroPlaceholderCatalog.DEFAULT_ICON_ID);
+            if ("entity".equals(e.iconKind)) {
+                e.iconKind = "entity_model";
+            }
             if ("entity_model".equals(e.iconKind)
                     && (e.iconId.isBlank() || MacroPlaceholderCatalog.DEFAULT_ICON_ID.equalsIgnoreCase(e.iconId))) {
                 e.iconId = MacroPlaceholderCatalog.DEFAULT_ENTITY_MODEL_ICON_ID;

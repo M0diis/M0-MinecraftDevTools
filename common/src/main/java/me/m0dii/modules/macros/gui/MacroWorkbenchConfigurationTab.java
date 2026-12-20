@@ -744,6 +744,7 @@ final class MacroWorkbenchConfigurationTab {
             addSetting("macroOverlayPadding", rightX, settingW, 5);
             addSetting("macroOverlayMarginX", rightX, settingW, 6);
             addSetting("macroOverlayMarginY", rightX, settingW, 7);
+            addSetting("pauseMenuButton", rightX, settingW, 8);
         }
     }
 
@@ -1316,6 +1317,10 @@ final class MacroWorkbenchConfigurationTab {
             addSetting("tweaksDisableArmorStandRendering", rightX, settingW, 31);
             addSetting("tweaksDisableFallingBlockRendering", rightX, settingW, 32);
             addSetting("tweaksCreativeNoClip", rightX, settingW, 33);
+            addSetting("tweaksLowFire", rightX, settingW, 34);
+            addSetting("tweaksLowShield", rightX, settingW, 35);
+            addSetting("tweaksSafeWalk", rightX, settingW, 36);
+            addSetting("tweaksInstantRespawn", rightX, settingW, 37);
         }
 
         @Override

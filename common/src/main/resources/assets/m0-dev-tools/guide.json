@@ -1,0 +1,1031 @@
+[
+  {
+    "id": "getting_started",
+    "title": "Start Here",
+    "body": [
+      "M0 Dev Tools is a client-side toolbox of modules. Each one can be switched on or off on its own.",
+      "• Press {key:key.m0-dev-tools.open_modules_screen} (or use M0 Tools on the pause menu) to browse, switch and set up modules.",
+      "• Press {key:key.m0-dev-tools.clickgui} for ClickHUD, a keyboard menu that lets you keep moving.",
+      "• Press {key:key.m0-dev-tools.open_macro_gui} for the Macro Workbench: HUD layout, macros, scripts and settings.",
+      "• Type /m0guide to come back to this guide.",
+      "Module states and settings are remembered between launches.",
+      "All keys can be changed under Options > Controls > Key Binds, in the M0 Dev Tools category.",
+      "The mod works on servers that do not have it. Some modules need the server's opt-in and never switch on by themselves."
+    ],
+    "actions": [
+      {
+        "label": "Open modules",
+        "run": "modules"
+      },
+      {
+        "label": "Workbench",
+        "run": "tab:CANVAS"
+      }
+    ],
+    "shots": [
+      {
+        "image": "browser",
+        "crop": [
+          0,
+          0,
+          1280,
+          720
+        ],
+        "spots": [
+          {
+            "rect": [
+              256,
+              93,
+              454,
+              546
+            ],
+            "title": "Modules",
+            "text": "Every feature is a module with its own switch. Open this list with {key:key.m0-dev-tools.open_modules_screen}."
+          },
+          {
+            "rect": [
+              723,
+              93,
+              537,
+              546
+            ],
+            "title": "Settings and keys",
+            "text": "Click a module to set it up on the right."
+          },
+          {
+            "rect": [
+              1152,
+              8,
+              104,
+              32
+            ],
+            "title": "Guide",
+            "text": "You can come back here from this button, or with /m0guide."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "module_browser",
+    "title": "Module Browser",
+    "body": [
+      "Press {key:key.m0-dev-tools.open_modules_screen} to open the Module Browser, a searchable list of every module grouped by category.",
+      "Type in the search box to filter the list, and use the filters to show All modules, Enabled modules or Favourites.",
+      "Click a module's switch, or select it and press Enter, to turn it on or off.",
+      "Click a module row to see its description, keybind and settings. Change settings with the mouse or click a key row to rebind it.",
+      "Click the star beside a module to add or remove it from Favourites.",
+      "Ctrl+click or middle-click a number setting to type an exact value instead of dragging its slider.",
+      "With a module highlighted in ClickHUD, {key:key.m0-dev-tools.open_modules_screen} opens the browser on that module.",
+      "Open, on a module with its own screen, jumps straight to it. Reset, on a changed module, needs two clicks.",
+      "The search also looks through settings, their values and descriptions, so \"zoom\" or \"sound\" finds the right module.",
+      "The Guide and Settings buttons in the top corner open this guide and the Macro Workbench settings.",
+      "The M0 Tools button on the pause menu opens the browser without any key."
+    ],
+    "actions": [
+      {
+        "label": "Open modules",
+        "run": "modules"
+      }
+    ],
+    "shots": [
+      {
+        "image": "browser",
+        "crop": [
+          0,
+          0,
+          1280,
+          720
+        ],
+        "spots": [
+          {
+            "rect": [
+              256,
+              44,
+              450,
+              36
+            ],
+            "title": "Search",
+            "text": "Just type. It looks through module names, settings and descriptions."
+          },
+          {
+            "rect": [
+              20,
+              93,
+              223,
+              546
+            ],
+            "title": "Filters",
+            "text": "Narrow the list to one category, to what is switched on, or to your favourites."
+          },
+          {
+            "rect": [
+              262,
+              95,
+              26,
+              542
+            ],
+            "title": "Favourites",
+            "text": "Click a star to keep a module under Favourites, here and in ClickHUD."
+          },
+          {
+            "rect": [
+              650,
+              95,
+              48,
+              542
+            ],
+            "title": "Switches",
+            "text": "Turn a module on or off. With a module selected, Enter does the same."
+          },
+          {
+            "rect": [
+              723,
+              93,
+              537,
+              546
+            ],
+            "title": "Settings",
+            "text": "Everything about the selected module. Drag sliders, or Ctrl+click a number to type it."
+          },
+          {
+            "rect": [
+              1212,
+              208,
+              34,
+              28
+            ],
+            "title": "Keys",
+            "text": "Click a key and press a new one. Right-click puts the default back."
+          },
+          {
+            "rect": [
+              1040,
+              8,
+              216,
+              32
+            ],
+            "title": "Settings and Guide",
+            "text": "The first opens the workbench settings, the second this guide."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "clickhud",
+    "title": "ClickHUD",
+    "body": [
+      "Press {key:key.m0-dev-tools.clickgui} to open ClickHUD, a keyboard-driven module menu drawn over the game so you can keep moving.",
+      "Arrow keys move through categories and modules, holding an arrow repeats, and Page Up, Page Down, Home and End jump through long lists.",
+      "Right arrow opens the selected module's settings; Left arrow goes back. Enter toggles the selected module or applies a setting.",
+      "Press Right Shift on a module in the list to star it as a favourite. Favourites get their own category in ClickHUD and appear in the browser.",
+      "The hint row at the bottom of ClickHUD shows the keys for the current view.",
+      "ClickHUD is itself a module, so you can turn it off or give it another key in the Module Browser."
+    ],
+    "actions": [
+      {
+        "label": "Show module",
+        "run": "module:clickgui"
+      }
+    ],
+    "shots": [
+      {
+        "image": "clickhud",
+        "crop": [
+          0,
+          0,
+          600,
+          380
+        ],
+        "spots": [
+          {
+            "rect": [
+              16,
+              16,
+              206,
+              304
+            ],
+            "title": "Categories",
+            "text": "Up and Down pick a category. The numbers show how many modules are on."
+          },
+          {
+            "rect": [
+              234,
+              16,
+              288,
+              250
+            ],
+            "title": "Modules",
+            "text": "Right opens the category, Enter toggles, Right again shows settings, Left goes back."
+          },
+          {
+            "rect": [
+              16,
+              328,
+              446,
+              26
+            ],
+            "title": "Key hints",
+            "text": "The bar always shows what the keys do right now. You can keep walking while it is open."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "inventory_items",
+    "title": "Inventory and Items",
+    "body": [
+      "Mouse Tweaks lets you drag and scroll items between inventory slots; its module settings control which mouse actions are tweaked.",
+      "Shulker Preview Tooltip shows the contents of a shulker box when you hover it, and NBT Tooltip shows item NBT data.",
+      "NBT Info HUD shows information about the block or entity you look at, including states and NBT.",
+      "Chest Finder remembers what was in every container you open, per world and dimension, including items inside shulker boxes.",
+      "Find items with /finditem <item>; it lists where the item is and highlights the containers through walls.",
+      "Open the searchable item grid with /finditem gui or the {key:key.m0-dev-tools.chest_finder} keybind. /finditem clear clears highlights and /finditem forget forgets this world's containers.",
+      "Loot Viewer shows the loot table of the block, chest or mob you look at, with every chance and a roll simulator.",
+      "Use /m0loot to open it, /m0loot look to inspect your target, /m0loot table <id> to pick a table, /m0loot list [filter] and /m0loot roll <times>.",
+      "Loot Viewer needs the mod on the server and operator rights (or singleplayer), because loot tables live on the server.",
+      "Container Search adds a search box to containers that dims the slots that do not match.",
+      "Auto Tool picks the fastest tool in your hotbar while you mine."
+    ],
+    "actions": [
+      {
+        "label": "Show Container Search",
+        "run": "module:container_search"
+      }
+    ],
+    "shots": [
+      {
+        "image": "search",
+        "crop": [
+          430,
+          140,
+          420,
+          400
+        ],
+        "spots": [
+          {
+            "rect": [
+              636,
+              163,
+              180,
+              27
+            ],
+            "title": "Search box",
+            "text": "Press Ctrl+F in any container and type."
+          },
+          {
+            "rect": [
+              478,
+              360,
+              72,
+              36
+            ],
+            "title": "Matches",
+            "text": "Matching slots stay bright. A shulker box also matches what is inside it."
+          },
+          {
+            "rect": [
+              550,
+              360,
+              252,
+              36
+            ],
+            "title": "The rest",
+            "text": "Everything else is dimmed, so what you want stands out."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "sorting",
+    "title": "Sorting and Recipes",
+    "body": [
+      "Turn on Inventory Tools to get Sort, Store and Take buttons in containers. Middle-click a slot to sort that side.",
+      "Sort merges stacks and orders them. Store puts away whatever the container already holds some of; Take takes everything.",
+      "Alt+click a slot in your inventory to lock it: sorting and storing leave it alone and you cannot drop its item by accident.",
+      "Auto Replenish refills your hand from the inventory when a stack runs out or a tool breaks.",
+      "Recipe Lookup: open it with {key:key.m0-dev-tools.recipe_lookup}, or press R over an item in a container to see how it is made and U for what it is used in.",
+      "In singleplayer every recipe is shown; on a server only the ones you have unlocked.",
+      "Unbound keys can be set under Options > Controls > Key Binds, or on the module in the Module Browser."
+    ],
+    "actions": [
+      {
+        "label": "Recipes",
+        "run": "screen:recipe_lookup"
+      },
+      {
+        "label": "Inventory Tools",
+        "run": "module:inventory_tools"
+      }
+    ],
+    "shots": [
+      {
+        "image": "chest",
+        "crop": [
+          430,
+          140,
+          420,
+          400
+        ],
+        "spots": [
+          {
+            "rect": [
+              464,
+              160,
+              72,
+              28
+            ],
+            "title": "Sort",
+            "text": "Merges part stacks and orders the container. Middle-clicking a slot sorts that side too."
+          },
+          {
+            "rect": [
+              540,
+              160,
+              72,
+              28
+            ],
+            "title": "Store",
+            "text": "Puts away everything the container already holds some of."
+          },
+          {
+            "rect": [
+              616,
+              160,
+              72,
+              28
+            ],
+            "title": "Take",
+            "text": "Moves the whole container into your inventory."
+          },
+          {
+            "rect": [
+              478,
+              360,
+              324,
+              108
+            ],
+            "title": "Locked slots",
+            "text": "Alt+click one of your slots to lock it: sort and store leave it alone, and it cannot be dropped."
+          }
+        ]
+      },
+      {
+        "image": "recipes",
+        "crop": [
+          0,
+          0,
+          854,
+          480
+        ],
+        "spots": [
+          {
+            "rect": [
+              24,
+              44,
+              396,
+              36
+            ],
+            "title": "Find an item",
+            "text": "Type part of a name."
+          },
+          {
+            "rect": [
+              22,
+              90,
+              402,
+              390
+            ],
+            "title": "All items",
+            "text": "Left-click shows how an item is made, right-click what it is used in."
+          },
+          {
+            "rect": [
+              448,
+              88,
+              360,
+              28
+            ],
+            "title": "Two views",
+            "text": "Switch between recipes that make the item and recipes that use it."
+          },
+          {
+            "rect": [
+              450,
+              126,
+              234,
+              110
+            ],
+            "title": "Recipe",
+            "text": "Click any ingredient to follow it; Backspace goes back."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "helpers",
+    "title": "Gameplay Helpers",
+    "body": [
+      "Auto Fish reels in when a fish bites and casts again after your first cast.",
+      "Auto Replant plants a seed from your hotbar where you harvest a grown crop.",
+      "Tweaks can add Low Fire and Low Shield (less of your view covered), Safe Walk (no walking off edges) and Instant Respawn.",
+      "The screen shown after a disconnect has a Reconnect button.",
+      "Screenshot Gallery: browse, open and delete screenshots without leaving the game, with {key:key.m0-dev-tools.screenshots} or Open in the Module Browser.",
+      "These are all off or harmless until you turn them on. Check a server's rules before using automation there."
+    ],
+    "actions": [
+      {
+        "label": "Screenshots",
+        "run": "screen:screenshots"
+      },
+      {
+        "label": "Tweaks",
+        "run": "module:tweaks"
+      }
+    ]
+  },
+  {
+    "id": "profiles",
+    "title": "Profiles",
+    "body": [
+      "Profiles let you save and switch between whole module setups, including which modules are on and their settings.",
+      "Save your current setup with /m0profile save <name> and switch to a saved setup with /m0profile load <name>.",
+      "List all profiles with /m0profile list; the active profile is marked. /m0profile on its own also lists them.",
+      "Delete a profile you no longer need with /m0profile delete <name>.",
+      "Cycle to the next profile with /m0profile next or with the {key:key.m0-dev-tools.cycle_profile} keybind.",
+      "Modules that need server opt-in are never switched on automatically when a profile loads."
+    ]
+  },
+  {
+    "id": "macro_workbench",
+    "title": "Macro Workbench",
+    "body": [
+      "Press {key:key.m0-dev-tools.open_macro_gui} to open the Macro Workbench; it opens on the Macros tab.",
+      "The sidebar tabs include Canvas, Keyboard, Macros, Automation, Scripts, Schematics, Waypoints, Placeholders, Radar, X-Ray, Autopilot, Profiler, Registries, Packets, Commands, Messages and Settings.",
+      "The Keyboard tab shows a clickable keyboard map with your macro bindings and their key conflicts.",
+      "The Macros tab lists command macros and their keybindings. Use Build... to add commands and delays from a form.",
+      "The Scripts tab lists every script with a preview: press F5 or Run to run it, Stop all cancels running scripts, and Edit opens the script editor.",
+      "In the Scripts tab, double-click a script or press Enter to open it in the script editor, which returns to the workbench when closed.",
+      "The Settings tab gathers module, overlay and tweak options in one place.",
+      "Closing the workbench keeps your macro edits. With unsaved Canvas edits it asks whether to save them."
+    ],
+    "actions": [
+      {
+        "label": "Macros",
+        "run": "tab:MACROS"
+      },
+      {
+        "label": "Settings",
+        "run": "tab:CONFIGURATION"
+      }
+    ],
+    "shots": [
+      {
+        "image": "configuration",
+        "crop": [
+          0,
+          0,
+          1280,
+          720
+        ],
+        "spots": [
+          {
+            "rect": [
+              8,
+              62,
+              210,
+              574
+            ],
+            "title": "Tabs",
+            "text": "Each tool has a tab: HUD canvas, keyboard, macros, scripts, maps and more."
+          },
+          {
+            "rect": [
+              248,
+              84,
+              284,
+              490
+            ],
+            "title": "Setting groups",
+            "text": "On the Settings tab, pick what to set up."
+          },
+          {
+            "rect": [
+              556,
+              86,
+              700,
+              500
+            ],
+            "title": "Options",
+            "text": "Changes to switches and values apply here."
+          },
+          {
+            "rect": [
+              1024,
+              16,
+              232,
+              36
+            ],
+            "title": "Save and Done",
+            "text": "Save keeps you here; Done saves and closes."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "canvas_hud",
+    "title": "Canvas HUD",
+    "body": [
+      "Press {key:key.m0-dev-tools.open_macro_hud_editor} to open the Macro Workbench on its Canvas tab, where you arrange HUD elements on screen.",
+      "Click an element to select it, Ctrl+click to multi-select, and drag elements to place them. The Canvas toolbar hides with F1.",
+      "Ctrl+C and Ctrl+V copy and paste selected elements, and Ctrl+Z undoes Canvas changes.",
+      "Canvas elements include text, buttons, icons, bars, values, lists, gauges, sparkline graphs, compass, crosshair, shapes, images, groups, inventory, status and redstone timeline widgets.",
+      "Images can come from resource textures or from PNG, JPG and animated GIF files in your config folder.",
+      "Buttons on the Canvas are clickable when chat is open.",
+      "Presets save and reuse Canvas layouts. Status widgets can show durability, effects, hotbar or armor."
+    ],
+    "actions": [
+      {
+        "label": "Open Canvas",
+        "run": "tab:CANVAS"
+      }
+    ],
+    "shots": [
+      {
+        "image": "canvas",
+        "crop": [
+          0,
+          0,
+          1280,
+          720
+        ],
+        "spots": [
+          {
+            "rect": [
+              212,
+              20,
+              84,
+              36
+            ],
+            "title": "Add",
+            "text": "Adds text, buttons, bars, images and other HUD elements."
+          },
+          {
+            "rect": [
+              320,
+              20,
+              252,
+              36
+            ],
+            "title": "Grid and centre",
+            "text": "Guides that help you line elements up."
+          },
+          {
+            "rect": [
+              596,
+              20,
+              388,
+              36
+            ],
+            "title": "Presets",
+            "text": "Keep several layouts and switch between them."
+          },
+          {
+            "rect": [
+              1180,
+              20,
+              80,
+              36
+            ],
+            "title": "Save and close",
+            "text": "Leaving with unsaved changes asks first."
+          },
+          {
+            "rect": [
+              12,
+              684,
+              1136,
+              24
+            ],
+            "title": "Editing",
+            "text": "Click to select, drag to move, Ctrl+Z to undo. F1 hides the toolbar."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "macros_keybinds",
+    "title": "Macros and Keybinds",
+    "body": [
+      "A command macro stores a name, a keybind and an optional task delay. Manage macros from the Macro Workbench Macros tab or with /macro.",
+      "Macro chat commands include /macro add <id> <name> <keycode> <command>, /macro remove <id>, /macro update <id> <name> <keycode> <commands> and /macro list.",
+      "In the Keyboard tab of the workbench, click a key to bind or edit its macro. Conflicting bindings are coloured red so you can spot clashes.",
+      "The Command Builder in the macro editor helps you add commands and delays to a macro without typing the syntax by hand.",
+      "Default mod keys can be changed under Options > Controls > Key Binds in the M0 Dev Tools category.",
+      "Hold-style bindings such as Freelook and Zoom are in the same key category and work while held."
+    ],
+    "actions": [
+      {
+        "label": "Macros",
+        "run": "tab:MACROS"
+      },
+      {
+        "label": "Keyboard",
+        "run": "tab:KEYBOARD"
+      }
+    ],
+    "shots": [
+      {
+        "image": "macros",
+        "crop": [
+          0,
+          0,
+          1280,
+          720
+        ],
+        "spots": [
+          {
+            "rect": [
+              248,
+              84,
+              342,
+              44
+            ],
+            "title": "New and delete",
+            "text": "Start a macro here."
+          },
+          {
+            "rect": [
+              248,
+              130,
+              342,
+              574
+            ],
+            "title": "Your macros",
+            "text": "Each shows its key. Pick one to edit it."
+          },
+          {
+            "rect": [
+              630,
+              241,
+              610,
+              34
+            ],
+            "title": "Key",
+            "text": "Click, then press the key. A modifier can be added."
+          },
+          {
+            "rect": [
+              630,
+              361,
+              610,
+              34
+            ],
+            "title": "Commands",
+            "text": "What the key sends. Separate several with ; or use Build."
+          },
+          {
+            "rect": [
+              630,
+              301,
+              610,
+              34
+            ],
+            "title": "Timing",
+            "text": "Delay between commands, and whether the macro shows on the HUD."
+          }
+        ]
+      },
+      {
+        "image": "keyboard",
+        "crop": [
+          0,
+          0,
+          1280,
+          720
+        ],
+        "spots": [
+          {
+            "rect": [
+              260,
+              200,
+              612,
+              430
+            ],
+            "title": "Keyboard map",
+            "text": "Green keys run a macro; a red dot marks a clash with another binding."
+          },
+          {
+            "rect": [
+              878,
+              137,
+              378,
+              566
+            ],
+            "title": "Key editor",
+            "text": "Click a key to add or change its macro right here."
+          },
+          {
+            "rect": [
+              840,
+              84,
+              416,
+              36
+            ],
+            "title": "Find",
+            "text": "Show the game's own bindings, or search for an action."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "scripting_automation",
+    "title": "Scripting & Automation",
+    "body": [
+      "Press {key:key.m0-dev-tools.openscripteditor} to open the script editor, which has file tabs, highlighting, autocomplete, snippets and a Console tab.",
+      "Scripts live in config/m0-dev-tools/scripts and may sit in folders. Run one with /runscript <file> or run inline code with /runscript groovy: <code> or /runscript js: <code>.",
+      "Groovy (.groovy) and JavaScript (.js) scripts work built in. Kotlin (.kts) scripts need the Kotlin add-on and show a download link without it.",
+      "Every script gets the m0 helper: m0.message, m0.actionbar, m0.chat, m0.command, m0.placeholders, m0.macro, m0.sleep, m0.sync, m0.call and m0.checkCancelled.",
+      "Add // @async on as the first line to run a script in the background; async scripts may use m0.sleep. /runscript stop cancels scripts, and /runscript running lists them.",
+      "Editor shortcuts: F5 runs, Shift+F5 stops all scripts, Ctrl+Shift+R runs the selection, Ctrl+J opens snippets and Ctrl+Shift+F re-indents.",
+      "Use /runscript errors to list recent script errors and /runscript errors clear to clear that history.",
+      "Automation rules use WHEN / ONLY IF / THEN steps. Open the editor with /automation ui or /automation open; /automation list shows rules, folders, fire counts and last results.",
+      "Test a rule with /automation test <rule> [input] for a step-by-step explanation, /automation template lists ready-made rules, and /automation template <id> adds one.",
+      "Other rule commands: /automation enable <id>, /automation disable <id>, /automation reload, /automation save, /automation logs [count] and /automation path.",
+      "Group rules with /automation folder <rule> <folder>, switch a folder with /automation folder-on <folder> or folder-off <folder>, and share with /automation export and /automation import.",
+      "Imported rules that run commands, scripts, macros or toggle modules are added switched off so you can review them first."
+    ],
+    "actions": [
+      {
+        "label": "Scripts",
+        "run": "tab:SCRIPTS"
+      }
+    ],
+    "shots": [
+      {
+        "image": "scripts",
+        "crop": [
+          0,
+          0,
+          1280,
+          720
+        ],
+        "spots": [
+          {
+            "rect": [
+              248,
+              130,
+              322,
+              442
+            ],
+            "title": "Scripts",
+            "text": "Your script files and folders."
+          },
+          {
+            "rect": [
+              610,
+              168,
+              630,
+              36
+            ],
+            "title": "Run and edit",
+            "text": "Run it, open the editor, stop everything or bind it to a key."
+          },
+          {
+            "rect": [
+              596,
+              514,
+              658,
+              190
+            ],
+            "title": "Console",
+            "text": "What scripts print, and their errors."
+          },
+          {
+            "rect": [
+              248,
+              668,
+              210,
+              36
+            ],
+            "title": "New script",
+            "text": "Creates a file and opens the editor."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "worldedit",
+    "title": "WorldEdit Tools",
+    "body": [
+      "The WorldEdit module provides WorldEdit-style commands in singleplayer or on a server that has the mod and gives you operator rights.",
+      "Set corners with //pos1 and //pos2. With no arguments they pick the block under your crosshair; you can also pass coordinates or here.",
+      "Edit the selection with //set <block>, //replace <from> <to>, //walls, //floor, //roof, //enclose, //outline, //stack <count> and //move <distance>.",
+      "Shape commands include //cyl, //hcyl, //sphere and //hsphere, while //expand, //contract, //shift, //outset and //inset resize the selection.",
+      "//undo and //redo step through edits. Edits run over ticks and roll back if they fail or you disconnect.",
+      "Useful state commands include //gmask, //mask, //limit, //range, //size, //sym, //calc, //help, //sel, //cui and //desel.",
+      "Bind brushes and tools to your held item with /brush and /tool; /none clears the binding, and //wand sets up a selection wand.",
+      "//materials counts every block type in the selection, and //materials copy copies that list as CSV."
+    ]
+  },
+  {
+    "id": "schematics",
+    "title": "Schematics",
+    "body": [
+      "The Schematics module works with .litematic files and also loads .schem files. Files live in the schematics folder of your game directory.",
+      "Save the current selection with //litematic save <name>; //litematic overwrite <name> replaces an existing file.",
+      "List saved schematics with //litematic list, load one with //litematic load <name>, and clear the loaded one with //litematic unload.",
+      "Move or turn a placement with //litematic here, rotate, mirror, move <direction> [blocks] and //litematic adjust, or use the Adjust Schematic Placement key.",
+      "Paste with //litematic paste or //litematic paste air, or paste one layer or a layer range with //litematic paste layer and //litematic paste layers <from> <to>.",
+      "View one layer at a time with //litematic layer <number>, //litematic layer all, up or down.",
+      "//litematic undo and //litematic redo revert swaps, tilts and pastes, and //litematic swap <from> <to> replaces one block with another.",
+      "//litematic tilt x|z [quarter_turns] turns a build on its side; //litematic equiv add <a> <b> [<c> <d>] makes blocks count as the same.",
+      "Check a build with //litematic verify, keep checking with verify live, stop with verify stop and list errors with verify report [rows].",
+      "Material lists: //litematic materials [missing|raw [missing]], with materials set, ignore, count and reset to adjust counts; //litematic tracker toggles the build tracker.",
+      "Open the graphical tools with //litematic tools. Schematic Easy Place and Schematic Printer are separate modules that need server opt-in."
+    ],
+    "actions": [
+      {
+        "label": "Schematics",
+        "run": "tab:SCHEMATICS"
+      }
+    ]
+  },
+  {
+    "id": "maps_waypoints",
+    "title": "Maps and Waypoints",
+    "body": [
+      "Enable the Minimap module and place it on the Canvas HUD. Press {key:key.m0-dev-tools.world_map} to open the World Map.",
+      "Minimap zoom uses {key:key.m0-dev-tools.minimap_zoom_in} and {key:key.m0-dev-tools.minimap_zoom_out}; a bindable toggle is on {key:key.m0-dev-tools.toggle_minimap}.",
+      "The minimap supports six shapes, rotating or north-up views, dots or mob heads, waypoints, cave mode and info lines.",
+      "Maps record chunks you explore into m0-dev-tools/map/<world>/<dimension>/<surface|cave>/; delete a folder to forget that area.",
+      "The World Map has a View button for map colours or block textures, a 3D view, overlays, and Export PNG.",
+      "Map overlays show structures, slime chunks and biomes from the world seed: singleplayer is exact, and on servers you can enter the seed under the Seed tab.",
+      "On multiplayer servers, mobs and players on maps need the Entity Radar opt-in, and cave mode needs the X-Ray opt-in.",
+      "Add and manage waypoints with /waypoint add, /waypoint list [page], /waypoint gui, /waypoint tp <id>, /waypoint delete <id> and /waypoint rename <id> <name>.",
+      "Use /waypoint track <id|nearest|off> for a HUD tracking arrow, /waypoint beams to toggle beams and /waypoint render to toggle rendering.",
+      "Categories: /waypoint category set <id> <category>, /waypoint category list, /waypoint category show <category> and /waypoint category hide <category>.",
+      "Waypoints are saved per server address or singleplayer save. /waypoint claim assigns older unassigned waypoints to the current world.",
+      "Waypoint keybinds include {key:key.m0-dev-tools.add_waypoint}, {key:key.m0-dev-tools.list_waypoints}, {key:key.m0-dev-tools.open_waypoint_gui} and {key:key.m0-dev-tools.toggle_waypoint_render}."
+    ],
+    "shots": [
+      {
+        "image": "worldmap",
+        "crop": [
+          0,
+          0,
+          1280,
+          720
+        ],
+        "spots": [
+          {
+            "rect": [
+              8,
+              8,
+              414,
+              40
+            ],
+            "title": "What you see",
+            "text": "Pick the dimension, and the surface or cave layer."
+          },
+          {
+            "rect": [
+              428,
+              8,
+              238,
+              40
+            ],
+            "title": "Views",
+            "text": "Map colours or block textures, and a 3D view."
+          },
+          {
+            "rect": [
+              672,
+              8,
+              240,
+              40
+            ],
+            "title": "Extras",
+            "text": "Overlays such as slime chunks and biomes, and your waypoints."
+          },
+          {
+            "rect": [
+              1016,
+              8,
+              136,
+              40
+            ],
+            "title": "Export",
+            "text": "Saves the map as an image."
+          },
+          {
+            "rect": [
+              0,
+              690,
+              610,
+              28
+            ],
+            "title": "Under the mouse",
+            "text": "Coordinates, biome, the matching Nether position and zoom."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "world_overlays",
+    "title": "World Overlays",
+    "body": [
+      "Overlay modules are grouped under World Overlays in ClickHUD and the Module Browser. Many have toggle keys you can bind in the key settings.",
+      "Light Overlay shows block light levels and has a Spawn spots mode: red means mobs can spawn any time, yellow only at night.",
+      "Redstone Overlay shows wire power, repeater delay and lock, comparator mode and output, and torch states. Redstone Update Order shows dust update order (BUD).",
+      "Chunk Border Overlay marks chunk borders and can also show region file borders, the r.X.Z.mca region you are in.",
+      "Slime Chunks Overlay marks slime chunks, Biome Border Overlay marks biome borders, and Structure Bounding Box Overlay shows structure boxes and pieces.",
+      "Structure boxes need singleplayer because servers do not send structure data; exact slime chunks also rely on the singleplayer seed.",
+      "Command Block Overlay shows command block contents, and Range Overlays draw beacon, conduit, spawn chunk, random tick and mob spawn ranges.",
+      "/ranges pin keeps the range rings at your AFK spot instead of following you.",
+      "Portal Linker remembers portals you visit and shows where the one you stand in leads; /portal prints it and /portal forget clears this world.",
+      "Debug Views draws collision shapes versus walk-through outlines, heightmaps, block entities and fluid levels. Toggle them with /debugview or the module.",
+      "Bindable overlay keys include {key:key.m0-dev-tools.toggle_light_overlay}, {key:key.m0-dev-tools.toggle_redstone_overlay} and {key:key.m0-dev-tools.toggle_slime_overlay}."
+    ]
+  },
+  {
+    "id": "chat_tools",
+    "title": "Chat Tools",
+    "body": [
+      "Secondary Chat gives you movable chat windows and tabs. Press {key:key.m0-dev-tools.toggle_secondary_chat} to toggle it; /secondarychat config opens its settings.",
+      "Secondary Chat supports unread counts, timestamps, compact repeated messages, regex routing per tab, and addon or replace render modes.",
+      "Chat commands include /secondarychat toggle, /secondarychat clear, /secondarychat render addon and /secondarychat render replace, plus window and tab controls.",
+      "Chat Highlights colours words and regex matches and can play a sound when a matching line appears.",
+      "Add a word with /highlight add <color> <word>, add a regex with /highlight addregex <color> <regex>, and toggle a sound with /highlight sound <number>.",
+      "Manage highlights with /highlight list, /highlight remove <number> and /highlight test <text>. In patterns, {me} stands for your player name.",
+      "Open command history with {key:key.m0-dev-tools.command_history} and message history with {key:key.m0-dev-tools.message_history}.",
+      "In chat, press Ctrl+R to fuzzy-search earlier commands; Ctrl+R again goes to older matches and Ctrl+Shift+R to newer matches.",
+      "Better Command Block UI replaces the command block editor with a multi-line highlighted editor."
+    ]
+  },
+  {
+    "id": "datapack_editor",
+    "title": "Datapack Editor",
+    "body": [
+      "Open the datapack editor with /packide or the Open Datapack Editor key. It opens in its own window beside the game.",
+      "It is not supported on macOS. On a server it needs the mod there and the owner's permission; singleplayer and the LAN host work directly.",
+      "Servers keep editing off until enabled in config/m0-dev-tools-datapack-editor.json; then players need permission level 4 or a name in allowedPlayers.",
+      "Datapacks and resource packs each have their own file tree. Drag files between folders and drag tabs to split the view.",
+      "Ctrl+Space completes, Ctrl+Enter runs a line, F5 saves and reloads, and Ctrl+Z and Ctrl+Y undo and redo.",
+      "JSON files get forms checked by the game's codecs, and commands are completed and checked by the game's own parser.",
+      "Press F1 in the editor to list every shortcut.",
+      "Special views include models, textures and a pixel editor, NBT and structures, jigsaw pools, dialogs and glyph fonts."
+    ]
+  },
+  {
+    "id": "client_layout",
+    "title": "Client Layout",
+    "body": [
+      "Client Layout is experimental and off by default. Turn on Client Layout Enabled in Settings or press {key:key.m0-dev-tools.client_layout}.",
+      "It shrinks the 3D game view to leave margins and adds resizable docks on the left, right or both sides.",
+      "Pick a dock page with its icon strip. Built-in pages include Modules, Nearby entities, Commands, Messages and Waypoints.",
+      "You can add your own pages with buttons, inputs and live placeholders such as {pos.x}.",
+      "On the Layout page you choose which dock each page lives in. Drag dock or margin edges to resize them.",
+      "The docks are used from the chat screen, and the {key:key.m0-dev-tools.client_layout} key turns the whole layout on and off."
+    ]
+  },
+  {
+    "id": "debugging_performance",
+    "title": "Debugging Tools",
+    "body": [
+      "Profiler: /m0profiler opens a live view of which entity types, block entities, chunks and single entities take tick time.",
+      "/profiler start [seconds], /profiler stop and /profiler report run a timed profile on a server; it needs the mod there and operator rights. On the live view, click a chunk or entity row to copy a /tp to it.",
+      "Redstone Timeline: /rstimeline start [radius] records redstone components tick by tick, and /rstimeline opens a logic analyser view.",
+      "Packet Inspector: /packets opens the packet log, /packets top shows counts, /packets export saves a log, and /packets save and /packets load keep captures.",
+      "Record packets with /packets start and /packets stop, clear with /packets clear, and graph one packet type with /packets pin <name> or /packets unpin.",
+      "Debug Views: /debugview <collision|heightmaps|blockentities|fluids> [on|off] toggles collision shapes, heightmaps, block entities and fluid flow. /debugview radius <blocks> sets its radius.",
+      "Selector X-ray: /selectorxray <selector> outlines what a selector matches and explains why nearby entities are rejected; /selectorxray off stops it.",
+      "Data tools: /getdata opens the data browser, /getdata quick edits the target's name, health, flags or block states, and /itemdata edits item components.",
+      "/draw draws debug shapes in the world, and /m0info prints a copyable report with versions and server feature availability.",
+      "Tick controls bind to {key:key.m0-dev-tools.tick_freeze}, {key:key.m0-dev-tools.tick_step} and {key:key.m0-dev-tools.tick_slower} to freeze, step and slow the game.",
+      "Performance modules include Dynamic FPS, which lowers the frame rate while the window is unfocused, plus Fast Join and Fast Quit."
+    ]
+  },
+  {
+    "id": "troubleshooting_servers",
+    "title": "Servers and Help",
+    "body": [
+      "The mod is client-only and works on servers without it, but server-side helpers need the mod installed on the server too.",
+      "Modules that need server opt-in, such as X-Ray, Cave Finder, Freecam, Reach, Instant Break, Entity Radar, Easy Place and Printer, never switch on by themselves.",
+      "When the mod is on the server, /craft, /ec, /anvil, /trash, /mobai, /mobdrops and saving item data from /itemdata are open to every player.",
+      "WorldEdit, schematic pasting, block data requests and server-side profiling need operator rights on a server. WorldEdit also needs cheats on in singleplayer.",
+      "Editing a server's datapacks needs the owner to enable it in config/m0-dev-tools-datapack-editor.json and permission level 4 or an allowed name.",
+      "For help with a bug report, run /m0info for a copyable summary of your versions, script engine and server feature availability.",
+      "If a server-side tool says it is unavailable, first check whether the server has the mod and whether you have the needed permission or opt-in."
+    ]
+  }
+]

@@ -4,6 +4,51 @@ Version names follow `j<java>-mc<minecraft>-<version>`. Dates are when the versi
 
 ## Unreleased
 
+### New
+
+- **In-game guide:** `/m0guide`, the "Guide" button in the module browser, or the chat hint. Searchable topics that
+  show your real key bindings, with buttons that open what they describe. Screenshots of the
+  mod's screens have numbered parts that explain themselves; step through them with the arrow keys or click to enlarge.
+- **Inventory Tools** (off by default): Sort, Store and Take buttons in containers, middle-click sorting, and
+  `Alt+click` locks an inventory slot against sorting, storing and dropping.
+- **Recipe Lookup:** every item, how it is made and what it is used in; `R` / `U` over an item in a container. On
+  servers only unlocked recipes are known.
+- **Auto Replenish, Auto Fish and Auto Replant** (off by default).
+- **Screenshot Gallery:** browse, open and delete screenshots in game.
+- **Tweaks:** Low Fire, Low Shield, Safe Walk and Instant Respawn.
+- **Reconnect button** on the disconnect screen.
+- **Container Search** (on by default): `Ctrl+F` in a container dims every slot that does not match, and looks inside
+  shulker boxes.
+- **Auto Tool** (off by default): holds the fastest hotbar tool while you mine and switches back afterwards. Spares
+  nearly broken tools.
+- **M0 Tools button** in the pause menu opens the module browser ("Pause Menu Button" in Settings turns it off).
+  Until you have opened the browser once, joining a world shows a chat hint with clickable "Open modules" and
+  "Guide" buttons. `/m0modules` opens the browser too.
+- **Mob models in Canvas icons:** an `entity_model` icon can now show any mob as well as players, sized to fit.
+
+### Changed
+
+- **Module browser:** category, Enabled and Favourites filters; a description for every module; all of a module's keys
+  can be rebound or cleared in place; "Reset" for changed settings; feedback when a module is switched or refuses to.
+  Search also finds setting values, key names and descriptions, and a better match now ranks above a favourite. Narrow
+  windows show the settings as their own page instead of hiding them. It reopens on the filter and module you left.
+- The module browser has "Guide" and "Settings" buttons, and an "Open" button for modules with a screen of their own.
+- Closing the Macro Workbench keeps macro edits, and asks before dropping unsaved Canvas edits.
+- **Datapack editor layout:** Files, Search, Registries and Game Data are side panels picked from a rail on the left,
+  and a header holds the pack picker, New Content, Save, Reload and a Tools menu. A bar above the form shows the file
+  kind, pack side and validity and switches between Form, Split and JSON; errors appear in a card under the editor.
+  Form sections fold and stay folded, and there is a new welcome screen and new icons.
+- The Canvas `entity` icon kind is gone; saved `entity` icons are converted to `entity_model`.
+
+### Fixed
+
+- Dragging a slider no longer rewrites the module settings file on every step.
+- Pressing `Esc` while capturing a key in the Macro Workbench cancels instead of clearing the key.
+- ClickHUD remembers WASD navigation, and text scales above 3 take effect.
+- Inventory Move no longer walks you while you type in a text field.
+- Fast Join no longer leaves the "Joining world..." screen up over the running world.
+- NeoForge: the game crashed at startup in the client layout's chat mixin.
+
 ## 2.7.0-RC - `j25-mc26.3-2.7.0-RC` (2026-12-15)
 
 Second release candidate: the datapack editor, a 3D world map and an experimental client layout, with a flatter menu look.

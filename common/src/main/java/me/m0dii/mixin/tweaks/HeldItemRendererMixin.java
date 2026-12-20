@@ -1,5 +1,6 @@
 package me.m0dii.mixin.tweaks;
 
+import net.minecraft.world.item.Items;
 import com.mojang.blaze3d.vertex.PoseStack;
 import me.m0dii.modules.tweaks.TweaksModule;
 import net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer;
@@ -31,6 +32,27 @@ public class HeldItemRendererMixin {
                                  CallbackInfo ci) {
         if (hand == InteractionHand.OFF_HAND && TweaksModule.INSTANCE.hideOffhandItem()) {
             ci.cancel();
+            return;
         }
+        matrices.pushPose();
+        if (item.is(Items.SHIELD) && TweaksModule.INSTANCE.lowShield()) {
+            matrices.translate(0, -0.2f, 0);
+        }
+    }
+
+    @Inject(method = "submitArmWithItem", at = @At("RETURN"))
+    private void restoreShield(PlayerRenderState player,
+                               FirstPersonHandsAndItemsRenderState state,
+                               float tickProgress,
+                               float pitch,
+                               InteractionHand hand,
+                               float swingProgress,
+                               ItemStack item,
+                               float equipProgress,
+                               PoseStack matrices,
+                               SubmitNodeCollector renderQueue,
+                               int light,
+                               CallbackInfo ci) {
+        matrices.popPose();
     }
 }

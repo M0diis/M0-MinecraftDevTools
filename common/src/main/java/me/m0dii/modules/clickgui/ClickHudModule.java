@@ -56,7 +56,7 @@ public class ClickHudModule extends Module implements me.m0dii.modules.NumericSe
         settings.add("Decrease GUI Scale (-0.1)");
         settings.add("Decrease GUI Scale (-1.0)");
         settings.add("Reset GUI Scale");
-        settings.add("WASD navigation: " + (renderer != null && renderer.isWasdNavigation()));
+        settings.add("WASD navigation: " + ModConfig.clickGuiWasdNavigation);
         return settings;
     }
 
@@ -71,9 +71,7 @@ public class ClickHudModule extends Module implements me.m0dii.modules.NumericSe
             case 4 -> newScale = Math.max(ModConfig.clickGuiTextScale - 1.0f, 0.5f);
             case 5 -> newScale = 1.0f;
             case 6 -> {
-                if (renderer != null) {
-                    renderer.setWasdNavigation(!renderer.isWasdNavigation());
-                }
+                ModConfig.updateAndSave(() -> ModConfig.clickGuiWasdNavigation = !ModConfig.clickGuiWasdNavigation);
                 return;
             }
             default -> newScale = ModConfig.clickGuiTextScale;

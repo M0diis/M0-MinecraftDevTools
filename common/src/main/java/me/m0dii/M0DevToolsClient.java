@@ -153,6 +153,16 @@ public final class M0DevToolsClient {
         me.m0dii.modules.freelook.FreelookModule.INSTANCE.register();
         me.m0dii.modules.tickcontrol.TickControlModule.INSTANCE.register();
         me.m0dii.modules.chestfinder.ChestFinderModule.INSTANCE.register();
+        me.m0dii.modules.autotool.AutoToolModule.INSTANCE.register();
+        me.m0dii.modules.containersearch.ContainerSearchModule.INSTANCE.register();
+        me.m0dii.utils.Reconnect.register();
+        me.m0dii.modules.guide.Guide.register();
+        me.m0dii.modules.inventorytools.InventoryToolsModule.INSTANCE.register();
+        me.m0dii.modules.autoreplenish.AutoReplenishModule.INSTANCE.register();
+        me.m0dii.modules.autofish.AutoFishModule.INSTANCE.register();
+        me.m0dii.modules.autoreplant.AutoReplantModule.INSTANCE.register();
+        me.m0dii.modules.recipes.RecipeLookupModule.INSTANCE.register();
+        me.m0dii.modules.screenshots.ScreenshotsModule.INSTANCE.register();
 
         me.m0dii.modules.selectorxray.SelectorXrayModule.INSTANCE.register();
         me.m0dii.modules.datapack.DatapackIde.register();

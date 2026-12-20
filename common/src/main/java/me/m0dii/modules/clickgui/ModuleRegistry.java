@@ -115,6 +115,10 @@ public class ModuleRegistry {
         safeAdd(inventory, ShulkerTooltipModule.INSTANCE);
         safeAdd(inventory, NBTTooltipModule.INSTANCE);
         safeAdd(inventory, me.m0dii.modules.chestfinder.ChestFinderModule.INSTANCE);
+        safeAdd(inventory, me.m0dii.modules.containersearch.ContainerSearchModule.INSTANCE);
+        safeAdd(inventory, me.m0dii.modules.inventorytools.InventoryToolsModule.INSTANCE);
+        safeAdd(inventory, me.m0dii.modules.autoreplenish.AutoReplenishModule.INSTANCE);
+        safeAdd(inventory, me.m0dii.modules.recipes.RecipeLookupModule.INSTANCE);
         safeAdd(inventory, me.m0dii.modules.loot.LootModule.INSTANCE);
         categories.add(inventory);
 
@@ -127,6 +131,9 @@ public class ModuleRegistry {
         categories.add(movement);
 
         ModuleCategory gameplay = new ModuleCategory("Gameplay");
+        safeAdd(gameplay, me.m0dii.modules.autotool.AutoToolModule.INSTANCE);
+        safeAdd(gameplay, me.m0dii.modules.autofish.AutoFishModule.INSTANCE);
+        safeAdd(gameplay, me.m0dii.modules.autoreplant.AutoReplantModule.INSTANCE);
         safeAdd(gameplay, TweaksModule.INSTANCE);
         safeAdd(gameplay, InstantBreakModule.INSTANCE);
         safeAdd(gameplay, ReachModule.INSTANCE);
@@ -159,6 +166,7 @@ public class ModuleRegistry {
         categories.add(hud);
 
         ModuleCategory chat = new ModuleCategory("Chat & UI");
+        safeAdd(chat, me.m0dii.modules.screenshots.ScreenshotsModule.INSTANCE);
         safeAdd(chat, SecondaryChatModule.INSTANCE);
         safeAdd(chat, me.m0dii.modules.chathighlight.ChatHighlightModule.INSTANCE);
         safeAdd(chat, CommandHistoryModule.INSTANCE);

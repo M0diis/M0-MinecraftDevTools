@@ -122,12 +122,19 @@ the mod does not require it from players. When it is installed on a server:
   need server opt-in (reach, xray, instant break, freecam, entity radar) are never switched on automatically.
 - ClickHUD (`` ` ``): arrows to move (hold to repeat), PgUp/PgDn/Home/End to jump, Right for settings, Enter to toggle.
   Long lists scroll.
-- Press `N` to open the module browser: search all modules, toggle them, and click settings with the mouse. Opened
-  from ClickHUD it starts on the highlighted module. Click the star to favourite. In ClickHUD, Right Shift stars the
+- Press `N`, or use **M0 Tools** in the pause menu, to open the module browser: filter or search all modules, toggle
+  them, and change their settings and keys with the mouse. Opened from ClickHUD it starts on the highlighted module. Click the star to favourite. In ClickHUD, Right Shift stars the
   selected module and favourites get their own category.
 - `/m0profile save <name>`, `/m0profile load <name>`, `/m0profile next` (also a keybind), `/m0profile list`.
 - Default keys avoid vanilla 26.3 keys; the full list is in `description.md` and key changes are in `changelog.md`.
   Mod hotkeys are ignored while F3 is held.
+### Guide, inventory and helpers
+- `/m0guide` (or "Guide" in the module browser) explains the mod in game; `/m0modules` opens the browser.
+- **Inventory Tools:** Sort / Store / Take in containers, middle-click to sort, `Alt+click` to lock a slot.
+- **Recipe Lookup:** `R` / `U` over an item in a container, or open it from the module browser.
+- **Auto Replenish**, **Auto Fish**, **Auto Replant**, **Screenshot Gallery**, and the Low Fire, Low Shield, Safe Walk
+  and Instant Respawn tweaks. Check a server's rules before using automation there.
+
 ### New tools
 - Datapack editor: `/packide` (or the `Open Datapack Editor` key) opens a separate window. Datapacks and resource packs have
   their own trees; `Ctrl+Space` completes, `Ctrl+Enter` runs a line, `F5` saves and reloads (the resource pack when you are

@@ -15,9 +15,9 @@ final class ModuleSearch {
     }
 
     /**
-     * Returns the modules matching {@code query}, favourites first, then by how well they match
-     * (name prefix, word prefix, anywhere in name/id/category), then alphabetically. Every word of the query
-     * has to match somewhere.
+     * Returns the modules matching {@code query} by how well they match (name prefix, word prefix, anywhere in
+     * name/id/category), then favourites first, then alphabetically; without a query that is favourites first.
+     * Every word of the query has to match somewhere.
      */
     static <M extends ModuleBase> List<M> rank(List<M> modules,
                              String query,
@@ -44,8 +44,8 @@ final class ModuleSearch {
                 scored.add(new Scored<>(module, isFavorite.test(module), score));
             }
         }
-        scored.sort(Comparator.comparing((Scored<M> s) -> !s.favorite)
-                .thenComparingInt(s -> s.score)
+        scored.sort(Comparator.comparingInt((Scored<M> s) -> s.score)
+                .thenComparing(s -> !s.favorite)
                 .thenComparing(s -> s.module.getDisplayName().toLowerCase(Locale.ROOT)));
         return scored.stream().map(Scored::module).toList();
     }

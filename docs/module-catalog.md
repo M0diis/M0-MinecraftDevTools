@@ -66,6 +66,10 @@ Modules listed here appear in ClickHUD and the module browser, grouped by catego
 | NBT Tooltip             | `nbt_tooltip`     | `me.m0dii.modules.nbttooltip`  |               |
 | Chest Finder            | `chest_finder`    | `me.m0dii.modules.chestfinder` |               |
 | Loot Viewer             | `loot_viewer`     | `me.m0dii.modules.loot`        |               |
+| Container Search        | `container_search` | `me.m0dii.modules.containersearch` |          |
+| Inventory Tools | `inventory_tools` | `me.m0dii.modules.inventorytools` | |
+| Auto Replenish | `auto_replenish` | `me.m0dii.modules.autoreplenish` | |
+| Recipe Lookup | `recipe_lookup` | `me.m0dii.modules.recipes` | |
 
 ## Movement
 
@@ -81,6 +85,9 @@ Modules listed here appear in ClickHUD and the module browser, grouped by catego
 
 | Module        | Id              | Package                         | Server opt-in |
 |---------------|-----------------|---------------------------------|---------------|
+| Auto Tool     | `auto_tool`     | `me.m0dii.modules.autotool`     |               |
+| Auto Fish | `auto_fish` | `me.m0dii.modules.autofish` | |
+| Auto Replant | `auto_replant` | `me.m0dii.modules.autoreplant` | |
 | Tweaks        | `tweaks`        | `me.m0dii.modules.tweaks`       |               |
 | Instant Break | `instant_break` | `me.m0dii.modules.instantbreak` | yes           |
 | Reach         | `reach`         | `me.m0dii.modules.reach`        | yes           |
@@ -125,6 +132,7 @@ Modules listed here appear in ClickHUD and the module browser, grouped by catego
 | Message History         | `message_history`         | `me.m0dii.modules.messagehistory` |               |
 | UI Utilities            | `ui_utilities`            | `me.m0dii.modules.uiutilities`    |               |
 | Better Command Block UI | `better_command_block_ui` | `me.m0dii.modules.commandblockui` |               |
+| Screenshot Gallery | `screenshots` | `me.m0dii.modules.screenshots` | |
 
 ## Other feature packages
 

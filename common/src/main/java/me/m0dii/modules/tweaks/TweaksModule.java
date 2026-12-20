@@ -1,5 +1,8 @@
 package me.m0dii.modules.tweaks;
 
+import me.m0dii.platform.event.ClientTickEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.DeathScreen;
 import me.m0dii.modules.Module;
 import me.m0dii.utils.ModConfig;
 
@@ -71,10 +74,23 @@ public class TweaksModule extends Module {
                     () -> ModConfig.tweaksPermanentSprint = !ModConfig.tweaksPermanentSprint),
             // Works on its own, also while the Tweaks module is off; it has its own module under Movement.
             new Tweak("Creative No-Clip", CreativeNoClipModule.INSTANCE::isEnabled,
-                    CreativeNoClipModule.INSTANCE::toggleEnabled));
+                    CreativeNoClipModule.INSTANCE::toggleEnabled),
+            new Tweak("Low Fire", () -> ModConfig.tweaksLowFire,
+                    () -> ModConfig.tweaksLowFire = !ModConfig.tweaksLowFire),
+            new Tweak("Low Shield", () -> ModConfig.tweaksLowShield,
+                    () -> ModConfig.tweaksLowShield = !ModConfig.tweaksLowShield),
+            new Tweak("Safe Walk", () -> ModConfig.tweaksSafeWalk,
+                    () -> ModConfig.tweaksSafeWalk = !ModConfig.tweaksSafeWalk),
+            new Tweak("Instant Respawn", () -> ModConfig.tweaksInstantRespawn,
+                    () -> ModConfig.tweaksInstantRespawn = !ModConfig.tweaksInstantRespawn));
 
     private TweaksModule() {
         super("tweaks", "Tweaks", ModConfig.tweaksModuleEnabled);
+    }
+
+    @Override
+    public void register() {
+        ClientTickEvents.END_CLIENT_TICK.register(this::respawnAtOnce);
     }
 
     @Override
@@ -141,6 +157,27 @@ public class TweaksModule extends Module {
 
     public boolean disableRenderDistanceFog() {
         return isEnabled() && ModConfig.tweaksDisableRenderDistanceFog;
+    }
+
+    public boolean lowFire() {
+        return isEnabled() && ModConfig.tweaksLowFire;
+    }
+
+    public boolean lowShield() {
+        return isEnabled() && ModConfig.tweaksLowShield;
+    }
+
+    public boolean safeWalk() {
+        return isEnabled() && ModConfig.tweaksSafeWalk;
+    }
+
+    /** Skips the death screen. Not in hardcore, where respawning turns you into a spectator. */
+    private void respawnAtOnce(Minecraft client) {
+        if (isEnabled() && ModConfig.tweaksInstantRespawn && client.player != null && client.level != null
+                && client.gui.screen() instanceof DeathScreen && !client.level.getLevelData().isHardcore()) {
+            client.player.respawn();
+            client.gui.setScreen(null);
+        }
     }
 
     public boolean disableFireOverlay() {

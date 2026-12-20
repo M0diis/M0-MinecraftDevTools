@@ -63,7 +63,8 @@ public class MinecraftClientInvMoveMixin {
 
         Screen screen = client.gui.screen();
 
-        if (screen instanceof AbstractContainerScreen) {
+        // Not while typing into a text field, or the letters would also walk the player.
+        if (screen instanceof AbstractContainerScreen && !(screen.getFocused() instanceof net.minecraft.client.gui.components.EditBox)) {
             client.options.keyUp.setDown(isKeyDown(KEY_W));
             client.options.keyLeft.setDown(isKeyDown(KEY_A));
             client.options.keyDown.setDown(isKeyDown(KEY_S));

@@ -264,7 +264,7 @@ final class MacroWorkbenchMacrosTab {
 
         int hintY = l.commandsY() + Theme.CONTROL_H + Theme.GAP_S;
         if (hintY + 9 < l.footerY() - Theme.GAP_S) {
-            context.text(font, ThemeDraw.fit(font, "Separate commands with ';'. Esc clears a key while capturing.", textW), textX, hintY, Theme.TEXT_DIM, false);
+            context.text(font, ThemeDraw.fit(font, "Separate commands with ';'. While capturing a key: Delete clears, Esc cancels.", textW), textX, hintY, Theme.TEXT_DIM, false);
         }
     }
 

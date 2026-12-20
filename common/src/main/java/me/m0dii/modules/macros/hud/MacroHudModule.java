@@ -32,5 +32,9 @@ public class MacroHudModule extends Module {
 
         MacroHudRuntime.extractRenderState(context, MacroHudRuntime.isInteractiveContext());
     }
-}
 
+    @Override
+    public java.util.function.UnaryOperator<net.minecraft.client.gui.screens.Screen> screen() {
+        return parent -> me.m0dii.modules.macros.gui.MacroWorkbenchScreen.create(parent, me.m0dii.modules.macros.gui.MacroWorkbenchScreen.Tab.CANVAS);
+    }
+}

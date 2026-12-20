@@ -321,4 +321,9 @@ public final class ProfilerModule extends Module {
             }
         }
     }
+
+    @Override
+    public java.util.function.UnaryOperator<net.minecraft.client.gui.screens.Screen> screen() {
+        return parent -> me.m0dii.modules.macros.gui.MacroWorkbenchScreen.create(parent, me.m0dii.modules.macros.gui.MacroWorkbenchScreen.Tab.PROFILER);
+    }
 }

@@ -976,6 +976,8 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
             return;
         }
         if (this.tab == Tab.CANVAS && next != Tab.CANVAS) {
+            canvasDirtyCheckedAt = 0;
+            canvasLeftUnsaved = hasUnsavedCanvasChanges();
             persistVanillaCanvasElements();
         }
         if (this.tab == Tab.KEYBOARD && next != Tab.KEYBOARD) {
@@ -1880,6 +1882,10 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
     }
 
     private void initMacrosWidgets() {
+        // A resize builds the tab again; keep what was typed.
+        if (this.macrosTabController != null) {
+            this.macrosTabController.commitAll();
+        }
         this.macrosTabController = new MacroWorkbenchMacrosTab(this, this.macroManagerWidgets);
         this.macrosTabController.initWidgets();
     }
@@ -5406,6 +5412,8 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
     }
 
     private boolean canvasDirty;
+    /** Whether the canvas had unsaved edits when another tab was opened. */
+    private boolean canvasLeftUnsaved;
     private long canvasDirtyCheckedAt;
     private static final com.google.gson.Gson DIRTY_GSON = new com.google.gson.Gson();
 
@@ -5490,6 +5498,8 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
         syncVanillaCanvasElementsFromSettings();
         syncCanvasFields();
         syncPresetControls();
+        canvasDirty = false;
+        canvasLeftUnsaved = false;
     }
 
     private void syncExternalCanvasElementsFromSources() {
@@ -6643,6 +6653,25 @@ public class MacroWorkbenchScreen extends Screen implements ThemedScreen, me.m0d
     public void onClose() {
         closeInspector();
         persistGridPrefs();
+        // Macros already save themselves when another tab is opened, so closing saves them too.
+        if (this.tab == Tab.KEYBOARD) {
+            saveKeyboardMacro();
+        }
+        if (this.tab == Tab.MACROS && this.macrosTabController != null) {
+            this.macrosTabController.commitAll();
+        }
+        canvasDirtyCheckedAt = 0;
+        if (this.minecraft != null && (this.tab == Tab.CANVAS ? hasUnsavedCanvasChanges() : canvasLeftUnsaved)) {
+            this.minecraft.gui.setScreen(new me.m0dii.gui.UnsavedChangesScreen(this, () -> {
+                saveAll();
+                leave();
+            }, this::leave));
+            return;
+        }
+        leave();
+    }
+
+    private void leave() {
         if (this.minecraft != null) {
             this.minecraft.gui.setScreen(parent);
         }

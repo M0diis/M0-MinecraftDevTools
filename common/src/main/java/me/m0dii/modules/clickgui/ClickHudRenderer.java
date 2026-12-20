@@ -94,9 +94,6 @@ public class ClickHudRenderer implements Toggleable {
     private boolean homePressed = false;
     private boolean endPressed = false;
 
-    @Getter
-    @Setter
-    private boolean wasdNavigation = false;
 
     public ClickHudRenderer() {
         ClientTickEvents.END_CLIENT_TICK.register(this::onClientTick);
@@ -130,7 +127,7 @@ public class ClickHudRenderer implements Toggleable {
         boolean leftNow = InputConstants.isKeyDown(InputConstants.KEY_LEFT);
         boolean rightNow = InputConstants.isKeyDown(InputConstants.KEY_RIGHT);
         boolean enterNow = InputConstants.isKeyDown(InputConstants.KEY_RETURN) || InputConstants.isKeyDown(InputConstants.KEY_NUMPADENTER);
-        if (wasdNavigation) {
+        if (ModConfig.clickGuiWasdNavigation) {
             upNow |= InputConstants.isKeyDown(InputConstants.KEY_W);
             downNow |= InputConstants.isKeyDown(InputConstants.KEY_S);
             leftNow |= InputConstants.isKeyDown(InputConstants.KEY_A);
@@ -278,7 +275,7 @@ public class ClickHudRenderer implements Toggleable {
         if (Float.isNaN(scale) || scale <= 0f) {
             scale = 0.85f;
         }
-        scale = Math.clamp(scale, 0.5f, 3.0f);
+        scale = Math.clamp(scale, 0.5f, 5.0f);
 
         context.pose().pushMatrix();
         context.pose().scale(scale, scale);

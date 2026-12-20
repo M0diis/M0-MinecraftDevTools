@@ -18,6 +18,9 @@ import net.minecraft.client.gui.Hud;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
+import me.m0dii.layout.ScreenDraw;
+import java.util.Stack;
 import org.spongepowered.asm.mixin.injection.At;
 
 /**
@@ -74,16 +77,38 @@ public abstract class HudViewportMixin {
         }
     }
 
-    /** The chat screen draws inside the game view too (its input line sits at the view's bottom). */
+    /**
+     * The chat screen draws inside the game view too (its input line sits at the view's bottom). Vanilla and NeoForge
+     * draw the screen through different calls, so each of these two wraps applies on one loader only.
+     */
     @WrapOperation(
             method = "extractRenderState",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/Screen;extractRenderStateWithTooltipAndSubtitles(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V")
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/Screen;extractRenderStateWithTooltipAndSubtitles(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V"),
+            require = 0
     )
     private void m0dev$layoutChat(Screen screen, GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta,
                                   Operation<Void> original) {
+        m0dev$drawInView(screen, graphics, mouseX, mouseY,
+                (target, x, y) -> original.call(screen, target, x, y, delta));
+    }
+
+    @WrapOperation(
+            method = "extractRenderState",
+            at = @At(value = "INVOKE", target = "Lnet/neoforged/neoforge/client/ClientHooks;extractScreen(Lnet/minecraft/client/gui/screens/Screen;Ljava/util/Stack;Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V"),
+            require = 0
+    )
+    private void m0dev$layoutChatNeoForge(Screen screen, Stack<Screen> layers, GuiGraphicsExtractor graphics,
+                                          int mouseX, int mouseY, float delta, Operation<Void> original) {
+        m0dev$drawInView(screen, graphics, mouseX, mouseY,
+                (target, x, y) -> original.call(screen, layers, target, x, y, delta));
+    }
+
+    @Unique
+    private static void m0dev$drawInView(Screen screen, GuiGraphicsExtractor graphics, int mouseX, int mouseY,
+                                         ScreenDraw draw) {
         ClientViewport.Rect view = screen instanceof ChatScreen ? ClientViewport.guiRect() : null;
         if (view == null) {
-            original.call(screen, graphics, mouseX, mouseY, delta);
+            draw.at(graphics, mouseX, mouseY);
             return;
         }
         Minecraft mc = Minecraft.getInstance();
@@ -92,7 +117,7 @@ public abstract class HudViewportMixin {
         inView.pose().translate(view.x(), view.y());
         ClientViewport.setHudView(view);
         try {
-            original.call(screen, inView, mouseX - view.x(), mouseY - view.y(), delta);
+            draw.at(inView, mouseX - view.x(), mouseY - view.y());
         } finally {
             ClientViewport.setHudView(null);
         }

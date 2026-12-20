@@ -390,6 +390,12 @@ public final class ModConfig {
     @Setting(name = "ClickGUI Text Scale", min = 0.5, max = 5, step = 0.05)
     public static double clickGuiTextScale = 0.85;
 
+    @Setting(name = "ClickGUI WASD Navigation")
+    public static boolean clickGuiWasdNavigation = false;
+
+    @Setting(name = "Pause Menu Button")
+    public static boolean pauseMenuButton = true;
+
     @Setting(name = "Schematics Module Enabled")
     public static boolean schematicsModuleEnabled = true;
 
@@ -470,4 +476,16 @@ public final class ModConfig {
 
     @Setting(name = "Creative No-Clip")
     public static boolean tweaksCreativeNoClip = false;
+
+    @Setting(name = "Low Fire")
+    public static boolean tweaksLowFire = false;
+
+    @Setting(name = "Low Shield")
+    public static boolean tweaksLowShield = false;
+
+    @Setting(name = "Safe Walk")
+    public static boolean tweaksSafeWalk = false;
+
+    @Setting(name = "Instant Respawn")
+    public static boolean tweaksInstantRespawn = false;
 }

@@ -217,4 +217,9 @@ public class WorldMapModule extends Module implements PersistentSettings {
         items = PersistentSettings.readBoolean(json, "items", items);
         mobHeads = PersistentSettings.readBoolean(json, "mobHeads", mobHeads);
     }
+
+    @Override
+    public java.util.function.UnaryOperator<net.minecraft.client.gui.screens.Screen> screen() {
+        return WorldMapScreen::new;
+    }
 }

@@ -17,6 +17,8 @@ public final class ModuleStateData {
     public List<String> favorites = new ArrayList<>();
     public Map<String, Profile> profiles = new TreeMap<>();
     public String activeProfile;
+    /** Set once the module browser has been opened; until then a hint says how to open it. */
+    public boolean browserSeen;
 
     /** A named snapshot of module states and settings. */
     public static final class Profile {

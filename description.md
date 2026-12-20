@@ -42,7 +42,8 @@ Some tools need information that servers don't send, so structure boxes and exac
 | Feature              | What it does                                                                                                                  |
 |----------------------|-------------------------------------------------------------------------------------------------------------------------------|
 | **ClickHUD** (`` ` ``)   | Keyboard menu over the game, so you can keep moving. Arrows to navigate, Enter to toggle, Right Shift to favourite            |
-| **Module Browser** (`N`) | Search every module, toggle it and change settings with the mouse. Ctrl+click or middle-click a number to type it             |
+| **Module Browser** (`N`) | Also in the pause menu. Search, toggle, change settings and keys. Ctrl+click or middle-click a number to type it             |
+| **Guide** (`/m0guide`) | In-game tutorial with searchable topics, your key bindings and buttons that open each feature                 |
 | **Profiles**         | Module states and settings are remembered; `/m0profile save\|load\|list\|next` switches between setups                          |
 | **Client layout**    | *Experimental.* Shrinks the game view to make room for resizable left and right docks: modules, nearby entities, histories, waypoints and your own pages with buttons, inputs and live placeholders (`\`) |
 
@@ -158,8 +159,12 @@ Some tools need information that servers don't send, so structure boxes and exac
 
 ### Quality of life
 
-- **Tweaks** - hide particles, entities, overlays and fog; mute sounds; stay in screens inside portals; permanent sneak or sprint; no hurt shake or view bobbing
+- **Tweaks** - hide particles, entities, overlays and fog; mute sounds; stay in screens inside portals; permanent sneak or sprint; no hurt shake or view bobbing; lower fire and shield, safe walk, instant respawn
 - **Mouse Tweaks** - drag and scroll item moving in inventories
+- **Inventory Tools** - sort, store, take all and slot locks
+- **Recipe Lookup** - how any item is made and used; `R` / `U` over an item in a container
+- **Container Search, Auto Tool, Auto Replenish, Auto Fish, Auto Replant** - small helpers, each its own module
+- **Screenshot Gallery** - browse, open and delete screenshots in game
 - **Dynamic FPS** - lower frame rate while the window isn't focused
 - **Update checker** - a chat note when Modrinth has a newer release
 - **`/m0info`** - a copyable report for bug reports
@@ -193,7 +198,7 @@ All keys can be changed in Options → Controls → Key Binds (category "M0-Dev 
 | Minimap zoom in / out      | `=` / `-`               |
 | Watson CoreProtect         | `.` (period)            |
 
-**Unbound by default:** Redstone, Light, Slime Chunk, Biome Border and Command Block overlays, redstone update order, waypoint actions, minimap toggle, quick teleport, freecam player control and camera spots, ruler, packet inspector, profiler, datapack editor, tick controls, chest finder, placement restriction, creative no-clip, next profile, workbench Keyboard tab and Command Block UI area selection.
+**Unbound by default:** Redstone, Light, Slime Chunk, Biome Border and Command Block overlays, redstone update order, waypoint actions, minimap toggle, quick teleport, freecam player control and camera spots, ruler, packet inspector, profiler, datapack editor, tick controls, chest finder, inventory tools, auto replenish/fish/replant, recipe lookup, screenshot gallery, guide, placement restriction, creative no-clip, next profile, workbench Keyboard tab and Command Block UI area selection.
 
 </details>
 

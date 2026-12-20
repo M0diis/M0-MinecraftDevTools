@@ -75,7 +75,7 @@ public final class ModText {
         return PROBLEMS.stream().anyMatch(lower::startsWith);
     }
 
-    private static MutableComponent highlight(String text, int body) {
+    public static MutableComponent highlight(String text, int body) {
         MutableComponent out = Component.empty();
         Matcher matcher = PARTS.matcher(text);
         int from = 0;

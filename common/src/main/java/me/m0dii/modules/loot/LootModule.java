@@ -260,4 +260,9 @@ public final class LootModule extends Module {
             }
         }
     }
+
+    @Override
+    public java.util.function.UnaryOperator<net.minecraft.client.gui.screens.Screen> screen() {
+        return LootScreen::new;
+    }
 }

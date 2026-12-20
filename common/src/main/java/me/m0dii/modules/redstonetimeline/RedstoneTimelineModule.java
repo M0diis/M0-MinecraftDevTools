@@ -340,4 +340,9 @@ public class RedstoneTimelineModule extends Module implements PersistentSettings
         radius = PersistentSettings.readInt(settings, "radius", 8, 1, 32);
         showArea = PersistentSettings.readBoolean(settings, "showArea", true);
     }
+
+    @Override
+    public java.util.function.UnaryOperator<net.minecraft.client.gui.screens.Screen> screen() {
+        return RedstoneTimelineScreen::new;
+    }
 }

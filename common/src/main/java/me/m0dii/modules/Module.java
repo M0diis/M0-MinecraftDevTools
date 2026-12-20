@@ -1,5 +1,7 @@
 package me.m0dii.modules;
 
+import net.minecraft.client.gui.screens.Screen;
+import java.util.function.UnaryOperator;
 import com.mojang.blaze3d.platform.InputConstants;
 import lombok.Getter;
 import me.m0dii.utils.KeybindManager;
@@ -14,6 +16,7 @@ import me.m0dii.modules.state.ModuleStateStore;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -35,6 +38,10 @@ public abstract class Module extends ModuleBase {
 
     @Getter
     protected KeyMapping keyBinding;
+
+    /** Every key this module listens to, for the module browser to show and rebind. */
+    @Getter
+    private final List<KeyMapping> keyMappings = new ArrayList<>();
 
     protected Module(@NotNull String id, @NotNull String displayName, boolean defaultEnabled) {
         super(id, displayName, defaultEnabled);
@@ -129,7 +136,7 @@ public abstract class Module extends ModuleBase {
                                                 @NotNull Consumer<@NotNull Minecraft> action) {
         KeyMapping kb = KeybindManager.registerPressedKeybind(translationKey, type, defaultKey, action);
         this.keyBinding = kb;
-        return kb;
+        return trackKeybind(kb);
     }
 
     /**
@@ -142,7 +149,21 @@ public abstract class Module extends ModuleBase {
                                              @NotNull Consumer<@NotNull Minecraft> releasedAction) {
         KeyMapping kb = KeybindManager.registerHeldKeybind(translationKey, type, defaultKey, heldAction, releasedAction);
         this.keyBinding = kb;
-        return kb;
+        return trackKeybind(kb);
+    }
+
+    /** Lists a key registered directly with {@link KeybindManager} among this module's keys. */
+    protected KeyMapping trackKeybind(KeyMapping key) {
+        keyMappings.add(key);
+        return key;
+    }
+
+    /**
+     * The module's own screen, made for the screen it should return to; the module browser shows an "Open" button for
+     * it. Null when the module has none.
+     */
+    public @Nullable UnaryOperator<Screen> screen() {
+        return null;
     }
 
     @Override

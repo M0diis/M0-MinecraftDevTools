@@ -1,5 +1,7 @@
 package me.m0dii.modules.clickgui;
 
+import me.m0dii.modules.ModuleBase;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -28,6 +30,21 @@ class ModuleSearchTest {
     void everyWordMustMatch() {
         assertEquals(-1, score("light chat", "Light Overlay", "light_overlay", "Overlays"));
         assertTrue(score("light over", "Light Overlay", "light_overlay", "Overlays") >= 0);
+    }
+
+    @Test
+    void aBetterMatchBeatsAFavourite() {
+        ModuleBase chunks = module("slime_chunks", "Slime Chunks");
+        ModuleBase light = module("light_overlay", "Light Overlay");
+        List<ModuleBase> all = List.of(chunks, light);
+
+        assertEquals(List.of(light, chunks), ModuleSearch.rank(all, "li", m -> m == chunks, m -> ""));
+        assertEquals(List.of(chunks, light), ModuleSearch.rank(all, "", m -> m == chunks, m -> ""));
+    }
+
+    private static ModuleBase module(String id, String name) {
+        return new ModuleBase(id, name, false) {
+        };
     }
 
     @Test
