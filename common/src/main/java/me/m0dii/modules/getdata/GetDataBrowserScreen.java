@@ -1,6 +1,7 @@
 package me.m0dii.modules.getdata;
 
 
+import me.m0dii.gui.theme.Notices;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import me.m0dii.gui.local.FormPanel;
@@ -213,10 +214,10 @@ public final class GetDataBrowserScreen extends Screen implements GetDataTargetV
         panel.extractRenderState(context);
         int textW = Math.max(40, this.summaryRect.width() - 130);
         context.text(this.font, ThemeDraw.fit(this.font, this.targetName, textW), this.summaryRect.x() + 10, this.summaryRect.y() + 10, UiTheme.TEXT);
-        context.text(this.font, ThemeDraw.fit(this.font, "Path: " + NbtEditorUtils.formatPath(this.pathSegments), textW), this.summaryRect.x() + 10, this.summaryRect.y() + 24, UiTheme.TEXT_ACCENT);
+        context.text(this.font, ThemeDraw.fit(this.font, "Path: " + NbtEditorUtils.formatPath(this.pathSegments), textW), this.summaryRect.x() + 10, this.summaryRect.y() + 24, me.m0dii.gui.theme.Theme.ACCENT_TEXT);
         context.text(this.font, ThemeDraw.fit(this.font, "Node: " + NbtEditorUtils.summary(currentNode()), textW), this.summaryRect.x() + 10, this.summaryRect.y() + 38, UiTheme.TEXT_MUTED);
         String mode = "Mode: Structured";
-        context.text(this.font, mode, this.summaryRect.right() - 12 - this.font.width(mode), this.summaryRect.y() + 10, UiTheme.TEXT_ACCENT);
+        context.text(this.font, mode, this.summaryRect.right() - 12 - this.font.width(mode), this.summaryRect.y() + 10, me.m0dii.gui.theme.Theme.ACCENT_TEXT);
         context.text(this.font,
                 ThemeDraw.fit(this.font, "Double-click compounds and lists to descend. Raw Mode keeps full-payload copy/paste editing available.", this.summaryRect.width() - 20),
                 this.summaryRect.x() + 10,
@@ -328,7 +329,7 @@ public final class GetDataBrowserScreen extends Screen implements GetDataTargetV
             setStatus("Select a field to copy.", 0xFFFF9090);
             return;
         }
-        this.minecraft.keyboardHandler.setClipboard(entry.value().toString());
+        Notices.copy(entry.value().toString());
         setStatus("Copied " + displayPathFor(entry) + " to the clipboard.", 0xFF70D070);
     }
 
@@ -336,7 +337,7 @@ public final class GetDataBrowserScreen extends Screen implements GetDataTargetV
         if (this.minecraft == null) {
             return;
         }
-        this.minecraft.keyboardHandler.setClipboard(this.rootData.toString());
+        Notices.copy(this.rootData.toString());
         setStatus("Copied the full payload to the clipboard.", 0xFF70D070);
     }
 

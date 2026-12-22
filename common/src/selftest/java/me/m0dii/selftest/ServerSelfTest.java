@@ -1,6 +1,12 @@
 package me.m0dii.selftest;
 
+import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.tree.CommandNode;
+import me.m0dii.modules.datapack.remote.DatapackRemoteServer;
+import me.m0dii.modules.itemdata.ItemDataCodec;
+import me.m0dii.modules.itemdata.ItemDataPayloads;
+import me.m0dii.modules.itemdata.ItemDataSyncServer;
+import me.m0dii.modules.optin.ServerAccess;
 import me.m0dii.modules.loot.LootAnalysis;
 import me.m0dii.modules.loot.LootFormat;
 import me.m0dii.modules.loot.LootServer;
@@ -17,6 +23,11 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ClientInformation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.decoration.ArmorStand;
@@ -33,6 +44,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * The dedicated server half of the self test: the mod loads without any client classes, its server events fire, and
@@ -55,6 +67,7 @@ public final class ServerSelfTest {
     public static void start() {
         ServerLifecycleEvents.SERVER_STARTED.register(ServerSelfTest::checkCommands);
         ServerLifecycleEvents.SERVER_STARTED.register(ServerSelfTest::checkRemoteEditing);
+        ServerLifecycleEvents.SERVER_STARTED.register(ServerSelfTest::checkPermissions);
         ServerLifecycleEvents.SERVER_STARTED.register(ServerSelfTest::startProfilerAndLootChecks);
         ServerTickEvents.END_SERVER_TICK.register(ServerSelfTest::finishProfilerChecks);
         ServerTickEvents.END_SERVER_TICK.register(server -> {
@@ -97,6 +110,39 @@ public final class ServerSelfTest {
                     !me.m0dii.modules.datapack.DatapackServer.dataIds(server, "recipe").isEmpty());
         } catch (IOException | RuntimeException e) {
             record("remote datapack editing works on a dedicated server: " + e, false);
+        }
+    }
+
+    /** What an ordinary player on a server must not be able to do through the mod's packets. */
+    private static void checkPermissions(MinecraftServer server) {
+        try {
+            // Never joined, so the game mode is set here: changing it for real would need a connection to tell.
+            GameType[] mode = {GameType.SURVIVAL};
+            ServerPlayer player = new ServerPlayer(server, server.overworld(),
+                    new GameProfile(UUID.randomUUID(), "m0ordinary"), ClientInformation.createDefault()) {
+                @Override
+                public GameType gameMode() {
+                    return mode[0];
+                }
+            };
+            record("an ordinary player gets no server data (loot, metrics, profiler)",
+                    !ServerAccess.allowed(server, player));
+            record("an ordinary player cannot edit datapacks remotely",
+                    !DatapackRemoteServer.decide(server, player).allowed());
+
+            player.getInventory().setItem(0, new ItemStack(Items.DIRT));
+            var expected = ItemDataCodec.encodeOrEmpty(player.getInventory().getItem(0), server.registryAccess());
+            var wanted = ItemDataCodec.encodeOrEmpty(new ItemStack(Items.NETHERITE_BLOCK, 64), server.registryAccess());
+            var payload = new ItemDataPayloads.ItemStackSavePayload(1, 0, expected, wanted);
+            record("an ordinary player cannot rewrite an item",
+                    !ItemDataSyncServer.applySave(player, payload).success()
+                            && player.getInventory().getItem(0).is(Items.DIRT));
+            mode[0] = GameType.CREATIVE;
+            record("a creative player can rewrite an item",
+                    ItemDataSyncServer.applySave(player, payload).success()
+                            && player.getInventory().getItem(0).is(Items.NETHERITE_BLOCK));
+        } catch (RuntimeException e) {
+            record("permission checks ran: " + e, false);
         }
     }
 

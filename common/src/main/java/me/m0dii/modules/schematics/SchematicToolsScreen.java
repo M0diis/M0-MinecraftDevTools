@@ -1,5 +1,6 @@
 package me.m0dii.modules.schematics;
 
+import me.m0dii.gui.theme.Notices;
 import me.m0dii.gui.local.ToolbarFlow;
 import me.m0dii.gui.local.UiBoundTextField;
 import me.m0dii.gui.local.UiSelectionList;
@@ -534,7 +535,7 @@ public final class SchematicToolsScreen extends Screen implements ThemedScreen {
             SchematicSession.Placement placement = SchematicSession.placement();
             BlockPos at = placement == null ? BlockPos.ZERO
                     : placement.origin().offset(error.x(), error.y(), error.z());
-            this.minecraft.keyboardHandler.setClipboard("/tp @s " + at.getX() + " " + at.getY() + " " + at.getZ());
+            Notices.copy("/tp @s " + at.getX() + " " + at.getY() + " " + at.getZ());
             status = "Copied a /tp command to " + at.toShortString() + ".";
         } else if (tab == Tab.MATERIALS && materialView == MaterialView.ITEMS && index >= 0
                 && index < materialRows.size() && amountBox != null) {

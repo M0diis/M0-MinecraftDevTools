@@ -43,8 +43,11 @@ public class SidebarNavButton extends AbstractButton {
         int h = getHeight();
 
         if (isSelected) {
-            ThemeDraw.box(g, x, y, w, h, Theme.ACCENT_SOFT);
-            g.fill(x, y + 3, x + 2, y + h - 3, Theme.ACCENT);
+            // The highlight slides over from the entry that was selected before; the content changes at once.
+            Object screen = Minecraft.getInstance().gui.screen();
+            int at = screen == null ? y : Math.round(Motion.to(screen, "nav", y, Motion.FAST));
+            ThemeDraw.box(g, x, at, w, h, Theme.ACCENT_SOFT);
+            g.fill(x, at + 3, x + 2, at + h - 3, Theme.ACCENT);
         } else if (hovered) {
             ThemeDraw.box(g, x, y, w, h, Theme.SURFACE_HOVER);
         }

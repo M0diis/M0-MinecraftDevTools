@@ -27,6 +27,8 @@
     "chunkkeep.ClientPacketListenerKeepMixin",
     "chunkkeep.OptionsKeepMixin",
     "KeyMappingAccessor",
+    "ScreenEntranceMixin",
+    "ChatComponentAccessor",
     "KeyMappingExtraKeysMixin",
     "fastquit.MinecraftFastQuitMixin",
     "fastquit.MinecraftServerFastQuitMixin",

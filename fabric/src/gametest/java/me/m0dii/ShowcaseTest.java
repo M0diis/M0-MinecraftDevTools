@@ -2176,9 +2176,21 @@ public final class ShowcaseTest implements FabricClientGameTest {
         context.waitTicks(5);
         shot("client-layout-waypoints");
         context.setScreen(() -> null);
+        context.runOnClient(client -> me.m0dii.utils.ModConfig.updateAndSave(
+                () -> me.m0dii.utils.ModConfig.viewportMarginBottom = 80));
+        server.runCommand("tellraw @a [{text:\"Bottom chat dock: \",color:\"gold\"},{text:\"coloured text\",color:\"aqua\"}]");
+        for (int i = 1; i <= 8; i++) {
+            server.runCommand("say line " + i + " of the chat in the bottom margin");
+        }
+        context.waitTicks(10);
+        context.setScreen(() -> new ChatScreen("", false));
+        context.waitTicks(10);
+        shot("client-layout-chat");
+        context.setScreen(() -> null);
         context.runOnClient(client -> me.m0dii.utils.ModConfig.updateAndSave(() -> {
             me.m0dii.utils.ModConfig.viewportEnabled = false;
             me.m0dii.utils.ModConfig.viewportMarginLeft = 0;
+            me.m0dii.utils.ModConfig.viewportMarginBottom = 0;
             me.m0dii.utils.ModConfig.dockSideNearby = 1;
             me.m0dii.utils.ModConfig.dockSideWaypoints = 1;
         }));

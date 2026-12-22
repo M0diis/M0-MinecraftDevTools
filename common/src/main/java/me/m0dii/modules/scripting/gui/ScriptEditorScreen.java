@@ -30,78 +30,77 @@ import me.m0dii.modules.scripting.ScriptEnvironment;
 
 public class ScriptEditorScreen extends Screen implements ThemedScreen {
     /** Editor-only colours derived from the theme accent (selection and the current line). */
-    private static final int SELECTION = 0x664C8BF5;
-    private static final int CURRENT_LINE = 0x144C8BF5;
+    static final int SELECTION = 0x664C8BF5;
     /** Recently opened scripts for the Ctrl+E switcher. */
-    private static final me.m0dii.modules.scripting.ide.RecentFiles RECENT =
+    static final me.m0dii.modules.scripting.ide.RecentFiles RECENT =
             new me.m0dii.modules.scripting.ide.RecentFiles(java.nio.file.Paths.get("config/m0-dev-tools/script-recent.txt"));
 
     private static final int PAD = 10;
     private static final int TAB_H = 22;
     private static final int TAB_W = 96;
-    private static final int CODE_LINE_H = 10;
-    private static final int DIAG_ROW_H = 11;
-    private static final int HISTORY_LIMIT = 180;
-    private static final int SUGGESTION_ROW_H = 11;
-    private enum UiTab {MAIN, DOCS}
+    static final int CODE_LINE_H = 10;
+    static final int DIAG_ROW_H = 11;
+    static final int SUGGESTION_ROW_H = 11;
+    enum UiTab {MAIN, DOCS}
 
-    private record Rect(int x, int y, int w, int h) {
-        private boolean contains(double mx, double my) {
+    record Rect(int x, int y, int w, int h) {
+        boolean contains(double mx, double my) {
             return mx >= x && mx < x + w && my >= y && my < y + h;
         }
     }
 
-    private record Snapshot(String text, int cursor, int anchor, int scrollLine, int viewLeft) {
+    record Snapshot(String text, int cursor, int anchor, int scrollLine, int viewLeft) {
     }
 
-    private static final class EditorState {
-        private String text = "";
-        private int cursor = 0;
-        private int selectionAnchor = -1;
-        private int scrollLine = 0;
-        private int viewLeft = 0;
-        private int preferredColumn = -1;
-        private boolean focused = false;
-        private boolean dragging = false;
-        private int dragStartCursor = 0;
-        private int clickCount = 0;
-        private long lastClickAt = 0L;
-        private int lastClickCursor = -1;
+    static final class EditorState {
+        String text = "";
+        int cursor = 0;
+        int selectionAnchor = -1;
+        int scrollLine = 0;
+        int viewLeft = 0;
+        int preferredColumn = -1;
+        boolean focused = false;
+        boolean dragging = false;
+        int dragStartCursor = 0;
+        int clickCount = 0;
+        long lastClickAt = 0L;
+        int lastClickCursor = -1;
     }
 
     /** One open file: its own text, cursor, scroll and undo history. */
-    private static final class Buffer {
-        private String name;
-        private final EditorState state = new EditorState();
-        private final Deque<Snapshot> undo = new ArrayDeque<>();
-        private final Deque<Snapshot> redo = new ArrayDeque<>();
+    static final class Buffer {
+        String name;
+        final EditorState state = new EditorState();
+        final Deque<Snapshot> undo = new ArrayDeque<>();
+        final Deque<Snapshot> redo = new ArrayDeque<>();
         /** Text as last saved/loaded; null for a file that was never saved. */
-        private String savedText;
+        String savedText;
 
-        private Buffer(String name, String text, String savedText) {
+        Buffer(String name, String text, String savedText) {
             this.name = name;
             this.state.text = text;
             this.savedText = savedText;
         }
 
-        private boolean dirty() {
+        boolean dirty() {
             return savedText == null ? !state.text.isEmpty() : !savedText.equals(state.text);
         }
     }
 
-    private enum FindMode {NONE, FIND, REPLACE, GOTO}
+    enum FindMode {NONE, FIND, REPLACE, GOTO}
 
-    private static final int FILE_TAB_H = 14;
+    static final int FILE_TAB_H = 14;
     private static final int STATUS_H = 11;
 
     /** Open files survive closing the editor (until the game quits), like an IDE session. */
     private static final List<Buffer> SESSION = new ArrayList<>();
     private static Buffer sessionActive;
-    private static boolean sessionCaseSensitive;
-    private static boolean sessionWholeWord;
-
 
     // Hosted inside the Workbench Scripts tab: the editor draws in this region and the host forwards input.
+    final ScriptEditorText textOps = new ScriptEditorText(this);
+    final ScriptEditorAssist assist = new ScriptEditorAssist(this);
+    final ScriptEditorConsole console = new ScriptEditorConsole(this);
+    final ScriptEditorFind find = new ScriptEditorFind(this);
     private Screen inputOwner = this;
     private Runnable onExit = () -> {
     };
@@ -109,105 +108,78 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
     private int oy = PAD;
     private int rw;
     private int rh;
-    private Buffer active;
+    Buffer active;
     private Buffer pendingClose;
     private long closeWarnedAtEdit = Long.MIN_VALUE;
     private long globalEdits;
 
-    private FindMode findMode = FindMode.NONE;
-    private String findQuery = "";
-    private String replaceText = "";
-    private String gotoText = "";
-    private boolean replaceFocused;
-    private boolean findFocused;
-    private List<TextSearch.Match> findMatches = List.of();
-    private int findCurrent = -1;
-    private long findMatchesVersion = -1;
-    private Object findMatchesBuffer;
-
-    private boolean outlineVisible;
-    private String outlineQuery = "";
-    private int outlineSelected;
-    private List<ScriptOutline.Symbol> outlineItems = List.of();
-    /** The outline popup lists recent files (Ctrl+E) instead of symbols (Ctrl+O). */
-    private boolean recentMode;
-
+    FindMode findMode = FindMode.NONE;
+    String findQuery = "";
+    String replaceText = "";
+    String gotoText = "";
+    boolean replaceFocused;
+    boolean findFocused;
+    long findMatchesVersion = -1;
+    boolean outlineVisible;
+    String outlineQuery = "";
     private List<ScriptSyntax.State> cachedStates = List.of();
     private long cachedStatesVersion = -1;
     private Object cachedStatesBuffer;
 
-    private UiTab tab = UiTab.MAIN;
-    private String currentScriptName = ScriptNames.DEFAULT_SCRIPT_NAME;
-    private EditorState editor = new EditorState();
+    UiTab tab = UiTab.MAIN;
+    String currentScriptName = ScriptNames.DEFAULT_SCRIPT_NAME;
+    EditorState editor = new EditorState();
 
-    private final List<String> docsLines = new ArrayList<>();
-    private final List<Diagnostic> diagnostics = new ArrayList<>();
+    final List<Diagnostic> diagnostics = new ArrayList<>();
     private int diagnosticsScroll = 0;
     /** Bottom panel shows the Console tab instead of Problems. */
     private boolean consoleTab = false;
     /** The bottom panel shows the Chat tab (a terminal for chat and commands); {@link #consoleTab} is true too. */
-    private boolean chatTab = false;
+    boolean chatTab = false;
     /** The bottom panel shows find-usages results; {@link #consoleTab} is true too. */
-    private boolean usagesTab = false;
-    private record UsageHit(String file, int line, int column, String text) {
+    boolean usagesTab = false;
+    record UsageHit(String file, int line, int column, String text) {
     }
-    private List<UsageHit> usageHits = List.of();
+    List<UsageHit> usageHits = List.of();
     private String usageWord = "";
-    private long usagesVersion;
+    long usagesVersion;
     private Buffer draggedTab;
-    private static final int CHAT_INPUT_H = 14;
-    private static final List<String> SENT_HISTORY = new ArrayList<>();
-    private String chatInput = "";
-    private boolean chatFocused;
-    private int chatHistoryIndex = -1;
-    // Tab completion for /commands, from the same command tree the vanilla chat box uses.
-    private java.util.concurrent.CompletableFuture<com.mojang.brigadier.suggestion.Suggestions> chatSuggestFuture;
-    private String chatSuggestFor = "";
-    private List<String> chatSuggestions = List.of();
-    private int chatSuggestStart;
-    private int chatSuggestEnd;
-    private int chatSuggestIndex = -1;
-    /** What the input was before the last Tab, so repeated Tab cycles through the same list. */
-    private String chatSuggestBase = "";
-    private record TermLine(long timeMs, String text, int color) {
+    String chatInput = "";
+    boolean chatFocused;
+    int chatHistoryIndex = -1;
+    record TermLine(long timeMs, String text, int color) {
     }
-    private List<TermLine> termLines = List.of();
-    private int consoleScroll = 0;
+    List<TermLine> termLines = List.of();
+    int consoleScroll = 0;
     /** Height of the Problems/Console panel; dragged with the handle above it, kept for the session. */
     private static int panelH = 106;
     private static final int PANEL_MIN_H = 48;
     private static final int SPLIT_H = 6;
     private boolean resizingPanel;
     private int resizeGrab;
-    private final me.m0dii.gui.local.ScrollbarDrag consoleBar = new me.m0dii.gui.local.ScrollbarDrag();
+    final me.m0dii.gui.local.ScrollbarDrag consoleBar = new me.m0dii.gui.local.ScrollbarDrag();
     private final me.m0dii.gui.local.ScrollbarDrag problemsBar = new me.m0dii.gui.local.ScrollbarDrag();
-    private record ConsoleRow(int line, String text, int color, boolean first) {
+    record ConsoleRow(int line, String text, int color, boolean first) {
     }
-    private List<ConsoleRow> consoleRows = List.of();
-    private long consoleRowsVersion = -1;
-    private int consoleRowsKind = -1;
-    private int consoleRowsWidth = -1;
-    private long consoleSeenVersion = -1;
-    private int docsScroll = 0;
-    private String outputText = "";
+    List<ConsoleRow> consoleRows = List.of();
+    int docsScroll = 0;
+    String outputText = "";
     private long lastEditAt = 0L;
     private long lastValidationAt = 0L;
-    private long editVersion = 0L;
+    long editVersion = 0L;
     private long lastAutoValidatedEditVersion = -1L;
     private long lastStrictValidatedEditVersion = -1L;
 
-    private final List<Suggestion> suggestions = new ArrayList<>();
-    private final List<DisplaySuggestion> visibleSuggestions = new ArrayList<>();
-    private final Map<String, Boolean> expandedMethodGroups = new LinkedHashMap<>();
-    private final boolean placeholderSuggestionsInScripts = false;
-    private boolean suggestionsVisible = false;
-    private int suggestionSelected = 0;
-    private int suggestionScroll = 0;
-    private int suggestionReplaceStart = -1;
-    private int suggestionReplaceEnd = -1;
+    final List<Suggestion> suggestions = new ArrayList<>();
+    final List<DisplaySuggestion> visibleSuggestions = new ArrayList<>();
+    boolean suggestionsVisible = false;
+    int suggestionSelected = 0;
+    int suggestionScroll = 0;
+    int suggestionReplaceStart = -1;
+    int suggestionReplaceEnd = -1;
 
-    private Deque<Snapshot> undo = new ArrayDeque<>();
-    private Deque<Snapshot> redo = new ArrayDeque<>();
+    Deque<Snapshot> undo = new ArrayDeque<>();
+    Deque<Snapshot> redo = new ArrayDeque<>();
 
     public ScriptEditorScreen() {
         super(Component.literal("Scripting"));
@@ -271,7 +243,7 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
         if (minecraft != null) {
             minecraft.textInputManager().startTextInput(inputOwner);
         }
-        rebuildDocs();
+        assist.rebuildDocs();
         if (active != null) {
             // Window resized: keep the open file as it is.
             return;
@@ -308,12 +280,12 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
         redo = buffer.redo;
         currentScriptName = buffer.name;
         diagnostics.clear();
-        hideSuggestions();
+        assist.hideSuggestions();
         outlineVisible = false;
-        clampEditor();
+        textOps.clampEditor();
     }
 
-    private Buffer findBuffer(String name) {
+    Buffer findBuffer(String name) {
         for (Buffer buffer : SESSION) {
             if (buffer.name.equals(name)) {
                 return buffer;
@@ -323,7 +295,7 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
     }
 
     /** Switches to the open file, or loads it from disk into a new tab. */
-    private void openScriptByName(String name) {
+    void openScriptByName(String name) {
         Buffer existing = findBuffer(name);
         if (existing != null) {
             activate(existing);
@@ -397,7 +369,7 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
-        if (click.button() == InputConstants.MOUSE_BUTTON_MIDDLE && !readingTab()) {
+        if (click.button() == InputConstants.MOUSE_BUTTON_MIDDLE && !assist.readingTab()) {
             for (FileTab fileTab : fileTabs()) {
                 if (fileTab.rect().contains(click.x(), click.y())) {
                     closeBuffer(fileTab.buffer());
@@ -412,11 +384,11 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
         editor.dragging = false;
         chatFocused = false;
 
-        if (!readingTab()) {
-            if (outlineVisible && handleOutlineClick(click.x(), click.y())) {
+        if (!assist.readingTab()) {
+            if (outlineVisible && find.handleOutlineClick(click.x(), click.y())) {
                 return true;
             }
-            if (findMode != FindMode.NONE && handleFindBarClick(click.x(), click.y())) {
+            if (findMode != FindMode.NONE && find.handleFindBarClick(click.x(), click.y())) {
                 return true;
             }
             for (FileTab fileTab : fileTabs()) {
@@ -456,7 +428,7 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
         if (tabsArea().contains(click.x(), click.y())) {
             int idx = Math.clamp((int) ((click.x() - tabsArea().x) / tabW()), 0, visibleTabs().length - 1);
             tab = visibleTabs()[idx];
-            hideSuggestions();
+            assist.hideSuggestions();
             return true;
         }
 
@@ -502,10 +474,10 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
             selectPanelTab(picked);
             return true;
         }
-        if (chatTab && chatInputRect(diagnosticsRect()).contains(click.x(), click.y())) {
+        if (chatTab && console.chatInputRect(diagnosticsRect()).contains(click.x(), click.y())) {
             chatFocused = true;
             editor.focused = false;
-            hideSuggestions();
+            assist.hideSuggestions();
             return true;
         }
         if (consoleTab && diagnosticsRect().contains(click.x(), click.y())) {
@@ -538,9 +510,9 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
                 suggestionSelected = idx;
                 DisplaySuggestion ds = visibleSuggestions.get(idx);
                 if (ds.groupHeader() && ds.hiddenOverloads() > 0) {
-                    toggleMethodGroup(ds.groupKey());
+                    assist.toggleMethodGroup(ds.groupKey());
                 } else {
-                    acceptSuggestion();
+                    assist.acceptSuggestion();
                 }
                 return true;
             }
@@ -550,25 +522,25 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
         Rect gutter = gutterRect(editorRect());
         if (gutter.contains(click.x(), click.y())) {
             editor.focused = true;
-            hideSuggestions();
+            assist.hideSuggestions();
             return true;
         }
         if (code.contains(click.x(), click.y())) {
             editor.focused = true;
-            int idx = indexFromMouse((int) click.x(), (int) click.y(), code);
+            int idx = textOps.indexFromMouse((int) click.x(), (int) click.y(), code);
             if (isCtrlDown()) {
                 editor.cursor = idx;
                 editor.selectionAnchor = -1;
-                clampEditor();
+                textOps.clampEditor();
                 goToDefinition();
                 return true;
             }
-            updateClickCount(idx);
+            textOps.updateClickCount(idx);
             if (editor.clickCount >= 3) {
-                selectLineAt(idx);
+                textOps.selectLineAt(idx);
                 editor.dragging = false;
             } else if (editor.clickCount == 2 || doubled) {
-                selectWordAt(idx);
+                textOps.selectWordAt(idx);
                 editor.dragging = false;
             } else {
                 editor.cursor = idx;
@@ -576,13 +548,13 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
                 editor.dragging = true;
                 editor.dragStartCursor = idx;
             }
-            clampEditor();
-            refreshSuggestions();
+            textOps.clampEditor();
+            assist.refreshSuggestions();
             return true;
         }
 
         editor.focused = false;
-        hideSuggestions();
+        assist.hideSuggestions();
         return false;
     }
 
@@ -604,13 +576,13 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
             return super.mouseDragged(click, deltaX, deltaY);
         }
         Rect code = codeTextRect();
-        int next = indexFromMouse((int) click.x(), (int) click.y(), code);
+        int next = textOps.indexFromMouse((int) click.x(), (int) click.y(), code);
         if (editor.selectionAnchor < 0) {
             editor.selectionAnchor = editor.dragStartCursor;
         }
         editor.cursor = next;
-        clampEditor();
-        refreshSuggestions();
+        textOps.clampEditor();
+        assist.refreshSuggestions();
         return true;
     }
 
@@ -622,7 +594,7 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
         }
         if (codeTextRect().contains(mouseX, mouseY) || gutterRect(editorRect()).contains(mouseX, mouseY)) {
             editor.scrollLine = Math.max(0, editor.scrollLine + (verticalAmount > 0 ? -2 : 2));
-            clampEditor();
+            textOps.clampEditor();
             return true;
         }
         if (diagnosticsRect().contains(mouseX, mouseY)) {
@@ -654,7 +626,7 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
             String typed = new String(Character.toChars(codepoint));
             if (outlineVisible) {
                 outlineQuery += typed;
-                refreshOutline();
+                find.refreshOutline();
                 return true;
             }
             if (findMode != FindMode.NONE && findFocused) {
@@ -667,21 +639,21 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
                 } else {
                     findQuery += typed;
                     findMatchesVersion = -1;
-                    jumpToFirstMatchFrom(Math.min(editor.cursor, editor.selectionAnchor < 0 ? editor.cursor : editor.selectionAnchor));
+                    find.jumpToFirstMatchFrom(Math.min(editor.cursor, editor.selectionAnchor < 0 ? editor.cursor : editor.selectionAnchor));
                 }
                 return true;
             }
         }
-        if (!editor.focused || readingTab()) {
+        if (!editor.focused || assist.readingTab()) {
             return false;
         }
         if (codepoint >= 32 && codepoint != 127) {
             if (codepoint < 0x10000 && typeWithPairs((char) codepoint)) {
-                refreshSuggestions();
+                assist.refreshSuggestions();
                 return true;
             }
-            replaceSelectionOrInsert(new String(Character.toChars(codepoint)), true);
-            refreshSuggestions();
+            textOps.replaceSelectionOrInsert(new String(Character.toChars(codepoint)), true);
+            assist.refreshSuggestions();
             return true;
         }
         return false;
@@ -689,7 +661,7 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
 
     /** Closing brackets/quotes: wraps a selection, steps over an existing closer, or inserts the pair. */
     private boolean typeWithPairs(char ch) {
-        if (hasSelection() && "([{\"'".indexOf(ch) >= 0) {
+        if (textOps.hasSelection() && "([{\"'".indexOf(ch) >= 0) {
             char close = switch (ch) {
                 case '(' -> ')';
                 case '[' -> ']';
@@ -698,29 +670,29 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
             };
             int start = Math.min(editor.selectionAnchor, editor.cursor);
             int end = Math.max(editor.selectionAnchor, editor.cursor);
-            saveUndo();
+            textOps.saveUndo();
             editor.text = editor.text.substring(0, start) + ch + editor.text.substring(start, end) + close + editor.text.substring(end);
             editor.selectionAnchor = start + 1;
             editor.cursor = end + 1;
             markEdited();
-            clampEditor();
+            textOps.clampEditor();
             return true;
         }
-        if (hasSelection()) {
+        if (textOps.hasSelection()) {
             return false;
         }
         if (LineOps.skipsClosing(editor.text, editor.cursor, ch)) {
             editor.cursor++;
-            clampEditor();
+            textOps.clampEditor();
             return true;
         }
         char close = LineOps.autoClose(editor.text, editor.cursor, ch);
         if (close == 0) {
             return false;
         }
-        replaceSelectionOrInsert("" + ch + close, true);
+        textOps.replaceSelectionOrInsert("" + ch + close, true);
         editor.cursor--;
-        clampEditor();
+        textOps.clampEditor();
         return true;
     }
 
@@ -728,7 +700,7 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
         if (edit.text().equals(editor.text) && edit.cursor() == editor.cursor) {
             return;
         }
-        saveUndo();
+        textOps.saveUndo();
         applyEditWithoutUndo(edit);
     }
 
@@ -738,296 +710,13 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
         editor.selectionAnchor = edit.anchor() < 0 ? -1 : Math.clamp(edit.anchor(), 0, editor.text.length());
         editor.preferredColumn = -1;
         markEdited();
-        clampEditor();
-        hideSuggestions();
+        textOps.clampEditor();
+        assist.hideSuggestions();
     }
 
     // ---- find, replace, go to line ------------------------------------------------------------------------
 
-    private void openFind(FindMode mode) {
-        findMode = mode;
-        findFocused = true;
-        replaceFocused = false;
-        outlineVisible = false;
-        hideSuggestions();
-        if (mode == FindMode.GOTO) {
-            gotoText = "";
-            outputText = "Go to line: type a number (line or line:column), Enter to jump, Esc to cancel.";
-            return;
-        }
-        if (hasSelection()) {
-            String selected = selectedTextOrAll();
-            if (!selected.contains("\n") && !selected.isBlank()) {
-                findQuery = selected;
-            }
-        }
-        findMatchesVersion = -1;
-        refreshFindMatches();
-        outputText = "Enter/Shift+Enter: next/previous · Tab: replace field · Alt+C case · Alt+W whole word · Esc closes";
-    }
-
-    private void closeFind() {
-        findMode = FindMode.NONE;
-        findFocused = false;
-        replaceFocused = false;
-        editor.focused = true;
-    }
-
-    private void refreshFindMatches() {
-        if (findMatchesVersion == editVersion && findMatchesBuffer == active) {
-            return;
-        }
-        findMatches = TextSearch.findAll(editor.text, findQuery, sessionCaseSensitive, sessionWholeWord);
-        findMatchesVersion = editVersion;
-        findMatchesBuffer = active;
-        if (findCurrent >= findMatches.size()) {
-            findCurrent = findMatches.isEmpty() ? -1 : 0;
-        }
-    }
-
-    private void jumpToFirstMatchFrom(int from) {
-        refreshFindMatches();
-        int index = TextSearch.nextIndex(findMatches, from, false);
-        selectMatch(index);
-    }
-
-    private void selectMatch(int index) {
-        findCurrent = index;
-        if (index < 0 || index >= findMatches.size()) {
-            return;
-        }
-        TextSearch.Match match = findMatches.get(index);
-        editor.selectionAnchor = match.start();
-        editor.cursor = match.end();
-        editor.preferredColumn = -1;
-        clampEditor();
-    }
-
-    private void findStep(boolean backwards) {
-        refreshFindMatches();
-        if (findMatches.isEmpty()) {
-            return;
-        }
-        int from = backwards ? Math.min(editor.cursor, editor.selectionAnchor < 0 ? editor.cursor : editor.selectionAnchor)
-                : editor.cursor;
-        selectMatch(TextSearch.nextIndex(findMatches, from, backwards));
-    }
-
-    private void replaceCurrent() {
-        refreshFindMatches();
-        int start = Math.min(editor.cursor, editor.selectionAnchor < 0 ? editor.cursor : editor.selectionAnchor);
-        int end = Math.max(editor.cursor, editor.selectionAnchor);
-        if (TextSearch.indexAt(findMatches, start, end) < 0) {
-            findStep(false);
-            return;
-        }
-        saveUndo();
-        editor.text = editor.text.substring(0, start) + replaceText + editor.text.substring(end);
-        editor.cursor = start + replaceText.length();
-        editor.selectionAnchor = -1;
-        markEdited();
-        clampEditor();
-        refreshFindMatches();
-        findStep(false);
-    }
-
-    private void replaceAllMatches() {
-        TextSearch.Replaced result = TextSearch.replaceAll(editor.text, findQuery, replaceText, sessionCaseSensitive, sessionWholeWord);
-        if (result.count() == 0) {
-            outputText = "No matches to replace.";
-            return;
-        }
-        saveUndo();
-        editor.text = result.text();
-        editor.selectionAnchor = -1;
-        markEdited();
-        clampEditor();
-        refreshFindMatches();
-        outputText = "Replaced " + result.count() + " match(es). Ctrl+Z undoes.";
-    }
-
-    private void goToLine() {
-        String[] parts = gotoText.split(":");
-        try {
-            int line = Integer.parseInt(parts[0].trim());
-            int col = parts.length > 1 && !parts[1].isBlank() ? Integer.parseInt(parts[1].trim()) : 1;
-            jumpToDiagnostic(new Diagnostic("INFO", currentScriptName, line, col, ""));
-            closeFind();
-        } catch (NumberFormatException e) {
-            outputText = "Type a line number.";
-        }
-    }
-
-    private boolean handleFindKey(int key, boolean ctrl, boolean shift, boolean alt) {
-        if (key == InputConstants.KEY_ESCAPE) {
-            closeFind();
-            return true;
-        }
-        if (findMode == FindMode.GOTO) {
-            if (key == InputConstants.KEY_BACKSPACE && !gotoText.isEmpty()) {
-                gotoText = gotoText.substring(0, gotoText.length() - 1);
-                return true;
-            }
-            if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
-                goToLine();
-                return true;
-            }
-            return key == InputConstants.KEY_BACKSPACE;
-        }
-        if (alt && key == InputConstants.KEY_C) {
-            sessionCaseSensitive = !sessionCaseSensitive;
-            findMatchesVersion = -1;
-            refreshFindMatches();
-            return true;
-        }
-        if (alt && key == InputConstants.KEY_W) {
-            sessionWholeWord = !sessionWholeWord;
-            findMatchesVersion = -1;
-            refreshFindMatches();
-            return true;
-        }
-        if (key == InputConstants.KEY_TAB) {
-            if (findMode == FindMode.FIND) {
-                findMode = FindMode.REPLACE;
-            }
-            replaceFocused = !replaceFocused;
-            return true;
-        }
-        if (key == InputConstants.KEY_BACKSPACE) {
-            if (replaceFocused) {
-                replaceText = replaceText.isEmpty() ? "" : replaceText.substring(0, replaceText.length() - 1);
-            } else if (!findQuery.isEmpty()) {
-                findQuery = findQuery.substring(0, findQuery.length() - 1);
-                findMatchesVersion = -1;
-                refreshFindMatches();
-            }
-            return true;
-        }
-        if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
-            if (replaceFocused) {
-                if (ctrl) {
-                    replaceAllMatches();
-                } else {
-                    replaceCurrent();
-                }
-            } else {
-                findStep(shift);
-            }
-            return true;
-        }
-        if (ctrl && key == InputConstants.KEY_V && minecraft != null) {
-            String clip = minecraft.keyboardHandler.getClipboard().replace("\n", " ");
-            if (replaceFocused) {
-                replaceText += clip;
-            } else {
-                findQuery += clip;
-                findMatchesVersion = -1;
-                jumpToFirstMatchFrom(editor.cursor);
-            }
-            return true;
-        }
-        if (key == InputConstants.KEY_F3) {
-            findStep(shift);
-            return true;
-        }
-        return false;
-    }
-
     // ---- outline (Ctrl+O) ------------------------------------------------------------------------------------
-
-    /** Ctrl+E: recently opened scripts, newest first; type to filter, Enter to open. */
-    private void openRecent() {
-        outlineVisible = true;
-        recentMode = true;
-        outlineQuery = "";
-        outlineSelected = 0;
-        findFocused = false;
-        hideSuggestions();
-        refreshOutline();
-        // The current file is first; preselect the previous one so Ctrl+E, Enter flips between two files.
-        if (outlineItems.size() > 1 && outlineItems.getFirst().name().equals(currentScriptName)) {
-            outlineSelected = 1;
-        }
-        if (outlineItems.isEmpty()) {
-            outputText = "No recent scripts yet.";
-        }
-    }
-
-    private void openOutline() {
-        recentMode = false;
-        outlineVisible = true;
-        outlineQuery = "";
-        outlineSelected = 0;
-        findFocused = false;
-        hideSuggestions();
-        refreshOutline();
-        if (outlineItems.isEmpty()) {
-            outputText = "No functions, classes or top-level values found.";
-        }
-    }
-
-    private void refreshOutline() {
-        if (recentMode) {
-            String q = outlineQuery.toLowerCase(Locale.ROOT);
-            List<ScriptOutline.Symbol> files = new ArrayList<>();
-            for (String name : RECENT.list(name -> ScriptStorage.exists(name) || findBuffer(name) != null)) {
-                if (q.isEmpty() || name.toLowerCase(Locale.ROOT).contains(q)) {
-                    Buffer open = findBuffer(name);
-                    files.add(new ScriptOutline.Symbol(name, open != null && open.dirty() ? "●" : open != null ? "open" : "", -1, 0));
-                }
-            }
-            outlineItems = files;
-            outlineSelected = Math.clamp(outlineSelected, 0, Math.max(0, files.size() - 1));
-            return;
-        }
-        String language = inferLanguage(currentScriptName).name();
-        List<ScriptOutline.Symbol> all = ScriptOutline.symbols(editor.text, language);
-        String q = outlineQuery.toLowerCase(Locale.ROOT);
-        List<ScriptOutline.Symbol> filtered = new ArrayList<>();
-        for (ScriptOutline.Symbol symbol : all) {
-            if (q.isEmpty() || symbol.name().toLowerCase(Locale.ROOT).contains(q)) {
-                filtered.add(symbol);
-            }
-        }
-        outlineItems = filtered;
-        outlineSelected = Math.clamp(outlineSelected, 0, Math.max(0, filtered.size() - 1));
-    }
-
-    private boolean handleOutlineKey(int key) {
-        switch (key) {
-            case InputConstants.KEY_ESCAPE -> outlineVisible = false;
-            case InputConstants.KEY_UP -> outlineSelected = Math.max(0, outlineSelected - 1);
-            case InputConstants.KEY_DOWN -> outlineSelected = Math.min(Math.max(0, outlineItems.size() - 1), outlineSelected + 1);
-            case InputConstants.KEY_BACKSPACE -> {
-                if (!outlineQuery.isEmpty()) {
-                    outlineQuery = outlineQuery.substring(0, outlineQuery.length() - 1);
-                    refreshOutline();
-                }
-            }
-            case InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER -> jumpToOutlineItem(outlineSelected);
-            default -> {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    private void jumpToOutlineItem(int index) {
-        if (index < 0 || index >= outlineItems.size()) {
-            outlineVisible = false;
-            return;
-        }
-        ScriptOutline.Symbol symbol = outlineItems.get(index);
-        outlineVisible = false;
-        if (recentMode) {
-            openScriptByName(symbol.name());
-            return;
-        }
-        jumpToDiagnostic(new Diagnostic("INFO", currentScriptName, symbol.line() + 1, symbol.column() + 1, ""));
-        // Put the symbol near the top of the view.
-        editor.scrollLine = Math.max(0, symbol.line() - 3);
-        clampEditor();
-    }
 
     private boolean isAltDown() {
         return InputConstants.isKeyDown(InputConstants.KEY_LALT) || InputConstants.isKeyDown(InputConstants.KEY_RALT);
@@ -1040,16 +729,16 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
         boolean shift = isShiftDown();
         boolean alt = isAltDown();
 
-        if (chatFocused && chatTab && handleChatKey(key, ctrl)) {
+        if (chatFocused && chatTab && console.handleChatKey(key, ctrl)) {
             return true;
         }
-        if (outlineVisible && handleOutlineKey(key)) {
+        if (outlineVisible && find.handleOutlineKey(key)) {
             return true;
         }
-        if (findMode != FindMode.NONE && findFocused && handleFindKey(key, ctrl, shift, alt)) {
+        if (findMode != FindMode.NONE && findFocused && find.handleFindKey(key, ctrl, shift, alt)) {
             return true;
         }
-        if (!readingTab()) {
+        if (!assist.readingTab()) {
             if (key == InputConstants.KEY_F12) {
                 if (shift) {
                     findUsages();
@@ -1067,23 +756,23 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
                 return runScript();
             }
             if (ctrl && !shift && key == InputConstants.KEY_F) {
-                openFind(FindMode.FIND);
+                find.openFind(FindMode.FIND);
                 return true;
             }
             if (ctrl && key == InputConstants.KEY_H) {
-                openFind(FindMode.REPLACE);
+                find.openFind(FindMode.REPLACE);
                 return true;
             }
             if (ctrl && key == InputConstants.KEY_G) {
-                openFind(FindMode.GOTO);
+                find.openFind(FindMode.GOTO);
                 return true;
             }
             if (ctrl && key == InputConstants.KEY_O) {
-                openOutline();
+                find.openOutline();
                 return true;
             }
             if (ctrl && key == InputConstants.KEY_E) {
-                openRecent();
+                find.openRecent();
                 return true;
             }
             if (ctrl && key == InputConstants.KEY_TAB) {
@@ -1101,10 +790,10 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
 
         if (key == InputConstants.KEY_ESCAPE) {
             if (suggestionsVisible) {
-                hideSuggestions();
+                assist.hideSuggestions();
                 return true;
             }
-            if (hasSelection() && editor.focused) {
+            if (textOps.hasSelection() && editor.focused) {
                 editor.selectionAnchor = -1;
                 return true;
             }
@@ -1112,18 +801,18 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
             return true;
         }
 
-        if (!editor.focused || readingTab()) {
+        if (!editor.focused || assist.readingTab()) {
             return false;
         }
 
         if (ctrl && key == InputConstants.KEY_Z && shift) {
-            return redoEdit();
+            return textOps.redoEdit();
         }
         if (ctrl && key == InputConstants.KEY_Y) {
-            return redoEdit();
+            return textOps.redoEdit();
         }
         if (ctrl && key == InputConstants.KEY_Z) {
-            return undoEdit();
+            return textOps.undoEdit();
         }
 
         if (suggestionsVisible) {
@@ -1138,7 +827,7 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
                 return true;
             }
             if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_TAB) {
-                acceptSuggestion();
+                assist.acceptSuggestion();
                 return true;
             }
         }
@@ -1149,27 +838,27 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
             return true;
         }
         if (ctrl && key == InputConstants.KEY_C && minecraft != null) {
-            minecraft.keyboardHandler.setClipboard(selectedTextOrAll());
+            minecraft.keyboardHandler.setClipboard(textOps.selectedTextOrAll());
             return true;
         }
         if (ctrl && key == InputConstants.KEY_X && minecraft != null) {
-            if (hasSelection()) {
-                minecraft.keyboardHandler.setClipboard(selectedTextOrAll());
-                deleteSelection(true);
+            if (textOps.hasSelection()) {
+                minecraft.keyboardHandler.setClipboard(textOps.selectedTextOrAll());
+                textOps.deleteSelection(true);
             } else {
                 // No selection: cut the current line (like most editors), never the whole file.
-                int start = lineStart(editor.cursor);
-                int end = lineEnd(editor.cursor);
+                int start = textOps.lineStart(editor.cursor);
+                int end = textOps.lineEnd(editor.cursor);
                 minecraft.keyboardHandler.setClipboard(editor.text.substring(start, end) + "\n");
-                saveUndo();
+                textOps.saveUndo();
                 applyEditWithoutUndo(LineOps.deleteLines(editor.text, editor.cursor, -1));
             }
-            refreshSuggestions();
+            assist.refreshSuggestions();
             return true;
         }
         if (ctrl && key == InputConstants.KEY_V && minecraft != null) {
-            replaceSelectionOrInsert(minecraft.keyboardHandler.getClipboard(), true);
-            refreshSuggestions();
+            textOps.replaceSelectionOrInsert(minecraft.keyboardHandler.getClipboard(), true);
+            assist.refreshSuggestions();
             return true;
         }
         if (ctrl && key == InputConstants.KEY_S) {
@@ -1211,104 +900,104 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
                     ? LineOps.wordLeft(editor.text, editor.cursor)
                     : LineOps.wordRight(editor.text, editor.cursor);
             editor.preferredColumn = -1;
-            moveCursor(target, shift);
-            hideSuggestions();
+            textOps.moveCursor(target, shift);
+            assist.hideSuggestions();
             return true;
         }
-        if (ctrl && key == InputConstants.KEY_BACKSPACE && !hasSelection()) {
+        if (ctrl && key == InputConstants.KEY_BACKSPACE && !textOps.hasSelection()) {
             int start = LineOps.wordLeft(editor.text, editor.cursor);
             if (start < editor.cursor) {
-                saveUndo();
+                textOps.saveUndo();
                 editor.text = editor.text.substring(0, start) + editor.text.substring(editor.cursor);
                 editor.cursor = start;
                 markEdited();
-                clampEditor();
+                textOps.clampEditor();
             }
-            refreshSuggestions();
+            assist.refreshSuggestions();
             return true;
         }
-        if (ctrl && key == InputConstants.KEY_DELETE && !hasSelection()) {
+        if (ctrl && key == InputConstants.KEY_DELETE && !textOps.hasSelection()) {
             int end = LineOps.wordRight(editor.text, editor.cursor);
             if (end > editor.cursor) {
-                saveUndo();
+                textOps.saveUndo();
                 editor.text = editor.text.substring(0, editor.cursor) + editor.text.substring(end);
                 markEdited();
-                clampEditor();
+                textOps.clampEditor();
             }
-            refreshSuggestions();
+            assist.refreshSuggestions();
             return true;
         }
 
         if (key == InputConstants.KEY_TAB) {
             if (shift) {
-                unindentSelectionOrLine();
+                textOps.unindentSelectionOrLine();
             } else {
-                indentSelectionOrInsert();
+                textOps.indentSelectionOrInsert();
             }
-            refreshSuggestions();
+            assist.refreshSuggestions();
             return true;
         }
         if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
-            insertNewlineWithAutoIndent();
-            refreshSuggestions();
+            textOps.insertNewlineWithAutoIndent();
+            assist.refreshSuggestions();
             return true;
         }
 
         if (key == InputConstants.KEY_BACKSPACE) {
-            if (hasSelection()) {
-                deleteSelection(true);
+            if (textOps.hasSelection()) {
+                textOps.deleteSelection(true);
             } else if (editor.cursor > 0) {
-                saveUndo();
+                textOps.saveUndo();
                 int after = LineOps.betweenEmptyPair(editor.text, editor.cursor) ? editor.cursor + 1 : editor.cursor;
                 editor.text = editor.text.substring(0, editor.cursor - 1) + editor.text.substring(after);
                 editor.cursor--;
                 markEdited();
             }
             editor.selectionAnchor = -1;
-            refreshSuggestions();
+            assist.refreshSuggestions();
             return true;
         }
         if (key == InputConstants.KEY_DELETE) {
-            if (hasSelection()) {
-                deleteSelection(true);
+            if (textOps.hasSelection()) {
+                textOps.deleteSelection(true);
             } else if (editor.cursor < editor.text.length()) {
-                saveUndo();
+                textOps.saveUndo();
                 editor.text = editor.text.substring(0, editor.cursor) + editor.text.substring(editor.cursor + 1);
                 markEdited();
             }
             editor.selectionAnchor = -1;
-            refreshSuggestions();
+            assist.refreshSuggestions();
             return true;
         }
 
         if (key == InputConstants.KEY_LEFT) {
-            moveCursor(editor.cursor - 1, shift);
-            refreshSuggestions();
+            textOps.moveCursor(editor.cursor - 1, shift);
+            assist.refreshSuggestions();
             return true;
         }
         if (key == InputConstants.KEY_RIGHT) {
-            moveCursor(editor.cursor + 1, shift);
-            refreshSuggestions();
+            textOps.moveCursor(editor.cursor + 1, shift);
+            assist.refreshSuggestions();
             return true;
         }
         if (key == InputConstants.KEY_HOME) {
-            moveCursor(ctrl ? 0 : LineOps.smartHome(editor.text, editor.cursor), shift);
-            refreshSuggestions();
+            textOps.moveCursor(ctrl ? 0 : LineOps.smartHome(editor.text, editor.cursor), shift);
+            assist.refreshSuggestions();
             return true;
         }
         if (key == InputConstants.KEY_END) {
-            moveCursor(ctrl ? editor.text.length() : lineEnd(editor.cursor), shift);
-            refreshSuggestions();
+            textOps.moveCursor(ctrl ? editor.text.length() : textOps.lineEnd(editor.cursor), shift);
+            assist.refreshSuggestions();
             return true;
         }
         if (key == InputConstants.KEY_UP) {
-            moveCursor(verticalMove(editor.cursor, -1), shift);
-            refreshSuggestions();
+            textOps.moveCursor(textOps.verticalMove(editor.cursor, -1), shift);
+            assist.refreshSuggestions();
             return true;
         }
         if (key == InputConstants.KEY_DOWN) {
-            moveCursor(verticalMove(editor.cursor, 1), shift);
-            refreshSuggestions();
+            textOps.moveCursor(textOps.verticalMove(editor.cursor, 1), shift);
+            assist.refreshSuggestions();
             return true;
         }
 
@@ -1328,7 +1017,7 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
         drawTabs(context, mouseX, mouseY);
 
         if (tab == UiTab.DOCS) {
-            renderDocs(context);
+            assist.renderDocs(context);
         } else {
             renderMainHeader(context, mouseX, mouseY);
             renderFileTabs(context, mouseX, mouseY);
@@ -1338,21 +1027,21 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
             renderDiagnostics(context, mouseX, mouseY);
             renderSplit(context, mouseX, mouseY);
             if (findMode != FindMode.NONE) {
-                renderFindBar(context, mouseX, mouseY);
+                find.renderFindBar(context, mouseX, mouseY);
             }
             if (outlineVisible) {
-                renderOutline(context, mouseX, mouseY);
+                find.renderOutline(context, mouseX, mouseY);
             }
         }
 
         if (suggestionsVisible && !suggestions.isEmpty() && editor.focused) {
-            renderSuggestions(context, mouseX, mouseY);
+            assist.renderSuggestions(context, mouseX, mouseY);
         }
     }
 
     // ---- file tabs, status bar, find bar and outline rendering -----------------------------------------------
 
-    private record FileTab(Buffer buffer, Rect rect, Rect close) {
+    record FileTab(Buffer buffer, Rect rect, Rect close) {
     }
 
     private List<FileTab> fileTabs() {
@@ -1400,10 +1089,10 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
     private void renderStatusBar(GuiGraphicsExtractor context) {
         Rect panel = editorRect();
         int y = panel.y + panel.h + 2;
-        int lineNo = lineNumberOfCursor() + 1;
-        int col = editor.cursor - lineStart(editor.cursor) + 1;
+        int lineNo = textOps.lineNumberOfCursor() + 1;
+        int col = editor.cursor - textOps.lineStart(editor.cursor) + 1;
         StringBuilder left = new StringBuilder("Ln " + lineNo + ", Col " + col);
-        if (hasSelection()) {
+        if (textOps.hasSelection()) {
             left.append(" (").append(Math.abs(editor.cursor - editor.selectionAnchor)).append(" selected)");
         }
         left.append("  ·  ").append(inferLanguage(currentScriptName).name().charAt(0))
@@ -1423,141 +1112,6 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
             context.text(font, fitted, panel.x + panel.w - font.width(fitted) - 2, y,
                     running > 0 ? Theme.SUCCESS : Theme.TEXT_DIM, false);
         }
-    }
-
-    private Rect findBarRect() {
-        Rect code = codeTextRect();
-        int w = Math.min(360, code.w - 8);
-        int h = findMode == FindMode.REPLACE ? 30 : 16;
-        return new Rect(code.x + code.w - w - 4, code.y + 2, w, h);
-    }
-
-    private Rect findButton(int index, int row) {
-        Rect bar = findBarRect();
-        int bw = 18;
-        return new Rect(bar.x + bar.w - (index + 1) * (bw + 2) - 2, bar.y + 2 + row * 14, bw, 12);
-    }
-
-    private void renderFindBar(GuiGraphicsExtractor context, int mouseX, int mouseY) {
-        Rect bar = findBarRect();
-        context.fill(bar.x - 1, bar.y - 1, bar.x + bar.w + 1, bar.y + bar.h + 1, Theme.BORDER_STRONG);
-        context.fill(bar.x, bar.y, bar.x + bar.w, bar.y + bar.h, Theme.SURFACE_RAISED);
-        if (findMode == FindMode.GOTO) {
-            String text = "Go to line: " + gotoText + (blinkOn() ? "_" : "");
-            context.text(font, text, bar.x + 4, bar.y + 4, Theme.TEXT, false);
-            return;
-        }
-        refreshFindMatches();
-        String count = findQuery.isEmpty() ? "" : findMatches.isEmpty() ? "No results"
-                : (findCurrent >= 0 ? (findCurrent + 1) + "/" : "") + findMatches.size();
-        int fieldRight = findButton(4, 0).x - 4;
-        String query = "Find: " + findQuery + (findFocused && !replaceFocused && blinkOn() ? "_" : "");
-        context.fill(bar.x + 2, bar.y + 2, fieldRight, bar.y + 14, !replaceFocused && findFocused ? Theme.SURFACE_PRESSED : Theme.INPUT);
-        context.text(font, trimToWidth(query, fieldRight - bar.x - 50), bar.x + 4, bar.y + 4, Theme.TEXT, false);
-        context.text(font, count, fieldRight - font.width(count) - 2, bar.y + 4, findMatches.isEmpty() && !findQuery.isEmpty() ? Theme.DANGER : Theme.TEXT_MUTED, false);
-        drawFindToggle(context, findButton(4, 0), "Aa", sessionCaseSensitive, mouseX, mouseY);
-        drawFindToggle(context, findButton(3, 0), "W", sessionWholeWord, mouseX, mouseY);
-        drawFindToggle(context, findButton(2, 0), "↑", false, mouseX, mouseY);
-        drawFindToggle(context, findButton(1, 0), "↓", false, mouseX, mouseY);
-        drawFindToggle(context, findButton(0, 0), "×", false, mouseX, mouseY);
-        if (findMode == FindMode.REPLACE) {
-            int replaceRight = findButton(1, 1).x - 4;
-            String replace = "Replace: " + replaceText + (findFocused && replaceFocused && blinkOn() ? "_" : "");
-            context.fill(bar.x + 2, bar.y + 16, replaceRight, bar.y + 28, replaceFocused ? Theme.SURFACE_PRESSED : Theme.INPUT);
-            context.text(font, trimToWidth(replace, replaceRight - bar.x - 6), bar.x + 4, bar.y + 18, Theme.TEXT, false);
-            drawFindToggle(context, findButton(1, 1), "1", false, mouseX, mouseY);
-            drawFindToggle(context, findButton(0, 1), "All", false, mouseX, mouseY);
-        }
-    }
-
-    private void drawFindToggle(GuiGraphicsExtractor context, Rect r, String label, boolean on, int mouseX, int mouseY) {
-        boolean hover = r.contains(mouseX, mouseY);
-        context.fill(r.x, r.y, r.x + r.w, r.y + r.h, on ? Theme.ACCENT_PRESSED : hover ? Theme.SURFACE_HOVER : Theme.SURFACE_RAISED);
-        context.text(font, label, r.x + (r.w - font.width(label)) / 2, r.y + 2, Theme.TEXT, false);
-    }
-
-    private boolean handleFindBarClick(double mx, double my) {
-        Rect bar = findBarRect();
-        if (!bar.contains(mx, my)) {
-            return false;
-        }
-        findFocused = true;
-        if (findMode == FindMode.GOTO) {
-            return true;
-        }
-        if (findButton(4, 0).contains(mx, my)) {
-            sessionCaseSensitive = !sessionCaseSensitive;
-            findMatchesVersion = -1;
-        } else if (findButton(3, 0).contains(mx, my)) {
-            sessionWholeWord = !sessionWholeWord;
-            findMatchesVersion = -1;
-        } else if (findButton(2, 0).contains(mx, my)) {
-            findStep(true);
-        } else if (findButton(1, 0).contains(mx, my)) {
-            findStep(false);
-        } else if (findButton(0, 0).contains(mx, my)) {
-            closeFind();
-        } else if (findMode == FindMode.REPLACE && findButton(1, 1).contains(mx, my)) {
-            replaceCurrent();
-        } else if (findMode == FindMode.REPLACE && findButton(0, 1).contains(mx, my)) {
-            replaceAllMatches();
-        } else {
-            replaceFocused = findMode == FindMode.REPLACE && my >= bar.y + 15;
-        }
-        return true;
-    }
-
-    private Rect outlineRect() {
-        Rect code = codeTextRect();
-        int w = Math.min(300, code.w - 20);
-        int rows = Math.clamp(outlineItems.size(), 1, 12);
-        return new Rect(code.x + (code.w - w) / 2, code.y + 6, w, 16 + rows * SUGGESTION_ROW_H + 4);
-    }
-
-    private void renderOutline(GuiGraphicsExtractor context, int mouseX, int mouseY) {
-        Rect r = outlineRect();
-        context.fill(r.x - 1, r.y - 1, r.x + r.w + 1, r.y + r.h + 1, Theme.BORDER_STRONG);
-        context.fill(r.x, r.y, r.x + r.w, r.y + r.h, Theme.SURFACE_RAISED);
-        context.text(font, (recentMode ? "Recent files: " : "Go to symbol: ") + outlineQuery + (blinkOn() ? "_" : ""), r.x + 4, r.y + 4, Theme.TEXT, false);
-        if (outlineItems.isEmpty()) {
-            context.text(font, "Nothing found", r.x + 4, r.y + 18, Theme.TEXT_DIM, false);
-            return;
-        }
-        int rows = Math.clamp(outlineItems.size(), 1, 12);
-        int first = Math.clamp(outlineSelected - rows + 1, 0, Math.max(0, outlineItems.size() - rows));
-        for (int i = 0; i < rows && first + i < outlineItems.size(); i++) {
-            ScriptOutline.Symbol symbol = outlineItems.get(first + i);
-            int y = r.y + 16 + i * SUGGESTION_ROW_H;
-            boolean selected = first + i == outlineSelected;
-            boolean hover = mouseX >= r.x && mouseX < r.x + r.w && mouseY >= y && mouseY < y + SUGGESTION_ROW_H;
-            if (selected || hover) {
-                context.fill(r.x + 1, y, r.x + r.w - 1, y + SUGGESTION_ROW_H, selected ? SELECTION : Theme.SURFACE_HOVER);
-            }
-            if (recentMode) {
-                context.text(font, symbol.name(), r.x + 4, y + 1, symbol.name().equals(currentScriptName) ? Theme.ACCENT_TEXT : Theme.TEXT, false);
-                context.text(font, symbol.kind(), r.x + r.w - font.width(symbol.kind()) - 4, y + 1, Theme.TEXT_DIM, false);
-                continue;
-            }
-            context.text(font, symbol.kind(), r.x + 4, y + 1, ScriptSyntax.color(ScriptSyntax.Kind.KEYWORD), false);
-            context.text(font, symbol.name(), r.x + 8 + font.width("const val"), y + 1, ScriptSyntax.color(ScriptSyntax.Kind.FUNCTION), false);
-            String line = ":" + (symbol.line() + 1);
-            context.text(font, line, r.x + r.w - font.width(line) - 4, y + 1, Theme.TEXT_DIM, false);
-        }
-    }
-
-    private boolean handleOutlineClick(double mx, double my) {
-        Rect r = outlineRect();
-        if (!r.contains(mx, my)) {
-            outlineVisible = false;
-            return false;
-        }
-        int rows = Math.clamp(outlineItems.size(), 1, 12);
-        int first = Math.clamp(outlineSelected - rows + 1, 0, Math.max(0, outlineItems.size() - rows));
-        int row = (int) ((my - (r.y + 16)) / SUGGESTION_ROW_H);
-        if (row >= 0 && row < rows) {
-            jumpToOutlineItem(first + row);
-        }
-        return true;
     }
 
     private void drawTabs(GuiGraphicsExtractor context, int mouseX, int mouseY) {
@@ -1629,16 +1183,16 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
         int maxScroll = Math.max(0, lines.size() - visible);
         editor.scrollLine = Math.clamp(editor.scrollLine, 0, maxScroll);
 
-        drawFindMatches(context, code, lines);
-        drawSelection(context, code, lines);
-        drawCurrentLineHighlight(context, code);
+        find.drawFindMatches(context, code, lines);
+        textOps.drawSelection(context, code, lines);
+        textOps.drawCurrentLineHighlight(context, code);
 
         List<ScriptSyntax.State> states = syntaxStates(lines);
         Set<Integer> errorLines = new HashSet<>();
         for (Diagnostic d : diagnostics) {
             errorLines.add(Math.max(1, d.line()) - 1);
         }
-        int cursorLine = lineNumberOfCursor();
+        int cursorLine = textOps.lineNumberOfCursor();
         String language = inferLanguage(currentScriptName).name();
         String hoverMessage = null;
         int y = code.y + 3;
@@ -1663,11 +1217,11 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
         }
         drawIndentGuides(context, code, lines);
 
-        highlightErrorSpans(context, code);
-        highlightMatchingBracket(context, code);
+        textOps.highlightErrorSpans(context, code);
+        textOps.highlightMatchingBracket(context, code);
 
         if (editor.focused && blinkOn()) {
-            int[] p = cursorPixel(code, editor.cursor);
+            int[] p = textOps.cursorPixel(code, editor.cursor);
             context.fill(p[0], p[1], p[0] + 1, p[1] + 9, Theme.TEXT);
         }
         if (hoverMessage != null) {
@@ -1742,40 +1296,7 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
         }
     }
 
-    private void drawFindMatches(GuiGraphicsExtractor context, Rect code, List<String> lines) {
-        if (findMode == FindMode.NONE || findMode == FindMode.GOTO || findQuery.isEmpty()) {
-            return;
-        }
-        refreshFindMatches();
-        if (findMatches.isEmpty()) {
-            return;
-        }
-        int firstVisible = editor.scrollLine;
-        int lastVisible = firstVisible + Math.max(1, (code.h - 6) / CODE_LINE_H);
-        int offset = 0;
-        int lineIdx = 0;
-        int matchIdx = 0;
-        while (lineIdx < lines.size() && lineIdx <= lastVisible && matchIdx < findMatches.size()) {
-            String line = lines.get(lineIdx);
-            int lineEndOffset = offset + line.length();
-            while (matchIdx < findMatches.size() && findMatches.get(matchIdx).start() <= lineEndOffset) {
-                TextSearch.Match match = findMatches.get(matchIdx);
-                if (match.start() >= offset && lineIdx >= firstVisible) {
-                    int s = match.start() - offset;
-                    int e = Math.min(match.end() - offset, line.length());
-                    int y = code.y + 3 + (lineIdx - editor.scrollLine) * CODE_LINE_H;
-                    int sx = code.x + 4 + font.width(line.substring(0, s)) - editor.viewLeft;
-                    int ex = code.x + 4 + font.width(line.substring(0, e)) - editor.viewLeft;
-                    context.fill(sx, y, Math.max(sx + 2, ex), y + 9, matchIdx == findCurrent ? 0x90E5A00D : 0x50E5C07B);
-                }
-                matchIdx++;
-            }
-            offset = lineEndOffset + 1;
-            lineIdx++;
-        }
-    }
-
-    private void ensureSuggestionVisible() {
+    void ensureSuggestionVisible() {
         int visible = Math.clamp(visibleSuggestions.size(), 1, 8);
         if (suggestionSelected < suggestionScroll) {
             suggestionScroll = suggestionSelected;
@@ -1791,7 +1312,7 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
     }
 
     private String[] panelLabels() {
-        return new String[]{problemsLabel(), consoleLabel(), "Chat", "Usages (" + usageHits.size() + ")"};
+        return new String[]{problemsLabel(), console.consoleLabel(), "Chat", "Usages (" + usageHits.size() + ")"};
     }
 
     private int panelTabX(Rect panel, int index) {
@@ -1811,100 +1332,6 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
         consoleTab = index > 0;
         chatTab = index == 2;
         usagesTab = index == 3;
-    }
-
-    private String consoleLabel() {
-        return "Console (" + ScriptConsole.size() + ")";
-    }
-
-    /** Wraps every console line to {@code width}: the time stamp starts a line, the rest is indented under it. */
-    private void rebuildConsoleRows(List<TermLine> lines, int width) {
-        java.text.SimpleDateFormat time = new java.text.SimpleDateFormat("HH:mm:ss");
-        List<ConsoleRow> rows = new ArrayList<>();
-        for (int i = 0; i < lines.size(); i++) {
-            TermLine line = lines.get(i);
-            int color = line.color();
-            String prefix = line.timeMs() < 0 ? "" : time.format(new java.util.Date(line.timeMs())) + "  ";
-            int indent = line.timeMs() < 0 ? font.width("    ") : font.width(prefix);
-            boolean first = true;
-            for (String paragraph : line.text().split("\\R", -1)) {
-                String rest = paragraph;
-                do {
-                    String part = font.plainSubstrByWidth(rest, Math.max(20, width - indent));
-                    if (part.isEmpty() && !rest.isEmpty()) {
-                        part = rest.substring(0, 1);
-                    }
-                    rows.add(new ConsoleRow(i, first ? prefix + part : part, color, first));
-                    first = false;
-                    rest = rest.substring(part.length());
-                } while (!rest.isEmpty());
-            }
-        }
-        consoleRows = rows;
-    }
-
-    private void renderConsole(GuiGraphicsExtractor context, Rect panel) {
-        int rows = Math.max(1, (listH(panel)) / DIAG_ROW_H);
-        int textW = panel.w - 12 - 8;
-        int kind = usagesTab ? 2 : chatTab ? 1 : 0;
-        long version = usagesTab ? usagesVersion : chatTab ? ChatTerminalLog.version() : ScriptConsole.version();
-        if (version != consoleRowsVersion || textW != consoleRowsWidth || kind != consoleRowsKind) {
-            termLines = usagesTab ? usageTermLines() : chatTab ? chatTermLines() : consoleTermLines();
-            rebuildConsoleRows(termLines, textW);
-            consoleRowsVersion = version;
-            consoleRowsWidth = textW;
-            consoleRowsKind = kind;
-            consoleSeenVersion = -1; // follow the newest line after switching tab or resizing
-        }
-        List<TermLine> lines = termLines;
-        int maxScroll = Math.max(0, consoleRows.size() - rows);
-        if (version != consoleSeenVersion) {
-            consoleSeenVersion = version;
-            consoleScroll = maxScroll; // follow new output
-        }
-        consoleScroll = Math.clamp(consoleScroll, 0, maxScroll);
-        int indent = usagesTab ? font.width("    ") : font.width("00:00:00  ");
-        consoleScroll = consoleBar.drag(panel.y + 16, listH(panel), barThumbH(rows, consoleRows.size(), listH(panel)), maxScroll, consoleScroll);
-        if (lines.isEmpty()) {
-            String hint = usagesTab ? "Shift+F12 on a name lists where it is used. F12 or Ctrl+click jumps to its definition."
-                    : chatTab ? "Chat and commands show here. Type below and press Enter; start with / for a command."
-                    : "m0.print(...) output, run results and script errors appear here. Ctrl+Shift+R runs the selection.";
-            context.text(font, trimToWidth(hint, panel.w - 12), panel.x + 6, panel.y + 18, Theme.TEXT_DIM, false);
-            if (chatTab) {
-                renderChatInput(context, panel);
-            }
-            return;
-        }
-        for (int i = 0; i < rows && consoleScroll + i < consoleRows.size(); i++) {
-            ConsoleRow row = consoleRows.get(consoleScroll + i);
-            int x = panel.x + 6 + (row.first() ? 0 : indent);
-            context.text(font, row.text(), x, panel.y + 16 + i * DIAG_ROW_H + 1, row.color(), false);
-        }
-        drawPanelBar(context, panel, rows, consoleRows.size(), consoleScroll, consoleBar);
-        if (chatTab) {
-            renderChatInput(context, panel);
-        }
-    }
-
-    private List<TermLine> consoleTermLines() {
-        List<TermLine> out = new ArrayList<>();
-        for (ScriptConsole.Line line : ScriptConsole.lines()) {
-            int color = switch (line.level()) {
-                case ERROR -> 0xFFFF9D9D;
-                case RESULT -> Theme.SUCCESS;
-                case INFO -> Theme.TEXT;
-            };
-            out.add(new TermLine(line.timeMs(), line.text(), color));
-        }
-        return out;
-    }
-
-    private List<TermLine> usageTermLines() {
-        List<TermLine> out = new ArrayList<>();
-        for (UsageHit hit : usageHits) {
-            out.add(new TermLine(-1, hit.file() + ":" + hit.line() + "  " + hit.text().strip(), Theme.TEXT));
-        }
-        return out;
     }
 
     // ---- go to definition and usages ---------------------------------------------------------------------------
@@ -1955,7 +1382,7 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
         }
         jumpToDiagnostic(new Diagnostic("INFO", file, line, column, ""));
         editor.scrollLine = Math.max(0, line - 4);
-        clampEditor();
+        textOps.clampEditor();
     }
 
     /** F12 / Ctrl+click: opens an imported script, or jumps to where the name under the cursor is defined. */
@@ -2094,204 +1521,18 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
         outputText = hits.isEmpty() ? "No uses of " + word + "." : hits.size() + " use(s) of " + word + (hits.size() >= 500 ? " (first 500)" : "");
     }
 
-    private List<TermLine> chatTermLines() {
-        List<TermLine> out = new ArrayList<>();
-        for (ChatTerminalLog.Line line : ChatTerminalLog.lines()) {
-            out.add(new TermLine(line.timeMs(), line.text(),
-                    line.kind() == ChatTerminalLog.Kind.SENT ? Theme.ACCENT_TEXT : Theme.TEXT));
-        }
-        return out;
-    }
-
-    private Rect chatInputRect(Rect panel) {
-        return new Rect(panel.x + 4, panel.y + panel.h - CHAT_INPUT_H - 1, panel.w - 8, CHAT_INPUT_H);
-    }
-
-    /** Starts (or collects) the completion request for the input line while it is a command. */
-    private void updateChatSuggestions() {
-        if (!chatFocused || !chatInput.startsWith("/") || minecraft == null || minecraft.player == null) {
-            chatSuggestions = List.of();
-            chatSuggestFuture = null;
-            chatSuggestFor = "";
-            return;
-        }
-        if (!chatInput.equals(chatSuggestFor) && !(chatSuggestIndex >= 0 && !chatSuggestBase.isEmpty() && chatSuggestionApplied())) {
-            try {
-                var connection = minecraft.player.connection;
-                var dispatcher = connection.getCommands();
-                com.mojang.brigadier.StringReader reader = new com.mojang.brigadier.StringReader(chatInput);
-                reader.skip(); // the leading '/'
-                var parse = dispatcher.parse(reader, connection.getSuggestionsProvider());
-                chatSuggestFuture = dispatcher.getCompletionSuggestions(parse, chatInput.length());
-            } catch (RuntimeException e) {
-                chatSuggestFuture = null;
-            }
-            chatSuggestFor = chatInput;
-            chatSuggestions = List.of();
-            chatSuggestIndex = -1;
-            chatSuggestBase = chatInput;
-        }
-        if (chatSuggestFuture != null && chatSuggestFuture.isDone() && chatSuggestions.isEmpty()) {
-            try {
-                var result = chatSuggestFuture.getNow(null);
-                if (result != null && !result.isEmpty()) {
-                    List<String> texts = new ArrayList<>();
-                    for (var suggestion : result.getList()) {
-                        texts.add(suggestion.getText());
-                        if (texts.size() >= 40) {
-                            break;
-                        }
-                    }
-                    chatSuggestions = texts;
-                    chatSuggestStart = result.getRange().getStart();
-                    chatSuggestEnd = result.getRange().getEnd();
-                }
-            } catch (RuntimeException ignored) {
-                chatSuggestions = List.of();
-            }
-            chatSuggestFuture = null;
-        }
-    }
-
-    /** True while the input still holds the text a Tab put there (so cycling goes on instead of starting over). */
-    private boolean chatSuggestionApplied() {
-        return chatSuggestIndex >= 0 && chatSuggestIndex < chatSuggestions.size()
-                && chatInput.equals(chatSuggestBase.substring(0, chatSuggestStart) + chatSuggestions.get(chatSuggestIndex)
-                + chatSuggestBase.substring(Math.min(chatSuggestEnd, chatSuggestBase.length())));
-    }
-
-    private void cycleChatSuggestion(boolean backwards) {
-        if (chatSuggestions.isEmpty()) {
-            return;
-        }
-        int size = chatSuggestions.size();
-        chatSuggestIndex = chatSuggestIndex < 0 ? (backwards ? size - 1 : 0) : Math.floorMod(chatSuggestIndex + (backwards ? -1 : 1), size);
-        String base = chatSuggestBase;
-        chatInput = base.substring(0, Math.min(chatSuggestStart, base.length())) + chatSuggestions.get(chatSuggestIndex)
-                + base.substring(Math.min(chatSuggestEnd, base.length()));
-    }
-
-    private void renderChatInput(GuiGraphicsExtractor context, Rect panel) {
-        updateChatSuggestions();
-        Rect r = chatInputRect(panel);
-        if (!chatSuggestions.isEmpty() && chatFocused) {
-            // A strip of the candidates just above the input line; the Tab-selected one is bright.
-            int y = r.y - 12;
-            context.fill(r.x, y, r.x + r.w, y + 11, 0xF0181E2A);
-            int x = r.x + 4;
-            for (int i = 0; i < chatSuggestions.size(); i++) {
-                String text = chatSuggestions.get(i);
-                int w = font.width(text);
-                if (x + w > r.x + r.w - 8) {
-                    context.text(font, "…", x, y + 2, Theme.TEXT_DIM, false);
-                    break;
-                }
-                context.text(font, text, x, y + 2, i == chatSuggestIndex ? Theme.ACCENT_TEXT : Theme.TEXT_MUTED, false);
-                x += w + 8;
-            }
-        }
-        context.fill(r.x, r.y, r.x + r.w, r.y + r.h, chatFocused ? Theme.SURFACE_PRESSED : Theme.INPUT);
-        String shown = chatInput.isEmpty() && !chatFocused ? "Click to chat or run a /command" : chatInput;
-        String prompt = "> ";
-        String fitted = font.plainSubstrByWidth(shown, Math.max(20, r.w - 12 - font.width(prompt)), true);
-        context.text(font, prompt + fitted, r.x + 4, r.y + 3, chatInput.isEmpty() ? Theme.TEXT_DIM : Theme.TEXT, false);
-        if (chatFocused && blinkOn()) {
-            int cx = r.x + 4 + font.width(prompt + fitted);
-            context.fill(cx, r.y + 2, cx + 1, r.y + r.h - 2, Theme.TEXT);
-        }
-    }
-
-    private void sendChatInput() {
-        String text = chatInput.strip();
-        if (text.isEmpty()) {
-            return;
-        }
-        ChatTerminalLog.send(minecraft, text);
-        if (SENT_HISTORY.isEmpty() || !SENT_HISTORY.getLast().equals(text)) {
-            SENT_HISTORY.add(text);
-            if (SENT_HISTORY.size() > 100) {
-                SENT_HISTORY.removeFirst();
-            }
-        }
-        chatInput = "";
-        chatHistoryIndex = -1;
-        chatSuggestions = List.of();
-        chatSuggestFor = "";
-        chatSuggestIndex = -1;
-    }
-
-    /** Typing into the Chat tab's input line; true when the key was used. */
-    private boolean handleChatKey(int key, boolean ctrl) {
-        if (key == InputConstants.KEY_ESCAPE) {
-            chatFocused = false;
-            return true;
-        }
-        if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
-            sendChatInput();
-            return true;
-        }
-        if (key == InputConstants.KEY_TAB) {
-            cycleChatSuggestion(isShiftDown());
-            return true;
-        }
-        if (key == InputConstants.KEY_BACKSPACE) {
-            if (!chatInput.isEmpty()) {
-                chatInput = chatInput.substring(0, chatInput.length() - 1);
-            }
-            return true;
-        }
-        if (key == InputConstants.KEY_UP || key == InputConstants.KEY_DOWN) {
-            if (!SENT_HISTORY.isEmpty()) {
-                int next = chatHistoryIndex < 0 ? SENT_HISTORY.size() : chatHistoryIndex;
-                next = Math.clamp(next + (key == InputConstants.KEY_UP ? -1 : 1), 0, SENT_HISTORY.size());
-                chatHistoryIndex = next == SENT_HISTORY.size() ? -1 : next;
-                chatInput = chatHistoryIndex < 0 ? "" : SENT_HISTORY.get(chatHistoryIndex);
-            }
-            return true;
-        }
-        if (ctrl && key == InputConstants.KEY_V && minecraft != null) {
-            chatInput += minecraft.keyboardHandler.getClipboard().replace('\n', ' ');
-            return true;
-        }
-        // Everything else is swallowed so the editor does not act on keys meant for the input line.
-        return !ctrl;
-    }
-
-    /** Height of the panel's list: the Chat tab keeps a row at the bottom for the input line. */
-    private int listH(Rect panel) {
-        return panel.h - 18 - (chatTab ? CHAT_INPUT_H : 0);
-    }
-
-    private static int barThumbH(int visible, int total, int trackH) {
-        return Math.max(10, trackH * visible / Math.max(1, total));
-    }
-
-    /** The scrollbar of the Problems/Console list, drawn inside the panel's right edge. */
-    private void drawPanelBar(GuiGraphicsExtractor context, Rect panel, int visible, int total, int scroll, me.m0dii.gui.local.ScrollbarDrag drag) {
-        if (total <= visible) {
-            return;
-        }
-        int trackY = panel.y + 16;
-        int trackH = listH(panel);
-        int thumbH = barThumbH(visible, total, trackH);
-        int thumbY = trackY + (trackH - thumbH) * scroll / Math.max(1, total - visible);
-        int x = panel.x + panel.w - 6;
-        context.fill(x, trackY, x + 3, trackY + trackH, Theme.DIVIDER);
-        context.fill(x, thumbY, x + 3, thumbY + thumbH, me.m0dii.gui.local.ScrollbarDrag.thumbColor(drag.active(), x, thumbY, 3, thumbH));
-    }
-
     /** A press on the panel's scrollbar: grab the thumb, or jump when the track was clicked. */
     private boolean pressPanelBar(double mouseY, double mouseX) {
         Rect panel = diagnosticsRect();
-        int rows = Math.max(1, (listH(panel)) / DIAG_ROW_H);
+        int rows = Math.max(1, (console.listH(panel)) / DIAG_ROW_H);
         int total = consoleTab ? consoleRows.size() : diagnostics.size();
         if (total <= rows || mouseX < panel.x + panel.w - 10 || mouseX >= panel.x + panel.w
                 || mouseY < panel.y + 16 || mouseY >= panel.y + panel.h) {
             return false;
         }
         int trackY = panel.y + 16;
-        int trackH = listH(panel);
-        int thumbH = barThumbH(rows, total, trackH);
+        int trackH = console.listH(panel);
+        int thumbH = ScriptEditorConsole.barThumbH(rows, total, trackH);
         int scroll = consoleTab ? consoleScroll : diagnosticsScroll;
         int thumbY = trackY + (trackH - thumbH) * scroll / Math.max(1, total - rows);
         me.m0dii.gui.local.ScrollbarDrag drag = consoleTab ? consoleBar : problemsBar;
@@ -2325,15 +1566,15 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
             int clearX = panel.x + panel.w - font.width(clear) - 6;
             boolean hoverClear = mouseX >= clearX && mouseY >= panel.y && mouseY < panel.y + 14;
             context.text(font, clear, clearX, panel.y + 4, hoverClear ? Theme.TEXT : Theme.TEXT_MUTED, false);
-            renderConsole(context, panel);
+            console.renderConsole(context, panel);
             return;
         }
 
-        int rows = Math.max(1, (listH(panel)) / DIAG_ROW_H);
+        int rows = Math.max(1, (console.listH(panel)) / DIAG_ROW_H);
         int maxScroll = Math.max(0, diagnostics.size() - rows);
         diagnosticsScroll = Math.clamp(diagnosticsScroll, 0, maxScroll);
-        diagnosticsScroll = problemsBar.drag(panel.y + 16, listH(panel), barThumbH(rows, diagnostics.size(), listH(panel)), maxScroll, diagnosticsScroll);
-        drawPanelBar(context, panel, rows, diagnostics.size(), diagnosticsScroll, problemsBar);
+        diagnosticsScroll = problemsBar.drag(panel.y + 16, console.listH(panel), ScriptEditorConsole.barThumbH(rows, diagnostics.size(), console.listH(panel)), maxScroll, diagnosticsScroll);
+        console.drawPanelBar(context, panel, rows, diagnostics.size(), diagnosticsScroll, problemsBar);
         for (int i = 0; i < rows; i++) {
             int idx = diagnosticsScroll + i;
             if (idx >= diagnostics.size()) {
@@ -2347,67 +1588,6 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
             }
             int color = "ERROR".equals(diagnostic.severity()) ? 0xFFFF9D9D : 0xFFE8D49E;
             context.text(font, trimToWidth(diagnostic.rowText(), Math.max(40, panel.w - 20)), panel.x + 6, y + 1, color, false);
-        }
-    }
-
-    private void renderDocs(GuiGraphicsExtractor context) {
-        Rect body = docsRect();
-        context.fill(body.x, body.y, body.x + body.w, body.y + body.h, Theme.SURFACE);
-        int rows = Math.max(1, (body.h - 12) / CODE_LINE_H);
-        int maxScroll = Math.max(0, docsLines.size() - rows);
-        docsScroll = Math.clamp(docsScroll, 0, maxScroll);
-
-        int y = body.y + 4;
-        for (int i = docsScroll; i < docsLines.size(); i++) {
-            if (y > body.y + body.h - CODE_LINE_H) {
-                break;
-            }
-            String line = docsLines.get(i);
-            int color = line.startsWith("[") ? Theme.ACCENT_TEXT : Theme.TEXT;
-            context.text(font, font.plainSubstrByWidth(line, body.w - 16), body.x + 8, y, color, false);
-            y += CODE_LINE_H;
-        }
-    }
-
-    /** Tabs that show a read-only list instead of the editor. */
-    private boolean readingTab() {
-        return tab == UiTab.DOCS;
-    }
-
-    private void renderSuggestions(GuiGraphicsExtractor context, int mouseX, int mouseY) {
-        Rect drop = suggestionsRect();
-        int breadcrumbH = 11;
-        int visible = Math.clamp(visibleSuggestions.size(), 1, 8);
-        int maxScroll = Math.max(0, visibleSuggestions.size() - visible);
-        suggestionScroll = Math.clamp(suggestionScroll, 0, maxScroll);
-        context.fill(drop.x, drop.y, drop.x + drop.w, drop.y + breadcrumbH + visible * SUGGESTION_ROW_H, Theme.SURFACE_RAISED);
-        String breadcrumb = suggestionBreadcrumb();
-        context.text(font, breadcrumb, drop.x + 4, drop.y + 1, Theme.ACCENT_TEXT, false);
-
-        for (int i = 0; i < visible; i++) {
-            int idx = suggestionScroll + i;
-            if (idx >= visibleSuggestions.size()) {
-                break;
-            }
-            int y = drop.y + breadcrumbH + i * SUGGESTION_ROW_H;
-            if (idx == suggestionSelected) {
-                context.fill(drop.x + 1, y, drop.x + drop.w - 1, y + SUGGESTION_ROW_H, SELECTION);
-            }
-            boolean hover = mouseX >= drop.x && mouseX < drop.x + drop.w && mouseY >= y && mouseY < y + SUGGESTION_ROW_H;
-            DisplaySuggestion ds = visibleSuggestions.get(idx);
-            Suggestion suggestion = ds.suggestion();
-            String marker = ds.groupHeader() && ds.hiddenOverloads() > 0
-                    ? (Boolean.TRUE.equals(expandedMethodGroups.get(ds.groupKey())) ? "[-] " : "[+] ")
-                    : "";
-            String label = marker + suggestionKindTag(suggestion.kind()) + " " + suggestion.token();
-            if (ds.groupHeader() && ds.hiddenOverloads() > 0) {
-                label += "  (+" + ds.hiddenOverloads() + " overloads)";
-            }
-            if (suggestion.detail() != null && !suggestion.detail().isBlank()) {
-                label += "  : " + suggestion.detail();
-            }
-            int color = hover ? Theme.TEXT : suggestionKindColor(suggestion.kind());
-            context.text(font, label, drop.x + 4, y + 1, color, false);
         }
     }
 
@@ -2497,7 +1677,7 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
                     me.m0dii.modules.scripting.ScriptSnippets.indented(snippet.body(), indent),
                     SuggestionKind.SNIPPET, snippet.detail(), score++));
         }
-        rebuildVisibleSuggestions();
+        assist.rebuildVisibleSuggestions();
         suggestionReplaceStart = editor.cursor;
         suggestionReplaceEnd = editor.cursor;
         suggestionsVisible = !suggestions.isEmpty();
@@ -2528,7 +1708,7 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
             return true;
         }
         int line = countLines(before.substring(0, Math.clamp(editor.cursor, 0, before.length())));
-        saveUndo();
+        textOps.saveUndo();
         editor.text = formatted;
         int offset = 0;
         for (int i = 0; i < line && offset >= 0; i++) {
@@ -2542,25 +1722,25 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
         editor.cursor = lineEnd < 0 ? formatted.length() : lineEnd;
         editor.selectionAnchor = -1;
         markEdited();
-        clampEditor();
+        textOps.clampEditor();
         outputText = "Formatted (Ctrl+Z to undo).";
         return true;
     }
 
     /** Ctrl+Shift+R: runs only the selected code (handy for trying a line or two). */
     private boolean runSelection() {
-        if (!hasSelection()) {
+        if (!textOps.hasSelection()) {
             outputText = "Select some code first (Ctrl+Shift+R runs the selection).";
             return true;
         }
-        String selection = selectedTextOrAll();
+        String selection = textOps.selectedTextOrAll();
         ScriptManager manager = ScriptTypes.managerFor(currentScriptName);
         return startRun(currentScriptName + " (selection)", manager, selection, ScriptEnvironment.defaultContext(),
                 scriptRunsAsync(editor.text));
     }
 
     private boolean toggleScriptAsync() {
-        saveUndo();
+        textOps.saveUndo();
         boolean next = !scriptRunsAsync(editor.text);
         editor.text = withAsyncDirective(editor.text, next);
         editor.cursor = Math.clamp(editor.cursor, 0, editor.text.length());
@@ -2640,7 +1820,7 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
         return out;
     }
 
-    private void jumpToDiagnostic(Diagnostic d) {
+    void jumpToDiagnostic(Diagnostic d) {
         int line = Math.max(1, d.line());
         int col = Math.max(1, d.column());
         List<String> lines = splitLines(editor.text);
@@ -2651,7 +1831,7 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
         editor.cursor = index + inLine;
         editor.selectionAnchor = -1;
         editor.focused = true;
-        clampEditor();
+        textOps.clampEditor();
     }
 
     private void copyDiagnosticToClipboard(Diagnostic diagnostic) {
@@ -2676,705 +1856,7 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
         return idx >= 0 && idx < visibleSuggestions.size() ? idx : -1;
     }
 
-    private void rebuildDocs() {
-        docsLines.clear();
-        docsLines.add("[Files]");
-        docsLines.add("- Files open in tabs above the editor; ● = unsaved. Click × or middle-click to close, Ctrl+W closes,");
-        docsLines.add("  Ctrl+Tab / Ctrl+Shift+Tab switch. Open files and unsaved edits stay until you quit the game.");
-        docsLines.add("- Ctrl+N new script, Ctrl+S save, Ctrl+Shift+S save all");
-        docsLines.add("");
-        docsLines.add("[Run]");
-        docsLines.add("- F5 or Ctrl+R run, Shift+F5 stop all scripts, Ctrl+Shift+R run the selection only");
-        docsLines.add("- First line '// @async on' runs the script in the background (stop: Shift+F5 or /runscript stop)");
-        docsLines.add("- The bottom panel has Problems and Console tabs; click a console line to copy it, 'Clear' empties it");
-        docsLines.add("");
-        docsLines.add("[Navigate]");
-        docsLines.add("- Ctrl+F find, Ctrl+H replace, Enter/Shift+Enter (or F3/Shift+F3) next/previous,");
-        docsLines.add("  Alt+C match case, Alt+W whole word, Tab switches to the replace field, Ctrl+Enter replaces all");
-        docsLines.add("- Ctrl+G go to line (line or line:column), Ctrl+O go to a function/class/value");
-        docsLines.add("- Ctrl+E recent files (Ctrl+E, Enter switches back to the previous file)");
-        docsLines.add("- Ctrl+Left/Right move by word, Home jumps to the first character, Ctrl+Home/End to the file start/end");
-        docsLines.add("- Hover a red line number to see its problem");
-        docsLines.add("");
-        docsLines.add("[Edit]");
-        docsLines.add("- Ctrl+/ comment or uncomment lines, Ctrl+D duplicate, Alt+Up/Down move lines, Ctrl+Shift+K delete line");
-        docsLines.add("- Ctrl+X with nothing selected cuts the line, Ctrl+Backspace/Delete removes a word");
-        docsLines.add("- Brackets and quotes close themselves; typing one with a selection wraps it");
-        docsLines.add("- Ctrl+J snippet palette, Ctrl+Shift+F re-indent the script");
-        docsLines.add("");
-        docsLines.add("[m0 helper: output and flow]");
-        docsLines.add("- m0.print(x)            line in the Console tab; m0.log(x) writes to the game log");
-        docsLines.add("- m0.message(x)          chat line only you see; m0.actionbar(x) for the action bar");
-        docsLines.add("- m0.chat(x), m0.command(\"time set day\")   send to the server ('/' optional)");
-        docsLines.add("- m0.placeholders(\"{player.x}\")   expand placeholders; m0.macro(\"id\") runs a macro");
-        docsLines.add("- m0.sleep(ms)           async scripts only (add '// @async on' as the first line)");
-        docsLines.add("- m0.sync { ... } / m0.call { ... }   run on the game thread from async scripts");
-        docsLines.add("- m0.checkCancelled()    call in long loops so timeouts and stop work; m0.isCancelled()");
-        docsLines.add("- m0.scriptName(), m0.isAsync(), m0.client(), m0.player(), m0.world()");
-        docsLines.add("");
-        docsLines.add("[Hooks and timers]  (keep running after the script ends)");
-        docsLines.add("- m0.on(\"chat\") { e -> ... }     e is a map of the event's fields: e.message");
-        docsLines.add("  events: chat, tick, move, join, leave, death, health, food, level, key, time, item_gained,");
-        docsLines.add("  item_lost, entity_nearby, variable_changed (and any other automation event name)");
-        docsLines.add("- m0.every(20) { ... }    run every 20 ticks (1 second); m0.after(100) { ... } runs once");
-        docsLines.add("- Each returns an id: m0.cancel(id); m0.clearHooks() stops all hooks of this script");
-        docsLines.add("- /runscript hooks lists every hook, /runscript hooks clear stops them all");
-        docsLines.add("- Handlers run on the game thread; one that fails 5 times in a row is removed");
-        docsLines.add("- Kotlin: m0.on(\"chat\") { e -> ... }   JavaScript: m0.on(\"chat\", e => m0.print(e.get(\"message\")))");
-        docsLines.add("");
-        docsLines.add("[Saved variables]  (m0.vars; shared with rules, macros and the HUD as {var.name})");
-        docsLines.add("- get(name), get(name, fallback), number(name, fallback), has(name), keys(), all()");
-        docsLines.add("- set(name, value), add(name, delta), toggle(name), remove(name)");
-        docsLines.add("- Values are text and survive restarts. Also: /var list, /var set <name> <value>");
-        docsLines.add("");
-        docsLines.add("[Modules]  (m0.modules)");
-        docsLines.add("- list(), exists(id), isEnabled(id), enable(id), disable(id), toggle(id) -> true when on now");
-        docsLines.add("");
-        docsLines.add("[Inventory]  (m0.inventory)");
-        docsLines.add("- count(item), find(item) first slot or -1, held(), selectedSlot(), select(0-8)");
-        docsLines.add("- selectItem(item) selects the hotbar slot with it; slots() lists {slot, item, name, count}");
-        docsLines.add("");
-        docsLines.add("[World]");
-        docsLines.add("- m0.blockAt(x, y, z)       block id, e.g. minecraft:stone");
-        docsLines.add("- m0.lookingAt()            {type, id, name, x, y, z} of the block or entity under the crosshair");
-        docsLines.add("- m0.nearbyEntities(r)      entities within r blocks (max 64), nearest first");
-        docsLines.add("- For anything else use player / world / client directly (Minecraft classes)");
-        docsLines.add("");
-        docsLines.add("[Files, web and clipboard]");
-        docsLines.add("- m0.fs.read(name), write(name, text), append(name, text), exists, delete, list()");
-        docsLines.add("  files live in config/m0-dev-tools/script-data (letters, digits, _ . - only; 1 MB each)");
-        docsLines.add("- m0.http.get(url), m0.http.post(url, json) -> {status, body, ok()}; '// @async on' scripts only");
-        docsLines.add("- m0.clipboard (read) and m0.setClipboard(text)");
-        docsLines.add("");
-        docsLines.add("[Debugging]");
-        docsLines.add("- Failures show in Console and Problems; /runscript errors lists the last ones with line numbers");
-        docsLines.add("- m0.print(x) for values, try { ... } catch (e) { m0.print(e.message) } to keep going");
-        docsLines.add("- /runscript running lists background scripts; /runscript stop stops them (Shift+F5)");
-        docsLines.add("");
-        docsLines.add("[Scripts in automation]");
-        docsLines.add("- A rule's Run script action starts the file with the same variables, plus 'event' (a map of");
-        docsLines.add("  the event's fields: event.message, event.toItemId, ...). Placeholders work in the target");
-        docsLines.add("- Rules can set variables (Set variable action) that a script reads with m0.vars");
-        docsLines.add("");
-        docsLines.add("[Folders and sharing code]");
-        docsLines.add("- Scripts can live in folders: modules/lib/utils.js. Paths always use / and start at the scripts folder");
-        docsLines.add("- m0.run(\"examples/modules/lib/report.groovy\", args) runs another script (any language), `args` is visible there");
-        docsLines.add("  and the last expression comes back as the result. Scripts that call each other in a loop stop with an error");
-        docsLines.add("- JavaScript: export function f() {}, export const x = 1, export default ...; in another script");
-        docsLines.add("  import { f } from \"./utils\"; import * as u from \"lib/utils\"; \"./\" is relative to the importing file");
-        docsLines.add("- Groovy: def utils = m0.load(\"./lib/utils\") runs it once and gives you its methods: utils.greet(\"you\")");
-        docsLines.add("- Imports are same-language only. See the examples/modules folder for working samples");
-        docsLines.add("");
-        docsLines.add("[Placeholders]");
-        docsLines.add("- The Placeholders tab in the sidebar lists every {token}, with live values; click one to copy it");
-        docsLines.add("- Functions: {round(player.x,1)}, {calc(hp/max_hp*100)}, {if(hp<10,LOW,ok)}, {time(HH:mm)}");
-        docsLines.add("- Your own: m0.definePlaceholder(\"name\", \"template\") or /var define <name> <template> makes {name}");
-        docsLines.add("  m0.removePlaceholder(name) removes it; {var.name} reads a saved variable");
-        docsLines.add("- Placeholder suggestions trigger after '{' in the editor");
-        docsLines.add("");
-        docsLines.add("[Editor keys]");
-        docsLines.add("- Ctrl+Z undo, Ctrl+Y / Ctrl+Shift+Z redo (per file); Tab/Shift+Tab indent and unindent");
-        docsLines.add("- Ctrl+J snippet palette: ready-made code for hooks, timers, variables, inventory, files, web...");
-        docsLines.add("- Supported extensions: .groovy, .kts, .js");
-        docsLines.add("");
-        docsLines.add("[Bindings]");
-        docsLines.add("client, source, player, world, options, server (server is null on a multiplayer server)");
-        docsLines.add("The Examples in the Scripts tab cover every feature above; each exists in Groovy, Kotlin and JS");
-    }
-
-    private void updateClickCount(int cursorIdx) {
-        long now = System.currentTimeMillis();
-        if (cursorIdx == editor.lastClickCursor && (now - editor.lastClickAt) < 320L) {
-            editor.clickCount++;
-            if (editor.clickCount > 3) {
-                editor.clickCount = 1;
-            }
-        } else {
-            editor.clickCount = 1;
-        }
-        editor.lastClickCursor = cursorIdx;
-        editor.lastClickAt = now;
-    }
-
-    private void selectWordAt(int index) {
-        int c = Math.clamp(index, 0, editor.text.length());
-        int start = c;
-        int end = c;
-        while (start > 0 && isWord(editor.text.charAt(start - 1))) start--;
-        while (end < editor.text.length() && isWord(editor.text.charAt(end))) end++;
-        editor.selectionAnchor = start;
-        editor.cursor = end;
-    }
-
-    private void selectLineAt(int index) {
-        int start = lineStart(index);
-        int end = lineEnd(index);
-        editor.selectionAnchor = start;
-        editor.cursor = end;
-    }
-
-    private boolean hasSelection() {
-        return editor.selectionAnchor >= 0 && editor.selectionAnchor != editor.cursor;
-    }
-
-    private String selectedTextOrAll() {
-        if (!hasSelection()) {
-            return editor.text;
-        }
-        int start = Math.min(editor.selectionAnchor, editor.cursor);
-        int end = Math.max(editor.selectionAnchor, editor.cursor);
-        return editor.text.substring(start, end);
-    }
-
-    private void replaceSelectionOrInsert(String insert, boolean saveHistory) {
-        if (insert == null || insert.isEmpty()) {
-            return;
-        }
-        if (saveHistory) {
-            saveUndo();
-        }
-        String value = normalize(insert);
-        if (hasSelection()) {
-            int start = Math.min(editor.selectionAnchor, editor.cursor);
-            int end = Math.max(editor.selectionAnchor, editor.cursor);
-            editor.text = editor.text.substring(0, start) + value + editor.text.substring(end);
-            editor.cursor = start + value.length();
-            editor.selectionAnchor = -1;
-        } else {
-            editor.text = editor.text.substring(0, editor.cursor) + value + editor.text.substring(editor.cursor);
-            editor.cursor += value.length();
-        }
-        markEdited();
-        clampEditor();
-    }
-
-    private void deleteSelection(boolean saveHistory) {
-        if (!hasSelection()) {
-            return;
-        }
-        if (saveHistory) {
-            saveUndo();
-        }
-        int start = Math.min(editor.selectionAnchor, editor.cursor);
-        int end = Math.max(editor.selectionAnchor, editor.cursor);
-        editor.text = editor.text.substring(0, start) + editor.text.substring(end);
-        editor.cursor = start;
-        editor.selectionAnchor = -1;
-        markEdited();
-        clampEditor();
-    }
-
-    private void insertNewlineWithAutoIndent() {
-        saveUndo();
-        int startOfLine = lineStart(editor.cursor);
-        int endOfLine = lineEnd(editor.cursor);
-        String line = editor.text.substring(startOfLine, endOfLine);
-        String indent = leadingIndent(line);
-        String beforeCursor = editor.text.substring(startOfLine, editor.cursor).trim();
-        boolean opens = beforeCursor.endsWith("{") || beforeCursor.endsWith("(") || beforeCursor.endsWith("[");
-        char next = editor.cursor < editor.text.length() ? editor.text.charAt(editor.cursor) : 0;
-        if (opens && (next == '}' || next == ')' || next == ']') && !hasSelection()) {
-            // Between a bracket pair: put the closer on its own line and the cursor on an indented line between.
-            String inner = "\n" + indent + "    ";
-            replaceSelectionOrInsert(inner + "\n" + indent, false);
-            editor.cursor -= indent.length() + 1;
-            clampEditor();
-            return;
-        }
-        if (opens) {
-            indent += "    ";
-        }
-        replaceSelectionOrInsert("\n" + indent, false);
-    }
-
-    private void indentSelectionOrInsert() {
-        if (!hasSelection()) {
-            replaceSelectionOrInsert("    ", true);
-            return;
-        }
-        saveUndo();
-        int start = Math.min(editor.selectionAnchor, editor.cursor);
-        int end = Math.max(editor.selectionAnchor, editor.cursor);
-        int lineStart = lineStart(start);
-        int lineEnd = lineEnd(end);
-        String block = editor.text.substring(lineStart, lineEnd);
-        String indented = "    " + block.replace("\n", "\n    ");
-        editor.text = editor.text.substring(0, lineStart) + indented + editor.text.substring(lineEnd);
-        editor.selectionAnchor = lineStart;
-        editor.cursor = lineStart + indented.length();
-        markEdited();
-        clampEditor();
-    }
-
-    private void unindentSelectionOrLine() {
-        saveUndo();
-        int start = hasSelection() ? Math.min(editor.selectionAnchor, editor.cursor) : lineStart(editor.cursor);
-        int end = hasSelection() ? Math.max(editor.selectionAnchor, editor.cursor) : lineEnd(editor.cursor);
-        int blockStart = lineStart(start);
-        int blockEnd = lineEnd(end);
-        String block = editor.text.substring(blockStart, blockEnd);
-        String[] lines = block.split("\\n", -1);
-        for (int i = 0; i < lines.length; i++) {
-            if (lines[i].startsWith("    ")) {
-                lines[i] = lines[i].substring(4);
-            } else if (lines[i].startsWith("\t")) {
-                lines[i] = lines[i].substring(1);
-            }
-        }
-        String joined = String.join("\n", lines);
-        editor.text = editor.text.substring(0, blockStart) + joined + editor.text.substring(blockEnd);
-        editor.selectionAnchor = hasSelection() ? blockStart : -1;
-        editor.cursor = hasSelection() ? blockStart + joined.length() : Math.max(blockStart, editor.cursor - 4);
-        markEdited();
-        clampEditor();
-    }
-
-    private static String leadingIndent(String line) {
-        if (line == null || line.isEmpty()) {
-            return "";
-        }
-        int i = 0;
-        while (i < line.length() && (line.charAt(i) == ' ' || line.charAt(i) == '\t')) i++;
-        return line.substring(0, i);
-    }
-
-    private void moveCursor(int next, boolean shift) {
-        int old = editor.cursor;
-        editor.cursor = Math.clamp(next, 0, editor.text.length());
-        if (shift) {
-            editor.selectionAnchor = editor.selectionAnchor < 0 ? old : editor.selectionAnchor;
-        } else {
-            editor.selectionAnchor = -1;
-        }
-        clampEditor();
-    }
-
-    private int lineStart(int index) {
-        int i = Math.clamp(index, 0, editor.text.length());
-        while (i > 0 && editor.text.charAt(i - 1) != '\n') i--;
-        return i;
-    }
-
-    private int lineEnd(int index) {
-        int i = Math.clamp(index, 0, editor.text.length());
-        while (i < editor.text.length() && editor.text.charAt(i) != '\n') i++;
-        return i;
-    }
-
-    private int verticalMove(int index, int direction) {
-        List<String> lines = splitLines(editor.text);
-        int remain = Math.clamp(index, 0, editor.text.length());
-        int line = 0;
-        int col = 0;
-        for (int i = 0; i < lines.size(); i++) {
-            int len = lines.get(i).length();
-            if (remain <= len) {
-                line = i;
-                col = remain;
-                break;
-            }
-            remain -= len + 1;
-            line = i + 1;
-        }
-        if (editor.preferredColumn < 0) {
-            editor.preferredColumn = col;
-        }
-        int targetLine = Math.clamp(line + direction, 0, lines.size() - 1);
-        int targetCol = Math.min(lines.get(targetLine).length(), editor.preferredColumn);
-        int out = 0;
-        for (int i = 0; i < targetLine; i++) out += lines.get(i).length() + 1;
-        return out + targetCol;
-    }
-
-    private void clampEditor() {
-        editor.cursor = Math.clamp(editor.cursor, 0, editor.text.length());
-        if (editor.selectionAnchor > editor.text.length()) {
-            editor.selectionAnchor = editor.text.length();
-        }
-        if (editor.selectionAnchor < -1) {
-            editor.selectionAnchor = -1;
-        }
-        ensureCursorVisible();
-    }
-
-    private void ensureCursorVisible() {
-        Rect code = codeTextRect();
-        int[] pixel = cursorPixel(code, editor.cursor);
-        int top = code.y + 2;
-        int bottom = code.y + code.h - CODE_LINE_H;
-        if (pixel[1] < top) {
-            editor.scrollLine = Math.max(0, editor.scrollLine - Math.max(1, (top - pixel[1]) / CODE_LINE_H));
-        } else if (pixel[1] > bottom) {
-            editor.scrollLine += Math.max(1, (pixel[1] - bottom) / CODE_LINE_H);
-        }
-        int left = code.x + 4;
-        int right = code.x + code.w - 6;
-        if (pixel[0] < left) {
-            editor.viewLeft = Math.max(0, editor.viewLeft - (left - pixel[0]));
-        } else if (pixel[0] > right) {
-            editor.viewLeft += (pixel[0] - right);
-        }
-    }
-
-    private int indexFromMouse(int mouseX, int mouseY, Rect code) {
-        List<String> lines = splitLines(editor.text);
-        int line = Math.clamp(((mouseY - (code.y + 3)) / CODE_LINE_H) + editor.scrollLine, 0, lines.size() - 1);
-        String textLine = lines.get(line);
-        int localX = Math.max(0, mouseX - (code.x + 4) + editor.viewLeft);
-        int col = textLine.length();
-        for (int i = 0; i <= textLine.length(); i++) {
-            if (font.width(textLine.substring(0, i)) >= localX) {
-                col = i;
-                break;
-            }
-        }
-        int idx = 0;
-        for (int i = 0; i < line; i++) idx += lines.get(i).length() + 1;
-        return Math.clamp(idx + col, 0, editor.text.length());
-    }
-
-    private int[] cursorPixel(Rect code, int index) {
-        List<String> lines = splitLines(editor.text);
-        int remaining = Math.clamp(index, 0, editor.text.length());
-        int line = 0;
-        for (int i = 0; i < lines.size(); i++) {
-            int len = lines.get(i).length();
-            if (remaining <= len) {
-                line = i;
-                break;
-            }
-            remaining -= len + 1;
-            line = i + 1;
-        }
-        String current = lines.get(Math.clamp(line, 0, lines.size() - 1));
-        int x = code.x + 4 + font.width(current.substring(0, Math.min(remaining, current.length()))) - editor.viewLeft;
-        int y = code.y + 3 + (line - editor.scrollLine) * CODE_LINE_H;
-        return new int[]{x, y};
-    }
-
-    private void drawSelection(GuiGraphicsExtractor context, Rect code, List<String> lines) {
-        if (!hasSelection()) {
-            return;
-        }
-        int start = Math.min(editor.selectionAnchor, editor.cursor);
-        int end = Math.max(editor.selectionAnchor, editor.cursor);
-        int y = code.y + 3;
-        int offset = 0;
-        for (int i = 0; i < lines.size(); i++) {
-            String line = lines.get(i);
-            int lineStart = offset;
-            int lineEnd = lineStart + line.length();
-            if (i >= editor.scrollLine) {
-                if (y > code.y + code.h - CODE_LINE_H) {
-                    break;
-                }
-                int s = Math.max(start, lineStart);
-                int e = Math.min(end, lineEnd);
-                if (e > s) {
-                    int sx = code.x + 4 + font.width(line.substring(0, s - lineStart)) - editor.viewLeft;
-                    int ex = code.x + 4 + font.width(line.substring(0, e - lineStart)) - editor.viewLeft;
-                    context.fill(sx, y, ex, y + 9, SELECTION);
-                }
-                y += CODE_LINE_H;
-            }
-            offset = lineEnd + 1;
-        }
-    }
-
-    private void drawCurrentLineHighlight(GuiGraphicsExtractor context, Rect code) {
-        int line = lineNumberOfCursor();
-        int y = code.y + 3 + (line - editor.scrollLine) * CODE_LINE_H;
-        if (y >= code.y && y <= code.y + code.h - CODE_LINE_H) {
-            context.fill(code.x + 1, y, code.x + code.w - 1, y + CODE_LINE_H, CURRENT_LINE);
-        }
-    }
-
-    private int lineNumberOfCursor() {
-        int line = 0;
-        for (int i = 0; i < Math.min(editor.cursor, editor.text.length()); i++) {
-            if (editor.text.charAt(i) == '\n') {
-                line++;
-            }
-        }
-        return line;
-    }
-
-    private void highlightErrorSpans(GuiGraphicsExtractor context, Rect code) {
-        for (Diagnostic d : diagnostics) {
-            int line = Math.max(1, d.line()) - 1;
-            int col = Math.max(1, d.column()) - 1;
-            int y = code.y + 3 + (line - editor.scrollLine) * CODE_LINE_H;
-            if (y < code.y || y > code.y + code.h - CODE_LINE_H) {
-                continue;
-            }
-            context.fill(code.x + 1, y + 8, code.x + code.w - 1, y + 9, 0x90FF5555);
-            String lineText = lineTextAt(line);
-            int x1 = code.x + 4 + font.width(lineText.substring(0, Math.min(col, lineText.length()))) - editor.viewLeft;
-            int x2 = x1 + Math.max(2, font.width(lineText.substring(Math.min(col, lineText.length()), Math.min(col + 1, lineText.length()))));
-            context.fill(x1, y + 8, x2, y + 9, 0xFFFF7070);
-        }
-    }
-
-    private String lineTextAt(int zeroBased) {
-        List<String> lines = splitLines(editor.text);
-        if (zeroBased < 0 || zeroBased >= lines.size()) {
-            return "";
-        }
-        return lines.get(zeroBased);
-    }
-
-    private void highlightMatchingBracket(GuiGraphicsExtractor context, Rect code) {
-        int leftIdx = editor.cursor > 0 ? editor.cursor - 1 : -1;
-        if (leftIdx < 0 || leftIdx >= editor.text.length()) {
-            return;
-        }
-        char c = editor.text.charAt(leftIdx);
-        int match = findMatchingBracket(leftIdx, c);
-        if (match < 0) {
-            return;
-        }
-        drawBracketMarker(context, code, leftIdx, 0xFF8FD7FF);
-        drawBracketMarker(context, code, match, 0xFF8FD7FF);
-    }
-
-    private int findMatchingBracket(int pos, char c) {
-        char open;
-        char close;
-        int dir;
-        if (c == '(') {
-            open = '(';
-            close = ')';
-            dir = 1;
-        } else if (c == '{') {
-            open = '{';
-            close = '}';
-            dir = 1;
-        } else if (c == '[') {
-            open = '[';
-            close = ']';
-            dir = 1;
-        } else if (c == ')') {
-            open = '(';
-            close = ')';
-            dir = -1;
-        } else if (c == '}') {
-            open = '{';
-            close = '}';
-            dir = -1;
-        } else if (c == ']') {
-            open = '[';
-            close = ']';
-            dir = -1;
-        } else {
-            return -1;
-        }
-
-        int depth = 0;
-        for (int i = pos; i >= 0 && i < editor.text.length(); i += dir) {
-            char v = editor.text.charAt(i);
-            if (v == open) {
-                depth += dir > 0 ? 1 : -1;
-            }
-            if (v == close) {
-                depth += dir > 0 ? -1 : 1;
-            }
-            if (depth == 0) {
-                return i;
-            }
-        }
-        return -1;
-    }
-
-    private void drawBracketMarker(GuiGraphicsExtractor context, Rect code, int idx, int color) {
-        int[] p = cursorPixel(code, idx);
-        if (p[1] < code.y || p[1] > code.y + code.h - CODE_LINE_H) {
-            return;
-        }
-        int charW = font.width("(");
-        context.fill(p[0], p[1], p[0] + Math.max(2, charW), p[1] + 1, color);
-        context.fill(p[0], p[1] + 8, p[0] + Math.max(2, charW), p[1] + 9, color);
-    }
-
-    private void refreshSuggestions() {
-        CodeCompletionContext codeContext = codeCompletionContext(editor.text, editor.cursor);
-        if (codeContext != null) {
-            List<Suggestion> codeSuggestions = resolveCodeSuggestions(codeContext);
-            if (!codeSuggestions.isEmpty()) {
-                suggestions.clear();
-                suggestions.addAll(codeSuggestions);
-                rebuildVisibleSuggestions();
-                suggestionReplaceStart = codeContext.replaceStart();
-                suggestionReplaceEnd = codeContext.replaceEnd();
-                suggestionsVisible = true;
-                suggestionSelected = 0;
-                suggestionScroll = 0;
-                return;
-            }
-        }
-
-        if (!placeholderSuggestionsInScripts) {
-            hideSuggestions();
-            return;
-        }
-
-        PlaceholderCtx ctx = placeholderContext(editor.text, editor.cursor);
-        if (ctx == null) {
-            hideSuggestions();
-            return;
-        }
-        suggestions.clear();
-        suggestionReplaceStart = ctx.replaceStart();
-        suggestionReplaceEnd = editor.cursor;
-        suggestions.addAll(matchSuggestions(ctx.prefix()));
-        rebuildVisibleSuggestions();
-        suggestionsVisible = !suggestions.isEmpty();
-        suggestionSelected = 0;
-        suggestionScroll = 0;
-    }
-
-    private void hideSuggestions() {
-        suggestionsVisible = false;
-        suggestions.clear();
-        visibleSuggestions.clear();
-        suggestionReplaceStart = -1;
-        suggestionReplaceEnd = -1;
-    }
-
-    private void acceptSuggestion() {
-        if (!suggestionsVisible || suggestionSelected < 0 || suggestionSelected >= visibleSuggestions.size()) {
-            return;
-        }
-        DisplaySuggestion ds = visibleSuggestions.get(suggestionSelected);
-        Suggestion s = ds.suggestion();
-        if (ds.groupHeader() && ds.hiddenOverloads() > 0) {
-            toggleMethodGroup(ds.groupKey());
-            return;
-        }
-        int start = Math.max(0, suggestionReplaceStart);
-        int end = Math.clamp(suggestionReplaceEnd, start, editor.text.length());
-        saveUndo();
-        String before = editor.text.substring(0, start);
-        String after = editor.text.substring(end);
-        String insert = s.insertText() == null ? s.token() : s.insertText();
-        if (placeholderSuggestionsInScripts && !after.isEmpty() && !after.startsWith("}")
-                && insert.equals(s.token()) && !insert.endsWith("}")) {
-            insert = insert + "}";
-        }
-        editor.text = before + insert + after;
-        editor.cursor = before.length() + insert.length();
-        editor.selectionAnchor = -1;
-        markEdited();
-        hideSuggestions();
-    }
-
-    private void rebuildVisibleSuggestions() {
-        visibleSuggestions.clear();
-        LinkedHashMap<String, List<Suggestion>> groupedMethods = new LinkedHashMap<>();
-
-        for (Suggestion suggestion : suggestions) {
-            if (suggestion.kind() == SuggestionKind.METHOD) {
-                String groupKey = methodGroupKey(suggestion);
-                groupedMethods.computeIfAbsent(groupKey, ignored -> new ArrayList<>()).add(suggestion);
-            } else {
-                visibleSuggestions.add(new DisplaySuggestion(suggestion, false, "", 0));
-            }
-        }
-
-        for (Map.Entry<String, List<Suggestion>> entry : groupedMethods.entrySet()) {
-            String key = entry.getKey();
-            List<Suggestion> methods = entry.getValue();
-            methods.sort(Comparator.comparingInt(Suggestion::score).thenComparing(Suggestion::token));
-            Suggestion best = methods.getFirst();
-            int hidden = Math.max(0, methods.size() - 1);
-            boolean expanded = Boolean.TRUE.equals(expandedMethodGroups.get(key));
-            visibleSuggestions.add(new DisplaySuggestion(best, true, key, hidden));
-            if (expanded && methods.size() > 1) {
-                for (int i = 1; i < methods.size(); i++) {
-                    visibleSuggestions.add(new DisplaySuggestion(methods.get(i), false, key, 0));
-                }
-            }
-        }
-
-        visibleSuggestions.sort(Comparator
-                .comparingInt((DisplaySuggestion d) -> d.suggestion().score())
-                .thenComparing(d -> d.suggestion().token().toLowerCase(Locale.ROOT)));
-    }
-
-    private void toggleMethodGroup(String key) {
-        if (key == null || key.isBlank()) {
-            return;
-        }
-        boolean next = !Boolean.TRUE.equals(expandedMethodGroups.get(key));
-        expandedMethodGroups.put(key, next);
-        rebuildVisibleSuggestions();
-        suggestionSelected = Math.clamp(suggestionSelected, 0, Math.max(0, visibleSuggestions.size() - 1));
-        ensureSuggestionVisible();
-    }
-
-    private String suggestionBreadcrumb() {
-        CodeCompletionContext ctx = codeCompletionContext(editor.text, editor.cursor);
-        if (ctx == null) {
-            return "scope: global";
-        }
-        String q = ctx.qualifier();
-        if (q == null || q.isBlank()) {
-            return "scope: global";
-        }
-        String typeKey = resolveQualifierType(q);
-        if (typeKey == null) {
-            return q + " => ?";
-        }
-        int lastDot = typeKey.lastIndexOf('.');
-        String shortType = lastDot < 0 ? typeKey : typeKey.substring(lastDot + 1);
-        return q + " => " + shortType;
-    }
-
-    private void saveUndo() {
-        undo.push(snapshot());
-        redo.clear();
-        while (undo.size() > historyLimit()) {
-            undo.removeLast();
-        }
-    }
-
-    private boolean undoEdit() {
-        if (undo.isEmpty()) {
-            return false;
-        }
-        redo.push(snapshot());
-        restore(undo.pop());
-        markEdited();
-        return true;
-    }
-
-    private boolean redoEdit() {
-        if (redo.isEmpty()) {
-            return false;
-        }
-        undo.push(snapshot());
-        restore(redo.pop());
-        markEdited();
-        return true;
-    }
-
-    private int historyLimit() {
-        return editor.text.length() > 250_000 ? 60 : HISTORY_LIMIT;
-    }
-
-    private Snapshot snapshot() {
-        return new Snapshot(editor.text, editor.cursor, editor.selectionAnchor, editor.scrollLine, editor.viewLeft);
-    }
-
-    private void restore(Snapshot snapshot) {
-        editor.text = snapshot.text;
-        editor.cursor = snapshot.cursor;
-        editor.selectionAnchor = snapshot.anchor;
-        editor.scrollLine = snapshot.scrollLine;
-        editor.viewLeft = snapshot.viewLeft;
-        clampEditor();
-    }
-
-    private void markEdited() {
+    void markEdited() {
         lastEditAt = System.currentTimeMillis();
         editVersion++;
         globalEdits++;
@@ -3387,7 +1869,7 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
         lastAutoValidatedEditVersion = editVersion;
     }
 
-    private String trimToWidth(String raw, int maxWidth) {
+    String trimToWidth(String raw, int maxWidth) {
         String text = raw == null ? "" : raw;
         if (maxWidth <= 0 || font.width(text) <= maxWidth) {
             return text;
@@ -3400,7 +1882,7 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
         return keep <= 0 ? ellipsis : text.substring(0, keep) + ellipsis;
     }
 
-    private boolean blinkOn() {
+    boolean blinkOn() {
         return (System.currentTimeMillis() / 500L) % 2L == 0L;
     }
 
@@ -3412,7 +1894,7 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
         return InputConstants.isKeyDown(InputConstants.KEY_LCONTROL) || InputConstants.isKeyDown(InputConstants.KEY_RCONTROL);
     }
 
-    private boolean isShiftDown() {
+    boolean isShiftDown() {
         if (minecraft == null) {
             return false;
         }
@@ -3445,7 +1927,7 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
         return new Rect(ox, oy + TAB_H + 4, rw, 22);
     }
 
-    private Rect docsRect() {
+    Rect docsRect() {
         return new Rect(ox, oy + TAB_H + 4, rw, rh - (TAB_H + 4));
     }
 
@@ -3516,7 +1998,7 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
         return new Rect(code.x, code.y, gutterW, code.h);
     }
 
-    private Rect codeTextRect() {
+    Rect codeTextRect() {
         Rect panel = editorRect();
         return codeTextRect(panel, gutterRect(panel));
     }
@@ -3571,8 +2053,8 @@ public class ScriptEditorScreen extends Screen implements ThemedScreen {
         return headerButtons()[3];
     }
 
-    private Rect suggestionsRect() {
-        int[] p = cursorPixel(codeTextRect(), editor.cursor);
+    Rect suggestionsRect() {
+        int[] p = textOps.cursorPixel(codeTextRect(), editor.cursor);
         int x = Math.clamp(p[0], ox, Math.max(ox, ox + rw - 360));
         int y = Math.min(oy + rh - 138, p[1] + 12);
         return new Rect(x, y, 350, 110);

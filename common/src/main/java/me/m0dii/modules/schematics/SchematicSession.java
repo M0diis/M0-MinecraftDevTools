@@ -1,5 +1,6 @@
 package me.m0dii.modules.schematics;
 
+import me.m0dii.utils.ConfigFileSafety;
 import me.m0dii.ModInfo;
 import me.m0dii.modules.schematics.edit.EditHistory;
 import me.m0dii.modules.schematics.edit.SchematicEdits;
@@ -601,7 +602,7 @@ public final class SchematicSession {
                 Files.deleteIfExists(file);
             } else {
                 Files.createDirectories(file.getParent());
-                Files.writeString(file, materialEdits.toJson());
+                ConfigFileSafety.writeAtomically(file, materialEdits.toJson());
             }
             return "";
         } catch (IOException e) {
@@ -688,7 +689,7 @@ public final class SchematicSession {
                 Files.deleteIfExists(file);
             } else {
                 Files.createDirectories(file.getParent());
-                Files.write(file, rules.toLines());
+                ConfigFileSafety.writeAtomically(file, String.join("\n", rules.toLines()) + "\n");
             }
         } catch (IOException e) {
             ModInfo.LOGGER.warn("Could not save {}", file, e);

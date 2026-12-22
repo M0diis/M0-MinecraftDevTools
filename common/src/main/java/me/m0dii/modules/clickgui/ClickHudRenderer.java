@@ -424,7 +424,7 @@ public class ClickHudRenderer implements Toggleable {
                 g.text(font, "›", right - font.width("›"), ry + 4, selected ? Theme.TEXT_MUTED : Theme.TEXT_DIM, false);
                 right -= font.width("›") + 5;
             }
-            ThemeDraw.toggle(g, right - SWITCH_W, ry + (ROW_H - SWITCH_H) / 2, SWITCH_W, SWITCH_H, on, true);
+            ThemeDraw.toggle(g, right - SWITCH_W, ry + (ROW_H - SWITCH_H) / 2, SWITCH_W, SWITCH_H, on, true, module, "switch");
             right -= SWITCH_W + 6;
 
             int textX = x + 8;
@@ -465,7 +465,7 @@ public class ClickHudRenderer implements Toggleable {
             }
             int valueRoom = Math.max(30, (width - 16) / 2);
             if (line.isToggle()) {
-                ThemeDraw.toggle(g, right - SWITCH_W, ry + (ROW_H - SWITCH_H) / 2, SWITCH_W, SWITCH_H, line.kind() == SettingLine.Kind.ON, true);
+                ThemeDraw.toggle(g, right - SWITCH_W, ry + (ROW_H - SWITCH_H) / 2, SWITCH_W, SWITCH_H, line.kind() == SettingLine.Kind.ON, true, module, line.label());
                 valueRoom = SWITCH_W;
             } else {
                 String value = ThemeDraw.fit(font, line.value(), valueRoom);

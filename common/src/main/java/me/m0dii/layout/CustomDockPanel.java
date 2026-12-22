@@ -1,5 +1,6 @@
 package me.m0dii.layout;
 
+import me.m0dii.gui.theme.Notices;
 import me.m0dii.gui.theme.Theme;
 import me.m0dii.modules.macros.MacroPlaceholders;
 import me.m0dii.modules.variables.UserVariables;
@@ -119,13 +120,13 @@ public final class CustomDockPanel extends DockPanel {
                         rows.add(Row.text(entry.label, "", 0, null));
                     }
                     for (String line : expand(entry.value).split("\n", -1)) {
-                        rows.add(Row.text(line, "", 0, sink -> Minecraft.getInstance().keyboardHandler.setClipboard(line)));
+                        rows.add(Row.text(line, "", 0, sink -> Notices.copy(line)));
                     }
                 }
                 default -> {
                     String shown = expand(entry.value);
                     rows.add(Row.text(entry.label, shown, Theme.TEXT,
-                            sink -> Minecraft.getInstance().keyboardHandler.setClipboard(shown)));
+                            sink -> Notices.copy(shown)));
                 }
             }
             if (this.editing) {

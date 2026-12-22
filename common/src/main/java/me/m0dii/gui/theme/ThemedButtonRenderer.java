@@ -34,26 +34,27 @@ public final class ThemedButtonRenderer {
         String icon = ThemedWidgets.iconOf(button);
         Matcher toggle = TOGGLE.matcher(icon == null ? message : "");
         if (toggle.matches() && variant != ThemedWidgets.Variant.PRIMARY) {
-            renderToggle(g, font, x, y, w, h, toggle.group(1).trim(), "ON".equals(toggle.group(2)) || "YES".equals(toggle.group(2)), active, hovered);
+            renderToggle(button, g, font, x, y, w, h, toggle.group(1).trim(), "ON".equals(toggle.group(2)) || "YES".equals(toggle.group(2)), active, hovered);
             return;
         }
 
+        float ease = ThemeDraw.ease(button, hovered);
         int bg;
         int border;
         int text;
         switch (variant) {
             case PRIMARY -> {
-                bg = !active ? Theme.ACCENT_SOFT : hovered ? Theme.ACCENT_HOVER : Theme.ACCENT;
+                bg = !active ? Theme.ACCENT_SOFT : ThemeDraw.mix(Theme.ACCENT, Theme.ACCENT_HOVER, ease);
                 border = !active ? Theme.ACCENT_SOFT : Theme.ACCENT_HOVER;
                 text = active ? Theme.ON_ACCENT : Theme.TEXT_DIM;
             }
             case DANGER -> {
-                bg = !active ? Theme.SURFACE : hovered ? ThemeDraw.mix(Theme.SURFACE_RAISED, Theme.DANGER, 0.22f) : Theme.SURFACE_RAISED;
-                border = hovered ? Theme.DANGER : Theme.BORDER;
+                bg = !active ? Theme.SURFACE : ThemeDraw.mix(Theme.SURFACE_RAISED, Theme.DANGER, 0.22f * ease);
+                border = ThemeDraw.mix(Theme.BORDER, Theme.DANGER, ease);
                 text = active ? Theme.DANGER : Theme.TEXT_DIM;
             }
             case GHOST -> {
-                bg = hovered ? Theme.SURFACE_HOVER : 0;
+                bg = ease > 0 ? ThemeDraw.mix(Theme.SURFACE_HOVER & 0xFFFFFF, Theme.SURFACE_HOVER, ease) : 0;
                 border = 0;
                 text = !active ? Theme.TEXT_DIM : hovered ? Theme.TEXT : Theme.TEXT_MUTED;
             }
@@ -63,7 +64,6 @@ public final class ThemedButtonRenderer {
                 text = Theme.ON_ACCENT;
             }
             default -> {
-                float ease = ThemeDraw.ease(button, hovered);
                 bg = !active ? Theme.SURFACE : ThemeDraw.mix(Theme.SURFACE_RAISED, Theme.SURFACE_HOVER, ease);
                 border = ThemeDraw.mix(Theme.BORDER, Theme.BORDER_STRONG, ease);
                 text = active ? Theme.TEXT : Theme.TEXT_DIM;
@@ -107,10 +107,12 @@ public final class ThemedButtonRenderer {
         }
     }
 
-    private static void renderToggle(GuiGraphicsExtractor g, Font font, int x, int y, int w, int h,
+    private static void renderToggle(AbstractButton button, GuiGraphicsExtractor g, Font font, int x, int y, int w, int h,
                                      String label, boolean on, boolean active, boolean hovered) {
-        ThemeDraw.buttonFace(g, x, y, w, h, !active ? Theme.SURFACE : hovered ? Theme.SURFACE_HOVER : Theme.SURFACE_RAISED,
-                hovered ? Theme.BORDER_STRONG : Theme.BORDER);
+        float ease = ThemeDraw.ease(button, hovered);
+        ThemeDraw.buttonFace(g, x, y, w, h,
+                !active ? Theme.SURFACE : ThemeDraw.mix(Theme.SURFACE_RAISED, Theme.SURFACE_HOVER, ease),
+                ThemeDraw.mix(Theme.BORDER, Theme.BORDER_STRONG, ease));
 
         int padding = 6;
         int labelColor = active ? Theme.TEXT : Theme.TEXT_DIM;
@@ -121,6 +123,6 @@ public final class ThemedButtonRenderer {
         }
         int switchX = x + w - padding - SWITCH_W;
         ThemeDraw.textLeft(g, font, label, x + padding, y, switchX - x - padding * 2, h, labelColor);
-        ThemeDraw.toggle(g, switchX, y + (h - SWITCH_H) / 2, SWITCH_W, SWITCH_H, on, active);
+        ThemeDraw.toggle(g, switchX, y + (h - SWITCH_H) / 2, SWITCH_W, SWITCH_H, on, active, button, "switch");
     }
 }

@@ -1,5 +1,7 @@
 package me.m0dii.modules.clickgui;
 
+import me.m0dii.gui.theme.NavIcons;
+import me.m0dii.gui.theme.Motion;
 import net.minecraft.client.gui.components.Button;
 import com.mojang.blaze3d.platform.InputConstants;
 import me.m0dii.gui.theme.Theme;
@@ -40,7 +42,7 @@ public class ModuleBrowserScreen extends Screen implements ThemedScreen {
     private static final int SPLIT_MIN_WIDTH = 520;
     /** From this width the filters are a sidebar; below it they are one button next to the search box. */
     private static final int SIDEBAR_MIN_WIDTH = 640;
-    private static final int SIDEBAR_W = 108;
+    private static final int SIDEBAR_W = 122;
     private static final int FILTER_BUTTON_W = 90;
     private static final int TOOLTIP_DELAY_MS = 450;
 
@@ -418,10 +420,16 @@ public class ModuleBrowserScreen extends Screen implements ThemedScreen {
             if (active) {
                 context.fill(12, y, 12 + SIDEBAR_W, y + rowH, Theme.SURFACE_PRESSED);
                 context.fill(12, y + 2, 14, y + rowH - 2, Theme.ACCENT);
-            } else if (hover) {
-                context.fill(12, y, 12 + SIDEBAR_W, y + rowH, Theme.SURFACE_HOVER);
             }
-            context.text(this.font, ThemeDraw.fit(this.font, filters.get(i), SIDEBAR_W - 10), 18, y + (rowH - 8) / 2,
+            float tint = Motion.to(this, filters.get(i), hover && !active ? 1 : 0, Motion.FAST);
+            if (tint > 0 && !active) {
+                context.fill(12, y, 12 + SIDEBAR_W, y + rowH, hoverTint(tint));
+            }
+            if (rowH >= NavIcons.SIZE) {
+                NavIcons.draw(context, "category:" + filters.get(i), 18, y + (rowH - NavIcons.SIZE) / 2,
+                        active ? Theme.ACCENT_TEXT : Theme.TEXT_DIM);
+            }
+            context.text(this.font, ThemeDraw.fit(this.font, filters.get(i), SIDEBAR_W - 24), 32, y + (rowH - 8) / 2,
                     active ? Theme.TEXT : Theme.TEXT_MUTED, false);
         }
     }
@@ -456,19 +464,26 @@ public class ModuleBrowserScreen extends Screen implements ThemedScreen {
                     Theme.TEXT_MUTED, false);
             return null;
         }
-        for (int i = 0; i < rows && scroll + i < shown.size(); i++) {
-            int index = scroll + i;
+        float at = Motion.to(this, "scroll", scroll, Motion.SMOOTH);
+        int first = (int) at;
+        int shift = Math.round((at - first) * ROW_H);
+        context.enableScissor(left - 1, TOP, right, TOP + rows * ROW_H);
+        for (int i = 0; i <= rows && first + i < shown.size(); i++) {
+            int index = first + i;
             Module module = shown.get(index);
-            int y = TOP + i * ROW_H;
-            boolean hover = mouseX >= left && mouseX <= right && mouseY >= y && mouseY < y + ROW_H;
+            int y = TOP + i * ROW_H - shift;
+            boolean hover = mouseX >= left && mouseX <= right && mouseY >= Math.max(TOP, y)
+                    && mouseY < Math.min(TOP + rows * ROW_H, y + ROW_H);
             if (hover) {
                 under = module;
             }
             if (index == selected) {
                 context.fill(left, y, right, y + ROW_H, Theme.SURFACE_PRESSED);
                 context.fill(left, y + 3, left + 2, y + ROW_H - 3, Theme.ACCENT);
-            } else if (hover) {
-                context.fill(left, y, right, y + ROW_H, Theme.SURFACE_HOVER);
+            }
+            float tint = Motion.to(this, module, hover && index != selected ? 1 : 0, Motion.FAST);
+            if (tint > 0 && index != selected) {
+                context.fill(left, y, right, y + ROW_H, hoverTint(tint));
             }
 
             boolean favorite = ModuleStateStore.isFavorite(module);
@@ -478,7 +493,8 @@ public class ModuleBrowserScreen extends Screen implements ThemedScreen {
 
             int switchX = right - SWITCH_W - 6;
             boolean locked = !module.isEnabled() && !module.hasRequiredServerSideOptIn();
-            ThemeDraw.toggle(context, switchX, y + (ROW_H - SWITCH_H) / 2, SWITCH_W, SWITCH_H, module.isEnabled(), !locked);
+            ThemeDraw.toggle(context, switchX, y + (ROW_H - SWITCH_H) / 2, SWITCH_W, SWITCH_H, module.isEnabled(), !locked,
+                    this, module.getDisplayName());
 
             int textX = left + STAR_W + 6;
             String name = module.getDisplayName();
@@ -496,6 +512,7 @@ public class ModuleBrowserScreen extends Screen implements ThemedScreen {
                 context.text(this.font, ThemeDraw.fit(this.font, detailText, switchX - 8 - detailX), detailX, y + 5, Theme.TEXT_DIM, false);
             }
         }
+        context.disableScissor();
         if (shown.size() > rows) {
             int trackH = rows * ROW_H;
             int thumbH = Math.max(10, trackH * rows / shown.size());
@@ -503,6 +520,10 @@ public class ModuleBrowserScreen extends Screen implements ThemedScreen {
             context.fill(right + 1, thumbY, right + 3, thumbY + thumbH, draggingList ? Theme.ACCENT : Theme.BORDER_STRONG);
         }
         return under;
+    }
+
+    private static int hoverTint(float amount) {
+        return ThemeDraw.mix(Theme.SURFACE_HOVER & 0xFFFFFF, Theme.SURFACE_HOVER, amount);
     }
 
     private int switchLeft() {

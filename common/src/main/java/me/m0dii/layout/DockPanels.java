@@ -1,5 +1,6 @@
 package me.m0dii.layout;
 
+import me.m0dii.gui.theme.Notices;
 import me.m0dii.gui.theme.Theme;
 import me.m0dii.modules.Module;
 import me.m0dii.modules.clickgui.ModuleCategory;
@@ -153,7 +154,7 @@ public final class DockPanels {
                     };
                     String coords = String.format(java.util.Locale.ROOT, "%d %d %d", (int) entity.getX(), (int) entity.getY(), (int) entity.getZ());
                     rows.add(Row.text(entity.getName().getString(), (int) entity.distanceTo(player) + "m", color,
-                            chat -> Minecraft.getInstance().keyboardHandler.setClipboard(coords)));
+                            chat -> Notices.copy(coords)));
                 }
             }
             return rows;
@@ -176,7 +177,7 @@ public final class DockPanels {
                     if (chat.isOpen()) {
                         chat.accept(shown);
                     } else {
-                        Minecraft.getInstance().keyboardHandler.setClipboard(shown);
+                        Notices.copy(shown);
                     }
                 }));
             }
@@ -195,7 +196,7 @@ public final class DockPanels {
             List<Row> rows = new ArrayList<>();
             rows.add(Row.header("Recent - click to copy"));
             for (String message : MessageHistoryManager.getHistory()) {
-                rows.add(Row.text(message, "", 0, chat -> Minecraft.getInstance().keyboardHandler.setClipboard(message)));
+                rows.add(Row.text(message, "", 0, chat -> Notices.copy(message)));
             }
             return rows;
         }
@@ -294,6 +295,8 @@ public final class DockPanels {
             rows.add(margin("Top", () -> ModConfig.viewportMarginTop, v -> ModConfig.viewportMarginTop = v, 200));
             rows.add(margin("Right", () -> ModConfig.viewportMarginRight, v -> ModConfig.viewportMarginRight = v, 400));
             rows.add(margin("Bottom", () -> ModConfig.viewportMarginBottom, v -> ModConfig.viewportMarginBottom = v, 200));
+            rows.add(Row.toggle("Chat in bottom margin", ModConfig.viewportChatDock,
+                    () -> ModConfig.updateAndSave(() -> ModConfig.viewportChatDock = !ModConfig.viewportChatDock)));
             return rows;
         }
     }

@@ -1,5 +1,6 @@
 package me.m0dii.modules.macros.gui;
 
+import me.m0dii.gui.theme.Notices;
 import com.mojang.blaze3d.platform.InputConstants;
 import me.m0dii.gui.local.ToolbarFlow;
 import me.m0dii.gui.local.UiSelectionList;
@@ -145,7 +146,8 @@ final class MacroWorkbenchRegistryTab {
         int half = Math.max(40, (inner - GAP) / 2);
         this.copyIdButton = button("Copy id", this::copyId, half);
         this.copyIdButton.setPosition(this.paneX + Theme.GAP_M, buttonY);
-        this.copyCommandButton = button("Copy command", this::copyCommand, half);
+        this.copyCommandButton = button(half < this.owner.workbenchTextRenderer().width("Copy command") + 8 ? "Cmd" : "Copy command",
+                this::copyCommand, half);
         this.copyCommandButton.setPosition(this.paneX + Theme.GAP_M + half + GAP, buttonY);
         refresh();
     }
@@ -349,7 +351,7 @@ final class MacroWorkbenchRegistryTab {
     private void copyId() {
         String id = selectedId();
         if (id != null) {
-            Minecraft.getInstance().keyboardHandler.setClipboard(tagsMode ? "#" + id : id);
+            Notices.copy(tagsMode ? "#" + id : id);
             this.status = "Copied " + (tagsMode ? "#" + id : id) + ".";
         }
     }
@@ -373,7 +375,7 @@ final class MacroWorkbenchRegistryTab {
     private void copyCommand() {
         String command = commandFor(selectedId());
         if (command != null) {
-            Minecraft.getInstance().keyboardHandler.setClipboard(command);
+            Notices.copy(command);
             this.status = "Copied " + command;
         }
     }

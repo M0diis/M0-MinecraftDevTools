@@ -58,13 +58,7 @@ public final class ConfigFile {
                     json.add(field.getName(), GSON.toJsonTree(field.get(null), field.getType()));
                 }
             }
-            if (file.getParent() != null) {
-                Files.createDirectories(file.getParent());
-            }
-            // Written next to the target first, so a crash while writing cannot leave half a file.
-            Path temporary = file.resolveSibling(file.getFileName() + ".tmp");
-            Files.writeString(temporary, GSON.toJson(json), StandardCharsets.UTF_8);
-            Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING);
+            ConfigFileSafety.writeAtomically(file, GSON.toJson(json));
         } catch (IOException | IllegalAccessException | IllegalArgumentException e) {
             LOGGER.warn("Could not save {}: {}", file, e.toString());
         }

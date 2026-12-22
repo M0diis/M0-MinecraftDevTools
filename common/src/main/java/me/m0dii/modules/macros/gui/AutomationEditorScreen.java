@@ -1,5 +1,7 @@
 package me.m0dii.modules.macros.gui;
 
+import net.minecraft.client.gui.narration.NarratableEntry;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import com.mojang.blaze3d.platform.InputConstants;
 import me.m0dii.gui.theme.SidebarNavButton;
 import me.m0dii.gui.theme.Theme;
@@ -58,51 +60,48 @@ public final class AutomationEditorScreen extends Screen implements ThemedScreen
     private static final int RIGHT_PAD = Theme.GAP_L;
     private static final int TOP = MacroWorkbenchScreen.HEADER_H + Theme.GAP_M;
     private static final int FOOTER_H = 30;
-    private static final int ROW_H = 22;
+    static final int ROW_H = 22;
     private static final int LIST_ROW_H = 26;
-    private static final int INDENT = 16;
-    private static final int SUGGEST_ROWS = 8;
-    private static final int SUGGEST_ROW_H = 12;
-    private static final int DD_ROW_H = 14;
-    private static final int DD_MAX_ROWS = 10;
+    static final int INDENT = 16;
+    static final int DD_ROW_H = 14;
     private static final long TICK_MS = 50L;
 
-    private record Placed(AbstractWidget widget, int rx, int ry) {
+    record Placed(AbstractWidget widget, int rx, int ry) {
     }
 
-    private record Label(String text, int rx, int ry, int color) {
+    record Label(String text, int rx, int ry, int color) {
     }
 
-    private record DynLabel(int rx, int ry, int maxW, int lines, Supplier<String> text, IntSupplier color) {
+    record DynLabel(int rx, int ry, int maxW, int lines, Supplier<String> text, IntSupplier color) {
     }
 
-    private record Bar(int rx, int ry1, int ry2, int color) {
+    record Bar(int rx, int ry1, int ry2, int color) {
     }
 
     /** One selectable entry of a dropdown or suggestion list. */
-    private record Opt(String value, String label, String hint) {
+    record Opt(String value, String label, String hint) {
         static Opt of(String value) {
             return new Opt(value, value, "");
         }
     }
 
     /** How a text box completes: placeholder tokens after "{" and/or a list of values. */
-    private record Spec(boolean placeholders, List<String> extraTokens, Supplier<List<Opt>> values, boolean commaList) {
+    record Spec(boolean placeholders, List<String> extraTokens, Supplier<List<Opt>> values, boolean commaList) {
     }
 
-    private record Suggestions(List<Opt> items, int start, int end, boolean placeholder) {
+    record Suggestions(List<Opt> items, int start, int end, boolean placeholder) {
         static final Suggestions NONE = new Suggestions(List.of(), 0, 0, false);
     }
 
+    final AutomationEditorDropdown dropdown = new AutomationEditorDropdown(this);
+    final AutomationEditorConditions conditions = new AutomationEditorConditions(this);
     private final Screen parent;
     private final List<AutomationRule> rules = new ArrayList<>();
     private final List<Placed> placed = new ArrayList<>();
     private final List<Label> labels = new ArrayList<>();
-    private final List<DynLabel> dynLabels = new ArrayList<>();
-    private final List<Bar> bars = new ArrayList<>();
-    private final Map<EditBox, Spec> specs = new IdentityHashMap<>();
-    private final Map<Object, String> regexSamples = new IdentityHashMap<>();
-
+    final List<DynLabel> dynLabels = new ArrayList<>();
+    final List<Bar> bars = new ArrayList<>();
+    final Map<EditBox, Spec> specs = new IdentityHashMap<>();
     private String selectedId;
     private int scroll;
     private final me.m0dii.gui.local.ScrollbarDrag paneDrag = new me.m0dii.gui.local.ScrollbarDrag();
@@ -126,22 +125,18 @@ public final class AutomationEditorScreen extends Screen implements ThemedScreen
     private int paneBottom;
 
     // dropdown overlay
-    private boolean ddOpen;
-    private List<Opt> ddAll = List.of();
-    private List<Opt> ddShown = List.of();
-    private String ddCurrent = "";
-    private Consumer<String> ddPick;
-    private EditBox ddFilter;
-    private int ddX;
-    private int ddY;
-    private int ddW;
-    private int ddScroll;
-    private int ddHover;
+    boolean ddOpen;
+    List<Opt> ddShown = List.of();
+    EditBox ddFilter;
+    int ddX;
+    int ddY;
+    int ddW;
+    int ddScroll;
+    int ddHover;
 
     // tab-completion popup
-    private int sugIndex;
-    private String sugKey = "";
-    private String sugHiddenFor;
+    int sugIndex;
+    String sugHiddenFor;
 
     // dry-run report
     private List<String> report;
@@ -247,6 +242,17 @@ public final class AutomationEditorScreen extends Screen implements ThemedScreen
         return TOP + (Theme.CONTROL_H + 4) * 2 + 2;
     }
 
+    // Public so that the dropdown can put its search box on and off this screen.
+    @Override
+    public <T extends GuiEventListener & NarratableEntry> T addWidget(T widget) {
+        return super.addWidget(widget);
+    }
+
+    @Override
+    public void removeWidget(GuiEventListener widget) {
+        super.removeWidget(widget);
+    }
+
     @Override
     protected void init() {
         this.ddOpen = false;
@@ -337,7 +343,7 @@ public final class AutomationEditorScreen extends Screen implements ThemedScreen
 
     // ---- Building the page for the selected rule --------------------------------------------------------------
 
-    private void rebuildRight() {
+    void rebuildRight() {
         for (Placed p : this.placed) {
             removeWidget(p.widget());
         }
@@ -408,13 +414,13 @@ public final class AutomationEditorScreen extends Screen implements ThemedScreen
         // ONLY IF: event filters (groups work like the conditions below)
         label("ONLY IF the event matches   (nest groups for OR / NOT)", 0, y, Theme.ACCENT_TEXT);
         y += 12;
-        y = filterTree(rule, w, y);
+        y = conditions.filterTree(rule, w, y);
         y += 8;
 
         // AND: conditions with groups
         label("AND these conditions hold   (player, world, placeholders; nest groups for OR / NOT)", 0, y, Theme.ACCENT_TEXT);
         y += 12;
-        y = conditionTree(rule, w, y);
+        y = conditions.conditionTree(rule, w, y);
         y += 6;
 
         // THEN
@@ -485,14 +491,14 @@ public final class AutomationEditorScreen extends Screen implements ThemedScreen
 
     // ---- Condition tree ---------------------------------------------------------------------------------------
 
-    private record Btn(String text, int width, boolean danger, Runnable action) {
+    record Btn(String text, int width, boolean danger, Runnable action) {
     }
 
     /**
      * The header of a group: a mode dropdown and a few buttons. The dropdown takes what the buttons leave; when
      * that is too little the buttons move to a second row, so nothing runs past the pane.
      */
-    private int headerRow(int x, int w, int y, String fullLabel, String shortLabel, List<Opt> options, String current,
+    int headerRow(int x, int w, int y, String fullLabel, String shortLabel, List<Opt> options, String current,
                           Consumer<String> pick, Btn... buttons) {
         int total = 0;
         for (Btn b : buttons) {
@@ -512,7 +518,7 @@ public final class AutomationEditorScreen extends Screen implements ThemedScreen
         return y + (split ? 2 : 1) * ROW_H;
     }
 
-    private static String modeShort(AutomationRule.GroupMode mode) {
+    static String modeShort(AutomationRule.GroupMode mode) {
         return switch (mode == null ? AutomationRule.GroupMode.ALL : mode) {
             case ALL -> "ALL (AND)";
             case ANY -> "ANY (OR)";
@@ -520,313 +526,7 @@ public final class AutomationEditorScreen extends Screen implements ThemedScreen
         };
     }
 
-    private int conditionTree(AutomationRule rule, int w, int y) {
-        // Root header: how the top-level rows combine.
-        y = headerRow(0, w, y, modeLabel(rule.conditionMode), modeShort(rule.conditionMode), modeOptions(), rule.conditionMode.name(), v -> {
-            rule.conditionMode = AutomationRule.GroupMode.valueOf(v);
-            touch();
-            rebuildRight();
-        }, new Btn("+ Condition", 86, false, () -> {
-            rule.conditions.add(newCondition(rule));
-            touch();
-            rebuildRight();
-        }), new Btn("+ Group", 70, false, () -> {
-            AutomationRule.Condition g = AutomationRule.Condition.group(AutomationRule.GroupMode.ANY);
-            g.children.add(newCondition(rule));
-            rule.conditions.add(g);
-            touch();
-            rebuildRight();
-        }));
-        if (rule.conditions.isEmpty()) {
-            label("No conditions: only the event filters decide.", 0, y + 4, Theme.TEXT_DIM);
-            y += ROW_H;
-        } else {
-            y = conditionList(rule, rule.conditions, 1, w, y);
-            int top = y;
-            this.dynLabels.add(new DynLabel(0, top, w, 2, () -> "Reads as:  " + expression(rule.conditions, rule.conditionMode, true),
-                    () -> Theme.TEXT_DIM));
-            y += 26;
-        }
-        return y;
-    }
-
-    private AutomationRule.Condition newCondition(AutomationRule rule) {
-        AutomationRule.Condition c = new AutomationRule.Condition();
-        c.source = AutomationRule.ConditionSource.PLAYER;
-        c.field = "health";
-        c.operator = AutomationRule.Operator.LESS_THAN;
-        c.value = "10";
-        return c;
-    }
-
-    private int conditionList(AutomationRule rule, List<AutomationRule.Condition> list, int depth, int w, int y) {
-        for (int i = 0; i < list.size(); i++) {
-            AutomationRule.Condition c = list.get(i);
-            int index = i;
-            if (c.isGroup()) {
-                y = groupBlock(rule, list, c, index, depth, w, y);
-            } else {
-                y = leafRow(rule, c, null, w, y, depth * INDENT, () -> list.remove(index));
-            }
-        }
-        return y;
-    }
-
-    private int groupBlock(AutomationRule rule, List<AutomationRule.Condition> parentList, AutomationRule.Condition group,
-                           int index, int depth, int w, int y) {
-        int x = depth * INDENT;
-        int barTop = y;
-        y = headerRow(x, w, y, modeLabel(group.mode), modeShort(group.mode), modeOptions(), group.mode.name(), v -> {
-            group.mode = AutomationRule.GroupMode.valueOf(v);
-            touch();
-            rebuildRight();
-        }, new Btn("+ Cond", 54, false, () -> {
-            group.children.add(newCondition(rule));
-            touch();
-            rebuildRight();
-        }), new Btn("+ Group", 56, false, () -> {
-            AutomationRule.Condition g = AutomationRule.Condition.group(AutomationRule.GroupMode.ALL);
-            g.children.add(newCondition(rule));
-            group.children.add(g);
-            touch();
-            rebuildRight();
-        }), new Btn("x", 20, true, () -> {
-            parentList.remove(index);
-            touch();
-            rebuildRight();
-        }));
-        if (group.children.isEmpty()) {
-            label("(empty group, add a condition)", x + INDENT, y + 4, Theme.WARNING);
-            y += ROW_H;
-        } else {
-            y = conditionList(rule, group.children, depth + 1, w, y);
-        }
-        this.bars.add(new Bar(x + 6, barTop + 2, y - 2, groupColor(group.mode)));
-        return y;
-    }
-
-    private static int groupColor(AutomationRule.GroupMode mode) {
-        return switch (mode) {
-            case ALL -> Theme.ACCENT;
-            case ANY -> Theme.WARNING;
-            case NONE -> Theme.DANGER;
-        };
-    }
-
     // ---- A filter or condition row ---------------------------------------------------------------------------
-
-    /**
-     * One test row. Pass either {@code cond} (a condition, with a source) or {@code filter} (an event filter);
-     * returns the next y.
-     */
-    private int leafRow(AutomationRule rule, AutomationRule.Condition cond, AutomationRule.EventFilter filter,
-                        int w, int y, int indent, Runnable remover) {
-        boolean isCond = cond != null;
-        int avail = w - indent;
-        int x = indent;
-
-        Supplier<List<AutomationFieldCatalog.FieldOption>> fieldCatalog = isCond
-                ? () -> AutomationFieldCatalog.conditionFields(cond.source, rule.eventType)
-                : () -> AutomationFieldCatalog.eventFilterFields(rule.eventType);
-
-        boolean compact = avail < 400;   // narrow pane: source + field on one row, operator + value on the next
-        int srcW = isCond ? (compact ? 66 : Math.max(58, avail * 12 / 100)) : 0;
-        int opW = compact ? 100 : Math.max(92, avail * 17 / 100);
-        int closeW = 20;
-        int fieldW = compact
-                ? Math.max(50, avail - (isCond ? srcW + 2 : 0) - 44)
-                : Math.max(70, avail * (isCond ? 22 : 28) / 100);
-
-        if (isCond) {
-            put(drop(pretty(cond.source), srcW, sourceOptions(), cond.source.name(), v -> {
-                AutomationRule.ConditionSource next = AutomationRule.ConditionSource.valueOf(v);
-                if (next != cond.source) {
-                    cond.source = next;
-                    cond.field = "";
-                    touch();
-                    rebuildRight();
-                }
-            }), x, y);
-            x += srcW + 2;
-        }
-
-        String field = isCond ? cond.field : filter.field;
-        AutomationRule.Operator op = isCond ? cond.operator : filter.operator;
-        String value = isCond ? cond.value : filter.value;
-
-        EditBox fieldBox = edit(safe(field), fieldW, 128, "field", v -> {
-            if (isCond) {
-                cond.field = v.trim();
-            } else {
-                filter.field = v.trim();
-            }
-            touch();
-        });
-        put(fieldBox, x, y);
-        this.specs.put(fieldBox, new Spec(false, List.of(), () -> fieldOptions(fieldCatalog.get(), isCond && cond.source == AutomationRule.ConditionSource.PLACEHOLDER), false));
-        x += fieldW + 2;
-        put(button("v", 18, () -> openDropdown(fieldBox, fieldOptions(fieldCatalog.get(), isCond && cond.source == AutomationRule.ConditionSource.PLACEHOLDER),
-                isCond ? cond.field : filter.field, v -> {
-                    if (isCond) {
-                        cond.field = v;
-                    } else {
-                        filter.field = v;
-                    }
-                    touch();
-                    rebuildRight();
-                })), x, y);
-        x += 20;
-        Runnable removeRow = () -> {
-            remover.run();
-            touch();
-            rebuildRight();
-        };
-        if (compact) {
-            put(ThemedWidgets.danger(button("x", closeW, removeRow)), x, y);
-            y += ROW_H;
-            x = indent;
-        }
-
-        put(drop(operatorLabel(op), opW, operatorOptions(), op.name(), v -> {
-            AutomationRule.Operator next = AutomationRule.Operator.valueOf(v);
-            if (isCond) {
-                cond.operator = next;
-            } else {
-                filter.operator = next;
-            }
-            touch();
-            rebuildRight();
-        }), x, y);
-        x += opW + 2;
-
-        boolean needsValue = op != AutomationRule.Operator.EXISTS && op != AutomationRule.Operator.NOT_EXISTS;
-        List<Opt> valueOpts = valueOptions(rule, fieldCatalog.get(), field, isCond ? cond.source : AutomationRule.ConditionSource.EVENT);
-        boolean picker = needsValue && !valueOpts.isEmpty() && op != AutomationRule.Operator.REGEX;
-        int valueW = Math.max(50, avail - (x - indent) - (compact ? 0 : closeW + 2) - (picker ? 20 : 0));
-        EditBox valueBox = edit(needsValue ? safe(value) : "", valueW, 256, needsValue ? (op == AutomationRule.Operator.REGEX ? "pattern" : "value") : "", v -> {
-            if (isCond) {
-                cond.value = v;
-            } else {
-                filter.value = v;
-            }
-            touch();
-        });
-        valueBox.setEditable(needsValue);
-        put(valueBox, x, y);
-        if (picker) {
-            this.specs.put(valueBox, new Spec(false, List.of(), () -> valueOpts, op == AutomationRule.Operator.IN_LIST));
-            x += valueW + 2;
-            put(button("v", 18, () -> openDropdown(valueBox, valueOpts, isCond ? cond.value : filter.value, v -> {
-                if (isCond) {
-                    cond.value = v;
-                } else {
-                    filter.value = v;
-                }
-                touch();
-                rebuildRight();
-            })), x, y);
-            x += 20;
-        } else {
-            x += valueW + 2;
-        }
-        if (!compact) {
-            put(ThemedWidgets.danger(button("x", closeW, removeRow)), x, y);
-        }
-        y += ROW_H;
-
-        if (op == AutomationRule.Operator.REGEX) {
-            y = regexTester(rule, isCond ? (Object) cond : filter, valueBox, isCond ? () -> cond.ignoreCase : () -> filter.ignoreCase,
-                    flag -> {
-                        if (isCond) {
-                            cond.ignoreCase = flag;
-                        } else {
-                            filter.ignoreCase = flag;
-                        }
-                    }, indent, avail, y);
-        }
-        return y;
-    }
-
-    /** Live regex check under a regex row: sample text, case toggle, snippets and the result. */
-    private int regexTester(AutomationRule rule, Object key, EditBox patternBox, Supplier<Boolean> ignoreCase,
-                            Consumer<Boolean> setIgnoreCase, int x0, int avail, int y) {
-        label("Test", x0, y + 6, Theme.TEXT_MUTED);
-        boolean narrow = avail < 360;
-        int sampleW = narrow ? Math.max(50, avail - 28) : Math.max(60, avail - 28 - 2 - 70 - 2 - 76);
-        EditBox sample = edit(this.regexSamples.computeIfAbsent(key, k -> defaultSample(rule.eventType)), sampleW, 256, "sample text to test against", v -> this.regexSamples.put(key, v));
-        put(sample, x0 + 28, y);
-        int x = narrow ? x0 + 28 : x0 + 28 + sampleW + 2;
-        if (narrow) {
-            y += ROW_H;
-        }
-        put(button(ignoreCase.get() ? "Aa: ignore" : "Aa: exact", 70, () -> {
-            setIgnoreCase.accept(!ignoreCase.get());
-            touch();
-            rebuildRight();
-        }), x, y);
-        x += 72;
-        put(drop("Snippets", 76, regexSnippets(rule), "", v -> {
-            patternBox.setValue(patternBox.getValue() + v);
-            touch();
-            rebuildRight();
-        }), x, y);
-        y += ROW_H - 2;
-        dynLabels.add(new DynLabel(x0 + 28, y, avail - 28, 1,
-                () -> regexResult(patternBox.getValue(), this.regexSamples.getOrDefault(key, ""), ignoreCase.get()),
-                () -> {
-                    String r = regexResult(patternBox.getValue(), this.regexSamples.getOrDefault(key, ""), ignoreCase.get());
-                    return r.startsWith("MATCH") ? Theme.SUCCESS : r.startsWith("Type") ? Theme.TEXT_DIM : Theme.DANGER;
-                }));
-        return y + 16;
-    }
-
-    private static String defaultSample(AutomationEventType type) {
-        return type == AutomationEventType.CHAT_RECEIVED_REGEX ? "<Steve> hello, anyone online?" : "sample text";
-    }
-
-    private static String regexResult(String pattern, String sample, boolean ignoreCase) {
-        if (pattern == null || pattern.isEmpty()) {
-            return "Type a pattern to test it against the sample.";
-        }
-        try {
-            Pattern.compile(pattern);
-        } catch (PatternSyntaxException e) {
-            return "INVALID: " + e.getDescription() + (e.getIndex() >= 0 ? " (at position " + e.getIndex() + ")" : "");
-        }
-        AutomationRegex.Result result = AutomationRegex.match(pattern, sample, ignoreCase);
-        if (result.error() != null) {
-            return "ERROR: " + result.error();
-        }
-        if (!result.matched()) {
-            return "NO MATCH on this sample";
-        }
-        StringBuilder sb = new StringBuilder("MATCH");
-        for (Map.Entry<String, Object> group : result.groups().entrySet()) {
-            if (group.getKey().equals("group0")) {
-                continue;
-            }
-            sb.append("   ").append(group.getKey().replace("group.", "")).append("='").append(group.getValue()).append("'");
-        }
-        return sb.toString();
-    }
-
-    private List<Opt> regexSnippets(AutomationRule rule) {
-        List<Opt> list = new ArrayList<>();
-        String me = Minecraft.getInstance().player == null ? "Name" : Minecraft.getInstance().player.getName().getString();
-        list.add(new Opt("^", "^   start of text", ""));
-        list.add(new Opt("$", "$   end of text", ""));
-        list.add(new Opt("(.*)", "(.*)   capture anything", "becomes {event.group1}"));
-        list.add(new Opt("(\\d+)", "(\\d+)   capture a number", "becomes {event.group1}"));
-        list.add(new Opt("(\\w+)", "(\\w+)   capture a word", "becomes {event.group1}"));
-        list.add(new Opt("\\d+", "\\d+   digits", ""));
-        list.add(new Opt("\\w+", "\\w+   word characters", ""));
-        list.add(new Opt("\\s+", "\\s+   whitespace", ""));
-        list.add(new Opt(".*", ".*   anything", ""));
-        list.add(new Opt("(a|b)", "(a|b)   either a or b", ""));
-        list.add(new Opt("(?<!\\w)" + Pattern.quote(me) + "(?!\\w)", "your name as a whole word", me));
-        list.add(new Opt("(?<name>\\w+)", "(?<name>\\w+)   named capture", "{event.group.name}"));
-        return list;
-    }
 
     // ---- Action rows ------------------------------------------------------------------------------------------
 
@@ -904,7 +604,7 @@ public final class AutomationEditorScreen extends Screen implements ThemedScreen
         put(button(guarded ? "if*" : "if", 20, () -> {
             if (a.onlyIf == null || a.onlyIf.isEmpty()) {
                 a.onlyIf = new ArrayList<>();
-                a.onlyIf.add(newCondition(rule));
+                a.onlyIf.add(conditions.newCondition(rule));
                 a.onlyIfMode = AutomationRule.GroupMode.ALL;
                 touch();
                 rebuildRight();
@@ -938,12 +638,12 @@ public final class AutomationEditorScreen extends Screen implements ThemedScreen
             touch();
             rebuildRight();
         }, new Btn("+ Cond", 54, false, () -> {
-            a.onlyIf.add(newCondition(rule));
+            a.onlyIf.add(conditions.newCondition(rule));
             touch();
             rebuildRight();
         }), new Btn("+ Group", 56, false, () -> {
             AutomationRule.Condition g = AutomationRule.Condition.group(AutomationRule.GroupMode.ANY);
-            g.children.add(newCondition(rule));
+            g.children.add(conditions.newCondition(rule));
             a.onlyIf.add(g);
             touch();
             rebuildRight();
@@ -952,8 +652,8 @@ public final class AutomationEditorScreen extends Screen implements ThemedScreen
             touch();
             rebuildRight();
         }));
-        y = conditionList(rule, a.onlyIf, 2, w, y);
-        this.bars.add(new Bar(x + 6, barTop + 2, y - 2, groupColor(a.onlyIfMode)));
+        y = conditions.conditionList(rule, a.onlyIf, 2, w, y);
+        this.bars.add(new Bar(x + 6, barTop + 2, y - 2, AutomationEditorConditions.groupColor(a.onlyIfMode)));
         return y + 2;
     }
 
@@ -1044,109 +744,6 @@ public final class AutomationEditorScreen extends Screen implements ThemedScreen
 
     // ---- Filter tree ------------------------------------------------------------------------------------------
 
-    private int filterTree(AutomationRule rule, int w, int y) {
-        y = headerRow(0, w, y, modeLabel(rule.filterMode), modeShort(rule.filterMode), modeOptions(), rule.filterMode.name(), v -> {
-            rule.filterMode = AutomationRule.GroupMode.valueOf(v);
-            touch();
-            rebuildRight();
-        }, new Btn("+ Filter", 70, false, () -> {
-            rule.eventFilters.add(newFilter(rule));
-            touch();
-            rebuildRight();
-        }), new Btn("+ Group", 70, false, () -> {
-            AutomationRule.EventFilter g = AutomationRule.EventFilter.group(AutomationRule.GroupMode.ANY);
-            g.children.add(newFilter(rule));
-            rule.eventFilters.add(g);
-            touch();
-            rebuildRight();
-        }));
-        if (rule.eventFilters.isEmpty()) {
-            label("No filter: it reacts to every event of this kind.", 0, y + 4, Theme.TEXT_DIM);
-            return y + ROW_H;
-        }
-        y = filterList(rule, rule.eventFilters, 1, w, y);
-        this.dynLabels.add(new DynLabel(0, y, w, 2, () -> "Reads as:  " + filterExpression(rule.eventFilters, rule.filterMode, true),
-                () -> Theme.TEXT_DIM));
-        return y + 26;
-    }
-
-    private AutomationRule.EventFilter newFilter(AutomationRule rule) {
-        AutomationRule.EventFilter f = new AutomationRule.EventFilter();
-        List<AutomationFieldCatalog.FieldOption> fields = AutomationFieldCatalog.eventFilterFields(rule.eventType);
-        f.field = fields.size() > 3 ? fields.get(3).key() : fields.isEmpty() ? "" : fields.getLast().key();
-        return f;
-    }
-
-    private int filterList(AutomationRule rule, List<AutomationRule.EventFilter> list, int depth, int w, int y) {
-        for (int i = 0; i < list.size(); i++) {
-            AutomationRule.EventFilter f = list.get(i);
-            int index = i;
-            if (f.isGroup()) {
-                y = filterGroupBlock(rule, list, f, index, depth, w, y);
-            } else {
-                y = leafRow(rule, null, f, w, y, depth * INDENT, () -> list.remove(index));
-            }
-        }
-        return y;
-    }
-
-    private int filterGroupBlock(AutomationRule rule, List<AutomationRule.EventFilter> parentList, AutomationRule.EventFilter group,
-                                 int index, int depth, int w, int y) {
-        int x = depth * INDENT;
-        int barTop = y;
-        y = headerRow(x, w, y, modeLabel(group.mode), modeShort(group.mode), modeOptions(), group.mode.name(), v -> {
-            group.mode = AutomationRule.GroupMode.valueOf(v);
-            touch();
-            rebuildRight();
-        }, new Btn("+ Filter", 62, false, () -> {
-            group.children.add(newFilter(rule));
-            touch();
-            rebuildRight();
-        }), new Btn("+ Group", 56, false, () -> {
-            AutomationRule.EventFilter g = AutomationRule.EventFilter.group(AutomationRule.GroupMode.ALL);
-            g.children.add(newFilter(rule));
-            group.children.add(g);
-            touch();
-            rebuildRight();
-        }), new Btn("x", 20, true, () -> {
-            parentList.remove(index);
-            touch();
-            rebuildRight();
-        }));
-        if (group.children.isEmpty()) {
-            label("(empty group, add a filter)", x + INDENT, y + 4, Theme.WARNING);
-            y += ROW_H;
-        } else {
-            y = filterList(rule, group.children, depth + 1, w, y);
-        }
-        this.bars.add(new Bar(x + 6, barTop + 2, y - 2, groupColor(group.mode)));
-        return y;
-    }
-
-    private String filterExpression(List<AutomationRule.EventFilter> list, AutomationRule.GroupMode mode, boolean top) {
-        List<String> parts = new ArrayList<>();
-        for (AutomationRule.EventFilter f : list) {
-            if (f == null) {
-                continue;
-            }
-            if (f.isGroup()) {
-                parts.add(filterExpression(f.children, f.mode, false));
-            } else {
-                boolean noValue = f.operator == AutomationRule.Operator.EXISTS || f.operator == AutomationRule.Operator.NOT_EXISTS;
-                parts.add((safe(f.field).isBlank() ? "?" : f.field) + " " + operatorLabel(f.operator) + (noValue ? "" : " '" + safe(f.value) + "'"));
-            }
-        }
-        if (parts.isEmpty()) {
-            return "(empty)";
-        }
-        AutomationRule.GroupMode m = mode == null ? AutomationRule.GroupMode.ALL : mode;
-        String joined = String.join(m == AutomationRule.GroupMode.ALL ? " AND " : " OR ", parts);
-        if (m == AutomationRule.GroupMode.NONE) {
-            return "NOT (" + joined + ")";
-        }
-        return top || parts.size() == 1 ? joined : "(" + joined + ")";
-    }
-
     private void move(AutomationRule rule, int index, int delta) {
         int target = index + delta;
         if (target < 0 || target >= rule.actions.size()) {
@@ -1180,14 +777,14 @@ public final class AutomationEditorScreen extends Screen implements ThemedScreen
         return list;
     }
 
-    private static List<Opt> modeOptions() {
+    static List<Opt> modeOptions() {
         return List.of(
                 new Opt("ALL", "ALL of these are true  (AND)", "every row must pass"),
                 new Opt("ANY", "ANY of these is true  (OR)", "at least one row passes"),
                 new Opt("NONE", "NONE of these are true  (NOT)", "no row may pass"));
     }
 
-    private static String modeLabel(AutomationRule.GroupMode mode) {
+    static String modeLabel(AutomationRule.GroupMode mode) {
         return switch (mode == null ? AutomationRule.GroupMode.ALL : mode) {
             case ALL -> "ALL of these are true  (AND)";
             case ANY -> "ANY of these is true  (OR)";
@@ -1195,7 +792,7 @@ public final class AutomationEditorScreen extends Screen implements ThemedScreen
         };
     }
 
-    private static List<Opt> sourceOptions() {
+    static List<Opt> sourceOptions() {
         return List.of(
                 new Opt("EVENT", "Event", "values carried by the event itself"),
                 new Opt("PLAYER", "Player", "health, position, held item, block below..."),
@@ -1204,7 +801,7 @@ public final class AutomationEditorScreen extends Screen implements ThemedScreen
                 new Opt("PLACEHOLDER", "Placeholder", "any {placeholder} of the mod"));
     }
 
-    private static List<Opt> operatorOptions() {
+    static List<Opt> operatorOptions() {
         List<Opt> list = new ArrayList<>();
         for (AutomationRule.Operator op : AutomationRule.Operator.values()) {
             list.add(new Opt(op.name(), operatorLabel(op), operatorHint(op)));
@@ -1233,7 +830,7 @@ public final class AutomationEditorScreen extends Screen implements ThemedScreen
         return list;
     }
 
-    private List<Opt> fieldOptions(List<AutomationFieldCatalog.FieldOption> fields, boolean placeholders) {
+    List<Opt> fieldOptions(List<AutomationFieldCatalog.FieldOption> fields, boolean placeholders) {
         List<Opt> list = new ArrayList<>();
         if (placeholders) {
             for (String token : MacroPlaceholders.getKnownPlaceholderTokens()) {
@@ -1267,7 +864,7 @@ public final class AutomationEditorScreen extends Screen implements ThemedScreen
     }
 
     /** Suggested values for a field, or empty when any text is fine. */
-    private List<Opt> valueOptions(AutomationRule rule, List<AutomationFieldCatalog.FieldOption> fields, String field,
+    List<Opt> valueOptions(AutomationRule rule, List<AutomationFieldCatalog.FieldOption> fields, String field,
                                    AutomationRule.ConditionSource source) {
         String key = safe(field).trim();
         String lower = key.toLowerCase(Locale.ROOT);
@@ -1368,7 +965,7 @@ public final class AutomationEditorScreen extends Screen implements ThemedScreen
 
     // ---- Widget helpers ---------------------------------------------------------------------------------------
 
-    private EditBox edit(String value, int width, int maxLength, String hint, Consumer<String> onChange) {
+    EditBox edit(String value, int width, int maxLength, String hint, Consumer<String> onChange) {
         EditBox box = new EditBox(this.font, 0, 0, width, Theme.CONTROL_H, Component.empty());
         box.setMaxLength(maxLength);
         box.setValue(value);
@@ -1379,32 +976,32 @@ public final class AutomationEditorScreen extends Screen implements ThemedScreen
         return box;
     }
 
-    private Button button(String text, int width, Runnable action) {
+    Button button(String text, int width, Runnable action) {
         return Button.builder(Component.literal(text), b -> action.run()).bounds(0, 0, width, Theme.CONTROL_H).build();
     }
 
     /** A button that opens a searchable dropdown; its label shows the current choice. */
-    private Button drop(String text, int width, List<Opt> options, String current, Consumer<String> onPick) {
+    Button drop(String text, int width, List<Opt> options, String current, Consumer<String> onPick) {
         Button[] self = new Button[1];
-        self[0] = Button.builder(Component.literal(fit(text, width - 16) + " v"), b -> openDropdown(self[0], options, current, onPick))
+        self[0] = Button.builder(Component.literal(fit(text, width - 16) + " v"), b -> dropdown.openDropdown(self[0], options, current, onPick))
                 .bounds(0, 0, width, Theme.CONTROL_H).build();
         return self[0];
     }
 
-    private void put(AbstractWidget widget, int rx, int ry) {
+    void put(AbstractWidget widget, int rx, int ry) {
         addRenderableWidget(widget);
         this.placed.add(new Placed(widget, rx, ry));
     }
 
     /** Cuts text to {@code width} pixels, ending in "..." when something was dropped. */
-    private String fit(String text, int width) {
+    String fit(String text, int width) {
         if (this.font.width(text) <= width) {
             return text;
         }
         return this.font.plainSubstrByWidth(text, Math.max(0, width - this.font.width("..."))) + "...";
     }
 
-    private void label(String text, int rx, int ry, int color) {
+    void label(String text, int rx, int ry, int color) {
         this.labels.add(new Label(fit(text, Math.max(24, innerW() - rx)), rx, ry, color));
     }
 
@@ -1423,290 +1020,16 @@ public final class AutomationEditorScreen extends Screen implements ThemedScreen
 
     // ---- Dropdown ---------------------------------------------------------------------------------------------
 
-    private void openDropdown(AbstractWidget anchor, List<Opt> options, String current, Consumer<String> onPick) {
-        closeDropdown();
-        if (options == null || options.isEmpty()) {
-            flash("Nothing to pick here, type the value instead.", Theme.TEXT_MUTED);
-            return;
-        }
-        this.ddAll = options;
-        this.ddCurrent = safe(current);
-        this.ddPick = onPick;
-        this.ddW = Math.clamp(Math.max(anchor.getWidth(), 300), 200, Math.max(200, this.width - 16));
-        this.ddX = Math.clamp(anchor.getX(), 8, Math.max(8, this.width - this.ddW - 8));
-        int rows = Math.min(DD_MAX_ROWS, options.size());
-        int h = 22 + rows * DD_ROW_H + 4;
-        int below = anchor.getY() + anchor.getHeight() + 1;
-        this.ddY = below + h > this.height - 4 ? Math.max(4, anchor.getY() - h - 1) : below;
-        this.ddFilter = new EditBox(this.font, this.ddX + 3, this.ddY + 3, this.ddW - 6, 16, Component.empty());
-        this.ddFilter.setHint(Component.literal("type to search..."));
-        this.ddFilter.setResponder(v -> refilterDropdown());
-        addWidget(this.ddFilter);
-        this.ddOpen = true;
-        this.ddScroll = 0;
-        this.ddHover = 0;
-        refilterDropdown();
-        setFocused(this.ddFilter);
-        this.ddFilter.setFocused(true);
-    }
-
-    private void closeDropdown() {
-        if (this.ddFilter != null) {
-            removeWidget(this.ddFilter);
-            this.ddFilter = null;
-        }
-        this.ddOpen = false;
-    }
-
-    private void refilterDropdown() {
-        String q = this.ddFilter == null ? "" : this.ddFilter.getValue().trim().toLowerCase(Locale.ROOT);
-        this.ddShown = rank(this.ddAll, q, Integer.MAX_VALUE);
-        this.ddScroll = 0;
-        this.ddHover = 0;
-    }
-
-    private int ddVisibleRows() {
-        return Math.min(DD_MAX_ROWS, Math.max(1, this.ddShown.size()));
-    }
-
-    private void pickDropdown(int index) {
-        if (index < 0 || index >= this.ddShown.size()) {
-            return;
-        }
-        String value = this.ddShown.get(index).value();
-        Consumer<String> pick = this.ddPick;
-        closeDropdown();
-        if (pick != null) {
-            pick.accept(value);
-        }
-    }
-
-    private void drawDropdown(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
-        int rows = ddVisibleRows();
-        int h = 22 + rows * DD_ROW_H + 4;
-        context.fill(this.ddX - 1, this.ddY - 1, this.ddX + this.ddW + 1, this.ddY + h + 1, Theme.BORDER_STRONG);
-        context.fill(this.ddX, this.ddY, this.ddX + this.ddW, this.ddY + h, Theme.SURFACE);
-        this.ddFilter.extractRenderState(context, mouseX, mouseY, delta);
-        int top = this.ddY + 22;
-        if (this.ddShown.isEmpty()) {
-            context.text(this.font, "No matches", this.ddX + 6, top + 3, Theme.TEXT_DIM, false);
-            return;
-        }
-        for (int i = 0; i < rows; i++) {
-            int index = this.ddScroll + i;
-            if (index >= this.ddShown.size()) {
-                break;
-            }
-            Opt opt = this.ddShown.get(index);
-            int ry = top + i * DD_ROW_H;
-            boolean hover = mouseX >= this.ddX && mouseX < this.ddX + this.ddW && mouseY >= ry && mouseY < ry + DD_ROW_H;
-            if (hover) {
-                this.ddHover = index;
-            }
-            if (index == this.ddHover) {
-                context.fill(this.ddX + 1, ry, this.ddX + this.ddW - 1, ry + DD_ROW_H, Theme.SURFACE_HOVER);
-            }
-            boolean current = opt.value().equals(this.ddCurrent);
-            String label = fit(opt.label(), this.ddW - 12);
-            context.text(this.font, label, this.ddX + 6, ry + 3, current ? Theme.ACCENT_TEXT : Theme.TEXT, false);
-            if (!opt.hint().isEmpty()) {
-                int used = this.font.width(label) + 16;
-                int room = this.ddW - used - 8;
-                if (room > 40) {
-                    String hint = fit(opt.hint(), room);
-                    context.text(this.font, hint, this.ddX + this.ddW - 6 - this.font.width(hint), ry + 3, Theme.TEXT_DIM, false);
-                }
-            }
-        }
-        if (this.ddShown.size() > rows) {
-            int trackH = rows * DD_ROW_H;
-            int barH = Math.max(10, trackH * rows / this.ddShown.size());
-            int barY = top + (trackH - barH) * this.ddScroll / Math.max(1, this.ddShown.size() - rows);
-            context.fill(this.ddX + this.ddW - 4, top, this.ddX + this.ddW - 1, top + trackH, Theme.DIVIDER);
-            context.fill(this.ddX + this.ddW - 4, barY, this.ddX + this.ddW - 1, barY + barH, Theme.BORDER_STRONG);
-        }
-    }
-
     // ---- Tab completion ---------------------------------------------------------------------------------------
-
-    /** Matches starting with the query first, then those that merely contain it. */
-    private static List<Opt> rank(List<Opt> all, String q, int limit) {
-        if (q.isEmpty()) {
-            return all.size() > limit ? all.subList(0, limit) : all;
-        }
-        List<Opt> starts = new ArrayList<>();
-        List<Opt> contains = new ArrayList<>();
-        for (Opt o : all) {
-            String v = o.value().toLowerCase(Locale.ROOT);
-            String path = v.substring(v.indexOf(':') + 1);
-            String l = o.label().toLowerCase(Locale.ROOT);
-            if (v.startsWith(q) || path.startsWith(q)) {
-                starts.add(o);
-            } else if (v.contains(q) || l.contains(q) || o.hint().toLowerCase(Locale.ROOT).contains(q)) {
-                contains.add(o);
-            }
-            if (starts.size() >= limit) {
-                break;
-            }
-        }
-        starts.addAll(contains);
-        return starts.size() > limit ? starts.subList(0, limit) : starts;
-    }
-
-    private EditBox focusedSuggestBox() {
-        for (Map.Entry<EditBox, Spec> e : this.specs.entrySet()) {
-            EditBox box = e.getKey();
-            if (box.isFocused() && box.visible) {
-                return box;
-            }
-        }
-        return null;
-    }
-
-    private Suggestions suggestionsFor(EditBox box) {
-        Spec spec = this.specs.get(box);
-        if (spec == null) {
-            return Suggestions.NONE;
-        }
-        String value = box.getValue();
-        int cursor = Math.clamp(box.getCursorPosition(), 0, value.length());
-        if (spec.placeholders()) {
-            String fragment = me.m0dii.modules.macros.ChatPlaceholders.openFragment(value.substring(0, cursor));
-            if (fragment != null) {
-                List<Opt> tokens = new ArrayList<>();
-                for (String t : spec.extraTokens()) {
-                    tokens.add(Opt.of(t));
-                }
-                for (String t : MacroPlaceholders.getKnownPlaceholderTokens()) {
-                    if (t.indexOf('{') < 0) {
-                        tokens.add(Opt.of(t));
-                    }
-                }
-                List<Opt> ranked = rank(tokens, fragment.toLowerCase(Locale.ROOT), SUGGEST_ROWS);
-                ranked = ranked.stream().filter(o -> !o.value().equalsIgnoreCase(fragment)).toList();
-                int open = value.lastIndexOf('{', Math.max(0, cursor - 1));
-                int close = cursor < value.length() && value.charAt(cursor) == '}' ? cursor + 1 : cursor;
-                if (!ranked.isEmpty() && open >= 0) {
-                    return new Suggestions(ranked, open, close, true);
-                }
-                return Suggestions.NONE;
-            }
-        }
-        if (spec.values() != null) {
-            List<Opt> all = spec.values().get();
-            if (all == null || all.isEmpty()) {
-                return Suggestions.NONE;
-            }
-            int start = 0;
-            String query = value;
-            if (spec.commaList()) {
-                start = value.lastIndexOf(',') + 1;
-                query = value.substring(start).stripLeading();
-                start = value.length() - query.length();
-            }
-            List<Opt> ranked = rank(all, query.toLowerCase(Locale.ROOT), SUGGEST_ROWS);
-            if (ranked.size() == 1 && ranked.getFirst().value().equalsIgnoreCase(query)) {
-                return Suggestions.NONE;
-            }
-            if (!ranked.isEmpty()) {
-                return new Suggestions(ranked, start, value.length(), false);
-            }
-        }
-        return Suggestions.NONE;
-    }
-
-    private void acceptSuggestion(EditBox box, Suggestions s, int index) {
-        String value = box.getValue();
-        Opt opt = s.items().get(Math.clamp(index, 0, s.items().size() - 1));
-        String insert = s.placeholder() ? "{" + opt.value() + "}" : opt.value();
-        box.setValue(value.substring(0, s.start()) + insert + value.substring(Math.min(s.end(), value.length())));
-        box.moveCursorTo(s.start() + insert.length(), false);
-        this.sugIndex = 0;
-    }
-
-    private void drawSuggestions(GuiGraphicsExtractor context) {
-        EditBox box = focusedSuggestBox();
-        if (box == null || this.ddOpen) {
-            return;
-        }
-        Suggestions s = suggestionsFor(box);
-        String key = System.identityHashCode(box) + ":" + box.getValue();
-        if (!key.equals(this.sugKey)) {
-            this.sugKey = key;
-            this.sugIndex = 0;
-            this.sugHiddenFor = null;
-        }
-        if (s.items().isEmpty() || key.equals(this.sugHiddenFor)) {
-            return;
-        }
-        this.sugIndex = Math.clamp(this.sugIndex, 0, s.items().size() - 1);
-        int width = 0;
-        for (Opt o : s.items()) {
-            width = Math.max(width, this.font.width(o.label()) + (o.hint().isEmpty() ? 0 : this.font.width(o.hint()) + 16));
-        }
-        width = Math.clamp(width + 16, 140, Math.max(140, this.width - 16));
-        int total = s.items().size() * SUGGEST_ROW_H + 16;
-        int x = Math.clamp(box.getX(), 6, Math.max(6, this.width - width - 6));
-        int y = box.getY() + box.getHeight() + 2;
-        if (y + total > this.height - 4) {
-            y = box.getY() - total - 2;
-        }
-        context.fill(x - 1, y - 1, x + width + 1, y + total + 1, Theme.BORDER_STRONG);
-        context.fill(x, y, x + width, y + total, Theme.SURFACE);
-        for (int i = 0; i < s.items().size(); i++) {
-            Opt o = s.items().get(i);
-            int ry = y + 2 + i * SUGGEST_ROW_H;
-            if (i == this.sugIndex) {
-                context.fill(x + 1, ry, x + width - 1, ry + SUGGEST_ROW_H, Theme.ACCENT_SOFT);
-            }
-            context.text(this.font, fit(o.label(), width - 12), x + 6, ry + 2, i == this.sugIndex ? Theme.TEXT : Theme.ACCENT_TEXT, false);
-            if (!o.hint().isEmpty()) {
-                int room = width - this.font.width(o.label()) - 24;
-                if (room > 30) {
-                    String hint = fit(o.hint(), room);
-                    context.text(this.font, hint, x + width - 6 - this.font.width(hint), ry + 2, Theme.TEXT_DIM, false);
-                }
-            }
-        }
-        context.text(this.font, "Tab: complete   Up/Down: choose   Esc: hide", x + 6, y + total - 11, Theme.TEXT_DIM, false);
-    }
-
-    private boolean clickSuggestion(double mx, double my) {
-        EditBox box = focusedSuggestBox();
-        if (box == null || this.ddOpen) {
-            return false;
-        }
-        Suggestions s = suggestionsFor(box);
-        String key = System.identityHashCode(box) + ":" + box.getValue();
-        if (s.items().isEmpty() || key.equals(this.sugHiddenFor)) {
-            return false;
-        }
-        int width = 0;
-        for (Opt o : s.items()) {
-            width = Math.max(width, this.font.width(o.label()) + (o.hint().isEmpty() ? 0 : this.font.width(o.hint()) + 16));
-        }
-        width = Math.clamp(width + 16, 140, Math.max(140, this.width - 16));
-        int total = s.items().size() * SUGGEST_ROW_H + 16;
-        int x = Math.clamp(box.getX(), 6, Math.max(6, this.width - width - 6));
-        int y = box.getY() + box.getHeight() + 2;
-        if (y + total > this.height - 4) {
-            y = box.getY() - total - 2;
-        }
-        if (mx >= x && mx < x + width && my >= y + 2 && my < y + 2 + s.items().size() * SUGGEST_ROW_H) {
-            acceptSuggestion(box, s, (int) ((my - y - 2) / SUGGEST_ROW_H));
-            return true;
-        }
-        return false;
-    }
 
     // ---- Actions ----------------------------------------------------------------------------------------------
 
-    private void touch() {
+    void touch() {
         this.dirty = true;
         this.escWarned = false;
     }
 
-    private void flash(String text, int color) {
+    void flash(String text, int color) {
         this.status = text;
         this.statusColor = color;
     }
@@ -1741,7 +1064,7 @@ public final class AutomationEditorScreen extends Screen implements ThemedScreen
         for (AutomationTemplates.Template t : AutomationTemplates.ALL) {
             list.add(new Opt(t.id(), t.title(), ""));
         }
-        openDropdown(anchor, list, "", id -> {
+        dropdown.openDropdown(anchor, list, "", id -> {
             for (AutomationTemplates.Template t : AutomationTemplates.ALL) {
                 if (t.id().equals(id)) {
                     addTemplate(t);
@@ -1931,12 +1254,12 @@ public final class AutomationEditorScreen extends Screen implements ThemedScreen
         }
         super.extractRenderState(context, mouseX, mouseY, delta);
 
-        drawSuggestions(context);
+        dropdown.drawSuggestions(context);
         if (this.report != null) {
             drawReport(context);
         }
         if (this.ddOpen && this.ddFilter != null) {
-            drawDropdown(context, mouseX, mouseY, delta);
+            dropdown.drawDropdown(context, mouseX, mouseY, delta);
         }
     }
 
@@ -2059,25 +1382,25 @@ public final class AutomationEditorScreen extends Screen implements ThemedScreen
             return true;
         }
         if (this.ddOpen) {
-            int rows = ddVisibleRows();
+            int rows = dropdown.ddVisibleRows();
             int h = 22 + rows * DD_ROW_H + 4;
             boolean inside = mx >= this.ddX && mx < this.ddX + this.ddW && my >= this.ddY && my < this.ddY + h;
             if (inside) {
                 int top = this.ddY + 22;
                 if (my >= top && click.button() == InputConstants.MOUSE_BUTTON_LEFT) {
-                    pickDropdown(this.ddScroll + (int) ((my - top) / DD_ROW_H));
+                    dropdown.pickDropdown(this.ddScroll + (int) ((my - top) / DD_ROW_H));
                     return true;
                 }
                 return super.mouseClicked(click, doubled);
             }
-            closeDropdown();
+            dropdown.closeDropdown();
             return true;
         }
         if (click.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             if (clickNavBar(mx, my)) {
                 return true;
             }
-            if (clickSuggestion(mx, my)) {
+            if (dropdown.clickSuggestion(mx, my)) {
                 return true;
             }
             int top = listTop();
@@ -2134,7 +1457,7 @@ public final class AutomationEditorScreen extends Screen implements ThemedScreen
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
         if (this.ddOpen) {
-            int max = Math.max(0, this.ddShown.size() - ddVisibleRows());
+            int max = Math.max(0, this.ddShown.size() - dropdown.ddVisibleRows());
             this.ddScroll = Math.clamp(this.ddScroll - (int) Math.signum(verticalAmount) * 2, 0, max);
             return true;
         }
@@ -2166,14 +1489,14 @@ public final class AutomationEditorScreen extends Screen implements ThemedScreen
         }
         if (this.ddOpen) {
             if (key == InputConstants.KEY_ESCAPE) {
-                closeDropdown();
+                dropdown.closeDropdown();
                 return true;
             }
             if (key == InputConstants.KEY_DOWN || key == InputConstants.KEY_UP) {
                 int n = this.ddShown.size();
                 if (n > 0) {
                     this.ddHover = Math.clamp(this.ddHover + (key == InputConstants.KEY_DOWN ? 1 : -1), 0, n - 1);
-                    int rows = ddVisibleRows();
+                    int rows = dropdown.ddVisibleRows();
                     if (this.ddHover < this.ddScroll) {
                         this.ddScroll = this.ddHover;
                     } else if (this.ddHover >= this.ddScroll + rows) {
@@ -2183,19 +1506,19 @@ public final class AutomationEditorScreen extends Screen implements ThemedScreen
                 return true;
             }
             if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
-                pickDropdown(this.ddHover);
+                dropdown.pickDropdown(this.ddHover);
                 return true;
             }
             return super.keyPressed(input);
         }
-        EditBox box = focusedSuggestBox();
+        EditBox box = dropdown.focusedSuggestBox();
         if (box != null) {
-            Suggestions s = suggestionsFor(box);
+            Suggestions s = dropdown.suggestionsFor(box);
             String sk = System.identityHashCode(box) + ":" + box.getValue();
             boolean showing = !s.items().isEmpty() && !sk.equals(this.sugHiddenFor);
             if (showing) {
                 if (key == InputConstants.KEY_TAB) {
-                    acceptSuggestion(box, s, this.sugIndex);
+                    dropdown.acceptSuggestion(box, s, this.sugIndex);
                     return true;
                 }
                 if (key == InputConstants.KEY_DOWN) {
@@ -2231,7 +1554,7 @@ public final class AutomationEditorScreen extends Screen implements ThemedScreen
 
     // ---- Text helpers -----------------------------------------------------------------------------------------
 
-    private String expression(List<AutomationRule.Condition> list, AutomationRule.GroupMode mode, boolean top) {
+    String expression(List<AutomationRule.Condition> list, AutomationRule.GroupMode mode, boolean top) {
         List<String> parts = new ArrayList<>();
         for (AutomationRule.Condition c : list) {
             if (c == null) {
@@ -2262,7 +1585,7 @@ public final class AutomationEditorScreen extends Screen implements ThemedScreen
         return c.source.name().toLowerCase(Locale.ROOT) + "." + field + " " + op + (noValue ? "" : " '" + safe(c.value) + "'");
     }
 
-    private static String pretty(Enum<?> value) {
+    static String pretty(Enum<?> value) {
         String text = value.name().toLowerCase(Locale.ROOT).replace('_', ' ');
         return Character.toUpperCase(text.charAt(0)) + text.substring(1);
     }
@@ -2284,7 +1607,7 @@ public final class AutomationEditorScreen extends Screen implements ThemedScreen
         };
     }
 
-    private static String operatorLabel(AutomationRule.Operator op) {
+    static String operatorLabel(AutomationRule.Operator op) {
         return switch (op == null ? AutomationRule.Operator.EQUALS : op) {
             case EQUALS -> "is";
             case NOT_EQUALS -> "is not";

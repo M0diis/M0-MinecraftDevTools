@@ -1,5 +1,7 @@
 package me.m0dii.gui.local;
 
+import net.minecraft.network.chat.Component;
+import me.m0dii.gui.theme.Motion;
 import me.m0dii.gui.theme.Theme;
 import me.m0dii.gui.theme.ThemeDraw;
 
@@ -143,16 +145,30 @@ public final class UiSelectionList {
         }
         UiForms.drawPanel(context, this.x, this.y, this.width, this.height);
         if (this.rows.isEmpty()) {
-            context.text(textRenderer, ThemeDraw.fit(textRenderer, this.emptyText, this.width - 16), this.x + 8, this.y + 8, Theme.TEXT_DIM, false);
+            var lines = textRenderer.split(Component.literal(this.emptyText), Math.max(20, this.width - 16));
+            int lineY = this.y + Math.max(6, (this.height - lines.size() * 10) / 2);
+            for (var line : lines) {
+                if (lineY + 9 > this.y + this.height) {
+                    break;
+                }
+                context.text(textRenderer, line, this.x + (this.width - textRenderer.width(line)) / 2, lineY, Theme.TEXT_DIM, false);
+                lineY += 10;
+            }
             return;
         }
 
         int visibleRows = visibleRows();
-        int end = Math.min(this.rows.size(), this.scroll + visibleRows);
-        for (int row = this.scroll; row < end; row++) {
-            int drawY = this.y + 4 + ((row - this.scroll) * this.rowHeight);
+        // The rows glide to the scroll position; clicks already go by where they are heading.
+        float at = Motion.to(this, "scroll", this.scroll, Motion.SMOOTH);
+        int first = (int) at;
+        int shift = Math.round((at - first) * this.rowHeight);
+        int end = Math.min(this.rows.size(), first + visibleRows + 1);
+        context.enableScissor(this.x + 1, this.y + 2, this.x + this.width - 1, this.y + 3 + visibleRows * this.rowHeight);
+        for (int row = first; row < end; row++) {
+            int drawY = this.y + 4 + ((row - first) * this.rowHeight) - shift;
             boolean selected = row == this.selectedIndex;
-            boolean hovered = mouseX >= this.x + 2
+            boolean hovered = mouseY < this.y + 3 + visibleRows * this.rowHeight
+                    && mouseX >= this.x + 2
                     && mouseX <= this.x + this.width - 2
                     && mouseY >= drawY - 1
                     && mouseY <= drawY + this.rowHeight - 2;
@@ -171,8 +187,11 @@ public final class UiSelectionList {
             if (selected) {
                 ThemeDraw.box(context, this.x + 2, rowTop, this.width - 4, rowH, Theme.ACCENT_SOFT);
                 context.fill(this.x + 2, rowTop + 2, this.x + 4, rowTop + rowH - 2, Theme.ACCENT);
-            } else if (hovered) {
-                ThemeDraw.box(context, this.x + 2, rowTop, this.width - 4, rowH, Theme.SURFACE_HOVER);
+            }
+            float tint = Motion.to(this, row, hovered && !selected ? 1 : 0, Motion.FAST);
+            if (tint > 0 && !selected) {
+                ThemeDraw.box(context, this.x + 2, rowTop, this.width - 4, rowH,
+                        ThemeDraw.mix(Theme.SURFACE_HOVER & 0xFFFFFF, Theme.SURFACE_HOVER, tint));
             }
 
             if (this.painter != null) {
@@ -190,6 +209,8 @@ public final class UiSelectionList {
             int color = row < this.rowColors.size() ? this.rowColors.get(row) : selected ? Theme.TEXT : Theme.TEXT_MUTED;
             context.text(textRenderer, text, textX, textY, hovered && row >= this.rowColors.size() ? Theme.TEXT : color, false);
         }
+
+        context.disableScissor();
 
         if (this.rows.size() > visibleRows) {
             int trackX = this.x + this.width - 5;

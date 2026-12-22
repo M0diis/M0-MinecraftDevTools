@@ -1,5 +1,6 @@
 package me.m0dii.modules.scripting;
 
+import me.m0dii.utils.ConfigFileSafety;
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
 
@@ -43,7 +44,7 @@ public final class ScriptPins {
     private static void save() {
         try {
             Files.createDirectories(FILE.getParent());
-            Files.writeString(FILE, GSON.toJson(new ArrayList<>(PINS)));
+            ConfigFileSafety.writeAtomically(FILE, GSON.toJson(new ArrayList<>(PINS)));
         } catch (IOException ignored) {
             // pins are a convenience; losing them is not worth an error
         }

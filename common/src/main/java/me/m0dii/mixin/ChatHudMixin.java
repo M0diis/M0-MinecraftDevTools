@@ -1,5 +1,6 @@
 package me.m0dii.mixin;
 
+import me.m0dii.layout.ChatDock;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import me.m0dii.modules.automation.AutomationModule;
 import me.m0dii.modules.chat.SecondaryChatManager;
@@ -37,7 +38,15 @@ public class ChatHudMixin {
                                                   ChatComponent.DisplayMode focused,
                                                   boolean refresh,
                                                   CallbackInfo ci) {
-        if (SecondaryChatOverlay.shouldSuppressVanillaChat()) {
+        if (ChatDock.active() || SecondaryChatOverlay.shouldSuppressVanillaChat()) {
+            ci.cancel();
+        }
+    }
+
+    /** With the chat in the bottom margin, the hidden lines must not stay clickable over the game view. */
+    @Inject(method = "captureClickableText", at = @At("HEAD"), cancellable = true)
+    private void m0dev$noHiddenClicks(CallbackInfo ci) {
+        if (ChatDock.active()) {
             ci.cancel();
         }
     }

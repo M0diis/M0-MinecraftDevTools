@@ -271,7 +271,7 @@ public abstract class DockPanel {
                 }
                 g.text(font, ThemeDraw.fit(font, row.text(), w - 28), x + 3, textY,
                         row.on() || hover ? Theme.TEXT : Theme.TEXT_MUTED, false);
-                ThemeDraw.toggle(g, x + w - 20, y + 2, 18, ROW_H - 4, row.on(), true);
+                ThemeDraw.toggle(g, x + w - 20, y + 2, 18, ROW_H - 4, row.on(), true, DockPanel.class, row.text());
             }
             case STEP -> {
                 g.text(font, ThemeDraw.fit(font, row.text(), w - STEP_VALUE_W - STEP_BTN * 2 - 8), x + 3, textY, Theme.TEXT_MUTED, false);

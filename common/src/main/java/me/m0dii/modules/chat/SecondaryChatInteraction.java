@@ -1,5 +1,6 @@
 package me.m0dii.modules.chat;
 
+import me.m0dii.gui.theme.Notices;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
@@ -604,7 +605,7 @@ public final class SecondaryChatInteraction {
             return;
         }
 
-        client.keyboardHandler.setClipboard(message.plainText());
+        Notices.copy(message.plainText());
         if (client.player != null) {
             client.player.sendOverlayMessage(Component.literal("Copied chat message").withStyle(ChatFormatting.GRAY));
         }
@@ -640,7 +641,7 @@ public final class SecondaryChatInteraction {
             return;
         }
 
-        client.keyboardHandler.setClipboard(toComponentJson(selected.text()));
+        Notices.copy(toComponentJson(selected.text()));
         if (client.player != null) {
             client.player.sendOverlayMessage(Component.literal("Copied chat component JSON").withStyle(ChatFormatting.GRAY));
         }

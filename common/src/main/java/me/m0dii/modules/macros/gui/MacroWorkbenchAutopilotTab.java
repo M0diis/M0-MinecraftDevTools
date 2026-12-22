@@ -102,12 +102,14 @@ final class MacroWorkbenchAutopilotTab {
         int top = this.owner.contentTop();
 
         this.baritoneLabelY = top;
+        // A short window drops the Baritone setting switches so that the recorder below still fits.
+        boolean compact = this.owner.contentBottom() - top < 230;
         int rowTop = top + 16;
         ToolbarFlow control = new ToolbarFlow(left, right, rowTop, Theme.CONTROL_H, GAP);
         Button cancel = baritoneButton(control, "Cancel", 62, BaritoneBridge::cancel, "Stops whatever Baritone is doing");
         ThemedWidgets.danger(cancel);
         this.pauseButton = baritoneButton(control, "Pause", 62, this::togglePause, "Pause or resume Baritone");
-        for (String[] toggle : BaritoneBridge.TOGGLES) {
+        for (String[] toggle : compact ? new String[0][] : BaritoneBridge.TOGGLES) {
             Button button = control.place(button(toggle[1], () -> BaritoneBridge.toggleSetting(toggle[0]), 66), 66);
             button.setTooltip(Tooltip.create(Component.literal("Baritone setting " + toggle[0])));
             this.toggleButtons.add(button);
@@ -126,9 +128,14 @@ final class MacroWorkbenchAutopilotTab {
 
         ToolbarFlow raw = new ToolbarFlow(left, right, go.bottom() + GAP, Theme.CONTROL_H, GAP);
         this.commandField = field(raw, Math.min(300, right - left - 70), "Command", "Any Baritone command, e.g. thisway 100", 120);
-        baritoneButton(raw, "Run", 50, this::runCommand, "Runs a Baritone command without its prefix");
+        if (compact) {
+            // Parked off screen: switching tabs shows every widget of a tab again.
+            this.commandField.setX(-10000);
+        } else {
+            baritoneButton(raw, "Run", 50, this::runCommand, "Runs a Baritone command without its prefix");
+        }
 
-        this.recorderLabelY = raw.bottom() + Theme.GAP_M;
+        this.recorderLabelY = (compact ? go.bottom() : raw.bottom()) + (compact ? GAP : Theme.GAP_M);
         ToolbarFlow rec = new ToolbarFlow(left, right, this.recorderLabelY + 16, Theme.CONTROL_H, GAP);
         this.recordButton = rec.place(button("Record", this::toggleRecord, 86), 86);
         this.replayButton = rec.place(button("Replay", this::toggleReplay, 86), 86);
@@ -142,7 +149,7 @@ final class MacroWorkbenchAutopilotTab {
                 "Before a replay, walk to where it was recorded with Baritone")));
 
         this.listTop = rec.bottom() + GAP;
-        this.list.setBounds(left, listTop, right - left, Math.max(40, this.owner.contentBottom() - listTop - 16));
+        this.list.setBounds(left, listTop, right - left, Math.max(24, this.owner.contentBottom() - listTop - 16));
         this.armedDeleteName = null;
         refresh();
     }

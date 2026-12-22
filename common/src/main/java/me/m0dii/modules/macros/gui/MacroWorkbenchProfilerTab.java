@@ -1,5 +1,6 @@
 package me.m0dii.modules.macros.gui;
 
+import me.m0dii.gui.theme.Notices;
 import com.mojang.blaze3d.platform.InputConstants;
 import me.m0dii.gui.local.ToolbarFlow;
 import me.m0dii.gui.theme.Theme;
@@ -127,7 +128,7 @@ final class MacroWorkbenchProfilerTab {
         }
         String command = this.view.click(mouseX, mouseY);
         if (command != null) {
-            Minecraft.getInstance().keyboardHandler.setClipboard(command);
+            Notices.copy(command);
             this.note = "Copied " + command;
             return true;
         }

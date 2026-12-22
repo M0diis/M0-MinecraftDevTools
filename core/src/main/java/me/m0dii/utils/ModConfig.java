@@ -39,6 +39,12 @@ public final class ModConfig {
         return Platform.configDir().resolve(FILE_NAME);
     }
 
+    @Setting(name = "Accent Colour", min = 0, max = 5, step = 1)
+    public static int accentColour = 0;
+
+    @Setting(name = "UI Animations")
+    public static boolean uiAnimations = true;
+
     @Setting(name = "Client Layout Enabled")
     public static boolean viewportEnabled = false;
 
@@ -62,6 +68,9 @@ public final class ModConfig {
 
     @Setting(name = "Dock Page Layout Side (1 right, 2 left)", min = 1, max = 2, step = 1)
     public static int dockSideLayout = 1;
+
+    @Setting(name = "Client Layout Chat In Bottom Margin")
+    public static boolean viewportChatDock = true;
 
     @Setting(name = "Client Layout Left Dock Collapsed")
     public static boolean dockCollapsedLeft = false;

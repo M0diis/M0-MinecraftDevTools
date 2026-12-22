@@ -1,5 +1,6 @@
 package me.m0dii.modules.map;
 
+import me.m0dii.gui.theme.Notices;
 import com.mojang.blaze3d.platform.InputConstants;
 import me.m0dii.gui.theme.ThemedScreen;
 import me.m0dii.modules.waypoints.WaypointHandler;
@@ -502,7 +503,7 @@ public class WorldMapScreen extends Screen implements ThemedScreen {
             entries.add(new MenuEntry("Teleport here", () -> teleport(hit.getX(), hit.getY() + 1, hit.getZ())));
         }
         entries.add(new MenuEntry("Copy coordinates", () -> {
-            minecraft.keyboardHandler.setClipboard(hit.getX() + " " + (hit.getY() + 1) + " " + hit.getZ());
+            Notices.copy(hit.getX() + " " + (hit.getY() + 1) + " " + hit.getZ());
             setStatus("Coordinates copied");
         }));
         openMenu(x, y, entries);
@@ -853,7 +854,7 @@ public class WorldMapScreen extends Screen implements ThemedScreen {
             entries.add(new MenuEntry("Teleport here", () -> teleport(blockX, ground, blockZ)));
         }
         entries.add(new MenuEntry("Copy coordinates", () -> {
-            minecraft.keyboardHandler.setClipboard(blockX + " " + (int) blockY + " " + blockZ);
+            Notices.copy(blockX + " " + (int) blockY + " " + blockZ);
             setStatus("Coordinates copied");
         }));
         openMenu(x, y, entries);
@@ -874,7 +875,7 @@ public class WorldMapScreen extends Screen implements ThemedScreen {
             entries.add(new MenuEntry("Teleport there", () -> teleport(structure.x(), ground, structure.z())));
         }
         entries.add(new MenuEntry("Copy coordinates", () -> {
-            minecraft.keyboardHandler.setClipboard(structure.x() + " " + (int) blockY + " " + structure.z());
+            Notices.copy(structure.x() + " " + (int) blockY + " " + structure.z());
             setStatus("Coordinates copied");
         }));
         openMenu(x, y, entries);
@@ -900,7 +901,7 @@ public class WorldMapScreen extends Screen implements ThemedScreen {
                     openWaypointMenu(x, y, waypoint);
                 }),
                 new MenuEntry("Copy coordinates", () -> {
-                    minecraft.keyboardHandler.setClipboard((int) waypoint.position.x + " "
+                    Notices.copy((int) waypoint.position.x + " "
                             + (int) waypoint.position.y + " " + (int) waypoint.position.z);
                     setStatus("Coordinates copied");
                 }),

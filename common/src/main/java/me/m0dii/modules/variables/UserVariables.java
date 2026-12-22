@@ -1,5 +1,6 @@
 package me.m0dii.modules.variables;
 
+import me.m0dii.utils.ConfigFileSafety;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
@@ -235,7 +236,7 @@ public final class UserVariables {
         try {
             Path path = file();
             Files.createDirectories(path.getParent());
-            Files.writeString(path, GSON.toJson(VALUES, MAP_TYPE), StandardCharsets.UTF_8);
+            ConfigFileSafety.writeAtomically(path, GSON.toJson(VALUES, MAP_TYPE));
         } catch (IOException e) {
             ModInfo.LOGGER.warn("Could not save variables: {}", e.toString());
         }

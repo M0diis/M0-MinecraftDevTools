@@ -337,6 +337,7 @@ public final class ClientDock {
         if (bottom > 0) {
             ThemeDraw.box(g, 0, h - bottom, w, bottom, Theme.SIDEBAR);
             ThemeDraw.hDivider(g, 0, h - bottom, w);
+            ChatDock.draw(g, width(Side.LEFT), h - bottom, w - width(Side.LEFT) - width(Side.RIGHT), bottom);
         }
         for (Side side : Side.values()) {
             drawDock(g, font, side, mouseX, mouseY);
@@ -429,6 +430,9 @@ public final class ClientDock {
         if (!contains(mouseX, mouseY)) {
             return false;
         }
+        if (ChatDock.click(mouseX, mouseY, chat)) {
+            return true;
+        }
         Side side = sideAt(mouseX);
         if (side == null) {
             return true;
@@ -467,6 +471,9 @@ public final class ClientDock {
 
     /** Scrolls the selected panel when the pointer is over it. */
     public static boolean scroll(double mouseX, double mouseY, double amount) {
+        if (visible() && ChatDock.scroll(mouseX, mouseY, amount)) {
+            return true;
+        }
         Side side = visible() ? sideAt(mouseX) : null;
         DockPanel panel = side == null ? null : current(side);
         return panel != null && panel.scroll(panelMouseX(side, mouseX), panelMouseY(mouseY), amount);

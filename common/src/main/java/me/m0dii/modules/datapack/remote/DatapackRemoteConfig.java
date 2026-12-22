@@ -1,5 +1,6 @@
 package me.m0dii.modules.datapack.remote;
 
+import me.m0dii.utils.ConfigFileSafety;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import me.m0dii.ModInfo;
@@ -46,7 +47,7 @@ public final class DatapackRemoteConfig {
             if (!Files.exists(file)) {
                 if (createIfMissing) {
                     Files.createDirectories(file.getParent());
-                    Files.writeString(file, GSON.toJson(new DatapackRemoteConfig()));
+                    ConfigFileSafety.writeAtomically(file, GSON.toJson(new DatapackRemoteConfig()));
                 }
                 cached = new DatapackRemoteConfig();
                 return cached;

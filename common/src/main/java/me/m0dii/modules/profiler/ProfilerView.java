@@ -111,7 +111,10 @@ public final class ProfilerView {
         int barRight = Math.max(barLeft + 20, statsRight - COL_W * 4 - 8);
         double max = rows.stream().mapToDouble(Row::msPerTick).max().orElse(0);
         int rowY = listTop;
-        context.text(font, tab.label, left + 2, rowY - 14, Theme.ACCENT_TEXT, false);
+        // The column titles take the right side; the heading gives way to them.
+        if (font.width(tab.label) <= statsRight - COL_W * 3 - font.width("ms/tick") - left - 8) {
+            context.text(font, tab.label, left + 2, rowY - 14, Theme.ACCENT_TEXT, false);
+        }
         String[] titles = {"ms/tick", "x/tick", "µs each", "worst ms"};
         for (int i = 0; i < 4; i++) {
             context.text(font, titles[i], statsRight - COL_W * (3 - i) - font.width(titles[i]), rowY - 14,

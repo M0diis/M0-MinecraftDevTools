@@ -1,5 +1,6 @@
 package me.m0dii.layout;
 
+import me.m0dii.utils.ConfigFileSafety;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
@@ -150,7 +151,7 @@ public final class DockData {
 
     public static synchronized void save() {
         try {
-            Files.writeString(file(), GSON.toJson(pages()), StandardCharsets.UTF_8);
+            ConfigFileSafety.writeAtomically(file(), GSON.toJson(pages()));
         } catch (IOException e) {
             ModInfo.LOGGER.warn("Could not save {}: {}", file(), e.toString());
         }

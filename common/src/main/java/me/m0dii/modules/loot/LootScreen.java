@@ -1,5 +1,6 @@
 package me.m0dii.modules.loot;
 
+import me.m0dii.gui.theme.Notices;
 import me.m0dii.gui.local.StatTable;
 import me.m0dii.gui.local.ToolbarFlow;
 import me.m0dii.gui.local.UiSelectionList;
@@ -100,7 +101,7 @@ public final class LootScreen extends Screen implements ThemedScreen {
             return;
         }
         LootPayloads.ReplyPayload reply = view.reply();
-        this.minecraft.keyboardHandler.setClipboard(LootFormat.report(reply.kind() + " " + reply.tableId(),
+        Notices.copy(LootFormat.report(reply.kind() + " " + reply.tableId(),
                 view.table(), view.expected(), reply.stats(), reply.rolls(), reply.emptyRolls()));
         status = "Copied the report.";
     }

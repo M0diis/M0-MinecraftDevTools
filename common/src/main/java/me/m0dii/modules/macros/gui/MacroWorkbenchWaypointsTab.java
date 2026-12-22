@@ -1,5 +1,6 @@
 package me.m0dii.modules.macros.gui;
 
+import me.m0dii.gui.theme.Notices;
 import com.mojang.blaze3d.platform.InputConstants;
 import me.m0dii.gui.local.ToolbarFlow;
 import me.m0dii.gui.local.UiSelectionList;
@@ -488,7 +489,7 @@ final class MacroWorkbenchWaypointsTab {
         if (waypoint == null) {
             return;
         }
-        mc.keyboardHandler.setClipboard(String.format(Locale.ROOT, "%d %d %d",
+        Notices.copy(String.format(Locale.ROOT, "%d %d %d",
                 Math.round(waypoint.position.x), Math.round(waypoint.position.y), Math.round(waypoint.position.z)));
         this.status = "Coordinates copied.";
     }

@@ -39,9 +39,18 @@ Version names follow `j<java>-mc<minecraft>-<version>`. Dates are when the versi
   kind, pack side and validity and switches between Form, Split and JSON; errors appear in a card under the editor.
   Form sections fold and stay folded, and there is a new welcome screen and new icons.
 - The Canvas `entity` icon kind is gone; saved `entity` icons are converted to `entity_model`.
+- **Smoother interface:** switches slide, hover highlights fade, the module browser and lists scroll smoothly, and screens
+  rise into place as they open. Turn off with "UI Animations" in Settings.
+- **Accent colours:** Settings > HUD picks Blue, Teal, Green, Violet, Rose or Amber.
+- The sidebar highlight slides between tabs, popups rise in, copying and saving show a short notice, module categories have icons,
+  and empty lists explain themselves. The Autopilot, Packet Inspector, Profiler and Registries tabs fit small windows better.
+- **Client layout chat dock:** with a bottom margin of 24 or more, chat moves into it. Scroll with the wheel, click a
+  line to copy it; links still ask first. Turn it off on the Layout page.
 
 ### Fixed
-
+- Survival players on a server with the mod could create any item through the item data editor. Saving now needs
+  creative mode or permission level 2.
+- More settings and data files are saved in a way that a crash cannot leave half-written.
 - Dragging a slider no longer rewrites the module settings file on every step.
 - Pressing `Esc` while capturing a key in the Macro Workbench cancels instead of clearing the key.
 - ClickHUD remembers WASD navigation, and text scales above 3 take effect.

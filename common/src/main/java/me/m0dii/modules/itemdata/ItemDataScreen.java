@@ -1,6 +1,7 @@
 package me.m0dii.modules.itemdata;
 
 
+import me.m0dii.gui.theme.Notices;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import me.m0dii.gui.local.FormPanel;
@@ -314,7 +315,7 @@ public final class ItemDataScreen extends Screen implements ThemedScreen {
         context.text(this.font, ThemeDraw.fit(this.font, itemTitle, Math.max(40, this.countField.getX() - this.summaryRect.x() - 56)), this.summaryRect.x() + 40, this.summaryRect.y() + 10, UiTheme.TEXT);
         context.text(this.font, ThemeDraw.fit(this.font, this.reference.slotLabel() + " | " + itemId, Math.max(40, this.countField.getX() - this.summaryRect.x() - 56)), this.summaryRect.x() + 40, this.summaryRect.y() + 22, UiTheme.TEXT_MUTED);
         String mode = "Mode: Easy";
-        context.text(this.font, mode, this.summaryRect.right() - 12 - this.font.width(mode), this.summaryRect.y() + 10, UiTheme.TEXT_ACCENT);
+        context.text(this.font, mode, this.summaryRect.right() - 12 - this.font.width(mode), this.summaryRect.y() + 10, me.m0dii.gui.theme.Theme.ACCENT_TEXT);
         context.text(this.font, "Count", this.countField.getX(), this.countField.getY() - 10, UiTheme.TEXT_MUTED);
         int renameW = this.applyNameButton.getX() + this.applyNameButton.getWidth() - this.nameField.getX();
         context.text(this.font, ThemeDraw.fit(this.font, "Rename (custom_name, & codes and <#hex>)", renameW), this.nameField.getX(), this.nameField.getY() - 10, UiTheme.TEXT_MUTED);
@@ -370,7 +371,7 @@ public final class ItemDataScreen extends Screen implements ThemedScreen {
                     ThemeDraw.fit(this.font, ItemComponentMetadata.label(this.selectedComponentId), Math.max(20, this.detailPanelRect.width() - 16)),
                     this.detailPanelRect.x() + 8,
                     this.detailPanelRect.y() + 24,
-                    UiTheme.TEXT_ACCENT);
+                    me.m0dii.gui.theme.Theme.ACCENT_TEXT);
             context.text(this.font,
                     ThemeDraw.fit(this.font, this.selectedComponentId, Math.max(20, this.detailPanelRect.width() - 16)),
                     this.detailPanelRect.x() + 8,
@@ -599,7 +600,7 @@ public final class ItemDataScreen extends Screen implements ThemedScreen {
             setStatus("That component does not have a readable value.", 0xFFFF9090);
             return;
         }
-        this.minecraft.keyboardHandler.setClipboard(value.toString());
+        Notices.copy(value.toString());
         setStatus("Copied " + this.selectedComponentId + " to the clipboard.", 0xFF70D070);
     }
 

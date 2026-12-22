@@ -1,5 +1,7 @@
 package me.m0dii.modules.datapack.ui;
 
+import java.awt.image.BufferedImage;
+import java.util.function.Consumer;
 import com.formdev.flatlaf.FlatDarkLaf;
 import com.formdev.flatlaf.FlatLaf;
 import me.m0dii.modules.datapack.DatapackGame;
@@ -41,35 +43,32 @@ import java.util.stream.Stream;
 
 /** The datapack editor window: project tree, tabbed editors, and problems, output and watch panels. */
 public final class IdeWindow {
-    private static final Pattern OBJECTIVE = Pattern.compile(
-            "scoreboard (?:objectives (?:add|remove|setdisplay \\S+)|players (?:set|add|remove|reset|get|enable) \\S+) ([\\w.+-]+)"
-                    + "|score \\S+ ([\\w.+-]+) (?:matches|<|<=|=|>=|>)");
-    private static final Pattern STORAGE = Pattern.compile("storage ([a-z0-9_.-]+:[a-z0-9_./-]+)");
-
     private static IdeWindow open;
     private static volatile boolean used;
 
-    private final DatapackGame game;
-    private final PackWorkspace workspace;
-    private final PackWorkspace resources;
-    private final ProjectTree resourceTree;
-    private final JTabbedPane trees = new JTabbedPane();
-    private final JFrame frame;
+    final IdeGameTools gameTools = new IdeGameTools(this);
+    final IdeContentTools contentTools = new IdeContentTools(this);
+    final IdeFileActions fileActions = new IdeFileActions(this);
+    final DatapackGame game;
+    final PackWorkspace workspace;
+    final PackWorkspace resources;
+    final ProjectTree resourceTree;
+    final JTabbedPane trees = new JTabbedPane();
+    final JFrame frame;
     private final ProjectTree tree;
-    private final EditorPanes editors = new EditorPanes(this::closeTab, this::editorSelectionChanged);
-    private final JPanel center = new JPanel(new CardLayout());
-    private final DefaultTableModel problemModel = readOnly("Problem", "File", "Line");
-    private final DefaultTableModel watchModel = readOnly("Source", "Key", "Value");
-    private final JTextArea output = new JTextArea();
-    private final JTabbedPane bottom = new JTabbedPane();
-    private final JLabel status = new JLabel(" ");
+    final EditorPanes editors = new EditorPanes(this::closeTab, this::editorSelectionChanged);
+    final JPanel center = new JPanel(new CardLayout());
+    final DefaultTableModel problemModel = IdeGameTools.readOnly("Problem", "File", "Line");
+    final DefaultTableModel watchModel = IdeGameTools.readOnly("Source", "Key", "Value");
+    final JTextArea output = new JTextArea();
+    final JTabbedPane bottom = new JTabbedPane();
+    final JLabel status = new JLabel(" ");
     private ProfilePanel profilePanel;
-    private DialogGraphPanel dialogGraph;
+    DialogGraphPanel dialogGraph;
     private SearchPanel searchPanel;
     private JSplitPane rightSplit;
-    private final Map<String, Path> dialogFiles = new HashMap<>();
-    private JButton drawButton;
-    private JButton snippetsButton;
+    JButton drawButton;
+    JButton snippetsButton;
     private final CardLayout sideCards = new CardLayout();
     private final JPanel side = new JPanel(sideCards);
     private final ButtonGroup railGroup = new ButtonGroup();
@@ -77,10 +76,9 @@ public final class IdeWindow {
     private JPanel toolButtons;
     private JButton packPill;
     private final JLabel packKind = new JLabel();
-    private boolean drawing;
-    private final Map<String, String> sourceNames = new HashMap<>();
+    final Map<String, String> sourceNames = new HashMap<>();
     private final Map<String, java.awt.image.BufferedImage> liveTextures = new java.util.concurrent.ConcurrentHashMap<>();
-    private final AssetSource assets = new AssetSource() {
+    final AssetSource assets = new AssetSource() {
         @Override
         public String modelText(String id) {
             int colon = id.indexOf(':');
@@ -354,13 +352,9 @@ public final class IdeWindow {
             return BlockColours.of(game, state);
         }
     };
-    private final JTextField selectorField = new JTextField(22);
+    final JTextField selectorField = new JTextField(22);
     private final Timer watchTimer;
-    private List<Problem> shownProblems = List.of();
-    private List<Problem> reloadProblems = List.of();
-    private List<Problem> assetProblems = List.of();
-    private boolean reloading;
-
+    List<Problem> shownProblems = List.of();
     /** Opens the window, or brings it forward. Must be called on the Swing event thread. */
     public static IdeWindow show(DatapackGame game) {
         if (open != null && open.workspace.root().equals(game.datapacksDir().toAbsolutePath().normalize())) {
@@ -408,7 +402,7 @@ public final class IdeWindow {
      * A blinking caret is a repeating timer that can outlive its disposed window, and AWT only lets Java exit once
      * the event queue has been quiet for a second.
      */
-    private static void stopBlinking(Component component) {
+    static void stopBlinking(Component component) {
         if (component instanceof JTextComponent text && text.getCaret() != null) {
             text.getCaret().setBlinkRate(0);
         }
@@ -508,8 +502,8 @@ public final class IdeWindow {
             }
         });
 
-        tree = new ProjectTree(workspace, this::openFile, this::treeMenu);
-        resourceTree = new ProjectTree(resources, this::openFile, this::treeMenu);
+        tree = new ProjectTree(workspace, this::openFile, fileActions::treeMenu);
+        resourceTree = new ProjectTree(resources, this::openFile, fileActions::treeMenu);
         tree.setActions(treeActions());
         resourceTree.setActions(treeActions());
         frame.setJMenuBar(menuBar());
@@ -527,7 +521,7 @@ public final class IdeWindow {
             public void mouseClicked(MouseEvent e) {
                 int row = problems.rowAtPoint(e.getPoint());
                 if (row >= 0 && row < shownProblems.size()) {
-                    jump(shownProblems.get(row));
+                    gameTools.jump(shownProblems.get(row));
                 }
             }
         });
@@ -540,7 +534,7 @@ public final class IdeWindow {
         side.add(Chrome.titled("Game Data", new GameDataPanel(game, this::insertText, this::createFrom, this::copyAsset, this::copyData)), "Game Data");
         profilePanel = new ProfilePanel(game, this::applyCoverage, this::openFunction);
         bottom.addTab("Profile", profilePanel);
-        dialogGraph = new DialogGraphPanel(this::openDialog, () -> refreshDialogGraph(null));
+        dialogGraph = new DialogGraphPanel(contentTools::openDialog, () -> contentTools.refreshDialogGraph(null));
         searchPanel = new SearchPanel(searchHost());
         side.add(Chrome.titled("Search", searchPanel), "Search");
         bottom.addTab("Dialogs", dialogGraph);
@@ -550,18 +544,18 @@ public final class IdeWindow {
                 if (rightSplit != null && rightSplit.getHeight() > 0 && rightSplit.getDividerLocation() > rightSplit.getHeight() * 0.45) {
                     rightSplit.setDividerLocation(0.4);
                 }
-                refreshDialogGraph(null);
+                contentTools.refreshDialogGraph(null);
             }
         });
         bottom.addTab("Scores", new ScoresPanel(game, new ScoresPanel.Sources() {
             @Override
             public String describe(String source) {
-                return describeSource(source);
+                return gameTools.describeSource(source);
             }
 
             @Override
             public void open(String source) {
-                openSource(source);
+                gameTools.openSource(source);
             }
         }));
         new Timer(3000, e -> sourceNames.clear()).start();
@@ -591,7 +585,7 @@ public final class IdeWindow {
         frame.setSize(1280, 780);
         frame.setLocationByPlatform(true);
 
-        watchTimer = new Timer(1000, e -> refreshWatch());
+        watchTimer = new Timer(1000, e -> gameTools.refreshWatch());
         watchTimer.start();
         status.setText(workspace.root().toString());
     }
@@ -706,7 +700,7 @@ public final class IdeWindow {
         }
         menu.addSeparator();
         JMenuItem create = new JMenuItem("New pack…", Icons.of(Icons.Name.NEW_PACK));
-        create.addActionListener(e -> newPack());
+        create.addActionListener(e -> fileActions.newPack());
         menu.add(create);
         JMenuItem imports = new JMenuItem("Import files…", Icons.of(Icons.Name.IMPORT));
         imports.addActionListener(e -> importPack());
@@ -732,7 +726,7 @@ public final class IdeWindow {
         refreshPackPill();
         JButton newContent = Chrome.pill("New Content", Icons.of(Icons.Name.NEW_FILE), true);
         newContent.setToolTipText("Add a function, recipe, loot table, ... from a template (Ctrl+N)");
-        newContent.addActionListener(e -> newContent());
+        newContent.addActionListener(e -> fileActions.newContent());
         left.add(newContent);
 
         JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
@@ -807,31 +801,31 @@ public final class IdeWindow {
                 });
             }
         });
-        button(bar, "New Pack", "Create a datapack in this world", null, this::newPack);
-        button(bar, "New Content", "Add a function, recipe, loot table, ... from a template", ctrl(KeyEvent.VK_N), this::newContent);
+        button(bar, "New Pack", "Create a datapack in this world", null, fileActions::newPack);
+        button(bar, "New Content", "Add a function, recipe, loot table, ... from a template", ctrl(KeyEvent.VK_N), fileActions::newContent);
         bar.add(divider());
         button(bar, "Save", "Save this file (Ctrl+S)", ctrl(KeyEvent.VK_S), this::saveCurrent);
-        button(bar, "Reload", "Save everything and reload: data packs, or the resource pack when you are working in one (F5)", KeyStroke.getKeyStroke(KeyEvent.VK_F5, 0), this::reload);
+        button(bar, "Reload", "Save everything and reload: data packs, or the resource pack when you are working in one (F5)", KeyStroke.getKeyStroke(KeyEvent.VK_F5, 0), gameTools::reload);
         bar.add(divider());
-        button(bar, "Run Line", "Run the command on this line as you (Ctrl+Enter)", ctrl(KeyEvent.VK_ENTER), this::runLine);
+        button(bar, "Run Line", "Run the command on this line as you (Ctrl+Enter)", ctrl(KeyEvent.VK_ENTER), gameTools::runLine);
         button(bar, "Import…", "Copy files from another pack, a zip or a mod jar into yours", null, this::importPack);
-        button(bar, "Check Assets", "Find models and textures that your resource packs point at but nobody has", null, this::checkAssets);
-        button(bar, "Format JSON", "Indent this JSON file neatly (Ctrl+Alt+L)", ctrl(KeyEvent.VK_L, InputEvent.ALT_DOWN_MASK), this::formatJson);
-        button(bar, "Roll Loot", "Roll the open loot table many times and see what it gives", null, this::rollLoot);
-        button(bar, "Snippets", "Insert a timer, cooldown or other ready-made piece of code", null, this::showSnippets);
-        button(bar, "Insert Target", "Paste the position, block or entity under your crosshair (Ctrl+I)", ctrl(KeyEvent.VK_I), this::insertCrosshair);
+        button(bar, "Check Assets", "Find models and textures that your resource packs point at but nobody has", null, gameTools::checkAssets);
+        button(bar, "Format JSON", "Indent this JSON file neatly (Ctrl+Alt+L)", ctrl(KeyEvent.VK_L, InputEvent.ALT_DOWN_MASK), gameTools::formatJson);
+        button(bar, "Roll Loot", "Roll the open loot table many times and see what it gives", null, gameTools::rollLoot);
+        button(bar, "Snippets", "Insert a timer, cooldown or other ready-made piece of code", null, gameTools::showSnippets);
+        button(bar, "Insert Target", "Paste the position, block or entity under your crosshair (Ctrl+I)", ctrl(KeyEvent.VK_I), gameTools::insertCrosshair);
         selectorField.putClientProperty("JTextField.placeholderText", "@e[type=zombie,distance=..10]");
         selectorField.setMaximumSize(selectorField.getPreferredSize());
-        selectorField.addActionListener(e -> xray(selectorField.getText()));
+        selectorField.addActionListener(e -> gameTools.xray(selectorField.getText()));
         bar.add(selectorField);
-        button(bar, "Draw in-game", "Outline what the selector matches in the world, with why the others fail. Click again to stop.", null, this::toggleDrawing);
+        button(bar, "Draw in-game", "Outline what the selector matches in the world, with why the others fail. Click again to stop.", null, gameTools::toggleDrawing);
         drawButton = (JButton) bar.getComponent(bar.getComponentCount() - 1);
         KeyStroke drawKey = ctrl(KeyEvent.VK_E);
         frame.getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(drawKey, "m0.draw");
         frame.getRootPane().getActionMap().put("m0.draw", new AbstractAction() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                xrayFromEditor();
+                gameTools.xrayFromEditor();
             }
         });
         return bar;
@@ -906,9 +900,9 @@ public final class IdeWindow {
 
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 0));
         JButton content = Chrome.pill("New Content", Icons.of(Icons.Name.NEW_FILE), true);
-        content.addActionListener(e -> newContent());
+        content.addActionListener(e -> fileActions.newContent());
         JButton pack = Chrome.pill("New Pack", Icons.of(Icons.Name.NEW_PACK), false);
-        pack.addActionListener(e -> newPack());
+        pack.addActionListener(e -> fileActions.newPack());
         JButton imports = Chrome.pill("Import…", Icons.of(Icons.Name.IMPORT), false);
         imports.addActionListener(e -> importPack());
         actions.add(content);
@@ -971,7 +965,7 @@ public final class IdeWindow {
             return;
         }
         Path selected = activeTree().selected() != null ? activeTree().selected() : current() != null ? current().file() : null;
-        CreateFromDialog.ask(frame, packs, packOf(selected), IdeWindow::namespaceOf, folder, id, extension)
+        CreateFromDialog.ask(frame, packs, fileActions.packOf(selected), IdeFileActions::namespaceOf, folder, id, extension)
                 .ifPresent(result -> {
                     try {
                         List<Path> changed = workspace.apply(result.pack(), Map.of(result.relativePath(), text));
@@ -1001,7 +995,7 @@ public final class IdeWindow {
             return;
         }
         Path selected = activeTree().selected() != null ? activeTree().selected() : null;
-        CreateFromDialog.ask(frame, packs, packOf(selected), IdeWindow::namespaceOf, folder, id, extension, "assets")
+        CreateFromDialog.ask(frame, packs, fileActions.packOf(selected), IdeFileActions::namespaceOf, folder, id, extension, "assets")
                 .ifPresent(result -> {
                     try {
                         Path target = resources.resolve(result.pack().resolve(result.relativePath()));
@@ -1039,7 +1033,7 @@ public final class IdeWindow {
             status.setText("Imported " + result.copied() + " file(s), skipped " + result.skipped()
                     + (result.problems().isEmpty() ? "." : ", " + result.problems().size() + " problem(s)."));
             if (!result.problems().isEmpty()) {
-                print(result.problems());
+                gameTools.print(result.problems());
                 bottom.setSelectedIndex(1);
             }
         } catch (IOException | RuntimeException e) {
@@ -1061,7 +1055,7 @@ public final class IdeWindow {
             return;
         }
         Path selected = activeTree().selected();
-        CreateFromDialog.ask(frame, packs, packOf(selected), IdeWindow::namespaceOf, folder, id, extension, "data")
+        CreateFromDialog.ask(frame, packs, fileActions.packOf(selected), IdeFileActions::namespaceOf, folder, id, extension, "data")
                 .ifPresent(result -> {
                     try {
                         Path target = workspace.resolve(result.pack().resolve(result.relativePath()));
@@ -1081,7 +1075,7 @@ public final class IdeWindow {
     }
 
     /** Makes an empty PNG in a resource pack folder and opens it in the image editor. */
-    private void newTexture(Path folder) {
+    void newTexture(Path folder) {
         JTextField name = new JTextField("example", 18);
         JComboBox<Integer> size = new JComboBox<>(new Integer[]{16, 32, 64, 128});
         Object[] form = {"Name (a-z, 0-9, _, may include folders)", name, "Size in pixels", size};
@@ -1149,15 +1143,15 @@ public final class IdeWindow {
         }
     }
 
-    private String functionId(Path file) {
-        Path pack = packOf(file);
+    String functionId(Path file) {
+        Path pack = fileActions.packOf(file);
         String id = pack == null ? null : PackWorkspace.resourceId(pack, file);
         return id != null && file.toString().endsWith(".mcfunction") ? id : null;
     }
 
     private void editorSelectionChanged() {
         refreshPackPill();
-        refreshProblems();
+        gameTools.refreshProblems();
         if (profilePanel != null && profilePanel.coverageOn()) {
             applyCoverage(profilePanel.profile());
         }
@@ -1167,7 +1161,7 @@ public final class IdeWindow {
         return editors.getSelectedComponent() instanceof EditorTab tab ? tab : null;
     }
 
-    private List<EditorTab> tabs() {
+    List<EditorTab> tabs() {
         List<EditorTab> tabs = new ArrayList<>();
         for (Component component : editors.components()) {
             if (component instanceof EditorTab tab) {
@@ -1177,7 +1171,7 @@ public final class IdeWindow {
         return tabs;
     }
 
-    private List<FileTab> fileTabs() {
+    List<FileTab> fileTabs() {
         List<FileTab> tabs = new ArrayList<>();
         for (Component component : editors.components()) {
             if (component instanceof FileTab tab) {
@@ -1187,11 +1181,11 @@ public final class IdeWindow {
         return tabs;
     }
 
-    private PackWorkspace ws(Path file) {
+    PackWorkspace ws(Path file) {
         return file != null && file.toAbsolutePath().normalize().startsWith(resources.root()) ? resources : workspace;
     }
 
-    private ProjectTree treeFor(Path file) {
+    ProjectTree treeFor(Path file) {
         return ws(file) == resources ? resourceTree : tree;
     }
 
@@ -1275,20 +1269,20 @@ public final class IdeWindow {
         searchPanel.focusQuery(selected);
     }
 
-    private ProjectTree activeTree() {
+    ProjectTree activeTree() {
         return trees.getSelectedIndex() == 1 ? resourceTree : tree;
     }
 
-    private PackWorkspace activeWorkspace() {
+    PackWorkspace activeWorkspace() {
         return trees.getSelectedIndex() == 1 ? resources : workspace;
     }
 
-    private void refreshTrees() {
+    void refreshTrees() {
         tree.refresh();
         resourceTree.refresh();
     }
 
-    private void reveal(Path file) {
+    void reveal(Path file) {
         treeFor(file).reveal(file);
     }
 
@@ -1315,12 +1309,12 @@ public final class IdeWindow {
             }
             EditorTab tab = new EditorTab(game, assets, file, ws(file).read(file), this::tabChanged);
             tab.saveEverything = this::saveAll;
-            tab.graphAction = this::showDialogGraph;
-            tab.createDialogFont = this::createDialogFont;
-            tab.editFontAction = this::openFontFile;
-            tab.dialogIds = () -> new ArrayList<>(listDialogs().keySet());
-            tab.glyphToDialogAction = this::glyphToDialog;
-            tab.tagAction = (tagName, dialogId) -> addToTag(tab.file(), tagName, dialogId);
+            tab.graphAction = contentTools::showDialogGraph;
+            tab.createDialogFont = contentTools::createDialogFont;
+            tab.editFontAction = contentTools::openFontFile;
+            tab.dialogIds = () -> new ArrayList<>(contentTools.listDialogs().keySet());
+            tab.glyphToDialogAction = contentTools::glyphToDialog;
+            tab.tagAction = (tagName, dialogId) -> contentTools.addToTag(tab.file(), tagName, dialogId);
             tab.modified = EditorTab.modifiedTime(file);
             editors.addTab(tab.title(), FileIcons.of(tab.file()), tab);
             editors.setSelectedComponent(tab);
@@ -1348,7 +1342,7 @@ public final class IdeWindow {
 
     private void fileTabChanged(FileTab tab) {
         if (tab instanceof ImageTab image) {
-            Path pack = packOf(image.file());
+            Path pack = fileActions.packOf(image.file());
             String id = pack == null ? null : PackWorkspace.resourceId(pack, image.file());
             if (id != null) {
                 if (image.dirty()) {
@@ -1375,7 +1369,7 @@ public final class IdeWindow {
         lastPull = System.currentTimeMillis();
         game.pull().whenComplete((text, failure) -> SwingUtilities.invokeLater(() -> {
             if (failure != null) {
-                status.setText("Could not check the server: " + cause(failure));
+                status.setText("Could not check the server: " + IdeGameTools.cause(failure));
             } else {
                 refreshTrees();
                 checkExternalChanges();
@@ -1387,7 +1381,7 @@ public final class IdeWindow {
     }
 
     /** The Refresh command: on a server it also fetches what changed there. */
-    private void syncAndRefresh() {
+    void syncAndRefresh() {
         lastPull = 0;
         refreshTrees();
         pullSoon();
@@ -1406,7 +1400,7 @@ public final class IdeWindow {
 
     private void tabChanged(EditorTab tab) {
         editors.setTitle(tab, tab.title());
-        refreshProblems();
+        gameTools.refreshProblems();
     }
 
     private boolean save(EditorTab tab) {
@@ -1439,7 +1433,7 @@ public final class IdeWindow {
         return save(current());
     }
 
-    private boolean saveAll() {
+    boolean saveAll() {
         boolean ok = true;
         for (FileTab tab : fileTabs()) {
             if (tab.dirty()) {
@@ -1459,7 +1453,7 @@ public final class IdeWindow {
         return ok;
     }
 
-    private boolean confirm(String message) {
+    boolean confirm(String message) {
         return JOptionPane.showConfirmDialog(frame, message, "Datapack Editor", JOptionPane.OK_CANCEL_OPTION,
                 JOptionPane.WARNING_MESSAGE) == JOptionPane.OK_OPTION;
     }
@@ -1484,7 +1478,7 @@ public final class IdeWindow {
         if (editors.getTabCount() == 0) {
             ((CardLayout) center.getLayout()).show(center, "welcome");
         }
-        refreshProblems();
+        gameTools.refreshProblems();
     }
 
     public boolean close() {
@@ -1502,7 +1496,7 @@ public final class IdeWindow {
     }
 
     /** Picks up edits made by another program, without touching files that have unsaved changes here. */
-    private void checkExternalChanges() {
+    void checkExternalChanges() {
         refreshTrees();
         for (EditorTab tab : tabs()) {
             long now = EditorTab.modifiedTime(tab.file());
@@ -1524,395 +1518,35 @@ public final class IdeWindow {
 
     // ---- creating ----
 
-    private void newPack() {
-        boolean resource = activeWorkspace() == resources;
-        NewPackDialog.ask(frame, activeWorkspace().root(), resource ? game.resourcePackFormat() : game.packFormat(), resource)
-                .ifPresent(r -> createPack(r.name(), r.namespace(), r.description(), resource));
-    }
-
-    public Path createPack(String name, String namespace, String description) {
-        return createPack(name, namespace, description, false);
-    }
-
-    public Path createPack(String name, String namespace, String description, boolean resource) {
-        try {
-            int[] format = resource ? game.resourcePackFormat() : game.packFormat();
-            Path pack = resource ? resources.createResourcePack(name, namespace, description, format[0], format[1])
-                    : workspace.createPack(name, namespace, description, format[0], format[1]);
-            refreshTrees();
-            reveal(pack);
-            status.setText("Created " + name + ". Reload (F5) to load it.");
-            return pack;
-        } catch (IOException e) {
-            error(e.getMessage());
-            return null;
-        }
-    }
-
-    private void newContent() {
-        List<Path> packs;
-        try {
-            packs = activeWorkspace().packs();
-        } catch (IOException e) {
-            error(e.getMessage());
-            return;
-        }
-        if (packs.isEmpty()) {
-            newPack();
-            return;
-        }
-        boolean resource = activeWorkspace() == resources;
-        Path selected = activeTree().selected() != null ? activeTree().selected() : current() != null ? current().file() : null;
-        NewContentDialog.ask(frame, game, packs, packOf(selected), IdeWindow::namespaceOf,
-                        resource ? PackTemplates.resourceTemplates() : PackTemplates.all(), !resource)
-                .ifPresent(r -> createContent(r.pack(), r.template(), r.namespace(), r.name()));
-    }
-
-    public void createContent(Path pack, PackTemplates.Template template, String namespace, String name) {
-        if (!PackWorkspace.validNamespace(namespace) || !name.matches("[a-z0-9_.-]+(/[a-z0-9_.-]+)*")
-                || name.contains("..")) {
-            error("Namespace and name may only use a-z, 0-9, _ . - (and / in names).");
-            return;
-        }
-        try {
-            List<Path> changed = ws(pack).apply(pack, template.files(namespace, name));
-            checkExternalChanges();
-            if (changed.isEmpty()) {
-                status.setText("Nothing created: those files already exist.");
-                return;
-            }
-            openFile(changed.getFirst());
-            reveal(changed.getFirst());
-            status.setText("Created " + changed.size() + " file(s). Reload (F5) to load them.");
-            if (ws(pack) == resources) {
-                changed.stream().filter(f -> f.toString().replace('\\', '/').contains("/items/")).findFirst().ifPresent(this::tryInGame);
-            }
-        } catch (IOException e) {
-            error(e.getMessage());
-        }
-    }
-
-    private Path packOf(Path path) {
-        PackWorkspace owner = ws(path);
-        if (path == null || !path.startsWith(owner.root()) || path.equals(owner.root())) {
-            return null;
-        }
-        return owner.root().resolve(owner.root().relativize(path).getName(0));
-    }
-
-    private static String namespaceOf(Path pack) {
-        Path namespaces = Files.isDirectory(pack.resolve("data")) ? pack.resolve("data") : pack.resolve("assets");
-        try (Stream<Path> children = Files.list(namespaces)) {
-            return children.map(p -> p.getFileName().toString()).filter(n -> !n.equals("minecraft"))
-                    .sorted().findFirst().orElse(pack.getFileName().toString().toLowerCase(java.util.Locale.ROOT));
-        } catch (IOException e) {
-            return "my_pack";
-        }
-    }
-
-    private void treeMenu(JPopupMenu menu, Path path) {
-        if (path == null) {
-            menuItem(menu, "New Pack…", this::newPack);
-            menuItem(menu, "Expand all folders", () -> activeTree().expandAll());
-            menuItem(menu, "Collapse all folders", () -> activeTree().collapseAll());
-            menuItem(menu, "Refresh", this::syncAndRefresh);
-            return;
-        }
-        Path folder = Files.isDirectory(path) ? path : path.getParent();
-        menuItem(menu, "New file…", () -> newFile(folder));
-        if (ws(path) == resources) {
-            menuItem(menu, "New texture…", () -> newTexture(folder));
-        }
-        menuItem(menu, "New from template…", this::newContent);
-        if (ws(path) == resources && path.toString().replace('\\', '/').contains("/items/") && Files.isRegularFile(path)) {
-            menuItem(menu, "Try in game…", Icons.Name.RUN, "", () -> tryInGame(path));
-            String placeLabel = placementComplete(path) ? "Open placement function" : placementFile(path) != null ? "Complete placement function" : hasDatapack() ? "Add placement function" : "Create placement function";
-            menuItem(menu, placeLabel, Icons.Name.RUN, "", () -> placementFunction(path));
-        }
-        Path pack = packOf(path);
-        String id = pack == null ? null : PackWorkspace.resourceId(pack, path);
-        if (id != null && Files.isRegularFile(path)) {
-            menuItem(menu, "Copy id " + id, () -> Toolkit.getDefaultToolkit().getSystemClipboard()
-                    .setContents(new java.awt.datatransfer.StringSelection(id), null));
-        }
-        menu.addSeparator();
-        menuItem(menu, "Duplicate", Icons.Name.COPY, "Ctrl+D", () -> duplicate(path));
-        menuItem(menu, "Rename…", Icons.Name.RENAME, "F2", () -> rename(path));
-        menuItem(menu, "Delete", Icons.Name.DELETE, "Del", () -> delete(path));
-        menuItem(menu, "Expand all folders", () -> treeFor(path).expandAll());
-        menuItem(menu, "Collapse all folders", () -> treeFor(path).collapseAll());
-        menuItem(menu, "Refresh", this::syncAndRefresh);
-    }
-
-    private static void menuItem(JPopupMenu menu, String label, Icons.Name icon, String hint, Runnable action) {
-        JMenuItem item = new JMenuItem("<html>" + label + "&nbsp;&nbsp;&nbsp;<font color='gray'>" + hint + "</font></html>");
-        item.setIcon(Icons.of(icon));
-        item.addActionListener(e -> action.run());
-        menu.add(item);
-    }
-
-    private static void menuItem(JPopupMenu menu, String label, Runnable action) {
-        JMenuItem item = new JMenuItem(label);
-        item.addActionListener(e -> action.run());
-        menu.add(item);
-    }
-
-    private void newFile(Path folder) {
-        String name = JOptionPane.showInputDialog(frame, "File name (may include folders)", "example.mcfunction");
-        if (name == null || name.isBlank()) {
-            return;
-        }
-        try {
-            Path file = ws(folder).resolve(folder.resolve(name.strip()));
-            if (Files.exists(file)) {
-                error(name + " already exists.");
-                return;
-            }
-            ws(folder).write(file, name.endsWith(".json") ? "{}\n" : "");
-            refreshTrees();
-            openFile(file);
-            reveal(file);
-        } catch (IOException | java.nio.file.InvalidPathException e) {
-            error(e.getMessage());
-        }
-    }
-
     // ---- file operations, all of them undoable ----
 
-    private interface FileStep {
+    interface FileStep {
         void run() throws IOException;
     }
 
-    private record FileOp(String label, FileStep undo, FileStep redo) {
-    }
-
-    private final java.util.Deque<FileOp> fileUndo = new java.util.ArrayDeque<>();
-    private final java.util.Deque<FileOp> fileRedo = new java.util.ArrayDeque<>();
-
-    private void remember(String label, FileStep undo, FileStep redo) {
-        fileUndo.push(new FileOp(label, undo, redo));
-        while (fileUndo.size() > 50) {
-            fileUndo.removeLast();
-        }
-        fileRedo.clear();
-    }
-
-    private void undoFile() {
-        FileOp op = fileUndo.poll();
-        if (op == null) {
-            status.setText("Nothing to undo in the file tree.");
-            return;
-        }
-        try {
-            op.undo().run();
-            fileRedo.push(op);
-            status.setText("Undid: " + op.label());
-        } catch (IOException e) {
-            error(e.getMessage());
-        }
-        refreshTrees();
-    }
-
-    private void redoFile() {
-        FileOp op = fileRedo.poll();
-        if (op == null) {
-            status.setText("Nothing to redo in the file tree.");
-            return;
-        }
-        try {
-            op.redo().run();
-            fileUndo.push(op);
-            status.setText("Redid: " + op.label());
-        } catch (IOException e) {
-            error(e.getMessage());
-        }
-        refreshTrees();
-    }
-
-    /** Points open tabs at a file's new place; tabs that are not text are closed, as they cannot follow. */
-    private void retarget(Path from, Path to) {
-        for (EditorTab tab : tabs()) {
-            if (tab.file().startsWith(from)) {
-                tab.moved(tab.file().equals(from) ? to : to.resolve(from.relativize(tab.file())));
-            }
-        }
-        for (FileTab tab : fileTabs()) {
-            if (tab.file().startsWith(from) && !tab.dirty()) {
-                editors.removeTab(tab.component());
-            }
-        }
-        if (editors.getTabCount() == 0) {
-            ((CardLayout) center.getLayout()).show(center, "welcome");
-        }
-    }
-
-    private void rename(Path path) {
-        String name = JOptionPane.showInputDialog(frame, "New name", path.getFileName().toString());
-        if (name == null || name.equals(path.getFileName().toString())) {
-            return;
-        }
-        String old = path.getFileName().toString();
-        try {
-            Path moved = ws(path).rename(path, name);
-            retarget(path, moved);
-            remember("rename " + old + " to " + name, () -> {
-                Path back = ws(moved).rename(moved, old);
-                retarget(moved, back);
-            }, () -> {
-                Path again = ws(path).rename(path, name);
-                retarget(path, again);
-            });
-            refreshTrees();
-            reveal(moved);
-        } catch (IOException | java.nio.file.InvalidPathException e) {
-            error(e.getMessage());
-        }
-    }
-
-    private void delete(Path path) {
-        boolean unsaved = tabs().stream().anyMatch(t -> t.file().startsWith(path) && t.dirty())
-                || fileTabs().stream().anyMatch(t -> t.file().startsWith(path) && t.dirty());
-        if (unsaved && !confirm(path.getFileName() + " has unsaved changes. Delete it anyway?")) {
-            return;
-        }
-        try {
-            Path[] kept = {ws(path).trash(path)};
-            closeTabsUnder(path);
-            remember("delete " + path.getFileName(), () -> ws(path).restore(kept[0], path), () -> {
-                closeTabsUnder(path);
-                kept[0] = ws(path).trash(path);
-            });
-            status.setText("Deleted " + path.getFileName() + ". Ctrl+Z brings it back.");
-            refreshTrees();
-            refreshProblems();
-        } catch (IOException e) {
-            error(e.getMessage());
-        }
-    }
-
-    private void closeTabsUnder(Path path) {
-        for (EditorTab tab : tabs()) {
-            if (tab.file().startsWith(path)) {
-                stopBlinking(tab);
-                editors.removeTab(tab);
-            }
-        }
-        for (FileTab tab : fileTabs()) {
-            if (tab.file().startsWith(path)) {
-                editors.removeTab(tab.component());
-            }
-        }
-        if (editors.getTabCount() == 0) {
-            ((CardLayout) center.getLayout()).show(center, "welcome");
-        }
-    }
-
-    /** Remembers files that were just created so Ctrl+Z can take them away again and Ctrl+Y bring them back. */
-    private void rememberCreated(String label, List<Path> created) {
-        Path[] kept = new Path[created.size()];
-        remember(label, () -> {
-            for (int i = 0; i < created.size(); i++) {
-                closeTabsUnder(created.get(i));
-                kept[i] = ws(created.get(i)).trash(created.get(i));
-            }
-        }, () -> {
-            for (int i = 0; i < created.size(); i++) {
-                ws(created.get(i)).restore(kept[i], created.get(i));
-            }
-        });
-    }
-
-    private void duplicate(Path path) {
-        try {
-            Path copy = ws(path).copy(path, path.getParent());
-            rememberCreated("duplicate " + path.getFileName(), List.of(copy));
-            refreshTrees();
-            reveal(copy);
-            status.setText("Created " + copy.getFileName());
-        } catch (IOException e) {
-            error(e.getMessage());
-        }
-    }
-
-    private void moveFile(Path path, Path folder) {
-        if (path.getParent().equals(folder)) {
-            return;
-        }
-        try {
-            if (ws(path) != ws(folder)) {
-                error("Files cannot move between datapacks and resource packs.");
-                return;
-            }
-            Path moved = ws(path).move(path, folder);
-            retarget(path, moved);
-            Path original = path.getParent();
-            remember("move " + path.getFileName(), () -> {
-                Path back = ws(moved).move(moved, original);
-                retarget(moved, back);
-            }, () -> {
-                Path again = ws(path).move(path, folder);
-                retarget(path, again);
-            });
-            refreshTrees();
-            reveal(moved);
-            status.setText("Moved " + path.getFileName() + " to " + folder.getFileName());
-        } catch (IOException e) {
-            error(e.getMessage());
-        }
-    }
-
-    private void copyInto(Path path, Path folder) {
-        try {
-            if (ws(path) != ws(folder)) {
-                error("Files cannot be copied between datapacks and resource packs here. Use Import instead.");
-                return;
-            }
-            Path copy = ws(path).copy(path, folder);
-            rememberCreated("copy " + path.getFileName(), List.of(copy));
-            refreshTrees();
-            reveal(copy);
-        } catch (IOException e) {
-            error(e.getMessage());
-        }
-    }
-
-    private void importFiles(List<Path> outside, Path folder) {
-        List<Path> created = new ArrayList<>();
-        try {
-            for (Path file : outside) {
-                created.add(ws(folder).importFrom(file, folder));
-            }
-        } catch (IOException e) {
-            error(e.getMessage());
-        }
-        if (!created.isEmpty()) {
-            rememberCreated("import " + created.size() + " file(s)", created);
-            refreshTrees();
-            reveal(created.getFirst());
-            status.setText("Imported " + created.size() + " file(s) into " + folder.getFileName());
-        }
+    record FileOp(String label, FileStep undo, FileStep redo) {
     }
 
     private ProjectTree.Actions treeActions() {
         return new ProjectTree.Actions() {
             @Override
             public void delete(Path path) {
-                IdeWindow.this.delete(path);
+                IdeWindow.this.fileActions.delete(path);
             }
 
             @Override
             public void rename(Path path) {
-                IdeWindow.this.rename(path);
+                IdeWindow.this.fileActions.rename(path);
             }
 
             @Override
             public void duplicate(Path path) {
-                IdeWindow.this.duplicate(path);
+                IdeWindow.this.fileActions.duplicate(path);
             }
 
             @Override
             public void newFile(Path folder) {
-                IdeWindow.this.newFile(folder);
+                IdeWindow.this.fileActions.newFile(folder);
             }
 
             @Override
@@ -1931,22 +1565,22 @@ public final class IdeWindow {
 
             @Override
             public void move(Path path, Path folder) {
-                moveFile(path, folder);
+                fileActions.moveFile(path, folder);
             }
 
             @Override
             public void copyInto(Path path, Path folder) {
-                IdeWindow.this.copyInto(path, folder);
+                IdeWindow.this.fileActions.copyInto(path, folder);
             }
 
             @Override
             public void importFiles(List<Path> outside, Path folder) {
-                IdeWindow.this.importFiles(outside, folder);
+                IdeWindow.this.fileActions.importFiles(outside, folder);
             }
 
             @Override
             public String idOf(Path path) {
-                Path pack = packOf(path);
+                Path pack = fileActions.packOf(path);
                 return pack == null || !Files.isRegularFile(path) ? null : PackWorkspace.resourceId(pack, path);
             }
         };
@@ -1968,566 +1602,25 @@ public final class IdeWindow {
         if (Files.exists(file)) {
             return "Delete did nothing.";
         }
-        undoFile();
+        fileActions.undoFile();
         if (!Files.exists(file)) {
             return "Undo did not bring the file back.";
         }
-        moveFile(file, otherFolder);
+        fileActions.moveFile(file, otherFolder);
         Path moved = otherFolder.resolve(file.getFileName());
         if (!Files.exists(moved) || Files.exists(file)) {
             return "Drag and drop move did not move the file.";
         }
-        undoFile();
+        fileActions.undoFile();
         if (!Files.exists(file) || Files.exists(moved)) {
             return "Undo did not move the file back.";
         }
-        redoFile();
+        fileActions.redoFile();
         if (!Files.exists(moved)) {
             return "Redo did not move the file again.";
         }
-        undoFile();
+        fileActions.undoFile();
         return null;
-    }
-
-    /** Opens the commands to give or place an item defined by an {@code assets/<ns>/items/<name>.json} file. */
-    private boolean hasDatapack() {
-        try {
-            return !workspace.packs().isEmpty();
-        } catch (IOException e) {
-            return false;
-        }
-    }
-
-    /** The place function of an item definition when a datapack already has one, else null. */
-    private Path placementFile(Path itemFile) {
-        Path pack = packOf(itemFile);
-        String id = pack == null ? null : PackWorkspace.resourceId(pack, itemFile);
-        if (id == null) {
-            return null;
-        }
-        String ns = id.substring(0, id.indexOf(':'));
-        String name = id.substring(id.indexOf(':') + 1);
-        try {
-            for (Path datapack : workspace.packs()) {
-                Path file = datapack.resolve("data").resolve(ns).resolve(me.m0dii.modules.datapack.PlacementFunctions.relativePath(name, ""));
-                if (Files.isRegularFile(file)) {
-                    return file;
-                }
-            }
-        } catch (IOException e) {
-            // None found.
-        }
-        return null;
-    }
-
-    /** True when a datapack has every placement file for the item and none is out of date. */
-    private boolean placementComplete(Path itemFile) {
-        Path pack = packOf(itemFile);
-        String id = pack == null ? null : PackWorkspace.resourceId(pack, itemFile);
-        if (id == null) {
-            return false;
-        }
-        String ns = id.substring(0, id.indexOf(':'));
-        String name = id.substring(id.indexOf(':') + 1);
-        try {
-            for (Path datapack : workspace.packs()) {
-                boolean all = true;
-                for (String rel : me.m0dii.modules.datapack.PlacementFunctions.allPaths(name)) {
-                    Path file = datapack.resolve("data").resolve(ns).resolve(rel);
-                    if (!Files.isRegularFile(file) || (rel.endsWith(".json")
-                            && me.m0dii.modules.datapack.PlacementFunctions.isOldAdvancement(Files.readString(file)))) {
-                        all = false;
-                        break;
-                    }
-                }
-                if (all) {
-                    return true;
-                }
-            }
-        } catch (IOException e) {
-            return false;
-        }
-        return false;
-    }
-
-    /** The function id to offer in Try in game: {@code ns:place/name} when it exists in a datapack. */
-    private String placementOf(String itemId) {
-        int colon = itemId.indexOf(':');
-        String ns = itemId.substring(0, colon);
-        String name = itemId.substring(colon + 1);
-        try {
-            for (Path datapack : workspace.packs()) {
-                if (Files.isRegularFile(datapack.resolve("data").resolve(ns).resolve(me.m0dii.modules.datapack.PlacementFunctions.relativePath(name, "")))) {
-                    return me.m0dii.modules.datapack.PlacementFunctions.functionId(ns, name);
-                }
-            }
-        } catch (IOException e) {
-            // No placement function.
-        }
-        return null;
-    }
-
-    /** Opens the item's placement function, or writes one (and the datapack for it, if there is none) first. */
-    private void placementFunction(Path itemFile) {
-        if (placementComplete(itemFile)) {
-            openFile(placementFile(itemFile));
-            return;
-        }
-        Path pack = packOf(itemFile);
-        String id = pack == null ? null : PackWorkspace.resourceId(pack, itemFile);
-        if (id == null) {
-            error("Pick an item definition (a file in assets/<namespace>/items/) first.");
-            return;
-        }
-        String ns = id.substring(0, id.indexOf(':'));
-        String name = id.substring(id.indexOf(':') + 1);
-        String definition;
-        try {
-            definition = ws(itemFile).read(itemFile);
-        } catch (IOException e) {
-            error(e.getMessage());
-            return;
-        }
-        status.setText("Looking at the model…");
-        Thread worker = new Thread(() -> {
-            String model = me.m0dii.modules.datapack.PlacementFunctions.modelOf(definition);
-            var shape = model == null ? null
-                    : me.m0dii.modules.datapack.PlacementFunctions.shapeOf(me.m0dii.modules.datapack.ModelPreview.normal(model), assets::modelText);
-            SwingUtilities.invokeLater(() -> {
-                if (shape == null) {
-                    error("The item definition does not point at a model, so there is no shape to place.");
-                    return;
-                }
-                writePlacement(ns, name, shape);
-            });
-        }, "m0-placement");
-        worker.setDaemon(true);
-        worker.start();
-    }
-
-    private void writePlacement(String ns, String name, me.m0dii.modules.datapack.PlacementFunctions.Shape shape) {
-        try {
-            List<Path> packs = workspace.packs();
-            Path target;
-            if (packs.isEmpty()) {
-                int[] format = game.packFormat();
-                target = workspace.createPack(ns, ns, "Placement functions for " + ns, format[0], format[1]);
-            } else if (packs.size() == 1) {
-                target = packs.getFirst();
-            } else {
-                Object choice = JOptionPane.showInputDialog(frame, "Which datapack should get the placement functions?", "Placement function",
-                        JOptionPane.PLAIN_MESSAGE, null, packs.stream().map(p -> p.getFileName().toString()).toArray(), packs.getFirst().getFileName().toString());
-                if (choice == null) {
-                    status.setText(" ");
-                    return;
-                }
-                target = packs.stream().filter(p -> p.getFileName().toString().equals(choice)).findFirst().orElse(packs.getFirst());
-            }
-            Map<String, String> files = new java.util.LinkedHashMap<>();
-            me.m0dii.modules.datapack.PlacementFunctions.files(ns, name, shape)
-                    .forEach((path, text) -> files.put("data/" + ns + "/" + path, text));
-            // An advancement from an earlier version is rejected by the game and would stop every reload: replace it.
-            Path advancement = target.resolve("data").resolve(ns).resolve("advancement/place/" + name + ".json");
-            if (Files.isRegularFile(advancement)
-                    && me.m0dii.modules.datapack.PlacementFunctions.isOldAdvancement(Files.readString(advancement))) {
-                Files.delete(advancement);
-            }
-            List<Path> changed = workspace.apply(target, files);
-            refreshTrees();
-            if (!changed.isEmpty()) {
-                openFile(changed.getFirst());
-                reveal(changed.getFirst());
-            }
-            status.setText("Added placement functions for " + ns + ":" + name + " (" + shape.why() + "). Reload (F5), then use Try in game.");
-        } catch (IOException e) {
-            error(e.getMessage());
-        }
-    }
-
-    private void tryInGame(Path file) {
-        Path pack = file == null ? null : packOf(file);
-        String id = pack == null ? null : PackWorkspace.resourceId(pack, file);
-        if (id == null || !file.toString().replace('\\', '/').contains("/items/")) {
-            error("Pick an item definition (a file in assets/<namespace>/items/) first.");
-            return;
-        }
-        // Looking the model up can ask the game, so it happens off the event thread.
-        String folder = pack.getFileName().toString();
-        String text;
-        try {
-            text = ws(file).read(file);
-        } catch (IOException e) {
-            text = "{}";
-        }
-        String source = text;
-        Thread worker = new Thread(() -> {
-            boolean flat = false;
-            try {
-                com.google.gson.JsonObject json = com.google.gson.JsonParser.parseString(source).getAsJsonObject();
-                if (json.has("model") && json.get("model").isJsonObject() && json.getAsJsonObject("model").has("model")) {
-                    String model = json.getAsJsonObject("model").get("model").getAsString();
-                    flat = me.m0dii.modules.datapack.ModelPreview.load(me.m0dii.modules.datapack.ModelPreview.normal(model), assets::modelText).flat();
-                }
-            } catch (RuntimeException e) {
-                // Unreadable: treat it as a block-like model.
-            }
-            boolean isFlat = flat;
-            SwingUtilities.invokeLater(() -> new TryItDialog(frame, game, folder, id, isFlat, placementOf(id)).setVisible(true));
-        }, "m0-try-it");
-        worker.setDaemon(true);
-        worker.start();
-    }
-
-    /** For the self test: splits the editor area with two files open, checks the panes, and folds them back. */
-    public String checkSplit(Path first, Path second, java.util.function.Consumer<java.awt.image.BufferedImage> shot) {
-        openFile(first);
-        openFile(second);
-        int tabs = editors.getTabCount();
-        if (!editors.splitSelected(JSplitPane.HORIZONTAL_SPLIT)) {
-            return "Could not split.";
-        }
-        if (editors.paneCount() != 2 || editors.getTabCount() != tabs) {
-            return "Expected two panes with " + tabs + " tabs, got " + editors.paneCount() + " and " + editors.getTabCount();
-        }
-        frame.getContentPane().validate();
-        shot.accept(snapshot());
-        if (!editors.moveSelectedToNext() || editors.paneCount() != 1 || editors.getTabCount() != tabs) {
-            return "Moving the tab back did not fold the empty pane.";
-        }
-        // Dragging a tab onto the bottom edge splits the pane in two, one above the other.
-        if (!editors.dropSelectedOnEdge("BOTTOM") || editors.paneCount() != 2 || editors.getTabCount() != tabs) {
-            return "Dropping a tab on an edge did not split the pane.";
-        }
-        if (!editors.moveSelectedToNext() || editors.paneCount() != 1) {
-            return "The pane made by a drop did not fold away.";
-        }
-        return null;
-    }
-
-    /** Opens a font such as {@code my:icons} from the resource packs in the glyph editor. */
-    private void openFontFile(String id) {
-        int colon = id.indexOf(':');
-        String namespace = id.substring(0, colon);
-        String path = id.substring(colon + 1);
-        try {
-            for (Path pack : resources.packs()) {
-                Path file = pack.resolve("assets").resolve(namespace).resolve("font").resolve(path + ".json");
-                if (Files.isRegularFile(file)) {
-                    openFile(file);
-                    reveal(file);
-                    return;
-                }
-            }
-        } catch (IOException e) {
-            error(e.getMessage());
-            return;
-        }
-        error("The font " + id + " is not in your resource packs (it may be one of the game's).");
-    }
-
-    /** Every dialog in the datapacks being edited, by id such as {@code ns:menu}. */
-    private Map<String, Path> listDialogs() {
-        Map<String, Path> found = new java.util.TreeMap<>();
-        try {
-            for (Path pack : workspace.packs()) {
-                Path data = pack.resolve("data");
-                if (!Files.isDirectory(data)) {
-                    continue;
-                }
-                try (Stream<Path> walk = Files.walk(data)) {
-                    walk.filter(Files::isRegularFile).forEach(f -> {
-                        String id = dialogIdOf(f);
-                        if (id != null) {
-                            found.put(id, f);
-                        }
-                    });
-                }
-            }
-        } catch (IOException e) {
-            // Whatever was found is offered.
-        }
-        return found;
-    }
-
-    /** Asks which dialog and which text (title or a button label) should get the glyph, and puts it in front of the words. */
-    private void glyphToDialog(String font, int code) {
-        Map<String, Path> dialogs = listDialogs();
-        if (dialogs.isEmpty()) {
-            error("There are no dialogs in your datapacks yet. Make one with New Content, then come back.");
-            return;
-        }
-        Object picked = JOptionPane.showInputDialog(frame, "Which dialog should get the glyph?", "Put glyph in a dialog",
-                JOptionPane.PLAIN_MESSAGE, null, dialogs.keySet().toArray(), dialogs.keySet().iterator().next());
-        if (picked == null) {
-            return;
-        }
-        Path file = dialogs.get((String) picked);
-        try {
-            // Save an open copy first so the change is made to what is on screen.
-            saveAll();
-            com.google.gson.JsonObject root = com.google.gson.JsonParser.parseString(ws(file).read(file)).getAsJsonObject();
-            List<String> names = new ArrayList<>();
-            List<com.google.gson.JsonObject> owners = new ArrayList<>();
-            List<String> keys = new ArrayList<>();
-            names.add("Title");
-            owners.add(root);
-            keys.add("title");
-            collectLabels(root, names, owners, keys);
-            Object where = names.size() == 1 ? names.getFirst() : JOptionPane.showInputDialog(frame, "Put it in which text?", "Put glyph in a dialog",
-                    JOptionPane.PLAIN_MESSAGE, null, names.toArray(), names.getFirst());
-            if (where == null) {
-                return;
-            }
-            int at = names.indexOf(where);
-            com.google.gson.JsonObject owner = owners.get(at);
-            String key = keys.get(at);
-            com.google.gson.JsonObject piece = new com.google.gson.JsonObject();
-            piece.addProperty("text", new String(Character.toChars(code)));
-            piece.addProperty("font", font);
-            com.google.gson.JsonArray array = new com.google.gson.JsonArray();
-            com.google.gson.JsonElement old = owner.get(key);
-            if (old != null && old.isJsonArray() && !old.getAsJsonArray().isEmpty() && old.getAsJsonArray().get(0).isJsonPrimitive()
-                    && old.getAsJsonArray().get(0).getAsString().isEmpty()) {
-                // Already "[\"\", ...]": the glyph goes right after the empty first entry.
-                array.add("");
-                array.add(piece);
-                array.add(" ");
-                for (int i = 1; i < old.getAsJsonArray().size(); i++) {
-                    array.add(old.getAsJsonArray().get(i));
-                }
-            } else {
-                // The empty first entry keeps the glyph's font from spreading to the words; the space is outside the glyph font.
-                array.add("");
-                array.add(piece);
-                if (old != null && !(old.isJsonPrimitive() && old.getAsString().isEmpty())) {
-                    array.add(" ");
-                    array.add(old);
-                }
-            }
-            owner.add(key, array);
-            String json = me.m0dii.modules.datapack.JsonTools.pretty(root);
-            StringBuilder escaped = new StringBuilder();
-            json.codePoints().forEach(c -> escaped.append(c >= 0xE000 && c <= 0xF8FF ? String.format("\\u%04X", c) : new String(Character.toChars(c))));
-            ws(file).write(file, escaped.toString());
-            checkExternalChanges();
-            openFile(file);
-            status.setText("Put the glyph in " + picked + " (" + where + "). Turn the resource pack on to see it in the game.");
-        } catch (IOException | RuntimeException e) {
-            error("Could not change the dialog: " + e.getMessage());
-        }
-    }
-
-    /** Finds the {@code label} texts of buttons anywhere in a dialog. */
-    private static void collectLabels(com.google.gson.JsonElement element, List<String> names, List<com.google.gson.JsonObject> owners, List<String> keys) {
-        if (element.isJsonArray()) {
-            element.getAsJsonArray().forEach(e -> collectLabels(e, names, owners, keys));
-        } else if (element.isJsonObject()) {
-            com.google.gson.JsonObject object = element.getAsJsonObject();
-            if (object.has("label")) {
-                String text = me.m0dii.modules.datapack.DialogText.plain(object.get("label")).replaceAll("[\\uE000-\\uF8FF]", "").strip();
-                names.add("Button: " + (text.isEmpty() ? "(no text)" : text) + (names.contains("Button: " + text) ? " #" + names.size() : ""));
-                owners.add(object);
-                keys.add("label");
-            }
-            object.entrySet().forEach(e -> {
-                if (!e.getKey().equals("title") && !e.getKey().equals("label")) {
-                    collectLabels(e.getValue(), names, owners, keys);
-                }
-            });
-        }
-    }
-
-    /** Makes a font for dialog art (icons, a banner, negative space) in a resource pack; returns its id, or null. */
-    private String createDialogFont() {
-        Path pack = resourceTree.selected() != null ? packOf(resourceTree.selected()) : null;
-        try {
-            if (pack == null) {
-                List<Path> packs = resources.packs();
-                pack = packs.isEmpty() ? null : packs.getFirst();
-            }
-            if (pack == null) {
-                error("Make a resource pack first (New Pack on the Resource packs tab).");
-                return null;
-            }
-            String namespace = namespaceOf(pack);
-            var template = PackTemplates.resourceTemplates().stream().filter(t -> t.id().equals("icon_font")).findFirst().orElseThrow();
-            resources.apply(pack, template.files(namespace, "dialog_ui"));
-            refreshTrees();
-            status.setText("Made the font " + namespace + ":dialog_ui in " + pack.getFileName() + ". Turn that resource pack on to see it in the game.");
-            return namespace + ":dialog_ui";
-        } catch (IOException e) {
-            error(e.getMessage());
-            return null;
-        }
-    }
-
-    /** Rescans the datapacks for dialogs and redraws the map of which opens which. */
-    private void refreshDialogGraph(String focus) {
-        Thread worker = new Thread(() -> {
-            Map<String, String> dialogs = new java.util.LinkedHashMap<>();
-            Map<String, Path> files = new HashMap<>();
-            Map<String, List<String>> entries = new HashMap<>();
-            try {
-                for (Path pack : workspace.packs()) {
-                    Path data = pack.resolve("data");
-                    if (!Files.isDirectory(data)) {
-                        continue;
-                    }
-                    try (Stream<Path> walk = Files.walk(data)) {
-                        for (Path file : walk.filter(f -> f.toString().endsWith(".json")).toList()) {
-                            Path relative = data.relativize(file);
-                            if (relative.getNameCount() > 2 && relative.getName(1).toString().equals("dialog")) {
-                                String id = PackWorkspace.resourceId(pack, file);
-                                if (id != null) {
-                                    dialogs.put(id, workspace.read(file));
-                                    files.put(id, file);
-                                }
-                            } else if (relative.getNameCount() == 4 && relative.getName(0).toString().equals("minecraft")
-                                    && relative.getName(1).toString().equals("tags") && relative.getName(2).toString().equals("dialog")) {
-                                String name = relative.getName(3).toString().replace(".json", "");
-                                String key = name.equals("pause_screen_additions") ? me.m0dii.modules.datapack.DialogGraph.PAUSE
-                                        : name.equals("quick_actions") ? me.m0dii.modules.datapack.DialogGraph.QUICK : null;
-                                if (key != null) {
-                                    var json = com.google.gson.JsonParser.parseString(workspace.read(file)).getAsJsonObject();
-                                    if (json.has("values")) {
-                                        json.getAsJsonArray("values").forEach(v -> {
-                                            if (v.isJsonPrimitive()) {
-                                                entries.computeIfAbsent(key, k -> new ArrayList<>()).add(v.getAsString());
-                                            }
-                                        });
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            } catch (IOException | RuntimeException e) {
-                // Whatever was read is still drawn.
-            }
-            var graph = me.m0dii.modules.datapack.DialogGraph.build(dialogs, entries);
-            SwingUtilities.invokeLater(() -> {
-                dialogFiles.clear();
-                dialogFiles.putAll(files);
-                EditorTab open = current();
-                String shown = focus != null ? focus : open == null ? null : dialogIdOf(open.file());
-                dialogGraph.show(graph, shown);
-            });
-        }, "m0-dialog-graph");
-        worker.setDaemon(true);
-        worker.start();
-    }
-
-    private static String dialogIdOf(Path file) {
-        String path = file.toString().replace('\\', '/');
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("data/([^/]+)/dialog/(.+)\\.json$").matcher(path);
-        return m.find() ? m.group(1) + ":" + m.group(2) : null;
-    }
-
-    private void openDialog(String id) {
-        Path file = dialogFiles.get(id);
-        if (file != null) {
-            openFile(file);
-        }
-    }
-
-    /** Shows the dialog map with a dialog marked. */
-    private void showDialogGraph(String focus) {
-        bottom.setSelectedComponent(dialogGraph);
-        refreshDialogGraph(focus);
-    }
-
-    /**
-     * Adds a dialog to a vanilla dialog tag, such as the pause menu additions, in the pack the file belongs to, keeping
-     * what the tag already lists. A tag name starting with "-" removes the dialog from that tag in every pack instead.
-     */
-    private void addToTag(Path file, String tagName, String dialogId) {
-        try {
-            if (tagName.startsWith("-")) {
-                removeFromTag(tagName.substring(1), dialogId);
-                return;
-            }
-            Path pack = packOf(file);
-            if (pack == null) {
-                return;
-            }
-            String rel = "data/minecraft/tags/dialog/" + tagName + ".json";
-            com.google.gson.JsonArray values = tagValues(ws(file), pack.resolve(rel));
-            boolean present = false;
-            for (var v : values) {
-                present |= v.isJsonPrimitive() && v.getAsString().equals(dialogId);
-            }
-            if (!present) {
-                values.add(dialogId);
-            }
-            ws(file).apply(pack, Map.of(rel, tagText(values)));
-            refreshTrees();
-        } catch (IOException | RuntimeException e) {
-            error(String.valueOf(e.getMessage()));
-        }
-    }
-
-    /** Lists what the tag holds in every pack, preselects {@code dialogId}, and removes what the user ticks. */
-    private void removeFromTag(String tagName, String dialogId) throws IOException {
-        String rel = "data/minecraft/tags/dialog/" + tagName + ".json";
-        java.util.Set<String> entries = new java.util.TreeSet<>();
-        for (Path pack : workspace.packs()) {
-            Path tagFile = pack.resolve(rel);
-            if (java.nio.file.Files.isRegularFile(tagFile)) {
-                tagValues(workspace, tagFile).forEach(v -> {
-                    if (v.isJsonPrimitive()) {
-                        entries.add(v.getAsString());
-                    }
-                });
-            }
-        }
-        String where = tagName.equals("pause_screen_additions") ? "the pause menu" : "the quick actions";
-        if (entries.isEmpty()) {
-            JOptionPane.showMessageDialog(frame, "Nothing is on " + where + " in your data packs.", "Remove", JOptionPane.INFORMATION_MESSAGE);
-            return;
-        }
-        JList<String> list = new JList<>(entries.toArray(String[]::new));
-        list.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
-        if (entries.contains(dialogId)) {
-            list.setSelectedValue(dialogId, true);
-        }
-        Object[] prompt = {"These dialogs are on " + where + ". Pick the ones to take off:", new JScrollPane(list)};
-        if (JOptionPane.showConfirmDialog(frame, prompt, "Remove from " + where, JOptionPane.OK_CANCEL_OPTION,
-                JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION || list.getSelectedValuesList().isEmpty()) {
-            return;
-        }
-        java.util.Set<String> drop = new java.util.HashSet<>(list.getSelectedValuesList());
-        for (Path pack : workspace.packs()) {
-            Path tagFile = pack.resolve(rel);
-            if (!java.nio.file.Files.isRegularFile(tagFile)) {
-                continue;
-            }
-            com.google.gson.JsonArray values = tagValues(workspace, tagFile);
-            com.google.gson.JsonArray kept = new com.google.gson.JsonArray();
-            for (var v : values) {
-                if (!(v.isJsonPrimitive() && drop.contains(v.getAsString()))) {
-                    kept.add(v);
-                }
-            }
-            if (kept.size() != values.size()) {
-                workspace.apply(pack, Map.of(rel, tagText(kept)));
-            }
-        }
-        refreshTrees();
-        status.setText("Removed " + String.join(", ", drop) + " from " + where + ". Dialogs load when a world opens, so leave and rejoin the world.");
-    }
-
-    private static com.google.gson.JsonArray tagValues(PackWorkspace workspace, Path tagFile) throws IOException {
-        if (!java.nio.file.Files.isRegularFile(tagFile)) {
-            return new com.google.gson.JsonArray();
-        }
-        var json = com.google.gson.JsonParser.parseString(workspace.read(tagFile)).getAsJsonObject();
-        return json.has("values") && json.get("values").isJsonArray() ? json.getAsJsonArray("values") : new com.google.gson.JsonArray();
-    }
-
-    private static String tagText(com.google.gson.JsonArray values) {
-        com.google.gson.JsonObject root = new com.google.gson.JsonObject();
-        root.add("values", values);
-        return new com.google.gson.GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create().toJson(root) + "\n";
     }
 
     // ---- menus ----
@@ -2536,9 +1629,9 @@ public final class IdeWindow {
         JMenuBar bar = new JMenuBar();
         JMenu file = new JMenu("File");
         file.setMnemonic('F');
-        add(file, "New Pack…", Icons.Name.NEW_PACK, null, this::newPack);
-        add(file, "New Content…", Icons.Name.NEW_FILE, ctrl(KeyEvent.VK_N), this::newContent);
-        add(file, "New File…", null, ctrl(KeyEvent.VK_N, InputEvent.SHIFT_DOWN_MASK), () -> newFile(selectedFolder()));
+        add(file, "New Pack…", Icons.Name.NEW_PACK, null, fileActions::newPack);
+        add(file, "New Content…", Icons.Name.NEW_FILE, ctrl(KeyEvent.VK_N), fileActions::newContent);
+        add(file, "New File…", null, ctrl(KeyEvent.VK_N, InputEvent.SHIFT_DOWN_MASK), () -> fileActions.newFile(selectedFolder()));
         file.addSeparator();
         add(file, "Save", Icons.Name.SAVE, ctrl(KeyEvent.VK_S), this::saveCurrent);
         add(file, "Save All", null, ctrl(KeyEvent.VK_S, InputEvent.SHIFT_DOWN_MASK), () -> {
@@ -2546,7 +1639,7 @@ public final class IdeWindow {
                 status.setText("Saved everything.");
             }
         });
-        add(file, "Reload (data or resource pack)", Icons.Name.RELOAD, KeyStroke.getKeyStroke(KeyEvent.VK_F5, 0), this::reload);
+        add(file, "Reload (data or resource pack)", Icons.Name.RELOAD, KeyStroke.getKeyStroke(KeyEvent.VK_F5, 0), gameTools::reload);
         file.addSeparator();
         add(file, "Import…", Icons.Name.IMPORT, null, this::importPack);
         file.addSeparator();
@@ -2564,19 +1657,19 @@ public final class IdeWindow {
 
         JMenu tools = new JMenu("Tools");
         tools.setMnemonic('T');
-        add(tools, "Run Line as You", Icons.Name.RUN, ctrl(KeyEvent.VK_ENTER), this::runLine);
-        add(tools, "Insert Crosshair Target", Icons.Name.TARGET, ctrl(KeyEvent.VK_I), this::insertCrosshair);
+        add(tools, "Run Line as You", Icons.Name.RUN, ctrl(KeyEvent.VK_ENTER), gameTools::runLine);
+        add(tools, "Insert Crosshair Target", Icons.Name.TARGET, ctrl(KeyEvent.VK_I), gameTools::insertCrosshair);
         add(tools, "Find in Files…", Icons.Name.SEARCH, ctrl(KeyEvent.VK_F, InputEvent.SHIFT_DOWN_MASK), this::showSearch);
-        add(tools, "Roll Loot Table…", Icons.Name.RUN, null, this::rollLoot);
-        add(tools, "Format JSON", Icons.Name.RENAME, ctrl(KeyEvent.VK_L, InputEvent.ALT_DOWN_MASK), this::formatJson);
-        add(tools, "Snippets…", Icons.Name.SNIPPET, null, this::showSnippets);
+        add(tools, "Roll Loot Table…", Icons.Name.RUN, null, gameTools::rollLoot);
+        add(tools, "Format JSON", Icons.Name.RENAME, ctrl(KeyEvent.VK_L, InputEvent.ALT_DOWN_MASK), gameTools::formatJson);
+        add(tools, "Snippets…", Icons.Name.SNIPPET, null, gameTools::showSnippets);
         add(tools, "Try Item in Game…", Icons.Name.RUN, null, () -> {
             Path selected = resourceTree.selected();
-            tryInGame(selected != null && trees.getSelectedIndex() == 1 ? selected : current() != null ? current().file() : null);
+            contentTools.tryInGame(selected != null && trees.getSelectedIndex() == 1 ? selected : current() != null ? current().file() : null);
         });
         tools.addSeparator();
-        add(tools, "Draw Selector In-game", Icons.Name.DRAW, ctrl(KeyEvent.VK_E), this::xrayFromEditor);
-        add(tools, "Check Assets", Icons.Name.CHECK, null, this::checkAssets);
+        add(tools, "Draw Selector In-game", Icons.Name.DRAW, ctrl(KeyEvent.VK_E), gameTools::xrayFromEditor);
+        add(tools, "Check Assets", Icons.Name.CHECK, null, gameTools::checkAssets);
 
         JMenu view = new JMenu("View");
         view.setMnemonic('V');
@@ -2665,22 +1758,22 @@ public final class IdeWindow {
     private void undoAnything() {
         Component focus = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
         if (focus != null && SwingUtilities.isDescendingFrom(focus, trees)) {
-            undoFile();
+            fileActions.undoFile();
         } else if (editors.getSelectedComponent() instanceof Undoable tab) {
             tab.undoEdit();
         } else {
-            undoFile();
+            fileActions.undoFile();
         }
     }
 
     private void redoAnything() {
         Component focus = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
         if (focus != null && SwingUtilities.isDescendingFrom(focus, trees)) {
-            redoFile();
+            fileActions.redoFile();
         } else if (editors.getSelectedComponent() instanceof Undoable tab) {
             tab.redoEdit();
         } else {
-            redoFile();
+            fileActions.redoFile();
         }
     }
 
@@ -2715,450 +1808,23 @@ public final class IdeWindow {
 
     // ---- game actions ----
 
-    /** True when what you are working on is a resource pack: the focused tree tab, or else the open file. */
-    private boolean inResourcePack() {
-        Component focus = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
-        if (focus != null && SwingUtilities.isDescendingFrom(focus, trees)) {
-            return trees.getSelectedIndex() == 1;
-        }
-        Component selected = editors.getSelectedComponent();
-        if (selected instanceof EditorTab tab) {
-            return ws(tab.file()) == resources;
-        }
-        if (selected instanceof FileTab tab) {
-            return ws(tab.file()) == resources;
-        }
-        return trees.getSelectedIndex() == 1;
-    }
-
-    /** Saves everything, then turns on (if needed) and reloads the resource pack being worked on. */
-    private void reloadResources() {
-        if (reloading || !saveAll()) {
-            return;
-        }
-        Path pack = null;
-        Component selected = editors.getSelectedComponent();
-        Path file = selected instanceof EditorTab tab ? tab.file() : selected instanceof FileTab tab ? tab.file() : null;
-        if (file != null && ws(file) == resources) {
-            pack = packOf(file);
-        }
-        if (pack == null && resourceTree.selected() != null) {
-            pack = packOf(resourceTree.selected());
-        }
-        if (pack == null) {
-            try {
-                List<Path> packs = resources.packs();
-                pack = packs.size() == 1 ? packs.getFirst() : null;
-            } catch (IOException e) {
-                // Falls through to the message below.
-            }
-        }
-        if (pack == null) {
-            error("Select a resource pack (or open one of its files) first.");
-            return;
-        }
-        reloading = true;
-        String folder = pack.getFileName().toString();
-        status.setText("Reloading resources with " + folder + "…");
-        game.enableResourcePack(folder).whenComplete((message, failure) -> SwingUtilities.invokeLater(() -> {
-            reloading = false;
-            status.setText(failure != null ? "Reload failed: " + cause(failure) : message);
-        }));
-    }
-
-    public void reload() {
-        if (inResourcePack()) {
-            reloadResources();
-            return;
-        }
-        if (reloading || !saveAll()) {
-            return;
-        }
-        reloading = true;
-        status.setText("Reloading data packs…");
-        game.reload().whenComplete((messages, failure) -> SwingUtilities.invokeLater(() -> {
-            reloading = false;
-            if (failure != null) {
-                List<String> held = game.conflicts();
-                if (!held.isEmpty() && confirm("These files changed on the server since you last saw them, so yours were held back:\n" + String.join("\n", held.stream().limit(8).toList())
-                        + "\n\nReplace the server's versions with yours, and reload?")) {
-                    game.forceFlush().whenComplete((text, sent) -> SwingUtilities.invokeLater(this::reload));
-                    return;
-                }
-                error("Reload failed: " + cause(failure));
-                return;
-            }
-            reloadProblems = LogProblems.match(messages, resourceFiles());
-            refreshProblems();
-            if (messages.isEmpty()) {
-                status.setText("Reloaded without errors.");
-            } else {
-                status.setText("Reloaded with " + messages.size() + " warning(s) or error(s).");
-                bottom.setSelectedIndex(0);
-            }
-        }));
-    }
-
-    private Map<String, List<Path>> resourceFiles() {
-        Map<String, List<Path>> files = new HashMap<>();
-        try {
-            for (Path pack : workspace.packs()) {
-                try (Stream<Path> walk = Files.walk(pack)) {
-                    walk.filter(Files::isRegularFile).forEach(file -> {
-                        String id = PackWorkspace.resourceId(pack, file);
-                        if (id != null) {
-                            files.computeIfAbsent(id, k -> new ArrayList<>()).add(file);
-                        }
-                    });
-                }
-            }
-        } catch (IOException e) {
-            status.setText("Could not scan the packs: " + e.getMessage());
-        }
-        return files;
-    }
-
-    /** Looks through every resource pack for models and textures that are named but missing. */
-    private void checkAssets() {
-        status.setText("Checking assets…");
-        Thread worker = new Thread(() -> {
-            List<Problem> found = new ArrayList<>();
-            int files = 0;
-            try {
-                for (Path pack : resources.packs()) {
-                    Path assetsDir = pack.resolve("assets");
-                    if (!Files.isDirectory(assetsDir)) {
-                        continue;
-                    }
-                    List<Path> jsons;
-                    try (java.util.stream.Stream<Path> walk = Files.walk(assetsDir)) {
-                        jsons = walk.filter(f -> f.toString().endsWith(".json")).toList();
-                    }
-                    for (Path file : jsons) {
-                        String path = file.toString().replace('\\', '/');
-                        List<Problem> list;
-                        if (path.contains("/models/")) {
-                            list = me.m0dii.modules.datapack.AssetCheck.model(resources.read(file), assets::hasModel, assets::hasTexture);
-                        } else if (path.contains("/blockstates/") || path.contains("/items/")) {
-                            list = me.m0dii.modules.datapack.AssetCheck.modelReferences(resources.read(file), assets::hasModel);
-                        } else {
-                            continue;
-                        }
-                        files++;
-                        for (Problem problem : list) {
-                            found.add(problem.in(file.toString()));
-                        }
-                    }
-                }
-            } catch (IOException e) {
-                found.add(new Problem(null, 0, 0, "Could not check assets: " + e.getMessage(), false));
-            }
-            int checked = files;
-            SwingUtilities.invokeLater(() -> {
-                assetProblems = found;
-                refreshProblems();
-                bottom.setSelectedIndex(0);
-                status.setText("Checked " + checked + " resource file(s): " + (found.isEmpty() ? "nothing missing" : found.size() + " problem(s)"));
-            });
-        }, "m0-asset-check");
-        worker.setDaemon(true);
-        worker.start();
-    }
-
-    private void refreshProblems() {
-        List<Problem> all = new ArrayList<>();
-        EditorTab current = current();
-        if (current != null) {
-            all.addAll(current.problems());
-        }
-        tabs().stream().filter(t -> t != current).forEach(t -> all.addAll(t.problems()));
-        all.addAll(reloadProblems);
-        all.addAll(assetProblems);
-        shownProblems = all;
-        problemModel.setRowCount(0);
-        for (Problem problem : all) {
-            problemModel.addRow(new Object[]{problem.message(),
-                    problem.file() == null ? "" : Path.of(problem.file()).getFileName(),
-                    problem.file() == null ? "" : problem.line() + 1});
-        }
-        bottom.setTitleAt(0, all.isEmpty() ? "Problems" : "Problems (" + all.size() + ")");
-    }
-
-    private void jump(Problem problem) {
-        if (problem.file() == null) {
-            print(List.of(problem.message()));
-            return;
-        }
-        openFile(Path.of(problem.file()));
-        if (current() != null) {
-            current().goTo(problem.line(), problem.column());
-        }
-    }
-
-    private void runLine() {
-        EditorTab tab = current();
-        Mcfunction.Command command = tab != null && tab.isFunction() ? tab.commandAtCaret() : null;
-        if (command == null) {
-            status.setText("Put the cursor on a command in a function.");
-        } else if (command.macro()) {
-            status.setText("Macro lines need arguments, so they cannot be run on their own.");
-        } else {
-            game.run(List.of(command.text())).whenComplete(this::showLines);
-        }
-    }
-
-    private void rollLoot() {
-        EditorTab tab = current();
-        if (tab == null || !tab.file().toString().replace('\\', '/').contains("/loot_table/")) {
-            status.setText("Open a loot table (a .json file in a loot_table folder) to roll it.");
-            return;
-        }
-        String name = tab.file().getFileName().toString();
-        new LootRollDialog(frame, name, tab.text::getText, id -> {
-            try {
-                return game.dataText("loot_table", id).join();
-            } catch (RuntimeException e) {
-                return null;
-            }
-        }).setVisible(true);
-    }
-
-    private void formatJson() {
-        EditorTab tab = current();
-        if (tab == null || !tab.isJson()) {
-            status.setText("Format JSON works on .json files.");
-            return;
-        }
-        String problem = tab.formatJson();
-        status.setText(problem == null ? "Formatted " + tab.file().getFileName() : problem);
-    }
-
-    private void insertCrosshair() {
-        EditorTab tab = current();
-        if (tab == null) {
-            return;
-        }
-        game.crosshair().whenComplete((options, failure) -> SwingUtilities.invokeLater(() -> {
-            if (options == null || options.isEmpty()) {
-                status.setText(failure != null ? cause(failure) : "Look at a block or entity in the game first.");
-                return;
-            }
-            JPopupMenu menu = new JPopupMenu();
-            options.forEach(option -> menuItem(menu, option, () -> tab.insert(option)));
-            Point caret = tab.text.getCaret().getMagicCaretPosition();
-            menu.show(tab.text, caret == null ? 0 : caret.x, caret == null ? 0 : caret.y + 18);
-        }));
-    }
-
-    private void xrayFromEditor() {
-        EditorTab tab = current();
-        if (tab != null && tab.isFunction()) {
-            Mcfunction.Command command = tab.commandAtCaret();
-            if (command != null) {
-                var match = SelectorText.at(command.text(), tab.caretInCommand(command));
-                if (match.isPresent()) {
-                    selectorField.setText(match.get().selector());
-                }
-            }
-        }
-        xray(selectorField.getText());
-    }
-
-    private void xray(String selector) {
-        if (selector.isBlank()) {
-            status.setText("Type a selector, or put the cursor on a line that has one.");
-            return;
-        }
-        game.xray(selector.strip()).whenComplete((lines, failure) -> {
-            showLines(lines, failure);
-            SwingUtilities.invokeLater(() -> setDrawing(failure == null && !lines.isEmpty() && lines.getFirst().contains(" matches ")));
-        });
-    }
-
-    private void toggleDrawing() {
-        if (drawing) {
-            game.xrayOff().whenComplete((v, failure) -> SwingUtilities.invokeLater(() -> setDrawing(false)));
-        } else {
-            xrayFromEditor();
-        }
-    }
-
-    private void setDrawing(boolean on) {
-        drawing = on;
-        drawButton.setText(on ? "Stop drawing" : "Draw in-game");
-    }
-
     // ---- snippets ----
-
-    private void showSnippets() {
-        JPopupMenu menu = new JPopupMenu();
-        Map<String, JMenu> groups = new java.util.LinkedHashMap<>();
-        for (Snippets.Snippet snippet : Snippets.all()) {
-            JMenu group = groups.computeIfAbsent(snippet.group(), name -> {
-                JMenu created = new JMenu(name);
-                menu.add(created);
-                return created;
-            });
-            JMenuItem item = new JMenuItem(snippet.title());
-            item.setToolTipText(snippet.description());
-            item.addActionListener(e -> insertSnippet(snippet));
-            group.add(item);
-        }
-        if (snippetsButton != null && snippetsButton.isShowing()) {
-            menu.show(snippetsButton, 0, snippetsButton.getHeight());
-        } else {
-            menu.show(frame.getRootPane(), 120, 30);
-        }
-    }
-
-    private void insertSnippet(Snippets.Snippet snippet) {
-        EditorTab tab = current();
-        if (tab == null) {
-            status.setText("Open a function first.");
-            return;
-        }
-        String here = functionId(tab.file());
-        Map<String, JTextField> fields = new java.util.LinkedHashMap<>();
-        List<Object> form = new ArrayList<>();
-        form.add(snippet.description());
-        for (Snippets.Param param : snippet.params()) {
-            JTextField field = new JTextField(param.fallback().equals("@function") ? (here == null ? "namespace:path" : here)
-                    : param.fallback(), 22);
-            fields.put(param.name(), field);
-            form.add(param.label());
-            form.add(field);
-        }
-        if (!fields.isEmpty() && JOptionPane.showConfirmDialog(frame, form.toArray(), snippet.title(),
-                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) {
-            return;
-        }
-        Map<String, String> values = new HashMap<>();
-        fields.forEach((name, field) -> values.put(name, field.getText()));
-        try {
-            tab.insert(snippet.expand(values));
-        } catch (IllegalArgumentException e) {
-            error(e.getMessage());
-        }
-    }
 
     // ---- where a score changed ----
 
-    private Path functionFile(String id) {
-        int colon = id.indexOf(':');
-        if (colon < 0) {
-            return null;
-        }
-        try {
-            for (Path pack : workspace.packs()) {
-                Path file = pack.resolve("data").resolve(id.substring(0, colon)).resolve("function")
-                        .resolve(id.substring(colon + 1) + ".mcfunction");
-                if (Files.isRegularFile(file)) {
-                    return file;
-                }
-            }
-        } catch (IOException e) {
-            return null;
-        }
-        return null;
-    }
-
-    /** The 0-based line of a function's command, or -1 when the file or command is not there. */
-    private int lineOf(Path file, int index) {
-        try {
-            List<Mcfunction.Command> commands = Mcfunction.commands(workspace.read(file));
-            return index >= 0 && index < commands.size() ? commands.get(index).line() : -1;
-        } catch (IOException e) {
-            return -1;
-        }
-    }
-
-    private String describeSource(String source) {
-        return sourceNames.computeIfAbsent(source, key -> {
-            int hash = key.lastIndexOf('#');
-            String id = hash < 0 ? key : key.substring(0, hash);
-            int index = hash < 0 ? -1 : Integer.parseInt(key.substring(hash + 1));
-            Path file = functionFile(id);
-            int line = file == null ? -1 : lineOf(file, index);
-            return line >= 0 ? id + "  line " + (line + 1) : id + "  command " + (index + 1) + (file == null ? " (not in your packs)" : "");
-        });
-    }
-
-    private void openSource(String source) {
-        int hash = source.lastIndexOf('#');
-        String id = hash < 0 ? source : source.substring(0, hash);
-        Path file = functionFile(id);
-        if (file == null) {
-            status.setText(id + " is not in your packs.");
-            return;
-        }
-        openFile(file);
-        int line = lineOf(file, hash < 0 ? -1 : Integer.parseInt(source.substring(hash + 1)));
-        EditorTab tab = current();
-        if (tab != null && line >= 0) {
-            tab.goTo(line, 0);
-        }
-    }
-
-    private void showLines(List<String> lines, Throwable failure) {
-        SwingUtilities.invokeLater(() -> {
-            print(failure != null ? List.of(cause(failure)) : lines);
-            bottom.setSelectedIndex(1);
-        });
-    }
-
-    private void print(List<String> lines) {
-        lines.forEach(line -> output.append(line + "\n"));
-        output.setCaretPosition(output.getDocument().getLength());
-    }
-
-    private void refreshWatch() {
-        EditorTab tab = current();
-        if (bottom.getSelectedIndex() != 2 || tab == null || !frame.isShowing()) {
-            return;
-        }
-        String source = tab.text.getText();
-        Set<String> objectives = referenced(OBJECTIVE, source);
-        Set<String> storages = referenced(STORAGE, source);
-        game.watch(objectives, storages).whenComplete((rows, failure) -> SwingUtilities.invokeLater(() -> {
-            watchModel.setRowCount(0);
-            if (rows != null) {
-                rows.forEach(row -> watchModel.addRow(new Object[]{row.source(), row.key(), row.value()}));
-            }
-        }));
-    }
-
-    /** Names a function refers to: the first non-null group of every match. */
-    static Set<String> referenced(Pattern pattern, String source) {
-        Set<String> names = new LinkedHashSet<>();
-        Matcher matcher = pattern.matcher(source);
-        while (matcher.find()) {
-            for (int group = 1; group <= matcher.groupCount(); group++) {
-                if (matcher.group(group) != null) {
-                    names.add(matcher.group(group));
-                }
-            }
-        }
-        return names;
-    }
-
-    private static DefaultTableModel readOnly(String... columns) {
-        return new DefaultTableModel(columns, 0) {
-            @Override
-            public boolean isCellEditable(int row, int column) {
-                return false;
-            }
-        };
-    }
-
-    private static String cause(Throwable failure) {
-        Throwable t = failure;
-        while (t.getCause() != null && t.getCause() != t) {
-            t = t.getCause();
-        }
-        return t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
-    }
-
-    private void error(String message) {
+    void error(String message) {
         JOptionPane.showMessageDialog(frame, message, "Datapack Editor", JOptionPane.ERROR_MESSAGE);
+    }
+
+    public Path createPack(String name, String namespace, String description, boolean resource) {
+        return fileActions.createPack(name, namespace, description, resource);
+    }
+
+    public void createContent(Path pack, PackTemplates.Template template, String namespace, String name) {
+        fileActions.createContent(pack, template, namespace, name);
+    }
+
+    public String checkSplit(Path first, Path second, Consumer<BufferedImage> shot) {
+        return contentTools.checkSplit(first, second, shot);
     }
 }

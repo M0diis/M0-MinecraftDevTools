@@ -1,5 +1,6 @@
 package me.m0dii.modules.redstonetimeline;
 
+import me.m0dii.gui.theme.Notices;
 import me.m0dii.gui.local.ToolbarFlow;
 import com.mojang.blaze3d.platform.InputConstants;
 import me.m0dii.gui.theme.Theme;
@@ -435,7 +436,7 @@ public class RedstoneTimelineScreen extends Screen implements ThemedScreen {
                 count++;
             }
         }
-        this.minecraft.keyboardHandler.setClipboard(csv.toString());
+        Notices.copy(csv.toString());
         showToast("Copied " + count + " changes as CSV.");
     }
 

@@ -1,5 +1,6 @@
 package me.m0dii.modules.map;
 
+import me.m0dii.gui.theme.Notices;
 import me.m0dii.modules.macros.gui.inspector.ElementInspectorModel.Tab;
 import me.m0dii.modules.macros.gui.inspector.InspectorRow;
 import me.m0dii.modules.macros.gui.inspector.SidePanel;
@@ -179,7 +180,7 @@ final class OverlayPanel extends SidePanel {
                 rows.add(new InspectorRow.Heading("Seed of this world"));
                 rows.add(new InspectorRow.Hint(Long.toString(world.seed())));
                 rows.add(new InspectorRow.Action("copy", "Copy seed", () ->
-                        Minecraft.getInstance().keyboardHandler.setClipboard(Long.toString(world.seed()))));
+                        Notices.copy(Long.toString(world.seed()))));
             }
             rows.add(new InspectorRow.Hint("Biomes, slime chunks and structures are exact: they come from the "
                     + "game's own world generator."));

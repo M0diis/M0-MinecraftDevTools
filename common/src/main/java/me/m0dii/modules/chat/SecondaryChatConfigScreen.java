@@ -324,8 +324,8 @@ public class SecondaryChatConfigScreen extends Screen implements ThemedScreen, m
         UiForms.drawPanel(context, editorX, windowPanelY, editorW, windowPanelH);
         UiForms.drawPanel(context, editorX, tabPanelY, editorW, tabPanelH + 5);
 
-        context.text(this.font, "Windows", listX, bodyTop + 8, UiTheme.TEXT_ACCENT);
-        context.text(this.font, "Tabs", listX, tabTitleY, UiTheme.TEXT_ACCENT);
+        context.text(this.font, "Windows", listX, bodyTop + 8, me.m0dii.gui.theme.Theme.ACCENT_TEXT);
+        context.text(this.font, "Tabs", listX, tabTitleY, me.m0dii.gui.theme.Theme.ACCENT_TEXT);
 
         int fieldX = editorX + 10;
         int fieldW = editorW - 20;
@@ -337,7 +337,7 @@ public class SecondaryChatConfigScreen extends Screen implements ThemedScreen, m
         int styleY = metricsY + 32;
         int colorY = styleY + 32;
 
-        context.text(this.font, "Window", fieldX, windowPanelY + 8, UiTheme.TEXT_ACCENT);
+        context.text(this.font, "Window", fieldX, windowPanelY + 8, me.m0dii.gui.theme.Theme.ACCENT_TEXT);
         if (window != null && window.useHudCanvas) {
             context.text(this.font, "HUD canvas", fieldX + 62, windowPanelY + 8, 0xFF8FB9D8);
         }
@@ -361,13 +361,13 @@ public class SecondaryChatConfigScreen extends Screen implements ThemedScreen, m
         int regexButtonsY = bodyBottom - BUTTON_H;
         int regexFieldY = regexButtonsY - GAP - FIELD_H;
 
-        context.text(this.font, "Tab", tabFieldX, tabPanelY + 8, UiTheme.TEXT_ACCENT);
+        context.text(this.font, "Tab", tabFieldX, tabPanelY + 8, me.m0dii.gui.theme.Theme.ACCENT_TEXT);
         if (tab != null) {
             context.text(this.font, "Priority: " + tab.priority,
                     tabFieldX, tabButtonsBaseY + 98, UiTheme.TEXT_MUTED);
         }
         drawLabel(context, "Name", tabFieldX, tabNameY - 11);
-        context.text(this.font, "Regex filters", regexX, tabPanelY + 8, UiTheme.TEXT_ACCENT);
+        context.text(this.font, "Regex filters", regexX, tabPanelY + 8, me.m0dii.gui.theme.Theme.ACCENT_TEXT);
         drawLabel(context, "Pattern", regexX, regexFieldY - 11);
     }
 

@@ -1,6 +1,7 @@
 package me.m0dii.modules.seed.cracker.config;
 
 
+import me.m0dii.utils.ConfigFileSafety;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.seedfinding.mccore.version.MCVersion;
@@ -11,7 +12,6 @@ import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.io.FileReader;
-import java.io.FileWriter;
 import java.io.IOException;
 import java.io.Reader;
 
@@ -47,11 +47,8 @@ public class Config {
 
     public static void save() {
         Gson gson = new GsonBuilder().setPrettyPrinting().create();
-        // make sure that the config directory exists
-        file.getParentFile().mkdirs();
-
-        try (FileWriter writer = new FileWriter(file)) {
-            gson.toJson(INSTANCE, writer);
+        try {
+            ConfigFileSafety.writeAtomically(file.toPath(), gson.toJson(INSTANCE));
         } catch (IOException e) {
             logger.error("seedcracker couldn't save config", e);
         }

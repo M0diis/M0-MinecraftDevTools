@@ -1,5 +1,6 @@
 package me.m0dii.modules.packets;
 
+import me.m0dii.utils.ConfigFileSafety;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
@@ -108,7 +109,7 @@ public final class PacketRules {
 
     public void save(Path file) throws IOException {
         Files.createDirectories(file.getParent());
-        Files.writeString(file, GSON.toJson(rules));
+        ConfigFileSafety.writeAtomically(file, GSON.toJson(rules));
     }
 
     /** Replaces the rules with the ones in the file; a missing or broken file leaves them empty. */

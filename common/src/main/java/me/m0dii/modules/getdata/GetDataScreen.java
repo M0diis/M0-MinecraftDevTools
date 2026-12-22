@@ -1,6 +1,7 @@
 package me.m0dii.modules.getdata;
 
 
+import me.m0dii.gui.theme.Notices;
 import me.m0dii.utils.ModText;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.brigadier.StringReader;
@@ -256,7 +257,7 @@ public class GetDataScreen extends Screen implements GetDataTargetView, ThemedSc
                 .build());
         this.addRenderableWidget(Button.builder(Component.literal("Copy"), b -> {
                     if (this.minecraft != null) {
-                        this.minecraft.keyboardHandler.setClipboard(this.editorText);
+                        Notices.copy(this.editorText);
                     }
                 }).bounds(76, this.height - BUTTON_BAR_HEIGHT, 50, 20)
                 .build());
@@ -942,7 +943,7 @@ public class GetDataScreen extends Screen implements GetDataTargetView, ThemedSc
         }
         int start = Math.min(this.selectionAnchor, this.cursor);
         int end = Math.max(this.selectionAnchor, this.cursor);
-        this.minecraft.keyboardHandler.setClipboard(this.editorText.substring(start, end));
+        Notices.copy(this.editorText.substring(start, end));
     }
 
     private int cursorFromMouse(int mouseX, int mouseY) {

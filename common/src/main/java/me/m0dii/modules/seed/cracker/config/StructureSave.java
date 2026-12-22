@@ -1,5 +1,6 @@
 package me.m0dii.modules.seed.cracker.config;
 
+import me.m0dii.utils.ConfigFileSafety;
 import com.seedfinding.mcfeature.Feature;
 import com.seedfinding.mcfeature.structure.RegionStructure;
 import com.seedfinding.mcfeature.structure.Structure;
@@ -14,7 +15,6 @@ import org.slf4j.LoggerFactory;
 
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
-import java.io.FileWriter;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -32,19 +32,17 @@ public class StructureSave {
         try {
             Files.createDirectories(saveDir);
             Path saveFile = saveDir.resolve(getWorldName());
-            Files.deleteIfExists(saveFile);
-            Files.createFile(saveFile);
-            try (FileWriter writer = new FileWriter(saveFile.toFile())) {
-                for (DataStorage.Entry<Feature.Data<?>> dataEntry : baseData) {
-                    if (dataEntry.data.feature instanceof Structure structure) {
-                        String data = Structure.getName(structure.getClass()) +
-                            ";" + dataEntry.data.chunkX +
-                            ";" + dataEntry.data.chunkZ +
-                            "\n";
-                        writer.write(data);
-                    }
+            StringBuilder out = new StringBuilder();
+            for (DataStorage.Entry<Feature.Data<?>> dataEntry : baseData) {
+                if (dataEntry.data.feature instanceof Structure structure) {
+                    String data = Structure.getName(structure.getClass()) +
+                        ";" + dataEntry.data.chunkX +
+                        ";" + dataEntry.data.chunkZ +
+                        "\n";
+                    out.append(data);
                 }
             }
+            ConfigFileSafety.writeAtomically(saveFile, out.toString());
         } catch (IOException e) {
             logger.error("seedcracker couldn't save structures", e);
         }

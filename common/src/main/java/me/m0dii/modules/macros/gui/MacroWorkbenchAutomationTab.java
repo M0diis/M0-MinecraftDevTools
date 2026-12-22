@@ -42,14 +42,8 @@ final class MacroWorkbenchAutomationTab {
     private static final int CONDITION_LIST_H = 32;
     private static final int ACTION_LIST_H = 88;
     private static final int DIAGNOSTIC_ROWS = 6;
-    private static final int FILTER_PICKER_W = 320;
-    private static final int FILTER_PICKER_H = 220;
-    private static final int CONDITION_PICKER_W = 320;
-    private static final int CONDITION_PICKER_H = 220;
-    private static final int FIELD_PICKER_W = 380;
-    private static final int FIELD_PICKER_H = 244;
+    static final int FIELD_PICKER_W = 380;
     private static final int HOVER_SUPPRESS_MOUSE = -10_000;
-    private static final int MODAL_SCRIM_COLOR = 0xC0000000;
     private static final int FILTER_FIELD_Y = 86;
     private static final int FILTER_OPERATOR_Y = 150;
     private static final int FILTER_VALUE_Y = 188;
@@ -58,84 +52,83 @@ final class MacroWorkbenchAutomationTab {
     private static final int CONDITION_OPERATOR_Y = 174;
     private static final int CONDITION_VALUE_Y = 212;
 
-    private final MacroWorkbenchScreen owner;
+    final AutomationTabPickers pickers = new AutomationTabPickers(this);
+    final AutomationTabEditing ruleEditing = new AutomationTabEditing(this);
+    final MacroWorkbenchScreen owner;
     private final List<AbstractWidget> widgets;
-    private final UiSelectionList ruleList = new UiSelectionList(0, 0, 1, 1);
-    private final UiSelectionList filterList = new UiSelectionList(0, 0, 1, 1);
-    private final UiSelectionList conditionList = new UiSelectionList(0, 0, 1, 1);
-    private final UiSelectionList actionList = new UiSelectionList(0, 0, 1, 1);
-    private final UiSelectionList filterPickerList = new UiSelectionList(0, 0, 1, 1);
-    private final UiSelectionList templatePickerList = new UiSelectionList(0, 0, 1, 1);
-    private final UiSelectionList conditionPickerList = new UiSelectionList(0, 0, 1, 1);
-    private final UiSelectionList fieldPickerList = new UiSelectionList(0, 0, 1, 1);
-    private final EditBox fieldPickerSearchField;
+    final UiSelectionList ruleList = new UiSelectionList(0, 0, 1, 1);
+    final UiSelectionList filterList = new UiSelectionList(0, 0, 1, 1);
+    final UiSelectionList conditionList = new UiSelectionList(0, 0, 1, 1);
+    final UiSelectionList actionList = new UiSelectionList(0, 0, 1, 1);
+    final UiSelectionList filterPickerList = new UiSelectionList(0, 0, 1, 1);
+    final UiSelectionList templatePickerList = new UiSelectionList(0, 0, 1, 1);
+    final UiSelectionList conditionPickerList = new UiSelectionList(0, 0, 1, 1);
+    final UiSelectionList fieldPickerList = new UiSelectionList(0, 0, 1, 1);
+    final EditBox fieldPickerSearchField;
 
-    private final List<AutomationRule> rules = new ArrayList<>();
-    private List<AutomationFieldCatalog.FieldOption> fieldPickerSourceOptions = List.of();
-    private List<AutomationFieldCatalog.FieldOption> fieldPickerOptions = List.of();
-
-    private String selectedRuleId;
-    private int selectedFilterIndex = -1;
-    private int selectedConditionIndex = -1;
-    private int selectedActionIndex = -1;
-    private boolean syncing = false;
-    private boolean dirty = false;
-    private boolean filterPickerOpen = false;
-    private boolean templatePickerOpen = false;
-    private boolean conditionPickerOpen = false;
-    private boolean fieldPickerOpen = false;
-    private FieldPickerMode fieldPickerMode = FieldPickerMode.NONE;
+    final List<AutomationRule> rules = new ArrayList<>();
+    String selectedRuleId;
+    int selectedFilterIndex = -1;
+    int selectedConditionIndex = -1;
+    int selectedActionIndex = -1;
+    boolean syncing = false;
+    boolean dirty = false;
+    boolean filterPickerOpen = false;
+    boolean templatePickerOpen = false;
+    boolean conditionPickerOpen = false;
+    boolean fieldPickerOpen = false;
+    FieldPickerMode fieldPickerMode = FieldPickerMode.NONE;
     private EditorSection activeSection = EditorSection.OVERVIEW;
-    private String fieldPickerSearchQuery = "";
+    String fieldPickerSearchQuery = "";
     private String statusMessage = "Automation rules are stored in config/m0-dev-tools-automation.json";
     private int statusColor = 0xFF9FCFCF;
 
     private Button newRuleButton;
-    private Button duplicateRuleButton;
-    private Button deleteRuleButton;
+    Button duplicateRuleButton;
+    Button deleteRuleButton;
     private Button reloadButton;
-    private Button saveButton;
-    private Button testButton;
+    Button saveButton;
+    Button testButton;
     private Button overviewTabButton;
     private Button filtersTabButton;
     private Button conditionsTabButton;
     private Button actionsTabButton;
-    private Button eventTypeButton;
-    private Button enabledButton;
-    private Button filterPickButton;
-    private Button filterAddButton;
-    private Button filterDeleteButton;
-    private Button filterFieldButton;
-    private Button filterOperatorButton;
-    private Button filterIgnoreCaseButton;
-    private Button conditionPickButton;
-    private Button conditionAddButton;
-    private Button conditionDeleteButton;
-    private Button conditionSourceButton;
-    private Button conditionFieldButton;
-    private Button conditionFieldModeButton;
-    private Button conditionOperatorButton;
-    private Button conditionIgnoreCaseButton;
-    private Button actionAddButton;
-    private Button actionDeleteButton;
-    private Button actionUpButton;
-    private Button actionDownButton;
-    private Button actionTypeButton;
-    private Button actionEnabledButton;
+    Button eventTypeButton;
+    Button enabledButton;
+    Button filterPickButton;
+    Button filterAddButton;
+    Button filterDeleteButton;
+    Button filterFieldButton;
+    Button filterOperatorButton;
+    Button filterIgnoreCaseButton;
+    Button conditionPickButton;
+    Button conditionAddButton;
+    Button conditionDeleteButton;
+    Button conditionSourceButton;
+    Button conditionFieldButton;
+    Button conditionFieldModeButton;
+    Button conditionOperatorButton;
+    Button conditionIgnoreCaseButton;
+    Button actionAddButton;
+    Button actionDeleteButton;
+    Button actionUpButton;
+    Button actionDownButton;
+    Button actionTypeButton;
+    Button actionEnabledButton;
 
-    private EditBox ruleIdField;
-    private EditBox ruleNameField;
-    private EditBox priorityField;
-    private EditBox cooldownField;
-    private EditBox debounceField;
-    private EditBox rateCountField;
-    private EditBox rateWindowField;
-    private EditBox filterValueField;
-    private EditBox conditionFieldManualField;
-    private EditBox conditionValueField;
-    private EditBox actionTargetField;
-    private EditBox actionArgumentField;
-    private boolean placeholderConditionManualEntry = false;
+    EditBox ruleIdField;
+    EditBox ruleNameField;
+    EditBox priorityField;
+    EditBox cooldownField;
+    EditBox debounceField;
+    EditBox rateCountField;
+    EditBox rateWindowField;
+    EditBox filterValueField;
+    EditBox conditionFieldManualField;
+    EditBox conditionValueField;
+    EditBox actionTargetField;
+    EditBox actionArgumentField;
+    boolean placeholderConditionManualEntry = false;
 
     MacroWorkbenchAutomationTab(MacroWorkbenchScreen owner, List<AbstractWidget> widgets) {
         this.owner = owner;
@@ -146,13 +139,13 @@ final class MacroWorkbenchAutomationTab {
                 return;
             }
             this.fieldPickerSearchQuery = value == null ? "" : value;
-            refreshFieldPickerRows(currentFieldPickerValue());
+            pickers.refreshFieldPickerRows(pickers.currentFieldPickerValue());
         });
     }
 
     private final List<Placed> placedWidgets = new ArrayList<>();
     private int detailScroll = 0;
-    private boolean narrowShowDetail = false;
+    boolean narrowShowDetail = false;
     private Button backButton;
 
     void initWidgets() {
@@ -188,13 +181,13 @@ final class MacroWorkbenchAutomationTab {
             slots[i][0] = layout.leftX() + col * (listButtonW + Theme.GAP_S);
             slots[i][1] = buttonY + row * (BUTTON_H + Theme.GAP_S);
         }
-        this.newRuleButton = register(ThemedWidgets.primary(Button.builder(Component.literal("+ New"), b -> openTemplatePicker())
+        this.newRuleButton = register(ThemedWidgets.primary(Button.builder(Component.literal("+ New"), b -> pickers.openTemplatePicker())
                 .bounds(slots[0][0], slots[0][1], listButtonW, BUTTON_H)
                 .build()));
-        this.duplicateRuleButton = register(Button.builder(Component.literal("Copy"), b -> duplicateRule())
+        this.duplicateRuleButton = register(Button.builder(Component.literal("Copy"), b -> ruleEditing.duplicateRule())
                 .bounds(slots[1][0], slots[1][1], listButtonW, BUTTON_H)
                 .build());
-        this.deleteRuleButton = register(ThemedWidgets.danger(Button.builder(Component.literal("Delete"), b -> deleteRule())
+        this.deleteRuleButton = register(ThemedWidgets.danger(Button.builder(Component.literal("Delete"), b -> ruleEditing.deleteRule())
                 .bounds(slots[2][0], slots[2][1], listButtonW, BUTTON_H)
                 .build()));
         this.reloadButton = register(Button.builder(Component.literal("Editor"), b -> net.minecraft.client.Minecraft.getInstance().gui.setScreen(new AutomationEditorScreen(this.owner)))
@@ -229,10 +222,10 @@ final class MacroWorkbenchAutomationTab {
 
         this.ruleIdField = register(textField(layout.rightX() + 12, layout.headerY() + 20, layout.fieldW(), 128, "rule id"));
         this.ruleNameField = register(textField(layout.rightX2() + 12, layout.headerY() + 20, layout.fieldW(), 128, "name"));
-        this.eventTypeButton = register(Button.builder(Component.literal("Event"), b -> cycleEventType())
+        this.eventTypeButton = register(Button.builder(Component.literal("Event"), b -> ruleEditing.cycleEventType())
                 .bounds(layout.rightX() + 12, layout.headerY() + 52, layout.fieldW(), BUTTON_H)
                 .build());
-        this.enabledButton = register(Button.builder(Component.literal("Enabled"), b -> toggleRuleEnabled())
+        this.enabledButton = register(Button.builder(Component.literal("Enabled"), b -> ruleEditing.toggleRuleEnabled())
                 .bounds(layout.rightX2() + 12, layout.headerY() + 52, layout.fieldW(), BUTTON_H)
                 .build());
 
@@ -247,86 +240,86 @@ final class MacroWorkbenchAutomationTab {
         this.actionList.setBounds(layout.rightX2(), layout.actionsY() + 24, layout.columnW(), ACTION_LIST_H);
 
         int halfW = (layout.columnW() - 20) / 2;
-        this.filterPickButton = register(Button.builder(Component.literal("Pick"), b -> openFilterPicker())
+        this.filterPickButton = register(Button.builder(Component.literal("Pick"), b -> pickers.openFilterPicker())
                 .bounds(layout.rightX() + layout.columnW() - 106, layout.filterPanelY() + 4, 44, 18)
                 .build());
-        this.filterAddButton = register(Button.builder(Component.literal("+"), b -> addFilter())
+        this.filterAddButton = register(Button.builder(Component.literal("+"), b -> ruleEditing.addFilter())
                 .bounds(layout.rightX() + layout.columnW() - 58, layout.filterPanelY() + 4, 26, 18)
                 .build());
-        this.filterDeleteButton = register(Button.builder(Component.literal("-"), b -> deleteFilter())
+        this.filterDeleteButton = register(Button.builder(Component.literal("-"), b -> ruleEditing.deleteFilter())
                 .bounds(layout.rightX() + layout.columnW() - 30, layout.filterPanelY() + 4, 26, 18)
                 .build());
-        this.filterFieldButton = register(Button.builder(Component.literal("Field"), b -> openFilterFieldPicker())
+        this.filterFieldButton = register(Button.builder(Component.literal("Field"), b -> pickers.openFilterFieldPicker())
                 .bounds(layout.rightX() + 8, layout.filterPanelY() + FILTER_FIELD_Y, layout.columnW() - 16, BUTTON_H)
                 .build());
-        this.filterOperatorButton = register(Button.builder(Component.literal("Operator"), b -> cycleFilterOperator())
+        this.filterOperatorButton = register(Button.builder(Component.literal("Operator"), b -> ruleEditing.cycleFilterOperator())
                 .bounds(layout.rightX() + 8, layout.filterPanelY() + FILTER_OPERATOR_Y, halfW, BUTTON_H)
                 .build());
-        this.filterIgnoreCaseButton = register(Button.builder(Component.literal("Ignore Case"), b -> toggleFilterIgnoreCase())
+        this.filterIgnoreCaseButton = register(Button.builder(Component.literal("Ignore Case"), b -> ruleEditing.toggleFilterIgnoreCase())
                 .bounds(layout.rightX() + 12 + halfW, layout.filterPanelY() + FILTER_OPERATOR_Y, halfW, BUTTON_H)
                 .build());
         this.filterValueField = register(textField(layout.rightX() + 8, layout.filterPanelY() + FILTER_VALUE_Y, layout.columnW() - 16, 256, "value or regex"));
 
-        this.conditionPickButton = register(Button.builder(Component.literal("Pick"), b -> openConditionPicker())
+        this.conditionPickButton = register(Button.builder(Component.literal("Pick"), b -> pickers.openConditionPicker())
                 .bounds(layout.rightX() + layout.columnW() - 106, layout.conditionPanelY() + 4, 44, 18)
                 .build());
-        this.conditionAddButton = register(Button.builder(Component.literal("+"), b -> addCondition())
+        this.conditionAddButton = register(Button.builder(Component.literal("+"), b -> ruleEditing.addCondition())
                 .bounds(layout.rightX() + layout.columnW() - 58, layout.conditionPanelY() + 4, 26, 18)
                 .build());
-        this.conditionDeleteButton = register(Button.builder(Component.literal("-"), b -> deleteCondition())
+        this.conditionDeleteButton = register(Button.builder(Component.literal("-"), b -> ruleEditing.deleteCondition())
                 .bounds(layout.rightX() + layout.columnW() - 30, layout.conditionPanelY() + 4, 26, 18)
                 .build());
-        this.conditionSourceButton = register(Button.builder(Component.literal("Source"), b -> cycleConditionSource())
+        this.conditionSourceButton = register(Button.builder(Component.literal("Source"), b -> ruleEditing.cycleConditionSource())
                 .bounds(layout.rightX() + 8, layout.conditionPanelY() + CONDITION_SOURCE_Y, layout.columnW() - 16, BUTTON_H)
                 .build());
         int conditionFieldModeButtonW = 84;
-        this.conditionFieldButton = register(Button.builder(Component.literal("Field"), b -> openConditionFieldPicker())
+        this.conditionFieldButton = register(Button.builder(Component.literal("Field"), b -> pickers.openConditionFieldPicker())
                 .bounds(layout.rightX() + 8, layout.conditionPanelY() + CONDITION_FIELD_Y, layout.columnW() - 24 - conditionFieldModeButtonW, BUTTON_H)
                 .build());
-        this.conditionFieldModeButton = register(Button.builder(Component.literal("Pick"), b -> togglePlaceholderConditionFieldMode())
+        this.conditionFieldModeButton = register(Button.builder(Component.literal("Pick"), b -> ruleEditing.togglePlaceholderConditionFieldMode())
                 .bounds(layout.rightX() + layout.columnW() - 8 - conditionFieldModeButtonW, layout.conditionPanelY() + CONDITION_FIELD_Y, conditionFieldModeButtonW, BUTTON_H)
                 .build());
         this.conditionFieldManualField = register(textField(layout.rightX() + 8, layout.conditionPanelY() + CONDITION_FIELD_Y, layout.columnW() - 16, 256, "placeholder token (e.g. player.name)"));
-        this.conditionOperatorButton = register(Button.builder(Component.literal("Operator"), b -> cycleConditionOperator())
+        this.conditionOperatorButton = register(Button.builder(Component.literal("Operator"), b -> ruleEditing.cycleConditionOperator())
                 .bounds(layout.rightX() + 8, layout.conditionPanelY() + CONDITION_OPERATOR_Y, halfW, BUTTON_H)
                 .build());
-        this.conditionIgnoreCaseButton = register(Button.builder(Component.literal("Ignore Case"), b -> toggleConditionIgnoreCase())
+        this.conditionIgnoreCaseButton = register(Button.builder(Component.literal("Ignore Case"), b -> ruleEditing.toggleConditionIgnoreCase())
                 .bounds(layout.rightX() + 12 + halfW, layout.conditionPanelY() + CONDITION_OPERATOR_Y, halfW, BUTTON_H)
                 .build());
         this.conditionValueField = register(textField(layout.rightX() + 8, layout.conditionPanelY() + CONDITION_VALUE_Y, layout.columnW() - 16, 256, "expected value"));
 
-        this.actionAddButton = register(Button.builder(Component.literal("+"), b -> addAction())
+        this.actionAddButton = register(Button.builder(Component.literal("+"), b -> ruleEditing.addAction())
                 .bounds(layout.rightX2() + layout.columnW() - 116, layout.actionsY() + 4, 22, 18)
                 .build());
-        this.actionDeleteButton = register(Button.builder(Component.literal("-"), b -> deleteAction())
+        this.actionDeleteButton = register(Button.builder(Component.literal("-"), b -> ruleEditing.deleteAction())
                 .bounds(layout.rightX2() + layout.columnW() - 92, layout.actionsY() + 4, 22, 18)
                 .build());
-        this.actionUpButton = register(Button.builder(Component.literal("Up"), b -> moveAction(-1))
+        this.actionUpButton = register(Button.builder(Component.literal("Up"), b -> ruleEditing.moveAction(-1))
                 .bounds(layout.rightX2() + layout.columnW() - 68, layout.actionsY() + 4, 26, 18)
                 .build());
-        this.actionDownButton = register(Button.builder(Component.literal("Down"), b -> moveAction(1))
+        this.actionDownButton = register(Button.builder(Component.literal("Down"), b -> ruleEditing.moveAction(1))
                 .bounds(layout.rightX2() + layout.columnW() - 40, layout.actionsY() + 4, 36, 18)
                 .build());
-        this.actionTypeButton = register(Button.builder(Component.literal("Type"), b -> cycleActionType())
+        this.actionTypeButton = register(Button.builder(Component.literal("Type"), b -> ruleEditing.cycleActionType())
                 .bounds(layout.rightX2() + 8, layout.actionsY() + 128, layout.columnW() - 16, BUTTON_H)
                 .build());
         this.actionTargetField = register(textField(layout.rightX2() + 8, layout.actionsY() + 164, layout.columnW() - 16, 256, "target"));
         this.actionArgumentField = register(textField(layout.rightX2() + 8, layout.actionsY() + 208, layout.columnW() - 16, 256, "argument"));
-        this.actionEnabledButton = register(Button.builder(Component.literal("Enabled"), b -> toggleActionEnabled())
+        this.actionEnabledButton = register(Button.builder(Component.literal("Enabled"), b -> ruleEditing.toggleActionEnabled())
                 .bounds(layout.rightX2() + 8, layout.actionsY() + 232, Math.min(140, layout.columnW() - 16), BUTTON_H)
                 .build());
         int footerW = Math.min(90, (layout.columnW() - 20) / 2);
         this.saveButton = register(ThemedWidgets.primary(Button.builder(Component.literal(footerW < 76 ? "Save" : "Save Rules"), b -> commitAll())
                 .bounds(layout.rightX2() + 8, layout.actionsY() + layout.actionsH() - 24, footerW, BUTTON_H)
                 .build()));
-        this.testButton = register(Button.builder(Component.literal("Fire Test"), b -> testSelectedRule())
+        this.testButton = register(Button.builder(Component.literal("Fire Test"), b -> ruleEditing.testSelectedRule())
                 .bounds(layout.rightX2() + 12 + footerW, layout.actionsY() + layout.actionsH() - 24, footerW, BUTTON_H)
                 .build());
 
         classifyWidgets(layout);
         bindListeners();
         reloadFromEngine(null);
-        syncAllFields();
+        ruleEditing.syncAllFields();
     }
 
     void reloadFromEngine(String preferredId) {
@@ -345,8 +338,8 @@ final class MacroWorkbenchAutomationTab {
         this.fieldPickerMode = FieldPickerMode.NONE;
         this.filterPickerOpen = false;
         this.conditionPickerOpen = false;
-        refreshRuleRows();
-        syncAllFields();
+        ruleEditing.refreshRuleRows();
+        ruleEditing.syncAllFields();
         status("Automation rules reloaded.", 0xFF9FCFCF);
     }
 
@@ -369,7 +362,7 @@ final class MacroWorkbenchAutomationTab {
         if (showList) {
             int listBottom = layout.bottom() - 12;
             this.ruleList.setBounds(layout.leftX(), layout.listY(), layout.leftW(), Math.max(20, listBottom - layout.listY()));
-            refreshRuleStatusRows();
+            ruleEditing.refreshRuleStatusRows();
             this.ruleList.extractRenderState(context, font, renderMouseX, renderMouseY);
             context.text(font, trimToWidth(this.statusMessage, layout.leftW()), layout.leftX(), layout.bottom() - 9, this.statusColor, false);
         } else {
@@ -435,7 +428,7 @@ final class MacroWorkbenchAutomationTab {
         syncSectionVisibility();
     }
 
-    private void syncSectionButtons() {
+    void syncSectionButtons() {
         if (this.overviewTabButton == null) {
             return;
         }
@@ -578,7 +571,7 @@ final class MacroWorkbenchAutomationTab {
         if (!hasOverlayOpen()) {
             return false;
         }
-        if (this.fieldPickerOpen && fieldPickerShowsSearch()) {
+        if (this.fieldPickerOpen && pickers.fieldPickerShowsSearch()) {
             if (!this.fieldPickerSearchField.isFocused()) {
                 this.fieldPickerSearchField.setFocused(true);
             }
@@ -592,10 +585,10 @@ final class MacroWorkbenchAutomationTab {
             return false;
         }
         if (input.input() == InputConstants.KEY_ESCAPE) {
-            closeActiveOverlay();
+            pickers.closeActiveOverlay();
             return true;
         }
-        if (this.fieldPickerOpen && fieldPickerShowsSearch()) {
+        if (this.fieldPickerOpen && pickers.fieldPickerShowsSearch()) {
             if (!this.fieldPickerSearchField.isFocused()) {
                 this.fieldPickerSearchField.setFocused(true);
             }
@@ -606,13 +599,13 @@ final class MacroWorkbenchAutomationTab {
 
     void renderOverlay(GuiGraphicsExtractor context, int mouseX, int mouseY) {
         if (this.templatePickerOpen) {
-            renderTemplatePicker(context, mouseX, mouseY);
+            pickers.renderTemplatePicker(context, mouseX, mouseY);
         } else if (this.fieldPickerOpen) {
-            renderFieldPicker(context, mouseX, mouseY);
+            pickers.renderFieldPicker(context, mouseX, mouseY);
         } else if (this.filterPickerOpen) {
-            renderFilterPicker(context, mouseX, mouseY);
+            pickers.renderFilterPicker(context, mouseX, mouseY);
         } else if (this.conditionPickerOpen) {
-            renderConditionPicker(context, mouseX, mouseY);
+            pickers.renderConditionPicker(context, mouseX, mouseY);
         }
     }
 
@@ -635,16 +628,16 @@ final class MacroWorkbenchAutomationTab {
 
     boolean handleMouseClick(double mouseX, double mouseY, int button) {
         if (this.templatePickerOpen) {
-            return handleTemplatePickerClick(mouseX, mouseY, button);
+            return pickers.handleTemplatePickerClick(mouseX, mouseY, button);
         }
         if (this.fieldPickerOpen) {
-            return handleFieldPickerClick(mouseX, mouseY, button);
+            return pickers.handleFieldPickerClick(mouseX, mouseY, button);
         }
         if (this.filterPickerOpen) {
-            return handleFilterPickerClick(mouseX, mouseY, button);
+            return pickers.handleFilterPickerClick(mouseX, mouseY, button);
         }
         if (this.conditionPickerOpen) {
-            return handleConditionPickerClick(mouseX, mouseY, button);
+            return pickers.handleConditionPickerClick(mouseX, mouseY, button);
         }
         if (button != InputConstants.MOUSE_BUTTON_LEFT) {
             return false;
@@ -666,7 +659,7 @@ final class MacroWorkbenchAutomationTab {
                 this.filterPickerOpen = false;
                 this.conditionPickerOpen = false;
                 this.narrowShowDetail = true;
-                syncAllFields();
+                ruleEditing.syncAllFields();
             }
             return true;
         }
@@ -679,7 +672,7 @@ final class MacroWorkbenchAutomationTab {
                 return true;
             }
             this.selectedFilterIndex = this.filterList.selectedIndex();
-            syncFilterFields();
+            ruleEditing.syncFilterFields();
             return true;
         }
         if (this.activeSection == EditorSection.CONDITIONS && this.conditionList.handleMouseClick(mouseX, mouseY)) {
@@ -687,7 +680,7 @@ final class MacroWorkbenchAutomationTab {
                 return true;
             }
             this.selectedConditionIndex = this.conditionList.selectedIndex();
-            syncConditionFields();
+            ruleEditing.syncConditionFields();
             return true;
         }
         if (this.activeSection == EditorSection.ACTIONS && this.actionList.handleMouseClick(mouseX, mouseY)) {
@@ -695,7 +688,7 @@ final class MacroWorkbenchAutomationTab {
                 return true;
             }
             this.selectedActionIndex = this.actionList.selectedIndex();
-            syncActionFields();
+            ruleEditing.syncActionFields();
             return true;
         }
         return false;
@@ -749,7 +742,7 @@ final class MacroWorkbenchAutomationTab {
             rule.id = sanitizeRuleIdInput(this.ruleIdField, value);
             this.selectedRuleId = rule.id;
             markDirty();
-            refreshRuleRows();
+            ruleEditing.refreshRuleRows();
         });
         this.ruleNameField.setResponder(value -> {
             if (this.syncing) {
@@ -761,7 +754,7 @@ final class MacroWorkbenchAutomationTab {
             }
             rule.name = sanitizeFieldValue(this.ruleNameField, value);
             markDirty();
-            refreshRuleRows();
+            ruleEditing.refreshRuleRows();
         });
         this.priorityField.setResponder(value -> updateRuleInt(value, RuleIntField.PRIORITY));
         this.cooldownField.setResponder(value -> updateRuleLong(value, RuleLongField.COOLDOWN));
@@ -779,7 +772,7 @@ final class MacroWorkbenchAutomationTab {
             }
             filter.value = sanitizeFieldValue(this.filterValueField, value);
             markDirty();
-            refreshFilterRows();
+            ruleEditing.refreshFilterRows();
         });
 
         this.conditionValueField.setResponder(value -> {
@@ -792,7 +785,7 @@ final class MacroWorkbenchAutomationTab {
             }
             condition.value = sanitizeFieldValue(this.conditionValueField, value);
             markDirty();
-            refreshConditionRows();
+            ruleEditing.refreshConditionRows();
         });
 
         this.conditionFieldManualField.setResponder(value -> {
@@ -805,8 +798,8 @@ final class MacroWorkbenchAutomationTab {
             }
             condition.field = normalizePlaceholderField(sanitizeFieldValue(this.conditionFieldManualField, value));
             markDirty();
-            refreshConditionRows();
-            syncConditionFields();
+            ruleEditing.refreshConditionRows();
+            ruleEditing.syncConditionFields();
         });
 
         this.actionTargetField.setResponder(value -> {
@@ -819,7 +812,7 @@ final class MacroWorkbenchAutomationTab {
             }
             action.target = sanitizeFieldValue(this.actionTargetField, value);
             markDirty();
-            refreshActionRows();
+            ruleEditing.refreshActionRows();
         });
         this.actionArgumentField.setResponder(value -> {
             if (this.syncing) {
@@ -831,682 +824,13 @@ final class MacroWorkbenchAutomationTab {
             }
             action.argument = sanitizeFieldValue(this.actionArgumentField, value);
             markDirty();
-            refreshActionRows();
+            ruleEditing.refreshActionRows();
         });
     }
 
-    private void createRule() {
-        this.narrowShowDetail = true;
-        AutomationRule rule = new AutomationRule();
-        rule.id = AutomationRule.newId();
-        rule.name = "New Rule";
-        rule.enabled = true;
-        rule.eventType = AutomationEventType.TICK_INTERVAL;
-        rule.priority = 0;
-        rule.cooldownMs = 0L;
-        rule.debounceMs = 0L;
-        rule.rateLimitCount = 0;
-        rule.rateLimitWindowMs = 0L;
-        rule.eventFilters = new ArrayList<>();
-        rule.eventFilters.add(defaultFilterFor(rule.eventType));
-        rule.conditions = new ArrayList<>();
-        rule.actions = new ArrayList<>();
-        rule.actions.add(defaultActionFor(rule.eventType));
-        this.rules.add(rule);
-        this.rules.sort((left, right) -> Integer.compare(right.priority, left.priority));
-        this.selectedRuleId = rule.id;
-        this.selectedFilterIndex = 0;
-        this.selectedConditionIndex = -1;
-        this.selectedActionIndex = 0;
-        markDirty();
-        refreshRuleRows();
-        syncAllFields();
-        status("Created rule '" + rule.id + "'.", 0xFF70D070);
-    }
+    static final long TICK_MS = 50L;
 
-    /** "+ New" asks first: a blank rule, or one of the ready-made templates. */
-    private void openTemplatePicker() {
-        closeActiveOverlay();
-        List<String> rows = new ArrayList<>();
-        rows.add("Blank rule");
-        for (AutomationTemplates.Template template : AutomationTemplates.ALL) {
-            rows.add(template.title());
-        }
-        this.templatePickerList.setRows(rows);
-        this.templatePickerList.setSelectedIndex(0);
-        this.templatePickerOpen = true;
-    }
-
-    private void renderTemplatePicker(GuiGraphicsExtractor context, int mouseX, int mouseY) {
-        FilterPickerLayout layout = filterPickerLayout();
-        context.fill(0, 0, this.owner.width, this.owner.height, MODAL_SCRIM_COLOR);
-        UiForms.drawPanel(context, layout.x(), layout.y(), layout.width(), layout.height());
-        context.text(this.owner.workbenchTextRenderer(), "New Rule", layout.x() + 10, layout.y() + 8, 0xFFFFFFFF);
-        context.text(this.owner.workbenchTextRenderer(), "Start blank, or from a ready-made template.", layout.x() + 10, layout.y() + 22, 0xFFB8B8B8);
-        context.text(this.owner.workbenchTextRenderer(), "Close", layout.closeX(), layout.y() + 8, 0xFFFFFFFF);
-        this.templatePickerList.setBounds(layout.listX(), layout.listY(), layout.listW(), layout.listH());
-        this.templatePickerList.extractRenderState(context, this.owner.workbenchTextRenderer(), mouseX, mouseY);
-    }
-
-    private boolean handleTemplatePickerClick(double mouseX, double mouseY, int button) {
-        if (button != InputConstants.MOUSE_BUTTON_LEFT) {
-            return true;
-        }
-        FilterPickerLayout layout = filterPickerLayout();
-        if (contains(mouseX, mouseY, layout.closeX(), layout.y() + 6, 38, 12)) {
-            this.templatePickerOpen = false;
-            return true;
-        }
-        if (this.templatePickerList.handleMouseClick(mouseX, mouseY)) {
-            if (this.templatePickerList.lastClickWasScrollbar()) {
-                return true;
-            }
-            int index = this.templatePickerList.selectedIndex();
-            this.templatePickerOpen = false;
-            if (index == 0) {
-                createRule();
-            } else if (index > 0 && index <= AutomationTemplates.ALL.size()) {
-                createRuleFromTemplate(AutomationTemplates.ALL.get(index - 1));
-            }
-            return true;
-        }
-        if (!contains(mouseX, mouseY, layout.x(), layout.y(), layout.width(), layout.height())) {
-            this.templatePickerOpen = false;
-        }
-        return true;
-    }
-
-    private void createRuleFromTemplate(AutomationTemplates.Template template) {
-        this.narrowShowDetail = true;
-        net.minecraft.client.player.LocalPlayer player = net.minecraft.client.Minecraft.getInstance().player;
-        String name = player == null ? null : player.getGameProfile().name();
-        AutomationRule rule = AutomationTemplates.create(template, new AutomationTemplates.Context(name), this.rules);
-        this.rules.add(rule);
-        this.rules.sort((left, right) -> Integer.compare(right.priority, left.priority));
-        this.selectedRuleId = rule.id;
-        this.selectedFilterIndex = 0;
-        this.selectedConditionIndex = -1;
-        this.selectedActionIndex = 0;
-        markDirty();
-        refreshRuleRows();
-        syncAllFields();
-        status("Added '" + template.title() + "'. Click Save Rules to keep it.", 0xFF70D070);
-    }
-
-    /** TICK_INTERVAL -> "Tick interval": enum names read badly on buttons. */
-    private static String pretty(Enum<?> value) {
-        String text = value.name().toLowerCase(java.util.Locale.ROOT).replace('_', ' ');
-        return Character.toUpperCase(text.charAt(0)) + text.substring(1);
-    }
-
-    private static final long TICK_MS = 50L;
-
-    /** Tick rules edit their cooldown as a number of ticks (stored as ms: 1 tick = 50 ms). */
-    private static long cooldownShown(AutomationRule rule) {
-        long ms = Math.max(0L, rule.cooldownMs);
-        return rule.eventType == AutomationEventType.TICK_INTERVAL ? Math.round(ms / (double) TICK_MS) : ms;
-    }
-
-    private List<String> lastRuleRows = List.of();
-    private int ruleRowRefreshCountdown = 0;
-
-    /** One line per rule: on/off, name, event, and what the last run did. */
-    private String ruleRow(AutomationRule rule) {
-        StringBuilder row = new StringBuilder("[" + (rule.enabled ? "x" : " ") + "] " + displayRuleName(rule)
-                + " -> " + pretty(rule.eventType));
-        try {
-            long fired = AutomationModule.INSTANCE.engine().fireCount(rule.id);
-            AutomationEngine.ExecutionRecord last = AutomationModule.INSTANCE.engine().getRuntimeSnapshot(rule.id).lastExecution();
-            if (fired > 0 && last != null) {
-                row.append("  ").append(last.success() ? "ok" : "ERR").append(" x").append(fired);
-            }
-        } catch (RuntimeException ignored) {
-            // engine not ready; show the plain row
-        }
-        return row.toString();
-    }
-
-    /** Keeps the status in the rule list live without rebuilding the list every frame. */
-    private void refreshRuleStatusRows() {
-        if (--this.ruleRowRefreshCountdown > 0) {
-            return;
-        }
-        this.ruleRowRefreshCountdown = 20;
-        List<String> rows = new ArrayList<>();
-        for (AutomationRule rule : this.rules) {
-            rows.add(ruleRow(rule));
-        }
-        if (!rows.equals(this.lastRuleRows)) {
-            this.lastRuleRows = rows;
-            this.ruleList.setRows(rows);
-            this.ruleList.setSelectedIndex(selectedRuleIndex());
-        }
-    }
-
-    private void duplicateRule() {
-        this.narrowShowDetail = true;
-        AutomationRule rule = selectedRule();
-        if (rule == null) {
-            return;
-        }
-        AutomationRule copy = rule.copy();
-        copy.id = AutomationRule.newId();
-        copy.name = (rule.name == null || rule.name.isBlank() ? "Rule" : rule.name) + " Copy";
-        this.rules.add(copy);
-        this.rules.sort((left, right) -> Integer.compare(right.priority, left.priority));
-        this.selectedRuleId = copy.id;
-        markDirty();
-        refreshRuleRows();
-        syncAllFields();
-        status("Duplicated rule.", 0xFF70D070);
-    }
-
-    private void deleteRule() {
-        AutomationRule rule = selectedRule();
-        if (rule == null) {
-            return;
-        }
-        int removedIndex = selectedRuleIndex();
-        this.rules.remove(removedIndex);
-        if (this.rules.isEmpty()) {
-            this.selectedRuleId = null;
-        } else {
-            this.selectedRuleId = this.rules.get(Math.clamp(removedIndex, 0, this.rules.size() - 1)).id;
-        }
-        this.selectedFilterIndex = 0;
-        this.selectedConditionIndex = 0;
-        this.selectedActionIndex = 0;
-        markDirty();
-        refreshRuleRows();
-        syncAllFields();
-        status("Deleted rule.", 0xFF70D070);
-    }
-
-    private void cycleEventType() {
-        AutomationRule rule = selectedRule();
-        if (rule == null) {
-            return;
-        }
-        AutomationEventType[] values = AutomationEventType.values();
-        AutomationEventType previousType = rule.eventType;
-        int next = (rule.eventType.ordinal() + 1) % values.length;
-        rule.eventType = values[next];
-        if (shouldResetFilters(rule, previousType)) {
-            rule.eventFilters = new ArrayList<>();
-            rule.eventFilters.add(defaultFilterFor(rule.eventType));
-            this.selectedFilterIndex = 0;
-        }
-        if (shouldResetActions(rule, previousType)) {
-            rule.actions = new ArrayList<>();
-            rule.actions.add(defaultActionFor(rule.eventType));
-            this.selectedActionIndex = 0;
-        }
-        normalizeEventBoundFields(rule);
-        markDirty();
-        refreshRuleRows();
-        syncAllFields();
-        status("Event type set to " + rule.eventType.name() + ".", 0xFF9FCFCF);
-    }
-
-    private void toggleRuleEnabled() {
-        AutomationRule rule = selectedRule();
-        if (rule == null) {
-            return;
-        }
-        rule.enabled = !rule.enabled;
-        markDirty();
-        refreshRuleRows();
-        syncRuleHeader();
-    }
-
-    private void addFilter() {
-        AutomationRule rule = selectedRule();
-        if (rule == null) {
-            return;
-        }
-        if (rule.eventFilters == null) {
-            rule.eventFilters = new ArrayList<>();
-        }
-        rule.eventFilters.add(defaultFilterFor(rule.eventType));
-        this.selectedFilterIndex = rule.eventFilters.size() - 1;
-        markDirty();
-        refreshFilterRows();
-        syncFilterFields();
-        this.fieldPickerOpen = false;
-        this.filterPickerOpen = false;
-    }
-
-    private void deleteFilter() {
-        AutomationRule rule = selectedRule();
-        AutomationRule.EventFilter filter = selectedFilter();
-        if (rule == null || filter == null || rule.eventFilters == null) {
-            return;
-        }
-        rule.eventFilters.remove(this.selectedFilterIndex);
-        this.selectedFilterIndex = clampIndex(this.selectedFilterIndex, rule.eventFilters.size());
-        markDirty();
-        refreshFilterRows();
-        syncFilterFields();
-        if (rule.eventFilters.isEmpty()) {
-            this.fieldPickerOpen = false;
-            this.filterPickerOpen = false;
-        }
-    }
-
-    private void cycleFilterOperator() {
-        AutomationRule.EventFilter filter = selectedFilter();
-        if (filter == null) {
-            return;
-        }
-        filter.operator = nextEnum(filter.operator);
-        markDirty();
-        refreshFilterRows();
-        syncFilterFields();
-    }
-
-    private void toggleFilterIgnoreCase() {
-        AutomationRule.EventFilter filter = selectedFilter();
-        if (filter == null) {
-            return;
-        }
-        filter.ignoreCase = !filter.ignoreCase;
-        markDirty();
-        refreshFilterRows();
-        syncFilterFields();
-    }
-
-    private void addCondition() {
-        AutomationRule rule = selectedRule();
-        if (rule == null) {
-            return;
-        }
-        if (rule.conditions == null) {
-            rule.conditions = new ArrayList<>();
-        }
-        AutomationRule.Condition condition = defaultConditionFor(rule.eventType);
-        rule.conditions.add(condition);
-        this.selectedConditionIndex = rule.conditions.size() - 1;
-        markDirty();
-        refreshConditionRows();
-        syncConditionFields();
-        this.fieldPickerOpen = false;
-        this.conditionPickerOpen = false;
-    }
-
-    private void deleteCondition() {
-        AutomationRule rule = selectedRule();
-        AutomationRule.Condition condition = selectedCondition();
-        if (rule == null || condition == null || rule.conditions == null) {
-            return;
-        }
-        rule.conditions.remove(this.selectedConditionIndex);
-        this.selectedConditionIndex = clampIndex(this.selectedConditionIndex, rule.conditions.size());
-        markDirty();
-        refreshConditionRows();
-        syncConditionFields();
-        if (rule.conditions.isEmpty()) {
-            this.fieldPickerOpen = false;
-            this.conditionPickerOpen = false;
-        }
-    }
-
-    private void cycleConditionSource() {
-        AutomationRule.Condition condition = selectedCondition();
-        if (condition == null) {
-            return;
-        }
-        condition.source = nextEnum(condition.source);
-        ensureConditionField(condition);
-        markDirty();
-        refreshConditionRows();
-        syncConditionFields();
-    }
-
-    private void cycleConditionOperator() {
-        AutomationRule.Condition condition = selectedCondition();
-        if (condition == null) {
-            return;
-        }
-        condition.operator = nextEnum(condition.operator);
-        markDirty();
-        refreshConditionRows();
-        syncConditionFields();
-    }
-
-    private void togglePlaceholderConditionFieldMode() {
-        AutomationRule.Condition condition = selectedCondition();
-        if (condition == null || condition.source != AutomationRule.ConditionSource.PLACEHOLDER) {
-            return;
-        }
-        this.placeholderConditionManualEntry = !this.placeholderConditionManualEntry;
-        this.syncing = true;
-        this.conditionFieldManualField.setValue(normalizePlaceholderField(condition.field));
-        this.syncing = false;
-        syncConditionFields();
-    }
-
-    private void toggleConditionIgnoreCase() {
-        AutomationRule.Condition condition = selectedCondition();
-        if (condition == null) {
-            return;
-        }
-        condition.ignoreCase = !condition.ignoreCase;
-        markDirty();
-        refreshConditionRows();
-        syncConditionFields();
-    }
-
-    private void addAction() {
-        AutomationRule rule = selectedRule();
-        if (rule == null) {
-            return;
-        }
-        if (rule.actions == null) {
-            rule.actions = new ArrayList<>();
-        }
-        rule.actions.add(defaultActionFor(rule.eventType));
-        this.selectedActionIndex = rule.actions.size() - 1;
-        markDirty();
-        refreshActionRows();
-        syncActionFields();
-    }
-
-    private void deleteAction() {
-        AutomationRule rule = selectedRule();
-        AutomationRule.Action action = selectedAction();
-        if (rule == null || action == null || rule.actions == null) {
-            return;
-        }
-        rule.actions.remove(this.selectedActionIndex);
-        this.selectedActionIndex = clampIndex(this.selectedActionIndex, rule.actions.size());
-        markDirty();
-        refreshActionRows();
-        syncActionFields();
-    }
-
-    private void moveAction(int delta) {
-        AutomationRule rule = selectedRule();
-        if (rule == null || rule.actions == null || this.selectedActionIndex < 0 || this.selectedActionIndex >= rule.actions.size()) {
-            return;
-        }
-        int target = this.selectedActionIndex + delta;
-        if (target < 0 || target >= rule.actions.size()) {
-            return;
-        }
-        AutomationRule.Action current = rule.actions.remove(this.selectedActionIndex);
-        rule.actions.add(target, current);
-        this.selectedActionIndex = target;
-        markDirty();
-        refreshActionRows();
-        syncActionFields();
-    }
-
-    private void cycleActionType() {
-        AutomationRule.Action action = selectedAction();
-        if (action == null) {
-            return;
-        }
-        action.type = nextEnum(action.type);
-        if (action.target == null || action.target.isBlank()) {
-            action.target = defaultActionFor(selectedRule() == null ? AutomationEventType.TICK_INTERVAL : selectedRule().eventType).target;
-        }
-        markDirty();
-        refreshActionRows();
-        syncActionFields();
-    }
-
-    private void toggleActionEnabled() {
-        AutomationRule.Action action = selectedAction();
-        if (action == null) {
-            return;
-        }
-        action.enabled = !action.enabled;
-        markDirty();
-        refreshActionRows();
-        syncActionFields();
-    }
-
-    private void testSelectedRule() {
-        AutomationRule rule = selectedRule();
-        if (rule == null) {
-            return;
-        }
-        previewRules();
-        switch (rule.eventType) {
-            case TICK_INTERVAL -> AutomationModule.INSTANCE.fireTickTest();
-            case PLAYER_MOVE -> AutomationModule.INSTANCE.firePlayerMoveTest();
-            case WORLD_JOIN -> AutomationModule.INSTANCE.fireWorldJoinTest();
-            case WORLD_LEAVE -> AutomationModule.INSTANCE.fireWorldLeaveTest();
-            case DIMENSION_CHANGE -> AutomationModule.INSTANCE.fireDimensionChangeTest("minecraft:the_nether");
-            case CHAT_RECEIVED_REGEX -> AutomationModule.INSTANCE.fireChatTest("automation test message");
-            case SCREEN_CHANGED -> AutomationModule.INSTANCE.fireScreenChangeTest("InventoryScreen");
-            case WEATHER_CHANGED -> AutomationModule.INSTANCE.fireWeatherChangeTest(false, true, false, false);
-            case HOTBAR_SLOT_CHANGED -> AutomationModule.INSTANCE.fireHotbarSlotChangeTest(1);
-            case HELD_ITEM_CHANGED -> AutomationModule.INSTANCE.fireHeldItemChangeTest("minecraft:diamond_sword");
-            case PLAYER_LEVEL_CHANGED -> AutomationModule.INSTANCE.firePlayerLevelChangeTest(10, 11, 0.25F, 0.05F);
-            case PLAYER_HEALTH_CHANGED -> AutomationModule.INSTANCE.firePlayerHealthChangeTest(20.0F, 16.0F);
-            case PLAYER_FOOD_CHANGED -> AutomationModule.INSTANCE.firePlayerFoodChangeTest(20, 16);
-            case PLAYER_DEATH -> AutomationModule.INSTANCE.firePlayerDeathTest(0.0F);
-        }
-        status("Fired test event for " + rule.eventType.name() + ".", 0xFF70D070);
-    }
-
-    private void syncAllFields() {
-        refreshRuleRows();
-        syncRuleHeader();
-        refreshFilterRows();
-        syncFilterFields();
-        refreshConditionRows();
-        syncConditionFields();
-        refreshActionRows();
-        syncActionFields();
-        syncSectionButtons();
-        syncSectionVisibility();
-    }
-
-    private void syncRuleHeader() {
-        this.syncing = true;
-        AutomationRule rule = selectedRule();
-        boolean active = rule != null;
-        this.filterAddButton.active = active;
-        this.conditionAddButton.active = active;
-        this.actionAddButton.active = active;
-        this.filterPickButton.active = active && rule != null && rule.eventFilters != null && !rule.eventFilters.isEmpty();
-        this.conditionPickButton.active = active && rule != null && rule.conditions != null && !rule.conditions.isEmpty();
-
-        this.ruleIdField.setEditable(active);
-        this.ruleNameField.setEditable(active);
-        this.priorityField.setEditable(active);
-        this.cooldownField.setEditable(active);
-        this.debounceField.setEditable(active);
-        this.rateCountField.setEditable(active);
-        this.rateWindowField.setEditable(active);
-        this.eventTypeButton.active = active;
-        this.enabledButton.active = active;
-        this.duplicateRuleButton.active = active;
-        this.deleteRuleButton.active = active;
-        this.saveButton.active = active || this.dirty;
-        this.testButton.active = active;
-
-        if (active) {
-            this.ruleIdField.setValue(safe(rule.id));
-            this.ruleNameField.setValue(safe(rule.name));
-            this.priorityField.setValue(Integer.toString(rule.priority));
-            this.cooldownField.setValue(Long.toString(cooldownShown(rule)));
-            this.debounceField.setValue(Long.toString(Math.max(0L, rule.debounceMs)));
-            this.rateCountField.setValue(Integer.toString(Math.max(0, rule.rateLimitCount)));
-            this.rateWindowField.setValue(Long.toString(Math.max(0L, rule.rateLimitWindowMs)));
-            this.eventTypeButton.setMessage(Component.literal("Event: " + pretty(rule.eventType)));
-            this.enabledButton.setMessage(Component.literal(rule.enabled ? "Enabled" : "Disabled"));
-        } else {
-            this.ruleIdField.setValue("");
-            this.ruleNameField.setValue("");
-            this.priorityField.setValue("0");
-            this.cooldownField.setValue("0");
-            this.debounceField.setValue("0");
-            this.rateCountField.setValue("0");
-            this.rateWindowField.setValue("0");
-            this.eventTypeButton.setMessage(Component.literal("Event"));
-            this.enabledButton.setMessage(Component.literal("Disabled"));
-        }
-        this.syncing = false;
-    }
-
-    private void refreshRuleRows() {
-        List<String> rows = new ArrayList<>();
-        for (AutomationRule rule : this.rules) {
-            rows.add(ruleRow(rule));
-        }
-        this.lastRuleRows = rows;
-        this.ruleList.setRows(rows);
-        this.ruleList.setSelectedIndex(selectedRuleIndex());
-    }
-
-    private void refreshFilterRows() {
-        AutomationRule rule = selectedRule();
-        List<String> rows = new ArrayList<>();
-        if (rule != null && rule.eventFilters != null) {
-            for (AutomationRule.EventFilter filter : rule.eventFilters) {
-                rows.add(filterSummary(filter));
-            }
-        }
-        this.filterList.setRows(rows);
-        this.filterPickerList.setRows(rows);
-        this.selectedFilterIndex = clampIndex(this.selectedFilterIndex, rows.size());
-        this.filterList.setSelectedIndex(this.selectedFilterIndex);
-        this.filterPickerList.setSelectedIndex(this.selectedFilterIndex);
-        boolean active = !rows.isEmpty();
-        this.filterPickButton.active = active;
-        this.filterDeleteButton.active = active;
-        this.filterOperatorButton.active = active;
-        this.filterIgnoreCaseButton.active = active;
-    }
-
-    private void syncFilterFields() {
-        this.syncing = true;
-        AutomationRule.EventFilter filter = selectedFilter();
-        boolean active = filter != null;
-        this.filterValueField.setEditable(active);
-        setVisible(this.filterFieldButton, active);
-        setVisible(this.filterValueField, active);
-        setVisible(this.filterOperatorButton, active);
-        setVisible(this.filterIgnoreCaseButton, active);
-        if (active) {
-            this.filterFieldButton.setMessage(Component.literal(filterFieldButtonLabel(filter)));
-            this.filterValueField.setValue(safe(filter.value));
-            this.filterOperatorButton.setMessage(Component.literal("Op: " + pretty(filter.operator)));
-            this.filterIgnoreCaseButton.setMessage(Component.literal(filter.ignoreCase ? "Ignore Case" : "Case Sensitive"));
-        } else {
-            this.filterFieldButton.setMessage(Component.literal("Field"));
-            this.filterValueField.setValue("");
-            this.filterOperatorButton.setMessage(Component.literal("Op"));
-            this.filterIgnoreCaseButton.setMessage(Component.literal("Ignore Case"));
-        }
-        this.syncing = false;
-    }
-
-    private void refreshConditionRows() {
-        AutomationRule rule = selectedRule();
-        List<String> rows = new ArrayList<>();
-        if (rule != null && rule.conditions != null) {
-            for (AutomationRule.Condition condition : rule.conditions) {
-                rows.add(conditionSummary(condition));
-            }
-        }
-        this.conditionList.setRows(rows);
-        this.conditionPickerList.setRows(rows);
-        this.selectedConditionIndex = clampIndex(this.selectedConditionIndex, rows.size());
-        this.conditionList.setSelectedIndex(this.selectedConditionIndex);
-        this.conditionPickerList.setSelectedIndex(this.selectedConditionIndex);
-        boolean active = !rows.isEmpty();
-        this.conditionPickButton.active = active;
-        this.conditionDeleteButton.active = active;
-        this.conditionSourceButton.active = active;
-        this.conditionFieldModeButton.active = active;
-        this.conditionOperatorButton.active = active;
-        this.conditionIgnoreCaseButton.active = active;
-    }
-
-    private void syncConditionFields() {
-        this.syncing = true;
-        AutomationRule.Condition condition = selectedCondition();
-        boolean active = condition != null;
-        boolean placeholderSource = active && condition.source == AutomationRule.ConditionSource.PLACEHOLDER;
-        boolean manualPlaceholder = placeholderSource && this.placeholderConditionManualEntry;
-        this.conditionValueField.setEditable(active);
-        this.conditionFieldManualField.setEditable(manualPlaceholder);
-        setVisible(this.conditionSourceButton, active);
-        setVisible(this.conditionFieldButton, active && (!placeholderSource || !manualPlaceholder));
-        setVisible(this.conditionFieldModeButton, placeholderSource);
-        setVisible(this.conditionFieldManualField, manualPlaceholder);
-        setVisible(this.conditionValueField, active);
-        setVisible(this.conditionOperatorButton, active);
-        setVisible(this.conditionIgnoreCaseButton, active);
-        if (active) {
-            this.conditionFieldButton.setMessage(Component.literal(conditionFieldButtonLabel(condition)));
-            this.conditionFieldModeButton.setMessage(Component.literal(this.placeholderConditionManualEntry ? "Manual" : "Pick"));
-            this.conditionFieldManualField.setValue(normalizePlaceholderField(condition.field));
-            this.conditionValueField.setValue(safe(condition.value));
-            this.conditionSourceButton.setMessage(Component.literal("Source: " + pretty(condition.source)));
-            this.conditionOperatorButton.setMessage(Component.literal("Op: " + pretty(condition.operator)));
-            this.conditionIgnoreCaseButton.setMessage(Component.literal(condition.ignoreCase ? "Ignore Case" : "Case Sensitive"));
-        } else {
-            this.conditionFieldButton.setMessage(Component.literal("Field"));
-            this.conditionFieldModeButton.setMessage(Component.literal("Pick"));
-            this.conditionFieldManualField.setValue("");
-            this.conditionValueField.setValue("");
-            this.conditionSourceButton.setMessage(Component.literal("Source"));
-            this.conditionOperatorButton.setMessage(Component.literal("Op"));
-            this.conditionIgnoreCaseButton.setMessage(Component.literal("Ignore Case"));
-        }
-        this.syncing = false;
-    }
-
-    private void refreshActionRows() {
-        AutomationRule rule = selectedRule();
-        List<String> rows = new ArrayList<>();
-        if (rule != null && rule.actions != null) {
-            for (AutomationRule.Action action : rule.actions) {
-                rows.add(actionSummary(action));
-            }
-        }
-        this.actionList.setRows(rows);
-        this.selectedActionIndex = clampIndex(this.selectedActionIndex, rows.size());
-        this.actionList.setSelectedIndex(this.selectedActionIndex);
-        boolean active = !rows.isEmpty();
-        this.actionDeleteButton.active = active;
-        this.actionUpButton.active = active && this.selectedActionIndex > 0;
-        this.actionDownButton.active = active && this.selectedActionIndex >= 0 && this.selectedActionIndex < rows.size() - 1;
-        this.actionTypeButton.active = active;
-        this.actionEnabledButton.active = active;
-        this.saveButton.active = selectedRule() != null || this.dirty;
-    }
-
-    private void syncActionFields() {
-        this.syncing = true;
-        AutomationRule.Action action = selectedAction();
-        boolean active = action != null;
-        this.actionTargetField.setEditable(active);
-        this.actionArgumentField.setEditable(active);
-        setVisible(this.actionTypeButton, active);
-        setVisible(this.actionTargetField, active);
-        setVisible(this.actionArgumentField, active);
-        setVisible(this.actionEnabledButton, active);
-        if (active) {
-            this.actionTypeButton.setMessage(Component.literal("Type: " + pretty(action.type)));
-            this.actionTargetField.setValue(safe(action.target));
-            this.actionArgumentField.setValue(safe(action.argument));
-            this.actionEnabledButton.setMessage(Component.literal(action.enabled ? "Enabled" : "Disabled"));
-        } else {
-            this.actionTypeButton.setMessage(Component.literal("Type"));
-            this.actionTargetField.setValue("");
-            this.actionArgumentField.setValue("");
-            this.actionEnabledButton.setMessage(Component.literal("Enabled"));
-        }
-        this.syncing = false;
-    }
-
-    private void syncSectionVisibility() {
+    void syncSectionVisibility() {
         boolean hasRule = selectedRule() != null;
         boolean showFilters = this.activeSection == EditorSection.FILTERS;
         boolean showConditions = this.activeSection == EditorSection.CONDITIONS;
@@ -1515,38 +839,38 @@ final class MacroWorkbenchAutomationTab {
         boolean hasCondition = selectedCondition() != null;
         boolean hasAction = selectedAction() != null;
 
-        setWidgetState(this.filterPickButton, showFilters, showFilters && hasRule && !filterListRows().isEmpty());
-        setWidgetState(this.filterAddButton, showFilters, showFilters && hasRule);
-        setWidgetState(this.filterDeleteButton, showFilters, showFilters && hasFilter);
-        setWidgetState(this.filterFieldButton, showFilters && hasFilter, showFilters && hasFilter);
-        setWidgetState(this.filterOperatorButton, showFilters && hasFilter, showFilters && hasFilter);
-        setWidgetState(this.filterIgnoreCaseButton, showFilters && hasFilter, showFilters && hasFilter);
-        setWidgetState(this.filterValueField, showFilters && hasFilter, showFilters && hasFilter);
+        AutomationTabPickers.setWidgetState(this.filterPickButton, showFilters, showFilters && hasRule && !pickers.filterListRows().isEmpty());
+        AutomationTabPickers.setWidgetState(this.filterAddButton, showFilters, showFilters && hasRule);
+        AutomationTabPickers.setWidgetState(this.filterDeleteButton, showFilters, showFilters && hasFilter);
+        AutomationTabPickers.setWidgetState(this.filterFieldButton, showFilters && hasFilter, showFilters && hasFilter);
+        AutomationTabPickers.setWidgetState(this.filterOperatorButton, showFilters && hasFilter, showFilters && hasFilter);
+        AutomationTabPickers.setWidgetState(this.filterIgnoreCaseButton, showFilters && hasFilter, showFilters && hasFilter);
+        AutomationTabPickers.setWidgetState(this.filterValueField, showFilters && hasFilter, showFilters && hasFilter);
 
-        setWidgetState(this.conditionPickButton, showConditions, showConditions && hasRule && !conditionListRows().isEmpty());
-        setWidgetState(this.conditionAddButton, showConditions, showConditions && hasRule);
-        setWidgetState(this.conditionDeleteButton, showConditions, showConditions && hasCondition);
-        setWidgetState(this.conditionSourceButton, showConditions && hasCondition, showConditions && hasCondition);
+        AutomationTabPickers.setWidgetState(this.conditionPickButton, showConditions, showConditions && hasRule && !pickers.conditionListRows().isEmpty());
+        AutomationTabPickers.setWidgetState(this.conditionAddButton, showConditions, showConditions && hasRule);
+        AutomationTabPickers.setWidgetState(this.conditionDeleteButton, showConditions, showConditions && hasCondition);
+        AutomationTabPickers.setWidgetState(this.conditionSourceButton, showConditions && hasCondition, showConditions && hasCondition);
         boolean placeholderCondition = hasCondition && selectedCondition().source == AutomationRule.ConditionSource.PLACEHOLDER;
         boolean manualPlaceholder = placeholderCondition && this.placeholderConditionManualEntry;
-        setWidgetState(this.conditionFieldButton, showConditions && hasCondition && !manualPlaceholder, showConditions && hasCondition && !manualPlaceholder);
-        setWidgetState(this.conditionFieldModeButton, showConditions && placeholderCondition, showConditions && placeholderCondition);
-        setWidgetState(this.conditionFieldManualField, showConditions && manualPlaceholder, showConditions && manualPlaceholder);
-        setWidgetState(this.conditionOperatorButton, showConditions && hasCondition, showConditions && hasCondition);
-        setWidgetState(this.conditionIgnoreCaseButton, showConditions && hasCondition, showConditions && hasCondition);
-        setWidgetState(this.conditionValueField, showConditions && hasCondition, showConditions && hasCondition);
+        AutomationTabPickers.setWidgetState(this.conditionFieldButton, showConditions && hasCondition && !manualPlaceholder, showConditions && hasCondition && !manualPlaceholder);
+        AutomationTabPickers.setWidgetState(this.conditionFieldModeButton, showConditions && placeholderCondition, showConditions && placeholderCondition);
+        AutomationTabPickers.setWidgetState(this.conditionFieldManualField, showConditions && manualPlaceholder, showConditions && manualPlaceholder);
+        AutomationTabPickers.setWidgetState(this.conditionOperatorButton, showConditions && hasCondition, showConditions && hasCondition);
+        AutomationTabPickers.setWidgetState(this.conditionIgnoreCaseButton, showConditions && hasCondition, showConditions && hasCondition);
+        AutomationTabPickers.setWidgetState(this.conditionValueField, showConditions && hasCondition, showConditions && hasCondition);
 
-        setWidgetState(this.actionAddButton, showActions, showActions && hasRule);
-        setWidgetState(this.actionDeleteButton, showActions, showActions && hasAction);
-        setWidgetState(this.actionUpButton, showActions, showActions && hasAction && this.selectedActionIndex > 0);
-        setWidgetState(this.actionDownButton, showActions, showActions && hasAction && ruleHasActionAfterSelection());
-        setWidgetState(this.actionTypeButton, showActions && hasAction, showActions && hasAction);
-        setWidgetState(this.actionTargetField, showActions && hasAction, showActions && hasAction);
-        setWidgetState(this.actionArgumentField, showActions && hasAction, showActions && hasAction);
-        setWidgetState(this.actionEnabledButton, showActions && hasAction, showActions && hasAction);
+        AutomationTabPickers.setWidgetState(this.actionAddButton, showActions, showActions && hasRule);
+        AutomationTabPickers.setWidgetState(this.actionDeleteButton, showActions, showActions && hasAction);
+        AutomationTabPickers.setWidgetState(this.actionUpButton, showActions, showActions && hasAction && this.selectedActionIndex > 0);
+        AutomationTabPickers.setWidgetState(this.actionDownButton, showActions, showActions && hasAction && ruleHasActionAfterSelection());
+        AutomationTabPickers.setWidgetState(this.actionTypeButton, showActions && hasAction, showActions && hasAction);
+        AutomationTabPickers.setWidgetState(this.actionTargetField, showActions && hasAction, showActions && hasAction);
+        AutomationTabPickers.setWidgetState(this.actionArgumentField, showActions && hasAction, showActions && hasAction);
+        AutomationTabPickers.setWidgetState(this.actionEnabledButton, showActions && hasAction, showActions && hasAction);
 
-        setWidgetState(this.saveButton, true, hasRule || this.dirty);
-        setWidgetState(this.testButton, true, hasRule);
+        AutomationTabPickers.setWidgetState(this.saveButton, true, hasRule || this.dirty);
+        AutomationTabPickers.setWidgetState(this.testButton, true, hasRule);
     }
 
     private boolean ruleHasActionAfterSelection() {
@@ -1565,7 +889,7 @@ final class MacroWorkbenchAutomationTab {
                                        AutomationRule rule,
                                        AutomationEngine.RuleRuntimeSnapshot runtime) {
         int rowY = y;
-        rowY = drawInfoLine(context, x, rowY, width, rule == null ? "Select a rule to edit automation details." : "Event: " + pretty(rule.eventType), 0xFFFFFFFF);
+        rowY = drawInfoLine(context, x, rowY, width, rule == null ? "Select a rule to edit automation details." : "Event: " + AutomationTabEditing.pretty(rule.eventType), 0xFFFFFFFF);
         if (rule != null) {
             rowY = drawInfoLine(context, x, rowY, width, "Filters: " + sizeOf(rule.eventFilters) + "  Conditions: " + sizeOf(rule.conditions) + "  Actions: " + sizeOf(rule.actions), 0xFFB8B8B8);
             rowY = drawInfoLine(context, x, rowY, width, "Priority " + rule.priority + "  Cooldown " + rule.cooldownMs + "ms  Debounce " + rule.debounceMs + "ms", 0xFFB8B8B8);
@@ -1726,7 +1050,7 @@ final class MacroWorkbenchAutomationTab {
             markDirty();
             if (field == RuleIntField.PRIORITY) {
                 this.rules.sort((left, right) -> Integer.compare(right.priority, left.priority));
-                refreshRuleRows();
+                ruleEditing.refreshRuleRows();
             }
         } catch (NumberFormatException ignored) {
         }
@@ -1753,7 +1077,7 @@ final class MacroWorkbenchAutomationTab {
         }
     }
 
-    private void markDirty() {
+    void markDirty() {
         this.dirty = true;
         previewRules();
         this.saveButton.active = true;
@@ -1761,12 +1085,12 @@ final class MacroWorkbenchAutomationTab {
         this.statusColor = 0xFFFFFF99;
     }
 
-    private void status(String message, int color) {
+    void status(String message, int color) {
         this.statusMessage = message;
         this.statusColor = color;
     }
 
-    private int selectedRuleIndex() {
+    int selectedRuleIndex() {
         if (this.selectedRuleId == null) {
             return this.rules.isEmpty() ? -1 : 0;
         }
@@ -1778,7 +1102,7 @@ final class MacroWorkbenchAutomationTab {
         return this.rules.isEmpty() ? -1 : 0;
     }
 
-    private AutomationRule selectedRule() {
+    AutomationRule selectedRule() {
         int index = selectedRuleIndex();
         if (index < 0 || index >= this.rules.size()) {
             return null;
@@ -1786,7 +1110,7 @@ final class MacroWorkbenchAutomationTab {
         return this.rules.get(index);
     }
 
-    private AutomationRule.EventFilter selectedFilter() {
+    AutomationRule.EventFilter selectedFilter() {
         AutomationRule rule = selectedRule();
         if (rule == null || rule.eventFilters == null || this.selectedFilterIndex < 0 || this.selectedFilterIndex >= rule.eventFilters.size()) {
             return null;
@@ -1794,7 +1118,7 @@ final class MacroWorkbenchAutomationTab {
         return rule.eventFilters.get(this.selectedFilterIndex);
     }
 
-    private AutomationRule.Condition selectedCondition() {
+    AutomationRule.Condition selectedCondition() {
         AutomationRule rule = selectedRule();
         if (rule == null || rule.conditions == null || this.selectedConditionIndex < 0 || this.selectedConditionIndex >= rule.conditions.size()) {
             return null;
@@ -1802,7 +1126,7 @@ final class MacroWorkbenchAutomationTab {
         return rule.conditions.get(this.selectedConditionIndex);
     }
 
-    private AutomationRule.Action selectedAction() {
+    AutomationRule.Action selectedAction() {
         AutomationRule rule = selectedRule();
         if (rule == null || rule.actions == null || this.selectedActionIndex < 0 || this.selectedActionIndex >= rule.actions.size()) {
             return null;
@@ -1810,12 +1134,12 @@ final class MacroWorkbenchAutomationTab {
         return rule.actions.get(this.selectedActionIndex);
     }
 
-    private String filterFieldButtonLabel(AutomationRule.EventFilter filter) {
+    String filterFieldButtonLabel(AutomationRule.EventFilter filter) {
         AutomationFieldCatalog.FieldOption option = AutomationFieldCatalog.findEventFilterField(selectedRule() == null ? null : selectedRule().eventType, filter.field);
         return option == null ? "Field: " + safe(filter.field) : "Field: " + option.key();
     }
 
-    private String conditionFieldButtonLabel(AutomationRule.Condition condition) {
+    String conditionFieldButtonLabel(AutomationRule.Condition condition) {
         AutomationFieldCatalog.FieldOption option = AutomationFieldCatalog.findConditionField(
                 condition.source,
                 selectedRule() == null ? null : selectedRule().eventType,
@@ -1854,7 +1178,7 @@ final class MacroWorkbenchAutomationTab {
         return displayConditionField(condition.source, option.key()) + ": " + option.description();
     }
 
-    private void ensureConditionField(AutomationRule.Condition condition) {
+    void ensureConditionField(AutomationRule.Condition condition) {
         AutomationRule rule = selectedRule();
         if (condition == null || rule == null) {
             return;
@@ -1879,7 +1203,7 @@ final class MacroWorkbenchAutomationTab {
         }
     }
 
-    private void normalizeEventBoundFields(AutomationRule rule) {
+    void normalizeEventBoundFields(AutomationRule rule) {
         if (rule == null) {
             return;
         }
@@ -1946,7 +1270,7 @@ final class MacroWorkbenchAutomationTab {
         return widget;
     }
 
-    private String trimToWidth(String raw, int maxWidth) {
+    String trimToWidth(String raw, int maxWidth) {
         if (raw == null) {
             return "";
         }
@@ -1966,421 +1290,8 @@ final class MacroWorkbenchAutomationTab {
         return widget;
     }
 
-    private void previewRules() {
+    void previewRules() {
         AutomationModule.INSTANCE.engine().setRulesInMemory(this.rules);
-    }
-
-    private void openFilterFieldPicker() {
-        AutomationRule rule = selectedRule();
-        AutomationRule.EventFilter filter = selectedFilter();
-        if (rule == null || filter == null) {
-            return;
-        }
-        openFieldPicker(FieldPickerMode.FILTER_FIELD, AutomationFieldCatalog.eventFilterFields(rule.eventType), filter.field);
-    }
-
-    private void openConditionFieldPicker() {
-        AutomationRule rule = selectedRule();
-        AutomationRule.Condition condition = selectedCondition();
-        if (rule == null || condition == null) {
-            return;
-        }
-        openFieldPicker(FieldPickerMode.CONDITION_FIELD, AutomationFieldCatalog.conditionFields(condition.source, rule.eventType), condition.field);
-    }
-
-    private void openFieldPicker(FieldPickerMode mode, List<AutomationFieldCatalog.FieldOption> options, String currentField) {
-        this.fieldPickerMode = mode;
-        this.fieldPickerOpen = true;
-        this.filterPickerOpen = false;
-        this.conditionPickerOpen = false;
-        this.fieldPickerSourceOptions = withCurrentCustomOption(options, normalizePlaceholderField(currentField));
-        this.fieldPickerSearchQuery = "";
-        this.syncing = true;
-        this.fieldPickerSearchField.setValue("");
-        this.syncing = false;
-        this.fieldPickerSearchField.setFocused(fieldPickerShowsSearch());
-        refreshFieldPickerRows(currentField);
-    }
-
-    private void openFilterPicker() {
-        if (selectedRule() == null || selectedRule().eventFilters == null || selectedRule().eventFilters.isEmpty()) {
-            return;
-        }
-        closeFieldPicker();
-        this.filterPickerOpen = true;
-        this.conditionPickerOpen = false;
-        this.filterPickerList.setRows(filterListRows());
-        this.filterPickerList.setSelectedIndex(this.selectedFilterIndex);
-    }
-
-    private void renderFilterPicker(GuiGraphicsExtractor context, int mouseX, int mouseY) {
-        FilterPickerLayout layout = filterPickerLayout();
-        context.fill(0, 0, this.owner.width, this.owner.height, MODAL_SCRIM_COLOR);
-        UiForms.drawPanel(context, layout.x(), layout.y(), layout.width(), layout.height());
-        context.text(this.owner.workbenchTextRenderer(), "Select Filter", layout.x() + 10, layout.y() + 8, 0xFFFFFFFF);
-        context.text(this.owner.workbenchTextRenderer(), "Click a filter to edit it.", layout.x() + 10, layout.y() + 22, 0xFFB8B8B8);
-        context.text(this.owner.workbenchTextRenderer(), "Close", layout.closeX(), layout.y() + 8, 0xFFFFFFFF);
-        this.filterPickerList.setBounds(layout.listX(), layout.listY(), layout.listW(), layout.listH());
-        this.filterPickerList.extractRenderState(context, this.owner.workbenchTextRenderer(), mouseX, mouseY);
-    }
-
-    private boolean handleFilterPickerClick(double mouseX, double mouseY, int button) {
-        if (button != InputConstants.MOUSE_BUTTON_LEFT) {
-            return true;
-        }
-        FilterPickerLayout layout = filterPickerLayout();
-        if (contains(mouseX, mouseY, layout.closeX(), layout.y() + 6, 38, 12)) {
-            this.filterPickerOpen = false;
-            return true;
-        }
-        if (this.filterPickerList.handleMouseClick(mouseX, mouseY)) {
-            if (this.filterPickerList.lastClickWasScrollbar()) {
-                return true;
-            }
-            this.selectedFilterIndex = this.filterPickerList.selectedIndex();
-            syncFilterFields();
-            this.filterPickerOpen = false;
-            return true;
-        }
-        if (!contains(mouseX, mouseY, layout.x(), layout.y(), layout.width(), layout.height())) {
-            this.filterPickerOpen = false;
-            return true;
-        }
-        return true;
-    }
-
-    private void closeActiveOverlay() {
-        this.templatePickerOpen = false;
-        closeFieldPicker();
-        this.filterPickerOpen = false;
-        this.conditionPickerOpen = false;
-    }
-
-    private void openConditionPicker() {
-        if (selectedRule() == null || selectedRule().conditions == null || selectedRule().conditions.isEmpty()) {
-            return;
-        }
-        closeFieldPicker();
-        this.conditionPickerOpen = true;
-        this.filterPickerOpen = false;
-        this.conditionPickerList.setRows(conditionListRows());
-        this.conditionPickerList.setSelectedIndex(this.selectedConditionIndex);
-    }
-
-    private void renderConditionPicker(GuiGraphicsExtractor context, int mouseX, int mouseY) {
-        ConditionPickerLayout layout = conditionPickerLayout();
-        context.fill(0, 0, this.owner.width, this.owner.height, MODAL_SCRIM_COLOR);
-        UiForms.drawPanel(context, layout.x(), layout.y(), layout.width(), layout.height());
-        context.text(this.owner.workbenchTextRenderer(), "Select Condition", layout.x() + 10, layout.y() + 8, 0xFFFFFFFF);
-        context.text(this.owner.workbenchTextRenderer(), "Click a condition to edit it.", layout.x() + 10, layout.y() + 22, 0xFFB8B8B8);
-        context.text(this.owner.workbenchTextRenderer(), "Close", layout.closeX(), layout.y() + 8, 0xFFFFFFFF);
-        this.conditionPickerList.setBounds(layout.listX(), layout.listY(), layout.listW(), layout.listH());
-        this.conditionPickerList.extractRenderState(context, this.owner.workbenchTextRenderer(), mouseX, mouseY);
-    }
-
-    private boolean handleConditionPickerClick(double mouseX, double mouseY, int button) {
-        if (button != InputConstants.MOUSE_BUTTON_LEFT) {
-            return true;
-        }
-        ConditionPickerLayout layout = conditionPickerLayout();
-        if (contains(mouseX, mouseY, layout.closeX(), layout.y() + 6, 38, 12)) {
-            this.conditionPickerOpen = false;
-            return true;
-        }
-        if (this.conditionPickerList.handleMouseClick(mouseX, mouseY)) {
-            if (this.conditionPickerList.lastClickWasScrollbar()) {
-                return true;
-            }
-            this.selectedConditionIndex = this.conditionPickerList.selectedIndex();
-            syncConditionFields();
-            this.conditionPickerOpen = false;
-            return true;
-        }
-        if (!contains(mouseX, mouseY, layout.x(), layout.y(), layout.width(), layout.height())) {
-            this.conditionPickerOpen = false;
-            return true;
-        }
-        return true;
-    }
-
-    private void renderFieldPicker(GuiGraphicsExtractor context, int mouseX, int mouseY) {
-        FieldPickerLayout layout = fieldPickerLayout();
-        context.fill(0, 0, this.owner.width, this.owner.height, MODAL_SCRIM_COLOR);
-        UiForms.drawPanel(context, layout.x(), layout.y(), layout.width(), layout.height());
-        context.text(this.owner.workbenchTextRenderer(), fieldPickerTitle(), layout.x() + 10, layout.y() + 8, 0xFFFFFFFF);
-        context.text(this.owner.workbenchTextRenderer(), trimToWidth(fieldPickerSubtitle(), layout.width() - 72), layout.x() + 10, layout.y() + 22, 0xFFB8B8B8);
-        context.text(this.owner.workbenchTextRenderer(), "Close", layout.closeX(), layout.y() + 8, 0xFFFFFFFF);
-        int listY = layout.listY();
-        int listH = layout.listH();
-        if (fieldPickerShowsSearch()) {
-            this.fieldPickerSearchField.setX(layout.listX());
-            this.fieldPickerSearchField.setY(layout.listY());
-            this.fieldPickerSearchField.setWidth(layout.listW());
-            this.fieldPickerSearchField.extractRenderState(context, mouseX, mouseY, 0.0F);
-            listY += 24;
-            listH -= 24;
-        }
-        this.fieldPickerList.setBounds(layout.listX(), listY, layout.listW(), listH);
-        this.fieldPickerList.extractRenderState(context, this.owner.workbenchTextRenderer(), mouseX, mouseY);
-
-        AutomationFieldCatalog.FieldOption option = selectedFieldPickerOption();
-        if (option != null) {
-            String key = fieldPickerShowsSearch() ? formatPlaceholderKey(option.key()) : option.key();
-            context.text(
-                    this.owner.workbenchTextRenderer(),
-                    trimToWidth(key + ": " + option.description(), layout.width() - 20),
-                    layout.x() + 10,
-                    layout.footerY(),
-                    0xFF909090
-            );
-        }
-    }
-
-    private boolean handleFieldPickerClick(double mouseX, double mouseY, int button) {
-        if (button != InputConstants.MOUSE_BUTTON_LEFT) {
-            return true;
-        }
-        FieldPickerLayout layout = fieldPickerLayout();
-        if (contains(mouseX, mouseY, layout.closeX(), layout.y() + 6, 38, 12)) {
-            closeFieldPicker();
-            return true;
-        }
-        if (fieldPickerShowsSearch()) {
-            boolean insideSearch = contains(mouseX, mouseY,
-                    this.fieldPickerSearchField.getX(),
-                    this.fieldPickerSearchField.getY(),
-                    this.fieldPickerSearchField.getWidth(),
-                    this.fieldPickerSearchField.getHeight());
-            this.fieldPickerSearchField.setFocused(insideSearch);
-            if (insideSearch) {
-                return true;
-            }
-        }
-        if (this.fieldPickerList.handleMouseClick(mouseX, mouseY)) {
-            if (this.fieldPickerList.lastClickWasScrollbar()) {
-                return true;
-            }
-            applyFieldPickerSelection(this.fieldPickerList.selectedIndex());
-            closeFieldPicker();
-            return true;
-        }
-        if (!contains(mouseX, mouseY, layout.x(), layout.y(), layout.width(), layout.height())) {
-            closeFieldPicker();
-            return true;
-        }
-        return true;
-    }
-
-    private static void setWidgetState(AbstractWidget widget, boolean visible, boolean active) {
-        widget.visible = visible;
-        widget.active = visible && active;
-    }
-
-    private static void setVisible(AbstractWidget widget, boolean visible) {
-        widget.visible = visible;
-        widget.active = visible;
-    }
-
-    private List<String> filterListRows() {
-        List<String> rows = new ArrayList<>();
-        AutomationRule rule = selectedRule();
-        if (rule != null && rule.eventFilters != null) {
-            for (AutomationRule.EventFilter filter : rule.eventFilters) {
-                rows.add(filterSummary(filter));
-            }
-        }
-        return rows;
-    }
-
-    private List<String> conditionListRows() {
-        List<String> rows = new ArrayList<>();
-        AutomationRule rule = selectedRule();
-        if (rule != null && rule.conditions != null) {
-            for (AutomationRule.Condition condition : rule.conditions) {
-                rows.add(conditionSummary(condition));
-            }
-        }
-        return rows;
-    }
-
-    private List<String> fieldPickerRows(List<AutomationFieldCatalog.FieldOption> options) {
-        List<String> rows = new ArrayList<>();
-        for (AutomationFieldCatalog.FieldOption option : options) {
-            if (fieldPickerShowsSearch()) {
-                rows.add(formatPlaceholderKey(option.key()));
-            } else if (option.label().equals(option.key())) {
-                rows.add(option.key());
-            } else {
-                rows.add(option.label() + " [" + option.key() + "]");
-            }
-        }
-        return rows;
-    }
-
-    private void refreshFieldPickerRows(String currentField) {
-        String normalizedCurrent = normalizePlaceholderField(currentField);
-        List<AutomationFieldCatalog.FieldOption> filtered = this.fieldPickerSourceOptions;
-        if (fieldPickerShowsSearch()) {
-            String query = safe(this.fieldPickerSearchQuery).trim().toLowerCase(Locale.ROOT);
-            if (!query.isEmpty()) {
-                filtered = this.fieldPickerSourceOptions.stream()
-                        .filter(option -> option.key().toLowerCase(Locale.ROOT).contains(query)
-                                || option.label().toLowerCase(Locale.ROOT).contains(query)
-                                || option.description().toLowerCase(Locale.ROOT).contains(query))
-                        .sorted(Comparator.comparing(AutomationFieldCatalog.FieldOption::key))
-                        .toList();
-            } else {
-                filtered = this.fieldPickerSourceOptions.stream()
-                        .sorted(Comparator.comparing(AutomationFieldCatalog.FieldOption::key))
-                        .toList();
-            }
-        }
-        this.fieldPickerOptions = filtered;
-        this.fieldPickerList.setRows(fieldPickerRows(this.fieldPickerOptions));
-        this.fieldPickerList.setSelectedIndex(fieldOptionIndex(this.fieldPickerOptions, normalizedCurrent));
-    }
-
-    private List<AutomationFieldCatalog.FieldOption> withCurrentCustomOption(List<AutomationFieldCatalog.FieldOption> options, String currentField) {
-        if (currentField == null || currentField.isBlank()) {
-            return options;
-        }
-        if (fieldOptionIndex(options, currentField) >= 0) {
-            return options;
-        }
-        ArrayList<AutomationFieldCatalog.FieldOption> copy = new ArrayList<>(options.size() + 1);
-        copy.add(new AutomationFieldCatalog.FieldOption(currentField, "Custom / Loaded Field", "This rule uses a field that is not in the current preset list."));
-        copy.addAll(options);
-        return List.copyOf(copy);
-    }
-
-    private int fieldOptionIndex(List<AutomationFieldCatalog.FieldOption> options, String key) {
-        if (key == null || key.isBlank()) {
-            return 0;
-        }
-        for (int i = 0; i < options.size(); i++) {
-            if (key.equals(options.get(i).key())) {
-                return i;
-            }
-        }
-        return 0;
-    }
-
-    private AutomationFieldCatalog.FieldOption selectedFieldPickerOption() {
-        int index = this.fieldPickerList.selectedIndex();
-        if (index < 0 || index >= this.fieldPickerOptions.size()) {
-            return null;
-        }
-        return this.fieldPickerOptions.get(index);
-    }
-
-    private String currentFieldPickerValue() {
-        return switch (this.fieldPickerMode) {
-            case FILTER_FIELD -> {
-                AutomationRule.EventFilter filter = selectedFilter();
-                yield filter == null ? "" : filter.field;
-            }
-            case CONDITION_FIELD -> {
-                AutomationRule.Condition condition = selectedCondition();
-                yield condition == null ? "" : condition.field;
-            }
-            case NONE -> "";
-        };
-    }
-
-    private boolean fieldPickerShowsSearch() {
-        AutomationRule.Condition condition = selectedCondition();
-        return this.fieldPickerMode == FieldPickerMode.CONDITION_FIELD
-                && condition != null
-                && condition.source == AutomationRule.ConditionSource.PLACEHOLDER;
-    }
-
-    private void closeFieldPicker() {
-        this.fieldPickerOpen = false;
-        this.fieldPickerMode = FieldPickerMode.NONE;
-        this.fieldPickerSearchField.setFocused(false);
-    }
-
-    private void applyFieldPickerSelection(int index) {
-        if (index < 0 || index >= this.fieldPickerOptions.size()) {
-            return;
-        }
-        AutomationFieldCatalog.FieldOption option = this.fieldPickerOptions.get(index);
-        switch (this.fieldPickerMode) {
-            case FILTER_FIELD -> {
-                AutomationRule.EventFilter filter = selectedFilter();
-                if (filter == null) {
-                    return;
-                }
-                filter.field = option.key();
-                markDirty();
-                refreshFilterRows();
-                syncFilterFields();
-            }
-            case CONDITION_FIELD -> {
-                AutomationRule.Condition condition = selectedCondition();
-                if (condition == null) {
-                    return;
-                }
-                condition.field = option.key();
-                markDirty();
-                refreshConditionRows();
-                syncConditionFields();
-            }
-            case NONE -> {
-            }
-        }
-    }
-
-    private String fieldPickerTitle() {
-        return switch (this.fieldPickerMode) {
-            case FILTER_FIELD -> "Select Filter Field";
-            case CONDITION_FIELD -> "Select Condition Field";
-            case NONE -> "Select Field";
-        };
-    }
-
-    private String fieldPickerSubtitle() {
-        AutomationRule rule = selectedRule();
-        AutomationRule.Condition condition = selectedCondition();
-        return switch (this.fieldPickerMode) {
-            case FILTER_FIELD -> rule == null
-                    ? "Pick one of the fields exposed by the selected event."
-                    : "Event " + rule.eventType.name() + " exposes these filterable fields.";
-            case CONDITION_FIELD -> rule == null || condition == null
-                    ? "Pick one of the fields exposed by the selected source."
-                    : condition.source == AutomationRule.ConditionSource.PLACEHOLDER
-                    ? "Search and select a macro placeholder token for this condition."
-                    : condition.source.name() + " exposes these fields for " + rule.eventType.name() + ".";
-            case NONE -> "Pick a field.";
-        };
-    }
-
-    private FilterPickerLayout filterPickerLayout() {
-        int width = Math.min(FILTER_PICKER_W, this.owner.width - 40);
-        int height = Math.min(FILTER_PICKER_H, this.owner.height - 40);
-        int x = (this.owner.width - width) / 2;
-        int y = (this.owner.height - height) / 2;
-        return new FilterPickerLayout(x, y, width, height, x + 10, y + 40, width - 20, height - 50, x + width - 48);
-    }
-
-    private ConditionPickerLayout conditionPickerLayout() {
-        int width = Math.min(CONDITION_PICKER_W, this.owner.width - 40);
-        int height = Math.min(CONDITION_PICKER_H, this.owner.height - 40);
-        int x = (this.owner.width - width) / 2;
-        int y = (this.owner.height - height) / 2;
-        return new ConditionPickerLayout(x, y, width, height, x + 10, y + 40, width - 20, height - 50, x + width - 48);
-    }
-
-    private FieldPickerLayout fieldPickerLayout() {
-        int width = Math.min(FIELD_PICKER_W, this.owner.width - 40);
-        int height = Math.min(FIELD_PICKER_H, this.owner.height - 40);
-        int x = (this.owner.width - width) / 2;
-        int y = (this.owner.height - height) / 2;
-        return new FieldPickerLayout(x, y, width, height, x + 10, y + 40, width - 20, height - 64, y + height - 16, x + width - 48);
-    }
-
-    private static boolean contains(double mouseX, double mouseY, int x, int y, int width, int height) {
-        return mouseX >= x && mouseX <= x + width && mouseY >= y && mouseY <= y + height;
     }
 
     private String actionArgumentLabel() {

@@ -373,7 +373,7 @@ final class MacroWorkbenchMacrosTab {
         if (draft == null) {
             return;
         }
-        this.owner.openCommandListEditor(draft.commands, commands -> {
+        this.owner.keyboardPane.openCommandListEditor(draft.commands, commands -> {
             draft.commands = new ArrayList<>(sanitizeCommands(commands));
             this.commandsField.setText(joinCommands(draft.commands));
             this.dirty = true;

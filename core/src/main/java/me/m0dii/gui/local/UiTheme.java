@@ -9,7 +9,6 @@ public final class UiTheme {
     public static final int PANEL_BORDER = Theme.BORDER;
     public static final int TEXT = Theme.TEXT;
     public static final int TEXT_MUTED = Theme.TEXT_MUTED;
-    public static final int TEXT_ACCENT = Theme.ACCENT_TEXT;
 
     private UiTheme() {
     }

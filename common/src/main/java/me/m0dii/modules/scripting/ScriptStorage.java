@@ -498,7 +498,7 @@ public final class ScriptStorage {
                 Path file = exampleFile(example.name());
                 if (!Files.exists(file)) {
                     Files.createDirectories(file.getParent());
-                    Files.writeString(file, example.source());
+                    ConfigFileSafety.writeAtomically(file, example.source());
                 }
             }
         }
@@ -508,14 +508,14 @@ public final class ScriptStorage {
                 Path file = exampleFile(entry.getKey());
                 String source = readResource(entry.getValue());
                 if (source != null && !Files.exists(file)) {
-                    Files.writeString(file, source);
+                    ConfigFileSafety.writeAtomically(file, source);
                 }
             }
         }
         if (changed) {
             StringBuilder out = new StringBuilder("Starter scripts were written here once. Delete a line to get that script again.\n");
             installed.forEach(name -> out.append("installed: ").append(name).append('\n'));
-            Files.writeString(marker, out.toString());
+            ConfigFileSafety.writeAtomically(marker, out.toString());
         }
     }
 

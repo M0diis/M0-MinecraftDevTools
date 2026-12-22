@@ -1,5 +1,6 @@
 package me.m0dii.modules.packets;
 
+import me.m0dii.gui.theme.Notices;
 import me.m0dii.gui.local.ToolbarFlow;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -129,7 +130,8 @@ public final class PacketInspectorPanel {
         filterBox = new EditBox(this.font, x0, y0 + 14, filterW, 18, Component.literal("Filter"));
         flow.place(filterBox, filterW);
         filterBox.setMaxLength(120);
-        filterBox.setHint(Component.literal("Filter: words, -word excludes, field:value, phase:config, dir:out"));
+        String hint = "Filter: words, -word excludes, field:value, phase:config, dir:out";
+        filterBox.setHint(Component.literal(this.font.width(hint) < filterW - 8 ? hint : "Filter"));
         filterBox.setValue(filter);
         add.accept(filterBox);
         if (offline()) {
@@ -158,7 +160,7 @@ public final class PacketInspectorPanel {
         dropButton = toolbarButton("Drop type", "Undrop type", () -> toggleRule(PacketRules.Action.DROP));
         breakButton = toolbarButton("Break on type", "Clear break", () -> toggleRule(PacketRules.Action.BREAK));
         rulesButton = toolbarButton("Rules", "", () -> togglePanel(Panel.RULES));
-        statsButton = toolbarButton("Stats", "", () -> togglePanel(Panel.STATS));
+        statsButton = toolbarButton("Stats", "✔ Stats", () -> togglePanel(Panel.STATS));
         // The list starts under the last toolbar row, which is lower on a narrow window.
         listTop = flow.bottom() + 14;
 
@@ -443,6 +445,10 @@ public final class PacketInspectorPanel {
     }
 
     private void renderDetails(GuiGraphicsExtractor context, int top) {
+        // On a very short window there is no room left under the toolbar.
+        if (top < listTop) {
+            return;
+        }
         int textW = x1 - x0 - 8;
         context.fill(x0, top, x1, y1, 0xAA151515);
         PacketLog.Entry entry = selected();
@@ -692,7 +698,7 @@ public final class PacketInspectorPanel {
             for (PacketLog.Field field : fields) {
                 text.append('\n').append("  ".repeat(field.depth() + 1)).append(field.name()).append(": ").append(field.value());
             }
-            Minecraft.getInstance().keyboardHandler.setClipboard(text.toString());
+            Notices.copy(text.toString());
             status = "Copied.";
         }
     }

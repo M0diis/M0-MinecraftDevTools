@@ -1,5 +1,6 @@
 package me.m0dii.modules.packets;
 
+import me.m0dii.utils.ConfigFileSafety;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -50,7 +51,7 @@ public final class PacketCapture {
         }
         root.add("packets", packets);
         Files.createDirectories(file.getParent());
-        Files.writeString(file, GSON.toJson(root));
+        ConfigFileSafety.writeAtomically(file, GSON.toJson(root));
     }
 
     /** A new, non-recording log holding the file's packets. */

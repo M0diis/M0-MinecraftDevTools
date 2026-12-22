@@ -1,5 +1,6 @@
 package me.m0dii.modules.itemdata;
 
+import me.m0dii.modules.optin.ServerAccess;
 import me.m0dii.platform.network.ServerPlayNetworking;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
@@ -40,34 +41,45 @@ public final class ItemDataSyncServer {
         ServerPlayNetworking.send(player, new ItemDataPayloads.ItemStackResponsePayload(requestId, slotIndex, true, itemData));
     }
 
+    /** What happened to a save request: the answer that goes back to the player. */
+    public record SaveOutcome(boolean success, String message, CompoundTag data) {
+    }
+
     private static void handleSave(ServerPlayer player, ItemDataPayloads.ItemStackSavePayload payload) {
+        SaveOutcome outcome = applySave(player, payload);
+        ServerPlayNetworking.send(player, new ItemDataPayloads.ItemStackSaveResultPayload(payload.requestId(),
+                outcome.success(), outcome.message(), outcome.data()));
+    }
+
+    /** Writes the sent item into the slot, when this player is allowed to make items. */
+    public static SaveOutcome applySave(ServerPlayer player, ItemDataPayloads.ItemStackSavePayload payload) {
+        // Saving can turn any item into any other one, so it needs what making items needs.
+        if (!player.isCreative() && !ServerAccess.allowed(player.level().getServer(), player)) {
+            return new SaveOutcome(false, "You need creative mode or permission level 2 to edit item data.",
+                    new CompoundTag());
+        }
         int slotIndex = payload.slotIndex();
         CompoundTag itemData = payload.itemData();
         if (!isValidInventorySlot(slotIndex)) {
-            saveResult(player, payload, false, "Invalid inventory slot.", new CompoundTag());
-            return;
+            return new SaveOutcome(false, "Invalid inventory slot.", new CompoundTag());
         }
         if (itemData == null || itemData.isEmpty()) {
-            saveResult(player, payload, false, "Item data cannot be empty.", new CompoundTag());
-            return;
+            return new SaveOutcome(false, "Item data cannot be empty.", new CompoundTag());
         }
 
         ItemStack current = player.getInventory().getItem(slotIndex);
         if (current == null || current.isEmpty()) {
-            saveResult(player, payload, false, "The target slot is empty. Reopen the editor.", new CompoundTag());
-            return;
+            return new SaveOutcome(false, "The target slot is empty. Reopen the editor.", new CompoundTag());
         }
 
         CompoundTag currentData = ItemDataCodec.encodeOrEmpty(current, player.level().registryAccess());
         if (!matchesExpected(payload.expectedData(), currentData)) {
-            saveResult(player, payload, false, "The item changed while editing. Reopen the editor before saving.", currentData);
-            return;
+            return new SaveOutcome(false, "The item changed while editing. Reopen the editor before saving.", currentData);
         }
 
         ItemStack decoded = ItemDataCodec.decode(itemData, player.level().registryAccess()).orElse(ItemStack.EMPTY);
         if (decoded.isEmpty()) {
-            saveResult(player, payload, false, "Invalid item data.", currentData);
-            return;
+            return new SaveOutcome(false, "Invalid item data.", currentData);
         }
 
         player.getInventory().setItem(slotIndex, decoded);
@@ -75,17 +87,12 @@ public final class ItemDataSyncServer {
         if (player.containerMenu != player.inventoryMenu) {
             player.containerMenu.broadcastChanges();
         }
-        saveResult(player, payload, true, "Saved item data for " + describeSlot(slotIndex) + ".",
+        return new SaveOutcome(true, "Saved item data for " + describeSlot(slotIndex) + ".",
                 ItemDataCodec.encodeOrEmpty(decoded, player.level().registryAccess()));
     }
 
     static boolean matchesExpected(CompoundTag expected, CompoundTag current) {
         return expected != null && !expected.isEmpty() && expected.equals(current);
-    }
-
-    private static void saveResult(ServerPlayer player, ItemDataPayloads.ItemStackSavePayload payload,
-                                   boolean success, String message, CompoundTag data) {
-        ServerPlayNetworking.send(player, new ItemDataPayloads.ItemStackSaveResultPayload(payload.requestId(), success, message, data));
     }
 
     private static boolean isValidInventorySlot(int slotIndex) {

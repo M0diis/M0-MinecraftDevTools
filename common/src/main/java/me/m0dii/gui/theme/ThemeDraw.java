@@ -13,8 +13,6 @@ public final class ThemeDraw {
     private ThemeDraw() {
     }
 
-    private static final java.util.Map<Object, float[]> EASE = new java.util.WeakHashMap<>();
-
     /** Linear blend of two ARGB colors; {@code t} is clamped to 0..1. */
     public static int mix(int from, int to, float t) {
         t = Math.max(0f, Math.min(1f, t));
@@ -27,19 +25,25 @@ public final class ThemeDraw {
         return out;
     }
 
-    /**
-     * Hover amount for {@code key} (0..1) that eases toward the target over roughly 120ms, so hover tints fade
-     * instead of snapping. Keyed weakly, so closed screens release their entries.
-     */
+    /** Hover amount for {@code key} (0..1), eased so that hover tints fade instead of snapping. */
     public static float ease(Object key, boolean hovered) {
-        long now = System.nanoTime();
-        float[] state = EASE.computeIfAbsent(key, k -> new float[]{hovered ? 1f : 0f, now});
-        float dt = Math.min(0.1f, (now - (long) state[1]) / 1_000_000_000f);
-        state[1] = now;
-        float target = hovered ? 1f : 0f;
-        float step = dt / 0.12f;
-        state[0] = state[0] < target ? Math.min(target, state[0] + step) : Math.max(target, state[0] - step);
-        return state[0];
+        return Motion.to(key, "hover", hovered ? 1f : 0f, Motion.FAST);
+    }
+
+    /** Draws a popup a little low the first moments it is up, so that it rises into place. */
+    public static void rise(GuiGraphicsExtractor g, Object owner, Object part, Runnable popup) {
+        float in = Motion.appear(owner, part, 0.16f);
+        if (in >= 1) {
+            popup.run();
+            return;
+        }
+        g.pose().pushMatrix();
+        g.pose().translate(0, Math.round((1 - in) * 8));
+        try {
+            popup.run();
+        } finally {
+            g.pose().popMatrix();
+        }
     }
 
     /** Filled rectangle. Corners are hard on purpose: the flat theme is sharp-edged. */
@@ -150,11 +154,21 @@ public final class ThemeDraw {
 
     /** Square switch: edged track with a square knob that sits on the right when on. */
     public static void toggle(GuiGraphicsExtractor g, int x, int y, int w, int h, boolean on, boolean enabled) {
-        int edge = on ? (enabled ? Theme.ACCENT : Theme.ACCENT_PRESSED) : Theme.BORDER_STRONG;
-        frame(g, x, y, w, h, on ? Theme.ACCENT_SOFT_SOLID : Theme.INPUT, edge);
+        toggle(g, x, y, w, h, on ? 1f : 0f, enabled);
+    }
+
+    /** A switch whose knob slides over when it changes; {@code owner} and {@code part} say which switch this is. */
+    public static void toggle(GuiGraphicsExtractor g, int x, int y, int w, int h, boolean on, boolean enabled,
+                              Object owner, Object part) {
+        toggle(g, x, y, w, h, Motion.to(owner, part, on ? 1f : 0f, Motion.FAST), enabled);
+    }
+
+    private static void toggle(GuiGraphicsExtractor g, int x, int y, int w, int h, float on, boolean enabled) {
+        int edge = mix(Theme.BORDER_STRONG, enabled ? Theme.ACCENT : Theme.ACCENT_PRESSED, on);
+        frame(g, x, y, w, h, mix(Theme.INPUT, Theme.ACCENT_SOFT_SOLID, on), edge);
         int knob = h - 4;
-        int knobX = on ? x + w - knob - 2 : x + 2;
-        box(g, knobX, y + 2, knob, knob, !enabled ? Theme.TEXT_DIM : on ? Theme.ACCENT_TEXT : Theme.TEXT_MUTED);
+        int knobX = x + 2 + Math.round((w - knob - 4) * on);
+        box(g, knobX, y + 2, knob, knob, enabled ? mix(Theme.TEXT_MUTED, Theme.ACCENT_TEXT, on) : Theme.TEXT_DIM);
     }
 
     /** Truncates {@code text} with an ellipsis so it fits {@code maxWidth}. */

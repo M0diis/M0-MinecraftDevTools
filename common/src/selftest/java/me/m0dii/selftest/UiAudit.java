@@ -59,7 +59,8 @@ final class UiAudit {
             // The rail shows icons only, and image buttons draw no text.
             if (widget instanceof AbstractButton button && !(widget instanceof me.m0dii.gui.theme.SidebarNavButton)
                     && !(widget instanceof net.minecraft.client.gui.components.ImageButton)
-                    && !widget.getClass().getSimpleName().contains("Image")) {
+                    && !widget.getClass().getSimpleName().contains("Image")
+                    && !(button.getWidth() < 52 && me.m0dii.gui.theme.ThemedWidgets.iconOf(button) != null)) {
                 int needed = needed(font, button);
                 if (needed > button.getWidth()) {
                     problems.add("label cut: " + name + " needs " + needed + " has " + button.getWidth());

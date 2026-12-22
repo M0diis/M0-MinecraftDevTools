@@ -745,6 +745,16 @@ final class MacroWorkbenchConfigurationTab {
             addSetting("macroOverlayMarginX", rightX, settingW, 6);
             addSetting("macroOverlayMarginY", rightX, settingW, 7);
             addSetting("pauseMenuButton", rightX, settingW, 8);
+            addButton(
+                    () -> Component.literal("Accent Colour: " + Theme.accentName(ModConfig.accentColour)),
+                    () -> ModConfig.updateAndSave(() -> ModConfig.accentColour = (ModConfig.accentColour + 1) % Theme.ACCENT_COUNT),
+                    rightX, settingW, 9
+            );
+            addButton(
+                    () -> Component.literal("UI Animations: " + (ModConfig.uiAnimations ? "ON" : "OFF")),
+                    () -> ModConfig.updateAndSave(() -> ModConfig.uiAnimations = !ModConfig.uiAnimations),
+                    rightX, settingW, 10
+            );
         }
     }
 
