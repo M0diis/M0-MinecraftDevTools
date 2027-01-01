@@ -29,7 +29,8 @@ final class SearchPanel extends JPanel {
         void open(Path file, int line, int column, int length);
 
         /** Saves what is open, so that a replace works on the same text you see. */
-        void saveAll();
+        /** False when something could not be saved. */
+        boolean saveAll();
 
         void write(Path file, String text) throws IOException;
 
@@ -263,7 +264,10 @@ final class SearchPanel extends JPanel {
         if (answer != JOptionPane.OK_OPTION) {
             return;
         }
-        host.saveAll();
+        if (!host.saveAll()) {
+            status.setText("Nothing was replaced: some open files could not be saved.");
+            return;
+        }
         try {
             int[] done = PackSearch.replaceAll(packs, options, with, host::write);
             host.changed();

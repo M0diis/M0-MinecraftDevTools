@@ -207,21 +207,47 @@ public final class PackSearch {
                 if (text == null) {
                     continue;
                 }
-                Matcher m = pattern.matcher(text);
-                int count = 0;
-                while (m.find()) {
-                    if (m.end() > m.start()) {
-                        count++;
-                    }
-                }
+                StringBuilder out = new StringBuilder(text.length());
+                int count = replaceLines(text, pattern, with, out);
                 if (count == 0) {
                     continue;
                 }
-                writer.write(file, pattern.matcher(text).replaceAll(with));
+                if (text.indexOf('\uFFFD') >= 0) {
+                    throw new IOException(file.getFileName() + " is not valid UTF-8, so it was left alone.");
+                }
+                writer.write(file, out.toString());
                 matches += count;
                 changed++;
             }
         }
         return new int[]{matches, changed};
+    }
+
+    /** Replaces line by line, exactly the matches {@link #scan} finds; line endings are kept. */
+    private static int replaceLines(String text, Pattern pattern, String with, StringBuilder out) {
+        int count = 0;
+        int lineStart = 0;
+        while (lineStart <= text.length()) {
+            int newline = text.indexOf('\n', lineStart);
+            int next = newline < 0 ? text.length() : newline + 1;
+            int end = newline < 0 ? text.length() : newline;
+            if (end > lineStart && text.charAt(end - 1) == '\r') {
+                end--;
+            }
+            Matcher m = pattern.matcher(text.substring(lineStart, end));
+            while (m.find()) {
+                if (m.end() > m.start()) {
+                    m.appendReplacement(out, with);
+                    count++;
+                }
+            }
+            m.appendTail(out);
+            out.append(text, end, next);
+            if (newline < 0) {
+                break;
+            }
+            lineStart = next;
+        }
+        return count;
     }
 }

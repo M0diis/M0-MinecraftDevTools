@@ -5,6 +5,7 @@ import lombok.Getter;
 import lombok.Setter;
 import me.m0dii.ModInfo;
 import me.m0dii.modules.Module;
+import me.m0dii.platform.event.ClientPlayConnectionEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.Button;
@@ -56,6 +57,20 @@ public class UiUtilitiesModule extends Module {
 
     private UiUtilitiesModule() {
         super("ui_utilities", "UI Utilities", true);
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> resetPackets());
+    }
+
+    @Override
+    protected void onDisable() {
+        resetPackets();
+    }
+
+    /** Back to sending everything: with the module off, or on another server, there is no button to undo it. */
+    private void resetPackets() {
+        sendUiPackets = true;
+        delayUiPackets = false;
+        shouldEditSign = true;
+        delayedUiPackets.clear();
     }
 
     @SuppressWarnings("java:S2696")
@@ -182,7 +197,9 @@ public class UiUtilitiesModule extends Module {
 
                     this.setValue("");
                 }
-                return super.keyPressed(input);
+                // Typed letters and digits must not reach the screen, where they close it or swap items.
+                return super.keyPressed(input)
+                        || canConsumeInput() && keyCode != InputConstants.KEY_ESCAPE && keyCode != InputConstants.KEY_TAB;
             }
         };
 

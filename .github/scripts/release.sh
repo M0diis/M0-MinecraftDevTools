@@ -56,7 +56,7 @@ collect() {
     cat >> "$out/notes.md" <<EOF
 
 ## Downloads
-    - \`$base-fabric-…\` or \`$base-neoforge-…\`: the mod. Pick your loader. Fabric also needs
+- \`$base-fabric-…\` or \`$base-neoforge-…\`: the mod. Pick your loader. Fabric also needs
   Fabric API; no config library is needed.
 - \`$base-Kotlin-…\`: optional, only for Kotlin (\`.kts\`) scripts. Pick the same loader. Version $addon.
 EOF

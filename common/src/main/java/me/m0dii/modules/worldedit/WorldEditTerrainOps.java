@@ -111,7 +111,7 @@ final class WorldEditTerrainOps {
         for (int x = b.min().getX(); x <= b.max().getX(); x++) {
             for (int z = b.min().getZ(); z <= b.max().getZ(); z++) {
                 int y = top(ctx, x, z, b.min().getY(), b.max().getY());
-                if (y != Integer.MIN_VALUE && region.contains(x, y, z) && y + 1 < ctx.world.getMaxY()) {
+                if (y != Integer.MIN_VALUE && region.contains(x, y, z) && y + 1 <= ctx.world.getMaxY()) {
                     ctx.put(new BlockPos(x, y + 1, z), pattern);
                 }
             }
@@ -322,7 +322,7 @@ final class WorldEditTerrainOps {
         int height = ctx.integer("height", -1);
         BlockPos c = ctx.anchor();
         int from = c.getY();
-        int limit = height < 0 ? (above ? ctx.world.getMaxY() - 1 : ctx.world.getMinY())
+        int limit = height < 0 ? (above ? ctx.world.getMaxY() : ctx.world.getMinY())
                 : (above ? from + height - 1 : from - height + 1);
         int lo = Math.min(from, limit);
         int hi = Math.max(from, limit);
@@ -498,7 +498,7 @@ final class WorldEditTerrainOps {
         int levels = Math.max(1, ctx.integer("levels", 1));
         BlockPos p = ctx.player.blockPosition();
         int found = 0;
-        for (int y = p.getY() + (up ? 1 : -1); up ? y < ctx.world.getMaxY() - 1 : y > ctx.world.getMinY(); y += up ? 1 : -1) {
+        for (int y = p.getY() + (up ? 1 : -1); up ? y < ctx.world.getMaxY() : y > ctx.world.getMinY(); y += up ? 1 : -1) {
             BlockPos feet = new BlockPos(p.getX(), y, p.getZ());
             if (standable(ctx, feet) && ++found == levels) {
                 teleport(ctx, feet);
@@ -511,7 +511,7 @@ final class WorldEditTerrainOps {
 
     private static void ceil(WorldEditOps.Ctx ctx) {
         BlockPos p = ctx.player.blockPosition();
-        for (int y = p.getY() + 2; y < ctx.world.getMaxY(); y++) {
+        for (int y = p.getY() + 2; y <= ctx.world.getMaxY(); y++) {
             BlockPos block = new BlockPos(p.getX(), y, p.getZ());
             if (!passable(ctx, block)) {
                 teleport(ctx, block.below(2));
@@ -555,7 +555,7 @@ final class WorldEditTerrainOps {
     private static void up(WorldEditOps.Ctx ctx) {
         int blocks = Math.max(1, Math.min(256, ctx.integer("blocks")));
         BlockPos feet = ctx.player.blockPosition().above(blocks);
-        if (feet.getY() >= ctx.world.getMaxY()) {
+        if (feet.getY() > ctx.world.getMaxY()) {
             throw new IllegalArgumentException("That is above the build height.");
         }
         // As in WorldEdit, a glass platform appears under you.
@@ -569,7 +569,7 @@ final class WorldEditTerrainOps {
         for (int dy = 0; dy < 64; dy++) {
             for (int sign : new int[]{1, -1}) {
                 BlockPos feet = p.above(dy * sign);
-                if (feet.getY() > ctx.world.getMinY() && feet.getY() < ctx.world.getMaxY() - 1
+                if (feet.getY() > ctx.world.getMinY() && feet.getY() < ctx.world.getMaxY()
                         && passable(ctx, feet) && passable(ctx, feet.above())) {
                     teleport(ctx, feet);
                     ctx.say("There you go.");

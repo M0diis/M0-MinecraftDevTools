@@ -87,7 +87,7 @@ jobs:
           else
             flags=()
             case "$tag" in
-              *ALPHA* | *BETA* | *-rc*) flags+=(--prerelease) ;;
+              *ALPHA* | *BETA* | *-RC* | *-rc*) flags+=(--prerelease) ;;
             esac
             gh release create "$tag" release/jars/*.jar \
               --verify-tag --title "$tag" --notes-file release/notes.md "${flags[@]}"

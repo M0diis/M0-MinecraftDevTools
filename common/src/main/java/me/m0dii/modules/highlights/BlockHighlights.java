@@ -130,7 +130,7 @@ public final class BlockHighlights {
                 return true;
             }
             if (set.stillValid() != null) {
-                set.positions().removeIf(pos -> client.level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4) && !set.stillValid().test(client.level, pos));
+                set.positions().removeIf(pos -> client.level.getChunkSource().hasChunk(pos.getX() >> 4, pos.getZ() >> 4) && !set.stillValid().test(client.level, pos));
             }
             return set.positions().isEmpty();
         });

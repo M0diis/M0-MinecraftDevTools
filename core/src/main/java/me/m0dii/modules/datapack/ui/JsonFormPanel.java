@@ -52,11 +52,13 @@ final class JsonFormPanel extends JPanel implements Scrollable, FormView {
         if (valid) {
             document = JsonParser.parseString(text);
         }
-        rebuild(valid);
+        rebuild(valid, false);
         return valid;
     }
 
-    private void rebuild(boolean valid) {
+    private void rebuild(boolean valid, boolean fromForm) {
+        Component focus = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+        boolean keepFocus = fromForm || focus != null && SwingUtilities.isDescendingFrom(focus, this);
         removeAll();
         nodes = 0;
         if (!valid) {
@@ -68,15 +70,18 @@ final class JsonFormPanel extends JPanel implements Scrollable, FormView {
         revalidate();
         repaint();
         // The button that was clicked is gone after a rebuild; keep focus here so it doesn't jump to the toolbar.
+        // A rebuild caused by typing in the text editor must leave the caret there.
         setFocusable(true);
-        requestFocusInWindow();
+        if (keepFocus) {
+            requestFocusInWindow();
+        }
     }
 
     /** Publishes the document; a structural change also rebuilds the form. */
     private void publish(boolean structural) {
         changed.accept(JsonTools.pretty(document));
         if (structural) {
-            SwingUtilities.invokeLater(() -> rebuild(true));
+            SwingUtilities.invokeLater(() -> rebuild(true, true));
         }
     }
 

@@ -344,11 +344,12 @@ public final class SelfTest {
         STEPS.add(new Step("game finished loading", WORLD_TIMEOUT, true,
                 () -> mc().isGameLoadFinished() && mc().gui.overlay() == null));
         run("every mixin applies", () -> MixinEnvironment.getCurrentEnvironment().audit());
+        // Before joining: a window without focus would open the pause screen and the join would never count as done.
+        run("~keep running without focus", () -> mc().options.pauseOnLostFocus = false);
         run("create a flat creative world", SelfTest::createWorld);
         STEPS.add(new Step("join the world", WORLD_TIMEOUT, true,
                 () -> mc().player != null && mc().level != null && mc().gui.screen() == null));
         run("~setup", () -> {
-            mc().options.pauseOnLostFocus = false;
             server("time set noon");
             server("gamemode creative @a");
             inWorld = true;
@@ -583,6 +584,25 @@ public final class SelfTest {
         await("the server reports tick rate and mob caps", () -> {
             String text = MacroPlaceholders.expand(mc(), "{server.mspt}|{server.mobcap.monster}");
             return !text.contains("?") && text.contains("/");
+        });
+        check("placeholder functions take literal values",
+                () -> "7".equals(MacroPlaceholders.expand(mc(), "{max(3,7)}")));
+        check("commands keep NBT and JSON braces", () -> "/summon zombie ~ ~ ~ {NoAI:1b} 7".equals(
+                MacroPlaceholders.expandForCommand(mc(), "/summon zombie ~ ~ ~ {NoAI:1b} {max(3,7)}")));
+        check("saving the options with Fullbright on keeps your own brightness", () -> {
+            var fullbright = me.m0dii.modules.fullbright.FullbrightModule.INSTANCE;
+            boolean was = fullbright.isEnabled();
+            fullbright.setEnabled(false);
+            double own = mc().options.gamma().get();
+            fullbright.setEnabled(true);
+            try {
+                mc().options.save();
+                return java.nio.file.Files.readAllLines(mc().gameDirectory.toPath().resolve("options.txt")).contains("gamma:" + own);
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            } finally {
+                fullbright.setEnabled(was);
+            }
         });
         check("packet rates are counted",
                 () -> !"0".equals(MacroPlaceholders.expand(mc(), "{client.packets_in}")));

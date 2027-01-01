@@ -8,6 +8,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -92,6 +93,12 @@ public class ActionExecutor {
 
     private final Bridge bridge;
     private volatile @Nullable GuardEvaluator guardEvaluator;
+    private volatile Predicate<String> ruleActive = ruleId -> true;
+
+    /** Tells whether a rule still exists and is on, so that disabling it also stops what waits in it. */
+    public void setRuleActive(@NotNull Predicate<String> active) {
+        this.ruleActive = active;
+    }
 
     public void setGuardEvaluator(@Nullable GuardEvaluator evaluator) {
         this.guardEvaluator = evaluator;
@@ -128,7 +135,12 @@ public class ActionExecutor {
                 int ticks = (int) Math.clamp(parseTicks(expandActionText(action.target, event)), 0L, 72_000L);
                 int next = i + 1;
                 if (ticks > 0 && next < rule.actions.size()) {
-                    if (!bridge.runLater(ticks, () -> runActions(rule, event, next))) {
+                    if (!bridge.runLater(ticks, () -> {
+                        // A rule that was off to begin with was run by hand and finishes.
+                        if (!rule.enabled || ruleActive.test(rule.id)) {
+                            runActions(rule, event, next);
+                        }
+                    })) {
                         failures.add("Waiting is not available here.");
                     } else {
                         waiting = "then " + (rule.actions.size() - next) + " more after " + ticks + " tick(s)";
@@ -264,23 +276,20 @@ public class ActionExecutor {
         if (input.isEmpty()) {
             return "";
         }
-        String contextual = expandAutomationPlaceholders(input, event);
-        Minecraft client = bridge.client();
-        if (client == null) {
-            return contextual;
-        }
-        return MacroPlaceholders.expand(client, contextual);
+        return expandPlaceholders(input, event);
     }
 
-    private String expandAutomationPlaceholders(@NotNull String input, @NotNull AutomationEvent event) {
+    /** One pass over the rule's own text: values such as a chat message are never expanded again. */
+    private String expandPlaceholders(@NotNull String input, @NotNull AutomationEvent event) {
+        Minecraft client = bridge.client();
         Matcher matcher = PLACEHOLDER.matcher(input);
         StringBuilder builder = new StringBuilder();
         while (matcher.find()) {
             String token = matcher.group(1).trim();
             String replacement = resolveAutomationPlaceholder(token, event);
             if (replacement == null) {
-                matcher.appendReplacement(builder, Matcher.quoteReplacement(matcher.group()));
-                continue;
+                replacement = token.startsWith("event.") && client != null ? ""
+                        : MacroPlaceholders.expandForCommand(client, matcher.group());
             }
             matcher.appendReplacement(builder, Matcher.quoteReplacement(replacement));
         }

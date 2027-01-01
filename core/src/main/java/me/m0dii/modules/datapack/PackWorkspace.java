@@ -3,9 +3,12 @@ package me.m0dii.modules.datapack;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.FileVisitResult;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -167,23 +170,72 @@ public final class PackWorkspace {
         }
         Path from = resolve(file);
         Path to = resolve(from.resolveSibling(newName));
+        if (from.getFileName().toString().equalsIgnoreCase(newName) && Files.exists(to) && Files.isSameFile(from, to)) {
+            // Only the case changes on a case-insensitive disk, where a direct move does nothing.
+            Path between = Files.createTempDirectory(from.getParent(), ".rename");
+            try {
+                Path parked = Files.move(from, between.resolve(newName));
+                try {
+                    return Files.move(parked, to);
+                } catch (IOException e) {
+                    Files.move(parked, from);
+                    throw e;
+                }
+            } finally {
+                Files.deleteIfExists(between);
+            }
+        }
         if (Files.exists(to)) {
             throw new IOException(newName + " already exists.");
         }
         return Files.move(from, to);
     }
 
-    /** Deletes a file or folder. Symbolic links are removed, never followed. */
+    /** True for symbolic links and for Windows junctions, which Java reports as folders of kind "other". */
+    private static boolean isLink(Path path) {
+        try {
+            BasicFileAttributes attrs = Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+            return isLink(attrs);
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    private static boolean isLink(BasicFileAttributes attrs) {
+        return attrs.isSymbolicLink() || attrs.isDirectory() && attrs.isOther();
+    }
+
+    /** Deletes a file or folder. Symbolic links and junctions are removed, never followed. */
     private void deleteImpl(Path file) throws IOException {
         Path safe = resolve(file);
         if (safe.equals(root)) {
             throw new IOException("Refusing to delete the packs folder.");
         }
-        try (Stream<Path> walk = Files.walk(safe)) {
-            for (Path path : walk.sorted(Comparator.reverseOrder()).toList()) {
-                Files.delete(path);
+        Files.walkFileTree(safe, new SimpleFileVisitor<>() {
+            @Override
+            public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) throws IOException {
+                if (isLink(attrs)) {
+                    Files.delete(dir);
+                    return FileVisitResult.SKIP_SUBTREE;
+                }
+                return FileVisitResult.CONTINUE;
             }
-        }
+
+            @Override
+            public FileVisitResult visitFile(Path path, BasicFileAttributes attrs) throws IOException {
+                Files.delete(path);
+                return FileVisitResult.CONTINUE;
+            }
+
+            @Override
+            public FileVisitResult postVisitDirectory(Path dir, IOException failure) throws IOException {
+                if (failure != null) {
+                    throw failure;
+                }
+                Files.delete(dir);
+                return FileVisitResult.CONTINUE;
+            }
+        });
     }
 
     /** Moves a file or folder into another folder of the workspace; fails rather than overwrite. */
@@ -239,7 +291,9 @@ public final class PackWorkspace {
         }
         Path holder = Files.createTempDirectory("m0-trash");
         Path kept = holder.resolve(safe.getFileName().toString());
-        copyTree(safe, kept);
+        if (!isLink(safe)) {
+            copyTree(safe, kept);
+        }
         delete(safe);
         return kept;
     }
@@ -249,6 +303,10 @@ public final class PackWorkspace {
         Path to = resolve(original);
         if (Files.exists(to)) {
             throw new IOException(to.getFileName() + " exists again, so the old one was not brought back.");
+        }
+        if (!Files.exists(trashed)) {
+            throw new IOException(to.getFileName() + " was a link. Only the link was removed: its files are still where it pointed, "
+                    + "so link it again.");
         }
         Files.createDirectories(to.getParent());
         copyTree(trashed, to);
@@ -260,21 +318,29 @@ public final class PackWorkspace {
         Files.deleteIfExists(trashed.getParent());
     }
 
-    private static void copyTree(Path from, Path to) throws IOException {
-        try (Stream<Path> walk = Files.walk(from)) {
-            for (Path path : walk.toList()) {
-                if (Files.isSymbolicLink(path)) {
-                    continue;
+    /** Copies what a file, folder or link holds; links further down are left out. */
+    private static void copyTree(Path source, Path to) throws IOException {
+        Path from = isLink(source) ? source.toRealPath() : source;
+        Files.walkFileTree(from, new SimpleFileVisitor<>() {
+            @Override
+            public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) throws IOException {
+                if (!dir.equals(from) && isLink(attrs)) {
+                    return FileVisitResult.SKIP_SUBTREE;
                 }
-                Path target = to.resolve(from.relativize(path).toString());
-                if (Files.isDirectory(path)) {
-                    Files.createDirectories(target);
-                } else {
+                Files.createDirectories(to.resolve(from.relativize(dir).toString()));
+                return FileVisitResult.CONTINUE;
+            }
+
+            @Override
+            public FileVisitResult visitFile(Path path, BasicFileAttributes attrs) throws IOException {
+                if (!attrs.isSymbolicLink()) {
+                    Path target = path.equals(from) ? to : to.resolve(from.relativize(path).toString());
                     Files.createDirectories(target.getParent());
                     Files.copy(path, target);
                 }
+                return FileVisitResult.CONTINUE;
             }
-        }
+        });
     }
 
     /** Normalises a path and checks that it stays inside the workspace, also after following links. */
@@ -288,7 +354,7 @@ public final class PackWorkspace {
         Path current = root;
         for (int i = 0; i < relative.getNameCount(); i++) {
             current = current.resolve(relative.getName(i));
-            if (i > 0 && Files.exists(current, LinkOption.NOFOLLOW_LINKS) && Files.isSymbolicLink(current)) {
+            if (i > 0 && isLink(current)) {
                 throw new IOException("Path goes through a symbolic link.");
             }
         }

@@ -21,7 +21,7 @@ public class SimpleOptionMixin {
 
     @Inject(method = "get", at = @At("HEAD"), cancellable = true)
     public void getModValue(CallbackInfoReturnable<Double> info) {
-        if (isGammaOption() && FullbrightModule.INSTANCE.isEnabled()) {
+        if (isGammaOption() && FullbrightModule.INSTANCE.isEnabled() && !FullbrightModule.INSTANCE.isSavingOptions()) {
             info.setReturnValue(FullbrightModule.INSTANCE.getGammaValue());
         }
     }

@@ -42,6 +42,14 @@ public final class ScoreTracker {
         }
     }
 
+    /** The world is gone: forgets it, so nothing carries over into the next one. */
+    public static void stop() {
+        on = false;
+        server = null;
+        EVENTS.clear();
+        LAST.clear();
+    }
+
     private static void seed(Scoreboard scoreboard) {
         LAST.clear();
         for (Objective objective : scoreboard.getObjectives()) {

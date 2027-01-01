@@ -5,7 +5,6 @@ import net.minecraft.commands.arguments.blocks.BlockInput;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
@@ -72,7 +71,7 @@ final class WorldEditBlockSnapshot implements WorldEditBlockTarget {
     public boolean apply(ServerLevel world, BlockPos pos) {
         BlockState oldState = world.getBlockState(pos);
         BlockInput argument = new BlockInput(this.state, this.properties, this.blockEntityNbt == null ? null : this.blockEntityNbt.copy());
-        boolean applied = argument.place(world, pos, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        boolean applied = argument.place(world, pos, WorldEditBlockTarget.PLACE_FLAGS);
         if (applied) {
             world.updateNeighboursOnBlockSet(pos, oldState);
         }

@@ -26,6 +26,36 @@ class PackFileOpsTest {
     }
 
     @Test
+    void renameCanChangeOnlyTheCase() throws Exception {
+        PackWorkspace ws = new PackWorkspace(root);
+        Path folder = Files.createDirectories(root.resolve("p/assets"));
+        Files.writeString(folder.resolve("Stone.png"), "x");
+        ws.rename(folder.resolve("Stone.png"), "stone.png");
+        try (var files = Files.list(folder)) {
+            assertEquals(java.util.List.of("stone.png"), files.map(f -> f.getFileName().toString()).toList());
+        }
+    }
+
+    @Test
+    void deletingALinkedPackKeepsTheRealFiles(@TempDir Path outside) throws Exception {
+        Path real = Files.createDirectories(outside.resolve("checkout"));
+        Files.writeString(real.resolve("pack.mcmeta"), "{}");
+        Path link = root.resolve("linked");
+        if (System.getProperty("os.name").startsWith("Windows")) {
+            assertEquals(0, new ProcessBuilder("cmd", "/c", "mklink", "/J", link.toString(), real.toString()).start().waitFor());
+        } else {
+            Files.createSymbolicLink(link, real);
+        }
+        PackWorkspace ws = new PackWorkspace(root);
+        Path copy = ws.copy(link, root);
+        assertTrue(Files.exists(copy.resolve("pack.mcmeta")));
+        Path kept = ws.trash(link);
+        assertFalse(Files.exists(link));
+        assertTrue(Files.exists(real.resolve("pack.mcmeta")));
+        assertThrows(java.io.IOException.class, () -> ws.restore(kept, link));
+    }
+
+    @Test
     void copyPicksAFreeNameAndMoveRefusesOverwrite() throws Exception {
         PackWorkspace ws = new PackWorkspace(root);
         Path dir = root.resolve("p/data/ns/function");

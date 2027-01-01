@@ -151,9 +151,11 @@ public class PortalLinkerModule extends Module {
             changed = true;
         }
         for (KnownPortal portal : found) {
+            // Standing near a portal must not write the file every second.
+            List<KnownPortal> before = portals.stream().filter(portal::touches).toList();
+            changed |= before.size() != 1 || !before.getFirst().sameBox(portal);
             portals.removeIf(portal::touches);
             portals.add(portal);
-            changed = true;
         }
         if (changed) {
             save();

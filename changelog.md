@@ -48,6 +48,29 @@ Version names follow `j<java>-mc<minecraft>-<version>`. Dates are when the versi
   line to copy it; links still ask first. Turn it off on the Layout page.
 
 ### Fixed
+
+- **Data loss:** a config or data file that cannot be read (automation rules, HUD, variables, X-Ray blocks, camera paths,
+  mob drop trackers and others) is kept as `<name>.corrupt-<time>` instead of being replaced on the next save.
+- **Chat text in automation rules** is never expanded as placeholders again, so another player's message can no longer
+  make a rule send your coordinates.
+- Commands in macros and rules keep NBT and JSON braces, and placeholder functions take plain values: `{max(3,7)}`.
+- Groovy hooks (`m0.every`, `m0.on`) no longer stop working a few seconds after the script ran.
+- Waiting rule actions stop when you leave the world or turn the rule off. Action Runner lets go of sneak and jump, runs
+  in delay order and takes commands with a `/`. A recording is saved when you are disconnected.
+- **WorldEdit:** replaced containers no longer spill their items, the top build layer can be edited, and `//move -a` no
+  longer leaves copies where source and destination overlap.
+- Chest Finder forgot containers as soon as they were out of range; schematic copies with unloaded chunks now fail
+  instead of having holes. Printer and Easy Place no longer overwrite the held stack in creative.
+- **Datapack editor:** deleting a linked pack folder removes only the link; Replace in Files changes exactly the matches
+  shown; the JSON form no longer takes the cursor while typing; image and NBT tabs follow renames, notice changes by
+  other programs and are backed up when the game closes; names can change only in case.
+- **Remote datapack editing:** files deleted on the server stay deleted, an editor left open cannot write to the next
+  server you join, and large changes and long functions are sent in parts.
+- UI Utilities goes back to normal sending when it is turned off or you disconnect, and typing in its field no longer
+  closes the container. Zoom scrolling no longer changes the hotbar slot. Fullbright no longer loses your brightness
+  setting. Inventory Move ignores typing in the recipe book search.
+- Resizing the window no longer resets the mode buttons of the command block screen.
+- The game closes normally after the datapack editor was open, instead of hanging and writing a crash report.
 - Survival players on a server with the mod could create any item through the item data editor. Saving now needs
   creative mode or permission level 2.
 - More settings and data files are saved in a way that a crash cannot leave half-written.

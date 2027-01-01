@@ -159,7 +159,7 @@ public final class ScriptHooks {
 
     private static void invoke(String owner, long id, int[] errors, AtomicBoolean alive, Runnable body) {
         try {
-            body.run();
+            GroovyTimeLimit.limited(body);
             errors[0] = 0;
         } catch (Throwable t) {
             ScriptErrors.record(owner + " (hook #" + id + ")", t, String.valueOf(t.getMessage() == null ? t : t.getMessage()));

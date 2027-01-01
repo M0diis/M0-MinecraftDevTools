@@ -183,7 +183,7 @@ public class DebugViewsModule extends Module implements PersistentSettings {
         blockEntities.clear();
         for (int cx = pcx - chunkRadius; cx <= pcx + chunkRadius; cx++) {
             for (int cz = pcz - chunkRadius; cz <= pcz + chunkRadius; cz++) {
-                if (!level.hasChunk(cx, cz)) {
+                if (!level.getChunkSource().hasChunk(cx, cz)) {
                     continue;
                 }
                 for (BlockEntity blockEntity : level.getChunk(cx, cz).getBlockEntities().values()) {
@@ -257,7 +257,7 @@ public class DebugViewsModule extends Module implements PersistentSettings {
             for (int dz = -r; dz <= r; dz++) {
                 int x = center.getX() + dx;
                 int z = center.getZ() + dz;
-                if (!level.hasChunk(x >> 4, z >> 4)) {
+                if (!level.getChunkSource().hasChunk(x >> 4, z >> 4)) {
                     continue;
                 }
                 int surface = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);

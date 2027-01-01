@@ -18,6 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Iterator;
 import java.util.NoSuchElementException;
+import java.util.Set;
 
 public final class WorldEditSyncServer {
     private static boolean registered = false;
@@ -253,16 +254,19 @@ public final class WorldEditSyncServer {
                     int dx = direction.getStepX() * distance;
                     int dy = direction.getStepY() * distance;
                     int dz = direction.getStepZ() * distance;
+                    // Where masked air would have landed; the old block there still has to go if it was part of the source.
+                    Set<BlockPos> notWritten = new HashSet<>();
 
                     task.add(source, block -> {
                         if (masked && block.snapshot.isAir()) {
+                            notWritten.add(block.pos.offset(dx, dy, dz));
                             return;
                         }
                         applyTarget(world, changes, block.pos.offset(dx, dy, dz), block.snapshot);
                     });
 
                     task.add(BlockPos.betweenClosed(region.bounds().min(), region.bounds().max()), pos -> {
-                        if (region.contains(pos) && !destination.contains(pos)) {
+                        if (region.contains(pos) && (!destination.contains(pos) || notWritten.contains(pos))) {
                             applyTarget(world, changes, pos, WorldEditBlockSnapshot.air());
                         }
                     });
@@ -363,8 +367,8 @@ public final class WorldEditSyncServer {
         }
         java.util.Set<Long> chunks = new java.util.HashSet<>();
         for (BlockPos pos : plan.keySet()) {
-            if (pos.getY() < world.getMinY() || pos.getY() >= world.getMaxY()) {
-                throw new IllegalArgumentException("Edit must stay within build height " + world.getMinY() + ".." + (world.getMaxY() - 1) + ".");
+            if (pos.getY() < world.getMinY() || pos.getY() > world.getMaxY()) {
+                throw new IllegalArgumentException("Edit must stay within build height " + world.getMinY() + ".." + world.getMaxY() + ".");
             }
             chunks.add(net.minecraft.world.level.ChunkPos.pack(pos.getX() >> 4, pos.getZ() >> 4));
         }

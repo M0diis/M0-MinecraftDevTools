@@ -117,11 +117,6 @@ public class ClickHudRenderer implements Toggleable {
         if (!enabled || client.player == null) {
             return;
         }
-        // A screen (chat, inventory, ...) owns the keyboard; don't navigate behind it.
-        if (client.gui.screen() != null) {
-            return;
-        }
-
         boolean upNow = InputConstants.isKeyDown(InputConstants.KEY_UP);
         boolean downNow = InputConstants.isKeyDown(InputConstants.KEY_DOWN);
         boolean leftNow = InputConstants.isKeyDown(InputConstants.KEY_LEFT);
@@ -153,6 +148,12 @@ public class ClickHudRenderer implements Toggleable {
         rightPressed = rightNow;
         enterPressed = enterNow;
         favoritePressed = favoriteNow;
+
+        // A screen (chat, inventory, ...) owns the keyboard; don't navigate behind it. The keys are still followed
+        // above, so that the Enter that sent a chat message does not count as a new press here.
+        if (client.gui.screen() != null) {
+            return;
+        }
 
         int step = moveDown ? 1 : moveUp ? -1 : movePageDown ? visibleRows : movePageUp ? -visibleRows : 0;
 

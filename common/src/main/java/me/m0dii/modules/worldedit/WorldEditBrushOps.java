@@ -129,7 +129,7 @@ final class WorldEditBrushOps {
     private static void gravity(WorldEditOps.Ctx ctx, BlockPos at, double radius) {
         int r = (int) Math.ceil(radius);
         int lo = Math.max(ctx.world.getMinY(), at.getY() - r);
-        int hi = Math.min(ctx.world.getMaxY() - 1, at.getY() + r);
+        int hi = Math.min(ctx.world.getMaxY(), at.getY() + r);
         for (int x = -r; x <= r; x++) for (int z = -r; z <= r; z++) {
             if (x * x + z * z > radius * radius) continue;
             int cx = at.getX() + x;

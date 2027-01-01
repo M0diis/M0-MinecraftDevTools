@@ -374,6 +374,7 @@ public final class MacroHudDataHandler {
             config = sanitize(loaded == null ? defaults() : loaded);
         } catch (Exception e) {
             ModInfo.LOGGER.error("Failed to load macro HUD config: {}", e.getMessage());
+            ConfigFileSafety.backupUnreadable(CONFIG_FILE, e);
             config = defaults();
         }
     }

@@ -41,7 +41,9 @@ M0-Dev Tools is a client-side toolbox for Minecraft modders, builders, and techn
 
 | Directory | Contents |
 |---|---|
-| `common/` | Almost everything: modules, screens, mixins, assets and unit tests. Compiled against vanilla Minecraft; no loader APIs. |
+| `core/` | Logic that needs no Minecraft: config, scripting, automation, formats and the datapack editor. |
+| `platform/` | Loader-neutral events, commands, networking and client services that each loader implements. |
+| `common/` | Everything bound to the game: modules, screens, mixins, assets and unit tests. Compiled against vanilla Minecraft; no loader APIs. |
 | `fabric/` | Fabric entrypoints, platform adapters, `fabric.mod.json`, the access widener and the Fabric client game tests. |
 | `neoforge/` | NeoForge entrypoints, platform adapters, `neoforge.mods.toml`. |
 | `addons/kotlin/` | The Kotlin scripting add-on, one project per loader. It packages libraries and holds no mod logic. |
@@ -97,8 +99,9 @@ pre-releases. It does not run the in-game self tests, and it does not upload to 
 The mod works as a client-only mod on servers without it, and its network channels are optional so that a server with
 the mod does not require it from players. When it is installed on a server:
 
-- `/craft`, `/ec`, `/anvil`, `/trash` and the other portable-block commands, `/mobai`, `/mobdrops` and saving item
-  data from `/itemdata` are open to every player, with no permission check.
+- `/craft`, `/ec`, `/anvil`, `/trash` and the other portable-block commands, `/mobai` and `/mobdrops` are open to every
+  player, with no permission check.
+- Saving item data from `/itemdata` needs creative mode or operator permission.
 - WorldEdit needs operator permission (cheats on, in singleplayer), and block data requests need operator
   permission unless you are alone in your own singleplayer world.
 - Editing a server's datapacks from the editor is off until the owner sets `"enabled": true` in

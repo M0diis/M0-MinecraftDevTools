@@ -1,5 +1,6 @@
 package me.m0dii.modules.mobai;
 
+import me.m0dii.platform.event.ClientPlayConnectionEvents;
 import me.m0dii.platform.network.ClientPlayNetworking;
 
 public final class MobAiDebugClient {
@@ -13,6 +14,7 @@ public final class MobAiDebugClient {
             return;
         }
         registered = true;
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> MobAiDebugClientState.reset());
 
         ClientPlayNetworking.registerGlobalReceiver(MobAiDebugPayloads.InspectPayload.ID, (payload, context) ->
                 context.client().execute(() -> MobAiDebugClientState.setInspect(payload.entityId(), payload.lines())));

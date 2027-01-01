@@ -388,9 +388,8 @@ public final class RecorderModule extends Module {
             return;
         }
         if (client.player == null || client.level == null) {
-            state = State.IDLE;
-            recording = null;
-            replaying = null;
+            // Saves a recording in progress; lets go of the keys and Baritone when replaying.
+            stop();
             return;
         }
         switch (state) {
@@ -449,6 +448,7 @@ public final class RecorderModule extends Module {
                     releaseKeys();
                     if (ModConfig.recorderLoop) {
                         index = 0;
+                        resyncs = 0;
                     } else {
                         say("replay finished");
                         state = State.IDLE;
@@ -537,7 +537,8 @@ public final class RecorderModule extends Module {
             switch (event[0]) {
                 case Recording.EV_CLICK -> {
                     if (client.gameMode != null && client.gui.screen() instanceof AbstractContainerScreen<?>
-                            && event.length >= 4 && event[3] >= 0 && event[3] < ContainerInput.values().length) {
+                            && event.length >= 4 && event[3] >= 0 && event[3] < ContainerInput.values().length
+                            && event[1] < client.player.containerMenu.slots.size()) {
                         client.gameMode.handleContainerInput(client.player.containerMenu.containerId, event[1], event[2],
                                 ContainerInput.values()[event[3]], client.player);
                     }

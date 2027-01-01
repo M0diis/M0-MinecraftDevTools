@@ -40,7 +40,8 @@ final class ImageTab extends JPanel implements FileTab, Undoable {
     private static final int UNDO_LIMIT = 60;
 
     private final PackWorkspace workspace;
-    private final Path file;
+    private Path file;
+    private long modified;
     private final Consumer<ImageTab> changed;
     private BufferedImage image;
     private final Deque<BufferedImage> undo = new ArrayDeque<>();
@@ -73,12 +74,9 @@ final class ImageTab extends JPanel implements FileTab, Undoable {
         super(new BorderLayout());
         this.workspace = workspace;
         this.file = file;
+        this.modified = EditorTab.modifiedTime(file);
         this.changed = changed;
-        BufferedImage read = ImageIO.read(new ByteArrayInputStream(workspace.readBytes(file)));
-        if (read == null) {
-            throw new IOException("Not a PNG image.");
-        }
-        this.image = argb(read);
+        this.image = argb(readImage(file));
         this.saved = pixels();
         zoom = Math.clamp(256 / Math.max(image.getWidth(), image.getHeight()), 2, 32);
 
@@ -141,21 +139,14 @@ final class ImageTab extends JPanel implements FileTab, Undoable {
         info.setBorder(BorderFactory.createEmptyBorder(2, 8, 2, 8));
         refreshColour();
         refreshAll();
+    }
 
-        getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_Z, InputEvent.CTRL_DOWN_MASK), "undo");
-        getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_Y, InputEvent.CTRL_DOWN_MASK), "redo");
-        getActionMap().put("undo", new AbstractAction() {
-            @Override
-            public void actionPerformed(java.awt.event.ActionEvent e) {
-                step(undo, redo);
-            }
-        });
-        getActionMap().put("redo", new AbstractAction() {
-            @Override
-            public void actionPerformed(java.awt.event.ActionEvent e) {
-                step(redo, undo);
-            }
-        });
+    private BufferedImage readImage(Path from) throws IOException {
+        BufferedImage read = ImageIO.read(new ByteArrayInputStream(workspace.readBytes(from)));
+        if (read == null) {
+            throw new IOException("Not a PNG image.");
+        }
+        return read;
     }
 
     /** For colour maps: pick a biome or type its temperature and downfall to see the colour the game reads, and where. */
@@ -230,10 +221,40 @@ final class ImageTab extends JPanel implements FileTab, Undoable {
     }
 
     @Override
-    public void save() throws IOException {
+    public byte[] content() throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         ImageIO.write(image, "png", out);
-        workspace.writeBytes(file, out.toByteArray());
+        return out.toByteArray();
+    }
+
+    @Override
+    public void moved(Path to) {
+        file = to;
+        changed.accept(this);
+    }
+
+    @Override
+    public long modified() {
+        return modified;
+    }
+
+    @Override
+    public void reload() throws IOException {
+        long time = EditorTab.modifiedTime(file);
+        image = argb(readImage(file));
+        saved = pixels();
+        undo.clear();
+        redo.clear();
+        dirty = false;
+        refreshAll();
+        modified = time;
+        changed.accept(this);
+    }
+
+    @Override
+    public void save() throws IOException {
+        workspace.writeBytes(file, content());
+        modified = EditorTab.modifiedTime(file);
         saved = pixels();
         dirty = false;
         changed.accept(this);

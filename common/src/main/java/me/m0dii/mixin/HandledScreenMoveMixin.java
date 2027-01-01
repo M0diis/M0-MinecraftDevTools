@@ -3,6 +3,7 @@ package me.m0dii.mixin;
 import com.mojang.blaze3d.platform.InputConstants;
 import me.m0dii.modules.inventorymove.InventoryMoveModule;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.KeyEvent;
 import org.spongepowered.asm.mixin.Mixin;
@@ -19,7 +20,7 @@ public class HandledScreenMoveMixin {
 
         Minecraft client = Minecraft.getInstance();
         if (client.player != null) {
-            if (InventoryMoveModule.INSTANCE.isEnabled()) {
+            if (InventoryMoveModule.INSTANCE.isEnabled() && !InventoryMoveModule.typing((Screen) (Object) this)) {
                 if (keyCode == InputConstants.KEY_W) {
                     client.options.keyUp.setDown(true);
                     cir.setReturnValue(false);

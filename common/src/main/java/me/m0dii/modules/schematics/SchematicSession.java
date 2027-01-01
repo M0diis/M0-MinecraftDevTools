@@ -738,7 +738,7 @@ public final class SchematicSession {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         verifyRun = new SchematicVerifier.Run(current.schematic(), (x, y, z) -> {
             pos.set(current.origin().getX() + x, current.origin().getY() + y, current.origin().getZ() + z);
-            if (level.isOutsideBuildHeight(pos) || !level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) {
+            if (level.isOutsideBuildHeight(pos) || !level.getChunkSource().hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) {
                 return null;
             }
             return level.getBlockState(pos);

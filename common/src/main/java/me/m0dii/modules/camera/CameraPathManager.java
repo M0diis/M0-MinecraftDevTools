@@ -977,7 +977,8 @@ public final class CameraPathManager {
                     SAVED_PATHS.put(normalizeName(path.name), path);
                 }
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            ConfigFileSafety.backupUnreadable(SAVE_PATH, e);
         }
     }
 

@@ -201,22 +201,33 @@ public class BetterCommandBlockScreen extends AbstractBetterCommandBlockScreen {
             this.toggleTrackingOutputButton.setIndex(trackingOutputIndex);
         }
 
-        int modeIndex = 0;
-        this.mode = blockEntity.getMode();
-        switch (this.mode) {
-            case SEQUENCE -> modeIndex = 1;
-            case AUTO -> modeIndex = 2;
-        }
-        this.modeButton.setIndex(modeIndex);
-
-        int conditionalIndex = this.conditional ? 1 : 0;
-        this.conditionalModeButton.setIndex(conditionalIndex);
-
-        int autoIndex = this.autoActivate ? 1 : 0;
-        this.redstoneTriggerButton.setIndex(autoIndex);
+        showModes();
 
         this.setPreviousOutputText(trackOutput);
         this.setButtonsActive(true);
+    }
+
+    private void showModes() {
+        this.modeButton.setIndex(switch (this.mode) {
+            case SEQUENCE -> 1;
+            case AUTO -> 2;
+            default -> 0;
+        });
+        this.conditionalModeButton.setIndex(this.conditional ? 1 : 0);
+        this.redstoneTriggerButton.setIndex(this.autoActivate ? 1 : 0);
+    }
+
+    @Override
+    public void resize(int width, int height) {
+        // init() makes new buttons and forgets what the block had.
+        CommandBlockState prior = this.priorState;
+        super.resize(width, height);
+        if (updated) {
+            this.priorState = prior;
+            showModes();
+        } else {
+            setButtonsActive(false);
+        }
     }
 
     @Override

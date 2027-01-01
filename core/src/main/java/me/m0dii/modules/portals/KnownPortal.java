@@ -30,6 +30,11 @@ public final class KnownPortal {
         this.lastSeen = System.currentTimeMillis();
     }
 
+    public boolean sameBox(KnownPortal other) {
+        return minX == other.minX && minY == other.minY && minZ == other.minZ
+                && maxX == other.maxX && maxY == other.maxY && maxZ == other.maxZ;
+    }
+
     public double centerX() {
         return (minX + maxX + 1) / 2.0;
     }

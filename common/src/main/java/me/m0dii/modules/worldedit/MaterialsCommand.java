@@ -108,7 +108,7 @@ public final class MaterialsCommand {
             int x = sel.min().getX() + (int) (i % sizeX);
             int z = sel.min().getZ() + (int) ((i / sizeX) % sizeZ);
             int y = sel.min().getY() + (int) (i / (sizeX * sizeZ));
-            if (!client.level.hasChunk(x >> 4, z >> 4)) {
+            if (!client.level.getChunkSource().hasChunk(x >> 4, z >> 4)) {
                 task.unloaded++;
                 continue;
             }

@@ -245,7 +245,7 @@ final class IdeFileActions {
         ide.refreshTrees();
     }
 
-    /** Points open tabs at a file's new place; tabs that are not text are closed, as they cannot follow. */
+    /** Points open tabs at a file's new place; a tab whose kind of file changed is closed unless it has unsaved work. */
     private void retarget(Path from, Path to) {
         for (EditorTab tab : ide.tabs()) {
             if (tab.file().startsWith(from)) {
@@ -253,13 +253,25 @@ final class IdeFileActions {
             }
         }
         for (FileTab tab : ide.fileTabs()) {
-            if (tab.file().startsWith(from) && !tab.dirty()) {
+            if (!tab.file().startsWith(from)) {
+                continue;
+            }
+            Path target = tab.file().equals(from) ? to : to.resolve(from.relativize(tab.file()));
+            if (!tab.dirty() && !extension(target).equals(extension(tab.file()))) {
                 ide.editors.removeTab(tab.component());
+            } else {
+                ide.forgetLiveTexture(tab.file());
+                tab.moved(target);
             }
         }
         if (ide.editors.getTabCount() == 0) {
             ((CardLayout) ide.center.getLayout()).show(ide.center, "welcome");
         }
+    }
+
+    private static String extension(Path file) {
+        String name = file.getFileName().toString().toLowerCase(java.util.Locale.ROOT);
+        return name.substring(name.lastIndexOf('.') + 1);
     }
 
     void rename(Path path) {

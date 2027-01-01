@@ -169,7 +169,20 @@ final class ScoresPanel extends JPanel {
                 poll();
             }
         });
+    }
+
+    // The timer runs only while the panel is in a window: left running, its events keep Java from exiting.
+
+    @Override
+    public void addNotify() {
+        super.addNotify();
         refresh.start();
+    }
+
+    @Override
+    public void removeNotify() {
+        refresh.stop();
+        super.removeNotify();
     }
 
     private static String change(ScoreEvent e) {

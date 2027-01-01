@@ -16,9 +16,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(MouseHandler.class)
 public abstract class MouseMixin {
 
-    @Inject(method = "onScroll", at = @At("HEAD"))
+    @Inject(method = "onScroll", at = @At("HEAD"), cancellable = true)
     private void onMouseScroll(long window, double horizontal, double vertical, CallbackInfo ci) {
-        ZoomModule.INSTANCE.onScroll(horizontal, vertical);
+        if (ZoomModule.INSTANCE.onScroll(horizontal, vertical)) {
+            ci.cancel();
+        }
     }
 
     @Inject(method = "onButton", at = @At("HEAD"), cancellable = true)

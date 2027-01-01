@@ -180,7 +180,7 @@ public class RedstoneTimelineModule extends Module implements PersistentSettings
         lastGameTime = gameTime;
         timeline.noteTick(gameTime);
         for (BlockPos pos : watched) {
-            if (!world.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) {
+            if (!world.getChunkSource().hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) {
                 continue;
             }
             BlockState state = world.getBlockState(pos);
@@ -209,7 +209,7 @@ public class RedstoneTimelineModule extends Module implements PersistentSettings
             for (int dz = -radius; dz <= radius; dz++) {
                 int x = center.getX() + dx;
                 int z = center.getZ() + dz;
-                if (!world.hasChunk(x >> 4, z >> 4)) {
+                if (!world.getChunkSource().hasChunk(x >> 4, z >> 4)) {
                     continue;
                 }
                 for (int dy = -radius; dy <= radius; dy++) {

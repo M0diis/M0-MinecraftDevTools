@@ -1,5 +1,7 @@
 package me.m0dii.modules.datapack.remote;
 
+import me.m0dii.platform.event.ServerLifecycleEvents;
+import me.m0dii.platform.event.ServerPlayConnectionEvents;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -73,6 +75,15 @@ public final class DatapackRemoteServer {
             return;
         }
         registered = true;
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            UUID left = handler.player.getUUID();
+            server.execute(() -> PARTS.keySet().removeIf(key -> key.player().equals(left)));
+        });
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            PARTS.clear();
+            ScoreTracker.stop();
+            FunctionProbe.set(false, true);
+        });
         ServerPlayNetworking.registerGlobalReceiver(DatapackRemotePayloads.RequestPayload.ID, (payload, context) ->
                 context.server().execute(() -> {
                     ServerPlayer player = context.player();
@@ -116,13 +127,25 @@ public final class DatapackRemoteServer {
                 reply(server, player, piece.id(), false, "Too many requests at once.");
                 return;
             }
+            if (!piece.last()) {
+                // Nothing is kept for a player who may not edit; the check when the request is complete stays.
+                Decision decision = decide(server, player);
+                if (!decision.allowed()) {
+                    reply(server, player, piece.id(), false, decision.reason());
+                    return;
+                }
+            }
             part = new Partial();
             part.op = piece.op();
             part.args = piece.args();
             PARTS.put(key, part);
         } else {
             part = PARTS.get(key);
-            if (part == null || part.nextSeq != piece.seq()) {
+            if (part == null) {
+                // The rest of a request that was already refused.
+                return;
+            }
+            if (part.nextSeq != piece.seq()) {
                 PARTS.remove(key);
                 reply(server, player, piece.id(), false, "A request arrived out of order.");
                 return;

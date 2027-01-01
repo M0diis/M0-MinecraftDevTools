@@ -2,6 +2,7 @@ package me.m0dii.modules.chat;
 
 import lombok.Getter;
 import lombok.Setter;
+import me.m0dii.utils.DeadlineCharSequence;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -332,6 +333,8 @@ public final class SecondaryChatManager {
         return matchesRegexList(tab.regexList, text);
     }
 
+    private static final long MATCH_LIMIT_NANOS = 5_000_000L;
+
     private static boolean matchesRegexList(@Nullable List<String> regexList, Component text) {
         if (regexList == null || regexList.isEmpty()) {
             return false;
@@ -340,8 +343,12 @@ public final class SecondaryChatManager {
         String plain = text.getString();
         for (String regex : regexList) {
             Pattern p = getCompiled(regex);
-            if (p != null && p.matcher(plain).find()) {
-                return true;
+            try {
+                if (p != null && p.matcher(DeadlineCharSequence.within(plain, MATCH_LIMIT_NANOS)).find()) {
+                    return true;
+                }
+            } catch (DeadlineCharSequence.TimeoutException e) {
+                // A runaway pattern counts as no match rather than freezing the game.
             }
         }
         return false;

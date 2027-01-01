@@ -16,6 +16,11 @@ public class FullbrightModule extends Module implements me.m0dii.modules.Numeric
     @Getter
     private double gammaValue = ModConfig.fullbrightGamma;
 
+    /** While the game writes its options, they read as they really are. */
+    @Getter
+    @lombok.Setter
+    private boolean savingOptions;
+
     protected FullbrightModule() {
         super("fullbright", "Fullbright", false);
     }

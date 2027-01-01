@@ -15,6 +15,7 @@ import java.lang.reflect.Type;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -32,6 +33,8 @@ import java.util.function.Consumer;
  */
 public final class RemoteDatapackGame implements DatapackGame {
     private static final Gson GSON = new Gson();
+    /** Characters of JSON one request may carry; the channel stops at 8000. */
+    private static final int MAX_CHECK = 7500;
 
     private final RemoteLink link = RemoteLink.INSTANCE;
     private final RemoteMirror mirror;
@@ -46,8 +49,10 @@ public final class RemoteDatapackGame implements DatapackGame {
         return thread;
     });
     private ScheduledFuture<?> scheduled;
+    private final int connection;
 
-    private RemoteDatapackGame(RemoteMirror mirror, String world, int[] format) {
+    private RemoteDatapackGame(RemoteMirror mirror, String world, int[] format, int connection) {
+        this.connection = connection;
         this.mirror = mirror;
         this.world = world;
         this.format = format;
@@ -56,6 +61,7 @@ public final class RemoteDatapackGame implements DatapackGame {
     /** Asks the server whether editing is allowed, then copies its datapacks down. Fails with the reason when refused. */
     public static CompletableFuture<RemoteDatapackGame> connect() {
         RemoteLink link = RemoteLink.INSTANCE;
+        int connection = link.connection();
         return link.hello().thenCompose(hello -> {
             if (!hello.get("allowed").getAsBoolean()) {
                 return CompletableFuture.failedFuture(new IllegalStateException(hello.get("reason").getAsString()));
@@ -72,9 +78,9 @@ public final class RemoteDatapackGame implements DatapackGame {
             } catch (IOException e) {
                 return CompletableFuture.failedFuture(e);
             }
-            RemoteMirror mirror = new RemoteMirror(dir, link, hello.get("maxFile").getAsLong(), hello.get("maxTotal").getAsLong());
+            RemoteMirror mirror = new RemoteMirror(dir, link.bound(connection), hello.get("maxFile").getAsLong(), hello.get("maxTotal").getAsLong());
             RemoteDatapackGame game = new RemoteDatapackGame(mirror, world,
-                    new int[]{formatJson.get(0).getAsInt(), formatJson.get(1).getAsInt()});
+                    new int[]{formatJson.get(0).getAsInt(), formatJson.get(1).getAsInt()}, connection);
             return mirror.pull().thenApply(summary -> game);
         });
     }
@@ -171,7 +177,7 @@ public final class RemoteDatapackGame implements DatapackGame {
     }
 
     private <T> CompletableFuture<T> ask(String op, Map<String, ?> args, Type type, int timeout) {
-        return link.ensureAllowed().thenCompose(ok -> link.request(op, GSON.toJson(args), null, timeout)).thenApply(bytes ->
+        return link.sameConnection(connection).thenCompose(ok -> link.ensureAllowed()).thenCompose(ok -> link.request(op, GSON.toJson(args), null, timeout)).thenApply(bytes ->
                 GSON.<T>fromJson(new String(bytes, StandardCharsets.UTF_8), type));
     }
 
@@ -192,8 +198,36 @@ public final class RemoteDatapackGame implements DatapackGame {
 
     @Override
     public CompletableFuture<List<Error>> check(List<String> commands) {
-        return ask("check", Map.of("commands", commands), new TypeToken<List<Error>>() {
-        }.getType());
+        // One request holds a limited number of characters, so a long function is checked in parts.
+        CompletableFuture<List<Error>> all = CompletableFuture.completedFuture(new ArrayList<>());
+        List<String> part = new ArrayList<>();
+        int length = 0;
+        for (String command : commands) {
+            int added = GSON.toJson(command).length() + 1;
+            if (!part.isEmpty() && length + added > MAX_CHECK) {
+                all = checkPart(all, part);
+                part = new ArrayList<>();
+                length = 0;
+            }
+            part.add(command);
+            length += added;
+        }
+        return part.isEmpty() ? all : checkPart(all, part);
+    }
+
+    private CompletableFuture<List<Error>> checkPart(CompletableFuture<List<Error>> before, List<String> part) {
+        if (part.size() == 1 && GSON.toJson(part.getFirst()).length() > MAX_CHECK) {
+            // One command too long for a request goes unchecked; the others keep their places.
+            return before.thenApply(errors -> {
+                errors.add(null);
+                return errors;
+            });
+        }
+        return before.thenCompose(errors -> this.<List<Error>>ask("check", Map.of("commands", part), new TypeToken<List<Error>>() {
+        }.getType()).thenApply(more -> {
+            errors.addAll(more);
+            return errors;
+        }));
     }
 
     @Override
@@ -303,13 +337,13 @@ public final class RemoteDatapackGame implements DatapackGame {
 
     @Override
     public CompletableFuture<byte[]> dataBytes(String folder, String id, String extension) {
-        return link.ensureAllowed().thenCompose(ok -> link.request("dataBytes",
+        return link.sameConnection(connection).thenCompose(ok -> link.ensureAllowed()).thenCompose(ok -> link.request("dataBytes",
                 GSON.toJson(Map.of("folder", folder, "id", id, "extension", extension)), null, 60));
     }
 
     @Override
     public CompletableFuture<List<String>> validate(String relativePath, String json) {
-        if (json.length() > 7000) {
+        if (GSON.toJson(json).length() + relativePath.length() > MAX_CHECK) {
             // Too big for one request; the server cannot check it, and the editor only loses the live codec check.
             return CompletableFuture.completedFuture(List.of());
         }

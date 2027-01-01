@@ -114,6 +114,13 @@ final class ProfilePanel extends JPanel {
         refresh = new Timer(1000, e -> poll());
     }
 
+    @Override
+    public void removeNotify() {
+        // Left running after the window closed, the timer's events would keep Java from exiting.
+        refresh.stop();
+        super.removeNotify();
+    }
+
     private void toggleRecording() {
         boolean on = record.isSelected();
         // Starting fresh makes a recording mean one thing; stopping keeps the numbers to read.

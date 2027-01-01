@@ -623,16 +623,20 @@ public final class MobDropTrackerServer {
                 return;
             }
 
+            boolean skipped = false;
             for (JsonElement element : root.getAsJsonArray("trackers")) {
-                if (!element.isJsonObject()) {
-                    continue;
-                }
-                TrackerData tracker = readTracker(element.getAsJsonObject());
+                TrackerData tracker = element.isJsonObject() ? readTracker(element.getAsJsonObject()) : null;
                 if (tracker != null) {
                     TRACKERS.put(normalizeName(tracker.name), tracker);
+                } else {
+                    skipped = true;
                 }
             }
-        } catch (Exception ignored) {
+            if (skipped) {
+                ConfigFileSafety.backupUnreadable(path, new IllegalStateException("an entry is damaged"));
+            }
+        } catch (Exception e) {
+            ConfigFileSafety.backupUnreadable(path, e);
         }
     }
 

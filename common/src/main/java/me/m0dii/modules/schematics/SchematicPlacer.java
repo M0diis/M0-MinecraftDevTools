@@ -112,10 +112,21 @@ final class SchematicPlacer {
         }
         int selected = inventory.getSelectedSlot();
         if (player.hasInfiniteMaterials()) {
+            // As when picking a block: an empty slot first, else what is held moves into the inventory if there is room.
+            int slot = selected;
+            int free = inventory.getFreeSlot();
+            if (free >= 0 && free < Inventory.getSelectionSize()) {
+                slot = free;
+            } else if (free >= 0) {
+                ItemStack held = inventory.getItem(selected);
+                inventory.setItem(free, held);
+                client.gameMode.handleCreativeModeItemAdd(held, free);
+            }
             ItemStack stack = new ItemStack(item);
-            inventory.setItem(selected, stack);
+            inventory.setItem(slot, stack);
+            inventory.setSelectedSlot(slot);
             // Hotbar slots are 36 to 44 in the inventory menu.
-            client.gameMode.handleCreativeModeItemAdd(stack, 36 + selected);
+            client.gameMode.handleCreativeModeItemAdd(stack, 36 + slot);
             return Result.PLACED;
         }
         // Menu slots 9 to 35 are the main inventory and match the inventory's own numbering.

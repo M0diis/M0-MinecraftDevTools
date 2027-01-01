@@ -53,6 +53,7 @@ public final class MacroPanelDataHandler {
             config = loaded != null ? sanitize(loaded) : defaults();
         } catch (Exception e) {
             ModInfo.LOGGER.error("Failed to load macro panel config: {}", e.getMessage());
+            ConfigFileSafety.backupUnreadable(CONFIG_FILE, e);
             config = defaults();
         }
     }

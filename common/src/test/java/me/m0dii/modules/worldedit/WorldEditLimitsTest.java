@@ -10,14 +10,14 @@ class WorldEditLimitsTest {
     @Test
     void rejectsTallCylinderBeforeVisitingOutOfBuildHeightBlocks() {
         var region = WorldEditRegionMask.cylinder(new BlockPos(0, 64, 0), 2, 2, 10000);
-        assertThrows(IllegalArgumentException.class, () -> WorldEditLimits.validate(List.of(region.bounds()), -64, 320));
-        assertDoesNotThrow(() -> WorldEditLimits.validate(List.of(new WorldEditSelection(new BlockPos(0, -64, 0), new BlockPos(1, 319, 1))), -64, 320));
+        assertThrows(IllegalArgumentException.class, () -> WorldEditLimits.validate(List.of(region.bounds()), -64, 319));
+        assertDoesNotThrow(() -> WorldEditLimits.validate(List.of(new WorldEditSelection(new BlockPos(0, -64, 0), new BlockPos(1, 319, 1))), -64, 319));
     }
 
     @Test
     void rejectsExcessiveVolumeCopiesAndNonfiniteRadii() {
         var box = new WorldEditSelection(BlockPos.ZERO, new BlockPos(1000, 100, 1000));
-        assertThrows(IllegalArgumentException.class, () -> WorldEditLimits.validate(List.of(box), -64, 320));
+        assertThrows(IllegalArgumentException.class, () -> WorldEditLimits.validate(List.of(box), -64, 319));
         var one = new WorldEditSelection(BlockPos.ZERO, BlockPos.ZERO);
         assertThrows(IllegalArgumentException.class, () -> WorldEditLimits.validateCopies(one, Integer.MAX_VALUE));
         assertThrows(IllegalArgumentException.class, () -> WorldEditRegionMask.sphere(BlockPos.ZERO, Double.NaN, 1, 1));

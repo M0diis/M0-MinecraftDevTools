@@ -76,8 +76,12 @@ public class ZoomModule extends Module implements me.m0dii.modules.NumericSettin
         }
     }
 
-    public void onScroll(double horizontal, double vertical) {
-        if (held) {
+    /** Returns whether the scroll changed the zoom, so that it does not also change the hotbar slot. */
+    public boolean onScroll(double horizontal, double vertical) {
+        if (getClient().player == null) {
+            held = false;
+        }
+        if (held && getClient().gui.screen() == null) {
             if (vertical > 0) {
                 zoomFov -= 5f;
                 if (zoomFov < 5f) {
@@ -91,6 +95,8 @@ public class ZoomModule extends Module implements me.m0dii.modules.NumericSettin
             }
 
             getClient().player.sendOverlayMessage(Component.literal("Zoom FOV: " + (int) zoomFov));
+            return true;
         }
+        return false;
     }
 }

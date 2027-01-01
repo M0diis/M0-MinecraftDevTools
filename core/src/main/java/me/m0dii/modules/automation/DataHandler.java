@@ -52,6 +52,7 @@ public final class DataHandler {
             save();
         } catch (Exception e) {
             ModInfo.LOGGER.error("Failed to load automation config: {}", e.getMessage());
+            ConfigFileSafety.backupUnreadable(configFile(), e);
             config = defaults();
         }
     }

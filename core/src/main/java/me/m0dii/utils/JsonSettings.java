@@ -69,6 +69,7 @@ public final class JsonSettings<T> {
             value = sanitizer.apply(loaded == null ? defaults.get() : loaded);
         } catch (Exception e) {
             ModInfo.LOGGER.error("Failed to load {}: {}", label, e.getMessage());
+            ConfigFileSafety.backupUnreadable(file, e);
             value = defaults.get();
         }
     }

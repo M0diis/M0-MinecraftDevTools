@@ -705,10 +705,7 @@ public final class AutomationModule {
                 if (client == null || client.player == null || field.isBlank()) {
                     return null;
                 }
-                String token = stripPlaceholderBraces(field);
-                String wrapped = "{" + token + "}";
-                String resolved = MacroPlaceholders.expand(client, wrapped);
-                return wrapped.equals(resolved) ? null : resolved;
+                return MacroPlaceholders.resolve(client, stripPlaceholderBraces(field));
             }
             return AutomationEngine.ContextSnapshotProvider.super.resolve(source, field, event);
         }
@@ -910,7 +907,13 @@ public final class AutomationModule {
 
         @Override
         public boolean runLater(int ticks, @NotNull Runnable task) {
-            runLaterTicks(ticks, task);
+            // The rest of a rule belongs to the world it started in.
+            Object connection = Minecraft.getInstance().getConnection();
+            runLaterTicks(ticks, () -> {
+                if (Minecraft.getInstance().getConnection() == connection) {
+                    task.run();
+                }
+            });
             return true;
         }
 

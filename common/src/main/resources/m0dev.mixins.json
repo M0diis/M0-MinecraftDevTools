@@ -27,6 +27,8 @@
     "chunkkeep.ClientPacketListenerKeepMixin",
     "chunkkeep.OptionsKeepMixin",
     "KeyMappingAccessor",
+    "OptionsSaveMixin",
+    "RecipeBookComponentAccessor",
     "ScreenEntranceMixin",
     "ChatComponentAccessor",
     "KeyMappingExtraKeysMixin",

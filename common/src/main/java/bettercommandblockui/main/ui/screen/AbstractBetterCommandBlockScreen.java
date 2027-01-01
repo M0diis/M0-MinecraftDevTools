@@ -148,7 +148,7 @@ public abstract class AbstractBetterCommandBlockScreen extends Screen implements
             this.consoleCommandTextField.setVisible(!showOutput);
             this.previousOutputTextField.setVisible(showOutput);
             this.setShowOutputDefaultCheckbox.active = showOutput;
-        }, minecraft.gui.screen(), new WidgetSprites[]{BUTTON_COMMAND, BUTTON_OUTPUT}, SHOW_OUTPUT_DEFAULT ? 1 : 0, new Boolean[]{false, true}, outputTooltips));
+        }, minecraft.gui.screen(), new WidgetSprites[]{BUTTON_COMMAND, BUTTON_OUTPUT}, showOutput ? 1 : 0, new Boolean[]{false, true}, outputTooltips));
 
         this.setShowOutputDefaultCheckbox = this.addRenderableWidget(
                 Checkbox.builder(Component.nullToEmpty(""), font)

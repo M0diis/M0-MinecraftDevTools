@@ -4,7 +4,6 @@ import groovy.lang.Binding;
 import groovy.lang.GroovyClassLoader;
 import groovy.lang.Script;
 import groovy.transform.ThreadInterrupt;
-import groovy.transform.TimedInterrupt;
 import net.minecraft.client.Minecraft;
 import org.codehaus.groovy.control.CompilationFailedException;
 import org.codehaus.groovy.control.CompilerConfiguration;
@@ -19,14 +18,13 @@ import java.util.concurrent.atomic.AtomicLong;
 /**
  * Groovy scripts. Compiled classes are cached per source text, so scripts run repeatedly (keybinds, automation
  * ticks) compile once instead of generating a new class every run. Loops are instrumented with
- * {@link TimedInterrupt} (time limit) and {@link ThreadInterrupt} (stop for async scripts).
+ * {@link GroovyTimeLimit} (time limit) and {@link ThreadInterrupt} (stop for async scripts).
  */
 public class GroovyScriptManager implements ScriptManager {
     private static final int CACHE_LIMIT = 64;
     private static final AtomicLong CLASS_COUNTER = new AtomicLong();
 
-    private final Compiler syncCompiler = new Compiler(ScriptRunner.SYNC_TIMEOUT_MS);
-    private final Compiler asyncCompiler = new Compiler(ScriptRunner.ASYNC_TIMEOUT_MS);
+    private final Compiler compiler = new Compiler();
 
     @Override
     public String languageName() {
@@ -42,7 +40,7 @@ public class GroovyScriptManager implements ScriptManager {
             }
         }
         try {
-            Class<? extends Script> scriptClass = (job.isAsync() ? asyncCompiler : syncCompiler).compile(script == null ? "" : script);
+            Class<? extends Script> scriptClass = compiler.compile(script == null ? "" : script);
             return InvokerHelper.createScript(scriptClass, binding).run();
         } catch (CompilationFailedException e) {
             throw new ScriptExecutionException("Groovy compile error: " + compileMessage(e), e);
@@ -64,7 +62,7 @@ public class GroovyScriptManager implements ScriptManager {
             }
         }
         try {
-            Class<? extends Script> scriptClass = (job.isAsync() ? asyncCompiler : syncCompiler).compile(script == null ? "" : script);
+            Class<? extends Script> scriptClass = compiler.compile(script == null ? "" : script);
             Script instance = InvokerHelper.createScript(scriptClass, binding);
             instance.run();
             return instance;
@@ -102,13 +100,8 @@ public class GroovyScriptManager implements ScriptManager {
     }
 
     private static final class Compiler {
-        private final long timeoutMs;
         private final Map<String, Class<? extends Script>> cache = new LinkedHashMap<>(16, 0.75f, true);
         private GroovyClassLoader loader;
-
-        Compiler(long timeoutMs) {
-            this.timeoutMs = timeoutMs;
-        }
 
         synchronized Class<? extends Script> compile(String source) {
             Class<? extends Script> cached = cache.get(source);
@@ -129,9 +122,8 @@ public class GroovyScriptManager implements ScriptManager {
 
         private GroovyClassLoader newLoader() {
             CompilerConfiguration config = new CompilerConfiguration();
-            long seconds = Math.max(1L, timeoutMs / 1000L);
             config.addCompilationCustomizers(
-                    new ASTTransformationCustomizer(Map.of("value", seconds), TimedInterrupt.class),
+                    new GroovyTimeLimit.Customizer(),
                     new ASTTransformationCustomizer(ThreadInterrupt.class)
             );
             return new GroovyClassLoader(GroovyScriptManager.class.getClassLoader(), config);

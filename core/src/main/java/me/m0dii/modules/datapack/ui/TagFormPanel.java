@@ -113,13 +113,19 @@ final class TagFormPanel extends JPanel implements FormView {
         boolean object = entry.isJsonObject();
         String id = object ? idOf(entry.getAsJsonObject()) : entry.getAsString();
         SuggestField field = new SuggestField(id, 20, candidates);
-        field.addActionListener(e -> edit(values, index, field.getText().strip()));
+        String[] last = {id};
+        Runnable apply = () -> {
+            String text = field.getText().strip();
+            if (!text.equals(last[0])) {
+                last[0] = text;
+                edit(values, index, text);
+            }
+        };
+        field.addActionListener(e -> apply.run());
         field.addFocusListener(new java.awt.event.FocusAdapter() {
             @Override
             public void focusLost(java.awt.event.FocusEvent e) {
-                if (!field.getText().strip().equals(id)) {
-                    edit(values, index, field.getText().strip());
-                }
+                apply.run();
             }
         });
         JButton remove = new JButton("✕");

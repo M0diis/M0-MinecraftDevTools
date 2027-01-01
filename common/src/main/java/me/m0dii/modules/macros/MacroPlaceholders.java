@@ -60,18 +60,47 @@ public final class MacroPlaceholders {
     }
 
     public static String expand(Minecraft client, String input) {
-        return expandInternal(client, input, false);
+        return expandInternal(client, input, false, false);
     }
 
     public static String expandForCanvas(Minecraft client, String input) {
-        return expandInternal(client, input, true);
+        return expandInternal(client, input, true, false);
     }
 
-    private static String expandInternal(Minecraft client, String input, boolean canvasMode) {
+    /** Like {@link #expand}, but braces that are not a placeholder (NBT, JSON) are left as they are. */
+    public static String expandForCommand(Minecraft client, String input) {
+        return expandInternal(client, input, false, true);
+    }
+
+    /** The value of one token without its braces, or null when nothing resolves it. */
+    public static String resolve(Minecraft client, String token) {
+        if (token == null || client == null || client.player == null) {
+            return null;
+        }
+        return resolveNow(client, token.trim(), false);
+    }
+
+    private static String expandInternal(Minecraft client, String input, boolean canvasMode, boolean keepUnknown) {
         if (input == null || input.isEmpty() || client == null || client.player == null) {
             return input;
         }
 
+        Matcher m = PLACEHOLDER.matcher(input);
+        StringBuilder sb = new StringBuilder();
+        while (m.find()) {
+            String token = m.group(1).trim();
+            String replacement = resolveNow(client, token, canvasMode);
+            if (replacement == null) {
+                replacement = keepUnknown && !ChatPlaceholders.isKnown(token) ? m.group() : "";
+            }
+            // Escape backslashes and dollars for regex append
+            m.appendReplacement(sb, Matcher.quoteReplacement(replacement));
+        }
+        m.appendTail(sb);
+        return sb.toString();
+    }
+
+    private static String resolveNow(Minecraft client, String token, boolean canvasMode) {
         Player p = client.player;
         var world = client.level;
         HitResult hit = client.hitResult;
@@ -83,20 +112,7 @@ public final class MacroPlaceholders {
             lookEntity = ehr.getEntity();
         }
 
-        Matcher m = PLACEHOLDER.matcher(input);
-        StringBuilder sb = new StringBuilder();
-        while (m.find()) {
-            String token = m.group(1).trim();
-            String replacement = resolveToken(token, client, p, world != null ? world.dimension().identifier() : null, lookBlock, lookEntity, canvasMode);
-            if (replacement == null) {
-                replacement = "";
-            }
-            // Escape backslashes and dollars for regex append
-            replacement = Matcher.quoteReplacement(replacement);
-            m.appendReplacement(sb, replacement);
-        }
-        m.appendTail(sb);
-        return sb.toString();
+        return resolveToken(token, client, p, world != null ? world.dimension().identifier() : null, lookBlock, lookEntity, canvasMode);
     }
 
     private static String resolveToken(String token, Minecraft client, Player p, Identifier dimId, BlockPos lookBlock, Entity lookEntity, boolean canvasMode) {

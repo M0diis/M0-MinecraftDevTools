@@ -27,6 +27,7 @@ public final class RemoteLink implements RemoteMirror.Transport {
 
     private final Map<Integer, Pending> pending = new ConcurrentHashMap<>();
     private final AtomicInteger ids = new AtomicInteger(1);
+    private final AtomicInteger connection = new AtomicInteger();
     /** Whether the server let us in, cached for the connection; null until asked. */
     private volatile Boolean allowed;
     private volatile String denial = "";
@@ -62,7 +63,24 @@ public final class RemoteLink implements RemoteMirror.Transport {
         return ClientPlayNetworking.canSend(DatapackRemotePayloads.RequestPayload.ID);
     }
 
+    /** Changes with every connection, so that work meant for one server never reaches the next. */
+    public int connection() {
+        return connection.get();
+    }
+
+    /** A transport that stops working when this connection ends. */
+    public RemoteMirror.Transport bound(int to) {
+        return (op, args, body) -> sameConnection(to).thenCompose(ok -> call(op, args, body));
+    }
+
+    public CompletableFuture<Void> sameConnection(int expected) {
+        return expected == connection.get() ? CompletableFuture.completedFuture(null)
+                : CompletableFuture.failedFuture(new IllegalStateException(
+                        "This window belongs to an earlier connection. Run /packide again to edit here."));
+    }
+
     private void reset() {
+        connection.incrementAndGet();
         allowed = null;
         hello = null;
         denial = "";

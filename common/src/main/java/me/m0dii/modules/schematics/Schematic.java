@@ -573,7 +573,7 @@ public final class Schematic {
         checkSize(x, y, z, MAX_CELLS);
         for (int chunkX = min.getX() >> 4; chunkX <= max.getX() >> 4; chunkX++) {
             for (int chunkZ = min.getZ() >> 4; chunkZ <= max.getZ() >> 4; chunkZ++) {
-                if (!level.hasChunk(chunkX, chunkZ)) {
+                if (!level.getChunkSource().hasChunk(chunkX, chunkZ)) {
                     throw new IllegalStateException("Part of the selection is not loaded. Move closer and try again.");
                 }
             }

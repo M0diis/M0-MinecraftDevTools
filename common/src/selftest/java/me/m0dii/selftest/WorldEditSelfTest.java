@@ -165,6 +165,19 @@ final class WorldEditSelfTest {
         run("~undo pattern", () -> command("/undo"));
         await("//undo clears the pattern fill", () -> count(s -> !s.isAir(), 3, 0, 3, 12, 0, 12) == 0);
 
+        test("//move -a leaves no copies where source and destination overlap", () -> {
+            set(3, 0, 3, "minecraft:stone");
+            set(5, 0, 3, "minecraft:stone");
+            select(3, 0, 3, 5, 0, 3);
+        }, "/move 1 east -a", () -> air(3, 0, 3) && is(4, 0, 3, Blocks.STONE) && air(5, 0, 3) && is(6, 0, 3, Blocks.STONE));
+
+        test("//move takes a chest's items along", () -> {
+            set(3, 0, 3, "minecraft:chest{Items:[{Slot:0b,id:\"minecraft:diamond\",count:5}]}");
+            select(3, 0, 3, 3, 0, 3);
+        }, "/move 3 east", () -> air(3, 0, 3) && is(6, 0, 3, Blocks.CHEST));
+        pause(10);
+        check("//move spills nothing on the ground", () -> entities("item") == 0);
+
         test("//replace takes a mask union", () -> {
             fill(3, 0, 3, 5, 0, 3, "minecraft:stone");
             fill(3, 0, 4, 5, 0, 4, "minecraft:dirt");

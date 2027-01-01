@@ -38,6 +38,11 @@ final class MobAiDebugClientState {
         );
     }
 
+    static synchronized void reset() {
+        clear(true, true);
+        trackerConfig = DEFAULT_TRACKER_CONFIG;
+    }
+
     static synchronized void clear(boolean clearInspect, boolean clearPathPreview) {
         if (clearInspect) {
             inspectState = null;

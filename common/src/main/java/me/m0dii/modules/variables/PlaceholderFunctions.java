@@ -1,5 +1,6 @@
 package me.m0dii.modules.variables;
 
+import me.m0dii.modules.macros.ChatPlaceholders;
 import me.m0dii.modules.macros.MacroPlaceholders;
 import net.minecraft.client.Minecraft;
 import org.jetbrains.annotations.NotNull;
@@ -148,9 +149,12 @@ public final class PlaceholderFunctions {
             return "";
         }
         Minecraft client = Minecraft.getInstance();
-        String wrapped = "{" + t + "}";
-        String expanded = MacroPlaceholders.expand(client, wrapped);
-        return wrapped.equals(expanded) ? t : expanded;
+        String value = MacroPlaceholders.resolve(client, t);
+        if (value != null) {
+            return value;
+        }
+        // A real placeholder without a value right now is empty; anything else is literal text.
+        return client != null && client.player != null && ChatPlaceholders.isKnown(t) ? "" : t;
     }
 
     private static double num(List<String> args, int i) {

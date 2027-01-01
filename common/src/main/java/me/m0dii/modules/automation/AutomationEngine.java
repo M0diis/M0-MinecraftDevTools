@@ -99,6 +99,10 @@ public final class AutomationEngine implements EventBus.Listener {
         this.actionExecutor = Objects.requireNonNull(actionExecutor);
         this.contextSnapshotProvider = Objects.requireNonNull(contextSnapshotProvider);
         this.actionExecutor.setGuardEvaluator(this::evaluateGuard);
+        this.actionExecutor.setRuleActive(ruleId -> {
+            AutomationRule rule = lookupRule(ruleId);
+            return rule != null && rule.enabled;
+        });
     }
 
     /** Whether {@code conditions} hold right now; used by actions that carry an "only if" guard. */
@@ -399,7 +403,10 @@ public final class AutomationEngine implements EventBus.Listener {
                 .toList();
 
         for (PendingExecution pending : due) {
-            pendingDebounce.remove(pending.ruleId);
+            // A rule run earlier in this loop can raise an event that already flushed this one.
+            if (!pendingDebounce.remove(pending.ruleId, pending)) {
+                continue;
+            }
             AutomationRule rule = lookupRule(pending.ruleId);
             if (rule == null || !rule.enabled) {
                 continue;

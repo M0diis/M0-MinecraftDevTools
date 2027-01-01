@@ -89,6 +89,54 @@ class RemoteMirrorTest {
     }
 
     @Test
+    void pullDoesNotBringBackAFileDeletedHere() throws Exception {
+        mirror.pull().get();
+        Files.delete(mirrorDir.resolve("pack/pack.mcmeta"));
+        assertEquals(0, mirror.pull().get().downloaded());
+        assertFalse(Files.exists(mirrorDir.resolve("pack/pack.mcmeta")));
+        assertEquals(1, mirror.push(false).get().deleted());
+    }
+
+    @Test
+    void theNextSessionDoesNotBringBackWhatTheServerDeleted() throws Exception {
+        mirror.pull().get();
+        Path gone = Path.of("pack/data/ns/function/a.mcfunction");
+        Files.delete(serverDir.resolve(gone));
+        RemoteMirror later = new RemoteMirror(mirrorDir, this::serve, 8_000_000, 64_000_000);
+        assertEquals(1, later.pull().get().deleted());
+        assertFalse(Files.exists(mirrorDir.resolve(gone)));
+        assertEquals(0, later.push(false).get().uploaded());
+        assertFalse(Files.exists(serverDir.resolve(gone)));
+    }
+
+    @Test
+    void anEmptiedMirrorDoesNotDeleteTheServersFiles() throws Exception {
+        mirror.pull().get();
+        Files.delete(mirrorDir.resolve("pack/data/ns/function/a.mcfunction"));
+        Files.delete(mirrorDir.resolve("pack/pack.mcmeta"));
+        RemoteMirror later = new RemoteMirror(mirrorDir, this::serve, 8_000_000, 64_000_000);
+        assertEquals(0, later.push(false).get().deleted());
+        assertTrue(Files.exists(serverDir.resolve("pack/pack.mcmeta")));
+    }
+
+    @Test
+    void longPathsAreSplitToFitTheChannel() throws Exception {
+        mirror.pull().get();
+        Path folder = mirrorDir.resolve("pack/data/ns/function/" + "deep_folder_name/".repeat(6));
+        Files.createDirectories(folder);
+        for (int i = 0; i < 60; i++) {
+            Files.writeString(folder.resolve("f" + i + ".mcfunction"), "say " + i);
+        }
+        int[] longest = {0};
+        RemoteMirror measured = new RemoteMirror(mirrorDir, (op, args, body) -> {
+            longest[0] = Math.max(longest[0], args.length());
+            return serve(op, args, body);
+        }, 8_000_000, 64_000_000);
+        assertEquals(60, measured.push(false).get().uploaded());
+        assertTrue(longest[0] <= 8000, "longest request: " + longest[0]);
+    }
+
+    @Test
     void aFileChangedOnTheServerIsNotOverwrittenSilently() throws Exception {
         mirror.pull().get();
         Files.writeString(serverDir.resolve("pack/data/ns/function/a.mcfunction"), "say by someone else");

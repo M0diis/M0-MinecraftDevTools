@@ -185,7 +185,7 @@ public class RangeOverlaysModule extends Module implements PersistentSettings {
         int pcz = client.player.blockPosition().getZ() >> 4;
         for (int cx = pcx - SCAN_CHUNK_RADIUS; cx <= pcx + SCAN_CHUNK_RADIUS; cx++) {
             for (int cz = pcz - SCAN_CHUNK_RADIUS; cz <= pcz + SCAN_CHUNK_RADIUS; cz++) {
-                if (!level.hasChunk(cx, cz)) {
+                if (!level.getChunkSource().hasChunk(cx, cz)) {
                     continue;
                 }
                 for (BlockEntity blockEntity : level.getChunk(cx, cz).getBlockEntities().values()) {

@@ -29,8 +29,8 @@ The mod works client-only on any server, and a server that has it never requires
 |---------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------|
 | Most overlays, HUDs, maps, macros, scripts and tools                                                                                  | Nothing                                      |
 | X-Ray, Cave Finder, Freecam, Reach, Instant Break, Entity Radar, creative no-clip, Easy Place, Printer, mobs and caves on the maps     | Mod on the server, and the server opts in    |
-| `/craft`, `/ec`, `/anvil`, `/trash` and other portable blocks, `/mobai`, `/mobdrops`, saving item data                                  | Mod on the server (open to everyone)         |
-| WorldEdit, schematic pasting, block data requests, server-side profiling                                                              | Mod on the server and operator rights        |
+| `/craft`, `/ec`, `/anvil`, `/trash` and other portable blocks, `/mobai`, `/mobdrops`                                                    | Mod on the server (open to everyone)         |
+| WorldEdit, schematic pasting, block data requests, saving item data, server-side profiling                                            | Mod on the server and operator rights        |
 | Editing a server's datapacks                                                                                                          | Mod on the server, enabled by the owner      |
 
 Some tools need information that servers don't send, so structure boxes and exact slime chunks are singleplayer features.

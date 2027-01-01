@@ -22,11 +22,11 @@ dependencies {
 
     "productionRuntimeMods"(fabricApiModule)
 
-    // Dev runs do not load the nested jar the release build carries, so for the runs a person plays in (runClient,
+    // Dev runs do not load the nested jar the release build carries, so for the runs a person plays in (runClient, runFabric,
     // runDebugMap) Baritone is put on the classpath directly. The self-test stays without it: Baritone's chunk cache
     // and tick load make it flaky, and `-Pm0dev.selftest.baritone` turns it on when the bridge itself is under test.
     // It is never a compile dependency; see BaritoneBridge.
-    val playRun = gradle.startParameter.taskNames.any { it.contains("runClient", true) || it.contains("runDebugMap", true) }
+    val playRun = gradle.startParameter.taskNames.any { it.contains("runClient", true) || it.contains("runFabric", true) || it.contains("runDebugMap", true) }
     if (playRun || providers.gradleProperty("m0dev.selftest.baritone").isPresent) {
         runtimeOnly(files(rootProject.file("libs/baritone/baritone-api-fabric-1.20.0.jar")))
     }

@@ -155,7 +155,7 @@ final class SchematicRenderer {
                         continue;
                     }
                     pos.set(origin.getX() + x, origin.getY() + y, origin.getZ() + z);
-                    if (level.isOutsideBuildHeight(pos) || !level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) {
+                    if (level.isOutsideBuildHeight(pos) || !level.getChunkSource().hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) {
                         continue;
                     }
                     Difference difference = compare(expected, level.getBlockState(pos));

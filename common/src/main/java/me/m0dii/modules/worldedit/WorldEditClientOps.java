@@ -314,7 +314,7 @@ public final class WorldEditClientOps {
             }
         }
         BlockPos min = new BlockPos(cx * 16, client.level.getMinY(), cz * 16);
-        BlockPos max = new BlockPos(cx * 16 + 15, client.level.getMaxY() - 1, cz * 16 + 15);
+        BlockPos max = new BlockPos(cx * 16 + 15, client.level.getMaxY(), cz * 16 + 15);
         DebugDrawManager.setSelectionBounds(min, max);
         say(ctx, "Selected chunk " + cx + ", " + cz + ".");
         return 1;

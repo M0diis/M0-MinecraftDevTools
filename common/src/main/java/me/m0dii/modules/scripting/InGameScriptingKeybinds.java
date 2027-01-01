@@ -126,6 +126,7 @@ public class InGameScriptingKeybinds {
             }
         } catch (Exception e) {
             ModInfo.LOGGER.error("Failed to load script keybinds: {}", e.getMessage());
+            ConfigFileSafety.backupUnreadable(KEYBINDS_FILE, e);
         }
     }
 

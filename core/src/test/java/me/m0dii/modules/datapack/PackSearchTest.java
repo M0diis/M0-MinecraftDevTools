@@ -56,6 +56,18 @@ class PackSearchTest {
     }
 
     @Test
+    void replaceMatchesLineByLineLikeTheSearch() throws IOException {
+        file("a.mcfunction", "say a\r\nsay b\nsay \"x\nend\"");
+        var anchored = new PackSearch.Options("^say ", true, false, true, "");
+        assertEquals(3, PackSearch.search(List.of(pack), anchored, 100).hits().size());
+        assertArrayEquals(new int[]{3, 1}, PackSearch.replaceAll(List.of(pack), anchored, "tell ", Files::writeString));
+        assertEquals("tell a\r\ntell b\ntell \"x\nend\"", Files.readString(pack.resolve("a.mcfunction")));
+        // A class that could cross a newline must not eat the next line.
+        PackSearch.replaceAll(List.of(pack), new PackSearch.Options("\"x[^\"]*", true, false, true, ""), "y", Files::writeString);
+        assertEquals("tell a\r\ntell b\ntell y\nend\"", Files.readString(pack.resolve("a.mcfunction")));
+    }
+
+    @Test
     void theLimitStopsTheSearch() throws IOException {
         file("a.json", "x x x x x x x x");
         var result = PackSearch.search(List.of(pack), new PackSearch.Options("x", false, false, false, ""), 3);

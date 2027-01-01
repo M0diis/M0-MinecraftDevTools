@@ -741,7 +741,7 @@ public class WorldMapScreen extends Screen implements ThemedScreen {
         if (region != null && region.color(blockX, blockZ) != 0) {
             int y = region.height(blockX, blockZ);
             text.append("  Y ").append(y);
-            if (dimension.equals(playerDimension()) && minecraft.level.hasChunk(blockX >> 4, blockZ >> 4)) {
+            if (dimension.equals(playerDimension()) && minecraft.level.getChunkSource().hasChunk(blockX >> 4, blockZ >> 4)) {
                 minecraft.level.getBiome(new BlockPos(blockX, y, blockZ)).unwrapKey().ifPresent(biome -> text.append("  ·  ")
                         .append(Component.translatable(biome.identifier().toLanguageKey("biome")).getString()));
             }

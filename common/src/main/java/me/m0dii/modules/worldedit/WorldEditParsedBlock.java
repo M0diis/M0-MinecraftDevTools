@@ -6,7 +6,6 @@ import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.block.Block;
 
 import java.util.Set;
 
@@ -37,7 +36,7 @@ final class WorldEditParsedBlock implements WorldEditBlockTarget {
     @Override
     public boolean apply(ServerLevel world, BlockPos pos) {
         var oldState = world.getBlockState(pos);
-        boolean applied = this.argument.place(world, pos, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        boolean applied = this.argument.place(world, pos, WorldEditBlockTarget.PLACE_FLAGS);
         if (applied) {
             world.updateNeighboursOnBlockSet(pos, oldState);
         }

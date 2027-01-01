@@ -2,6 +2,7 @@ package me.m0dii.modules.actionrunner;
 
 import me.m0dii.utils.ModText;
 import me.m0dii.platform.command.ClientCommandSource;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
@@ -14,6 +15,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,6 +23,7 @@ import java.util.Map;
 public class ActionRunnerModule {
     private static final ActionRunnerModule INSTANCE = new ActionRunnerModule();
     private final List<Action> queue = new ArrayList<>();
+    private final List<KeyMapping> heldKeys = new ArrayList<>();
     private boolean running = false;
     private int currentIndex = 0;
     private int globalTick = 0;
@@ -53,12 +56,32 @@ public class ActionRunnerModule {
             return;
         }
         running = true;
+        queue.sort(Comparator.comparingInt(Action::delayTicks));
         currentIndex = 0;
         globalTick = 0; // Reset global tick on run
         source.sendFeedback(ModText.line("ActionRunner", "Running queued actions..."));
     }
 
+    /** The sneak and jump actions press their key for one tick. */
+    private void releaseKeys() {
+        heldKeys.forEach(key -> key.setDown(false));
+        heldKeys.clear();
+    }
+
+    private void press(KeyMapping key) {
+        key.setDown(true);
+        heldKeys.add(key);
+    }
+
+    /** Stops a run when leaving a world; the queue is kept for the next {@code run}. */
+    public void onDisconnect() {
+        releaseKeys();
+        running = false;
+        currentIndex = 0;
+    }
+
     public void onClientTick() {
+        releaseKeys();
         if (!running || currentIndex >= queue.size()) {
             return;
         }
@@ -114,11 +137,11 @@ public class ActionRunnerModule {
                 }
             }
             case SNEAK -> {
-                mc.options.keyShift.setDown(true);
+                press(mc.options.keyShift);
                 player.sendSystemMessage(ModText.line("ActionRunner", "Executed SNEAK at tick " + tick));
             }
             case JUMP -> {
-                mc.options.keyJump.setDown(true);
+                press(mc.options.keyJump);
                 player.sendSystemMessage(ModText.line("ActionRunner", "Executed JUMP at tick " + tick));
             }
             case DROP -> {
@@ -126,8 +149,9 @@ public class ActionRunnerModule {
                 player.sendSystemMessage(ModText.line("ActionRunner", "Executed DROP at tick " + tick));
             }
             case COMMAND -> {
-                player.connection.sendCommand(action.command);
-                player.sendSystemMessage(ModText.line("ActionRunner", "Executed COMMAND: /" + action.command + " at tick " + tick));
+                String command = action.command != null && action.command.startsWith("/") ? action.command.substring(1) : action.command;
+                player.connection.sendCommand(command);
+                player.sendSystemMessage(ModText.line("ActionRunner", "Executed COMMAND: /" + command + " at tick " + tick));
             }
             case SWAP_OFFHAND -> {
                 player.connection.send(new ServerboundPlayerActionPacket(

@@ -127,6 +127,7 @@ public class ChestFinderModule extends Module implements me.m0dii.modules.Persis
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
         ContainerPreview.register();
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            finishWatching();
             save(true);
             loadedWorld = null;
             memory = new ContainerMemory();
@@ -341,7 +342,8 @@ public class ChestFinderModule extends Module implements me.m0dii.modules.Persis
     private void prune(ClientLevel level) {
         for (ContainerMemory.Entry entry : memory.entries(dimension())) {
             BlockPos pos = BlockPos.of(entry.pos);
-            if (level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4) && !(level.getBlockEntity(pos) instanceof Container)) {
+            // ClientLevel.hasChunk always says yes; only the chunk source knows what is loaded.
+            if (level.getChunkSource().hasChunk(pos.getX() >> 4, pos.getZ() >> 4) && !(level.getBlockEntity(pos) instanceof Container)) {
                 memory.remove(entry.dimension, entry.pos);
                 dirty = true;
             }

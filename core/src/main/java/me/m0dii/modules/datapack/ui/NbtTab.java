@@ -50,10 +50,11 @@ final class NbtTab extends JPanel implements FileTab, Undoable {
             Map.entry(Tag.Type.INT_ARRAY, new Color(0x7FD8C8)), Map.entry(Tag.Type.LONG_ARRAY, new Color(0x7FD8C8)));
 
     private final PackWorkspace workspace;
-    private final Path file;
+    private Path file;
+    private long modified;
     private final Consumer<NbtTab> changed;
-    private final String rootName;
-    private final boolean gzip;
+    private String rootName;
+    private boolean gzip;
     private Tag root;
     private final DefaultTreeModel model = new DefaultTreeModel(null);
     private final JTree tree = new JTree(model);
@@ -66,6 +67,7 @@ final class NbtTab extends JPanel implements FileTab, Undoable {
         super(new BorderLayout());
         this.workspace = workspace;
         this.file = file;
+        this.modified = EditorTab.modifiedTime(file);
         this.changed = changed;
         NbtIo.File read = NbtIo.read(workspace.readBytes(file));
         this.rootName = read.name();
@@ -153,14 +155,6 @@ final class NbtTab extends JPanel implements FileTab, Undoable {
         add(toolbar(), BorderLayout.NORTH);
         add(body, BorderLayout.CENTER);
         rebuild();
-
-        getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_Z, InputEvent.CTRL_DOWN_MASK), "undo");
-        getActionMap().put("undo", new AbstractAction() {
-            @Override
-            public void actionPerformed(java.awt.event.ActionEvent e) {
-                undo();
-            }
-        });
     }
 
     private static String badge(Tag.Type type) {
@@ -191,8 +185,40 @@ final class NbtTab extends JPanel implements FileTab, Undoable {
     }
 
     @Override
+    public byte[] content() throws IOException {
+        return NbtIo.write(new NbtIo.File(rootName, root, gzip));
+    }
+
+    @Override
+    public void moved(Path to) {
+        file = to;
+        changed.accept(this);
+    }
+
+    @Override
+    public long modified() {
+        return modified;
+    }
+
+    @Override
+    public void reload() throws IOException {
+        long time = EditorTab.modifiedTime(file);
+        NbtIo.File read = NbtIo.read(workspace.readBytes(file));
+        rootName = read.name();
+        gzip = read.gzip();
+        root = read.root();
+        undo.clear();
+        redo.clear();
+        dirty = false;
+        rebuild();
+        modified = time;
+        changed.accept(this);
+    }
+
+    @Override
     public void save() throws IOException {
-        workspace.writeBytes(file, NbtIo.write(new NbtIo.File(rootName, root, gzip)));
+        workspace.writeBytes(file, content());
+        modified = EditorTab.modifiedTime(file);
         dirty = false;
         changed.accept(this);
     }

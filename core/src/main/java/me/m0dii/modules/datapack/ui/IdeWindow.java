@@ -354,6 +354,7 @@ public final class IdeWindow {
     };
     final JTextField selectorField = new JTextField(22);
     private final Timer watchTimer;
+    private final Timer sourceNamesTimer = new Timer(3000, e -> sourceNames.clear());
     List<Problem> shownProblems = List.of();
     /** Opens the window, or brings it forward. Must be called on the Swing event thread. */
     public static IdeWindow show(DatapackGame game) {
@@ -378,7 +379,7 @@ public final class IdeWindow {
     }
 
     /**
-     * For when the game closes: disposes every window so that Java can exit, without asking anything. Unsaved text
+     * For when the game closes: disposes every window so that Java can exit, without asking anything. Unsaved work
      * is kept next to its file as {@code <name>.unsaved}. Safe to call from any thread, and if nothing was opened.
      */
     public static void shutdown() {
@@ -389,6 +390,7 @@ public final class IdeWindow {
             if (open != null) {
                 open.backUpUnsaved();
                 open.watchTimer.stop();
+                open.sourceNamesTimer.stop();
                 open = null;
             }
             for (Window window : Window.getWindows()) {
@@ -423,6 +425,17 @@ public final class IdeWindow {
                 ws(backup).write(backup, tab.text.getText());
             } catch (IOException e) {
                 System.err.println("Datapack editor: could not keep unsaved text in " + backup + ": " + e);
+            }
+        }
+        for (FileTab tab : fileTabs()) {
+            if (!tab.dirty()) {
+                continue;
+            }
+            Path backup = tab.file().resolveSibling(tab.file().getFileName() + ".unsaved");
+            try {
+                ws(backup).writeBytes(backup, tab.content());
+            } catch (IOException e) {
+                System.err.println("Datapack editor: could not keep unsaved changes in " + backup + ": " + e);
             }
         }
     }
@@ -558,7 +571,7 @@ public final class IdeWindow {
                 gameTools.openSource(source);
             }
         }));
-        new Timer(3000, e -> sourceNames.clear()).start();
+        sourceNamesTimer.start();
 
         JSplitPane right = new JSplitPane(JSplitPane.VERTICAL_SPLIT, center, bottom);
         rightSplit = right;
@@ -1234,8 +1247,8 @@ public final class IdeWindow {
             }
 
             @Override
-            public void saveAll() {
-                IdeWindow.this.saveAll();
+            public boolean saveAll() {
+                return IdeWindow.this.saveAll();
             }
 
             @Override
@@ -1407,6 +1420,9 @@ public final class IdeWindow {
         if (tab == null) {
             return false;
         }
+        if (!mayOverwrite(tab.file(), tab.modified)) {
+            return false;
+        }
         try {
             ws(tab.file()).write(tab.file(), tab.text.getText());
             tab.markSaved(EditorTab.modifiedTime(tab.file()));
@@ -1421,28 +1437,46 @@ public final class IdeWindow {
     /** Saves whichever tab is showing, text or not. */
     private boolean saveCurrent() {
         if (editors.getSelectedComponent() instanceof FileTab tab) {
-            try {
-                tab.save();
-                status.setText("Saved " + tab.file().getFileName());
-                return true;
-            } catch (IOException e) {
-                error("Could not save " + tab.file().getFileName() + ": " + e.getMessage());
-                return false;
-            }
+            return save(tab);
         }
         return save(current());
+    }
+
+    private boolean save(FileTab tab) {
+        if (!mayOverwrite(tab.file(), tab.modified())) {
+            return false;
+        }
+        try {
+            tab.save();
+            status.setText("Saved " + tab.file().getFileName());
+            return true;
+        } catch (IOException e) {
+            error("Could not save " + tab.file().getFileName() + ": " + e.getMessage());
+            return false;
+        }
+    }
+
+    /** Asks first when another program changed the file since it was read here. */
+    private boolean mayOverwrite(Path file, long known) {
+        long now = EditorTab.modifiedTime(file);
+        return now == 0 || now == known
+                || confirm(file.getFileName() + " was changed by another program. Overwrite that change with yours?");
+    }
+
+    /** Drops the unsaved picture previews use for a texture, for when the file is no longer there. */
+    void forgetLiveTexture(Path file) {
+        Path pack = fileActions.packOf(file);
+        String id = pack == null ? null : PackWorkspace.resourceId(pack, file);
+        if (id != null) {
+            liveTextures.remove(id);
+        }
     }
 
     boolean saveAll() {
         boolean ok = true;
         for (FileTab tab : fileTabs()) {
             if (tab.dirty()) {
-                try {
-                    tab.save();
-                } catch (IOException e) {
-                    error("Could not save " + tab.file().getFileName() + ": " + e.getMessage());
-                    ok = false;
-                }
+                ok &= save(tab);
             }
         }
         for (EditorTab tab : tabs()) {
@@ -1487,6 +1521,7 @@ public final class IdeWindow {
             return false;
         }
         watchTimer.stop();
+        sourceNamesTimer.stop();
         stopBlinking(frame);
         frame.dispose();
         if (open == this) {
@@ -1502,7 +1537,7 @@ public final class IdeWindow {
             long now = EditorTab.modifiedTime(tab.file());
             if (now != 0 && now != tab.modified) {
                 if (tab.dirty()) {
-                    status.setText(tab.file().getFileName() + " changed on disk; saving will overwrite that change.");
+                    status.setText(tab.file().getFileName() + " changed on disk; saving will ask before overwriting it.");
                 } else {
                     try {
                         tab.reloadFrom(ws(tab.file()).read(tab.file()));
@@ -1512,6 +1547,21 @@ public final class IdeWindow {
                         status.setText("Could not reread " + tab.file().getFileName());
                     }
                 }
+            }
+        }
+        for (FileTab tab : fileTabs()) {
+            long now = EditorTab.modifiedTime(tab.file());
+            if (now == 0 || now == tab.modified()) {
+                continue;
+            }
+            if (tab.dirty()) {
+                status.setText(tab.file().getFileName() + " changed on disk; saving will ask before overwriting it.");
+                continue;
+            }
+            try {
+                tab.reload();
+            } catch (IOException | RuntimeException e) {
+                status.setText("Could not reread " + tab.file().getFileName());
             }
         }
     }

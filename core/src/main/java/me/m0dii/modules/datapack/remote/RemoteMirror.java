@@ -2,19 +2,22 @@ package me.m0dii.modules.datapack.remote;
 
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
+import me.m0dii.ModInfo;
+import me.m0dii.utils.ConfigFileSafety;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 /**
@@ -51,11 +54,17 @@ public final class RemoteMirror {
 
     private static final Gson GSON = new Gson();
     private static final int BATCH = 60;
+    /** The channel takes 8000 characters of arguments per request; this leaves room for the rest of them. */
+    private static final int MAX_ARGS = 7500;
 
     private final Path dir;
     private final Transport transport;
     /** The server's hash for each path at the last sync. */
-    private final Map<String, String> base = new HashMap<>();
+    private final Map<String, String> base = new ConcurrentHashMap<>();
+    /** {@link #base} on disk, next to the mirror, so that the next session knows what the server had. */
+    private final Path stateFile;
+    /** The last pull or push; the next one starts when it is done, as both work from {@link #base}. */
+    private CompletableFuture<?> last = CompletableFuture.completedFuture(null);
     private final long maxFile;
     private final long maxTotal;
 
@@ -64,6 +73,39 @@ public final class RemoteMirror {
         this.transport = transport;
         this.maxFile = maxFile;
         this.maxTotal = maxTotal;
+        this.stateFile = this.dir.resolveSibling(this.dir.getFileName() + "-sync.json");
+        loadState();
+    }
+
+    private void loadState() {
+        try {
+            // Without local files the hashes would read as "everything was deleted here".
+            if (!Files.isRegularFile(stateFile) || localHashes().isEmpty()) {
+                return;
+            }
+            Map<String, String> saved = GSON.fromJson(Files.readString(stateFile), new TypeToken<Map<String, String>>() {
+            }.getType());
+            if (saved != null) {
+                base.putAll(saved);
+            }
+        } catch (IOException | RuntimeException e) {
+            base.clear();
+        }
+    }
+
+    private void saveState() {
+        try {
+            ConfigFileSafety.writeAtomically(stateFile, GSON.toJson(base));
+        } catch (IOException e) {
+            ModInfo.LOGGER.warn("Could not write {}: {}", stateFile, e.toString());
+        }
+    }
+
+    private synchronized CompletableFuture<Summary> next(Supplier<CompletableFuture<Summary>> work) {
+        CompletableFuture<Summary> result = last.handle((value, failure) -> null).thenCompose(ignored -> work.get())
+                .whenComplete((summary, failure) -> saveState());
+        last = result;
+        return result;
     }
 
     public Path dir() {
@@ -78,6 +120,10 @@ public final class RemoteMirror {
 
     /** Brings in what changed on the server. Files you changed yourself are kept and reported. */
     public CompletableFuture<Summary> pull() {
+        return next(this::pullNow);
+    }
+
+    private CompletableFuture<Summary> pullNow() {
         return manifest().thenCompose(entries -> {
             try {
                 Files.createDirectories(dir);
@@ -91,9 +137,10 @@ public final class RemoteMirror {
                     String known = base.get(entry.path());
                     if (entry.sha1().equals(mine)) {
                         base.put(entry.path(), entry.sha1());
-                    } else if (mine == null || mine.equals(known)) {
+                    // A file missing here but unchanged on the server was deleted here; the next push says so.
+                    } else if (mine == null ? !entry.sha1().equals(known) : mine.equals(known)) {
                         want.add(entry.path());
-                    } else if (!entry.sha1().equals(known)) {
+                    } else if (mine != null && !entry.sha1().equals(known)) {
                         conflicts.add(entry.path());
                     }
                 }
@@ -123,8 +170,7 @@ public final class RemoteMirror {
     private CompletableFuture<Integer> download(List<String> paths, Map<String, String> server) {
         CompletableFuture<Integer> chain = CompletableFuture.completedFuture(0);
         long[] budget = {0};
-        for (int from = 0; from < paths.size(); from += BATCH) {
-            List<String> batch = paths.subList(from, Math.min(paths.size(), from + BATCH));
+        for (List<String> batch : batches(paths)) {
             chain = chain.thenCompose(done -> transport.call("fetch", GSON.toJson(Map.of("paths", batch)), null).thenApply(reply -> {
                 try {
                     Map<String, byte[]> files = RemoteZips.unpack(reply.body(), maxFile, maxTotal, BATCH + 5);
@@ -147,8 +193,32 @@ public final class RemoteMirror {
         return chain;
     }
 
+    private static List<List<String>> batches(List<String> paths) {
+        List<List<String>> batches = new ArrayList<>();
+        List<String> batch = new ArrayList<>();
+        int length = 0;
+        for (String path : paths) {
+            int added = GSON.toJson(path).length() + 1;
+            if (!batch.isEmpty() && (batch.size() >= BATCH || length + added > MAX_ARGS)) {
+                batches.add(batch);
+                batch = new ArrayList<>();
+                length = 0;
+            }
+            batch.add(path);
+            length += added;
+        }
+        if (!batch.isEmpty()) {
+            batches.add(batch);
+        }
+        return batches;
+    }
+
     /** Sends what you changed: new and edited files, and files you deleted. Nothing is sent when nothing changed. */
     public CompletableFuture<Summary> push(boolean force) {
+        return next(() -> pushNow(force));
+    }
+
+    private CompletableFuture<Summary> pushNow(boolean force) {
         try {
             Map<String, String> local = localHashes();
             List<RemoteFiles.Change> changes = new ArrayList<>();
@@ -172,14 +242,18 @@ public final class RemoteMirror {
             List<List<RemoteFiles.Change>> pieces = new ArrayList<>();
             List<RemoteFiles.Change> piece = new ArrayList<>();
             long size = 0;
+            int argsLength = 0;
             for (RemoteFiles.Change change : changes) {
                 long length = writes.containsKey(change.path()) ? writes.get(change.path()).length : 0;
-                if (!piece.isEmpty() && (piece.size() >= BATCH || size + length > 4_000_000)) {
+                int added = GSON.toJson(change).length() + 1;
+                if (!piece.isEmpty() && (piece.size() >= BATCH || size + length > 4_000_000 || argsLength + added > MAX_ARGS)) {
                     pieces.add(piece);
                     piece = new ArrayList<>();
                     size = 0;
+                    argsLength = 0;
                 }
                 piece.add(change);
+                argsLength += added;
                 size += length;
             }
             pieces.add(piece);

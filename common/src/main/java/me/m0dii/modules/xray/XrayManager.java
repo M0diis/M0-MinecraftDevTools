@@ -141,11 +141,10 @@ public final class XrayManager {
             ensureDefaultsIfEmpty();
             displayRange = DEFAULT_DISPLAY_RANGE;
         } catch (Exception e) {
-            ModInfo.LOGGER.error("Invalid xray config format, resetting defaults: {}", e.getMessage());
+            ConfigFileSafety.backupUnreadable(CONFIG_FILE, e);
             xrayBlocks.clear();
             ensureDefaultsIfEmpty();
             displayRange = DEFAULT_DISPLAY_RANGE;
-            save();
         }
     }
 

@@ -246,7 +246,7 @@ public class CommandMacros {
                 continue;
             }
             // Expand placeholders first
-            String expanded = MacroPlaceholders.expand(client, raw).trim();
+            String expanded = MacroPlaceholders.expandForCommand(client, raw).trim();
             if (expanded.isEmpty()) {
                 continue;
             }

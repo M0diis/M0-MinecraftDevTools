@@ -103,6 +103,7 @@ public final class DockData {
                 }
             } catch (IOException | RuntimeException e) {
                 ModInfo.LOGGER.warn("Could not read {}: {}", path, e.toString());
+                ConfigFileSafety.backupUnreadable(path, e);
             }
         }
         return defaults();

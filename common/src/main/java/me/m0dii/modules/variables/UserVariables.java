@@ -74,6 +74,7 @@ public final class UserVariables {
             }
         } catch (IOException | RuntimeException e) {
             ModInfo.LOGGER.warn("Could not read {}: {}", path, e.toString());
+            ConfigFileSafety.backupUnreadable(path, e);
         }
         Runtime.getRuntime().addShutdownHook(new Thread(UserVariables::saveNow, "m0-variables-save"));
     }

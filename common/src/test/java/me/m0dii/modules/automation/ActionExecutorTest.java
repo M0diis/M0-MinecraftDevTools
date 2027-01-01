@@ -86,6 +86,38 @@ class ActionExecutorTest {
         assertEquals(List.of("command:/say first", "command:/say later"), bridge.calls);
     }
 
+    @Test
+    void disablingARuleStopsWhatWaitsInIt() {
+        List<Runnable> scheduled = new ArrayList<>();
+        RecordingBridge bridge = new RecordingBridge() {
+            @Override
+            public boolean runLater(int ticks, @NonNull Runnable task) {
+                return scheduled.add(task);
+            }
+        };
+        ActionExecutor executor = new ActionExecutor(bridge);
+        executor.setRuleActive(id -> false);
+        AutomationRule rule = new AutomationRule();
+        rule.enabled = true;
+        AutomationRule.Action wait = new AutomationRule.Action();
+        wait.type = AutomationActionType.WAIT_TICKS;
+        wait.target = "40";
+        rule.actions = List.of(wait, AutomationRule.Action.command("/say later"));
+        executor.execute(rule, new AutomationEvent(AutomationEventType.TICK_INTERVAL, 1_000L, 20L, Map.of()));
+        scheduled.getFirst().run();
+        assertEquals(List.of(), bridge.calls);
+    }
+
+    @Test
+    void textFromAnEventIsNotExpandedAgain() {
+        RecordingBridge bridge = new RecordingBridge();
+        AutomationRule rule = new AutomationRule();
+        rule.actions = List.of(AutomationRule.Action.command("/say {event.message} {NoAI:1b}"));
+        new ActionExecutor(bridge).execute(rule, new AutomationEvent(AutomationEventType.TICK_INTERVAL, 1_000L, 20L,
+                Map.of("message", "{event.secret}", "secret", "leaked")));
+        assertEquals(List.of("command:/say {event.secret} {NoAI:1b}"), bridge.calls);
+    }
+
     private static class RecordingBridge implements ActionExecutor.Bridge {
         private final List<String> calls = new ArrayList<>();
         private Map<String, Object> lastScriptContext = Map.of();
